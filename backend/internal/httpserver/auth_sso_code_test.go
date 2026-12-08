@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"net/http/cookiejar"
 	"net/http/httptest"
 	"net/url"
 	"strings"
@@ -28,7 +29,7 @@ func TestRegisteredSSOStart(t *testing.T) {
 	cfg.Auth.External.Enabled = true
 	cfg.Auth.External.ClientID = "accounting"
 	cfg.Auth.External.TokenURL = "https://sso.laisky.com/sso/token"
-	cfg.Auth.External.CallbackURL = "https://accounting.laisky.com/api/auth/sso/callback"
+	cfg.Auth.External.CallbackURL = "https://accounting.laisky.com/api/v1/auth/sso/callback"
 	cfg.Auth.External.LoginURL = "https://sso.laisky.com/"
 	router := gin.New()
 	router.Use(sanitizeSSOCredentials)
@@ -37,12 +38,13 @@ func TestRegisteredSSOStart(t *testing.T) {
 	router.Use(requestLoggerForTest(log))
 	RegisterRoutes(router, cfg, ledger.NewService(), testAuthService(cfg))
 	rec := httptest.NewRecorder()
-	router.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/auth/sso/start", nil))
+	router.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/v1/auth/sso/start", nil))
 	require.Equal(t, http.StatusFound, rec.Code)
 	login, err := url.Parse(rec.Header().Get("Location"))
 	require.NoError(t, err)
 	callback, err := url.Parse(login.Query().Get("redirect_to"))
 	require.NoError(t, err)
+	require.Equal(t, "/api/v1/auth/sso/callback", callback.Path)
 	require.Equal(t, "code", callback.Query().Get("sso_flow"))
 	require.Equal(t, "accounting", callback.Query().Get("sso_client_id"))
 	require.Len(t, callback.Query().Get("sso_state"), 43)
@@ -80,7 +82,7 @@ func TestRegisteredSSOCallback(t *testing.T) {
 			cfg.Auth.External.AutoProvisionEnabled = true
 			cfg.Auth.External.ClientID = "accounting"
 			cfg.Auth.External.TokenURL = issuer.URL
-			cfg.Auth.External.CallbackURL = "https://accounting.laisky.com/api/auth/sso/callback"
+			cfg.Auth.External.CallbackURL = "https://accounting.laisky.com/api/v1/auth/sso/callback"
 			cfg.Auth.External.LoginURL = "https://sso.laisky.com/"
 			svc := testAuthService(cfg).WithExternalSSOValidator(registeredTokenValidator{t: t})
 			router := gin.New()
@@ -114,8 +116,13 @@ func TestRegisteredSSOCallback(t *testing.T) {
 			case "duplicate-state":
 				query.Add("sso_state", state)
 			}
-			req := httptest.NewRequest(http.MethodGet, ssoCallbackPath+"?"+query.Encode(), nil)
-			for _, cookie := range start.Result().Cookies() {
+			startURL := callback.ResolveReference(&url.URL{Path: "/api/v1/auth/sso/start"})
+			jar, err := cookiejar.New(nil)
+			require.NoError(t, err)
+			jar.SetCookies(startURL, start.Result().Cookies())
+			callback.RawQuery = query.Encode()
+			req := httptest.NewRequest(http.MethodGet, callback.String(), nil)
+			for _, cookie := range jar.Cookies(callback) {
 				if scenario != "missing-verifier" || cookie.Name != verifier.Name {
 					req.AddCookie(cookie)
 				}
@@ -133,6 +140,11 @@ func TestRegisteredSSOCallback(t *testing.T) {
 			if scenario == "success" {
 				require.Equal(t, http.StatusFound, rec.Code)
 				require.Equal(t, 1, calls)
+				jar.SetCookies(callback, rec.Result().Cookies())
+				for _, cookie := range jar.Cookies(callback) {
+					require.NotEqual(t, verifier.Name, cookie.Name)
+					require.NotEqual(t, externalSSOStateCookieName(cfg), cookie.Name)
+				}
 				require.Equal(t, map[string]string{"client_id": "accounting", "redirect_uri": cfg.Auth.External.CallbackURL, "code": "test-code", "state": state, "code_verifier": verifier.Value}, got)
 				sessionCookie := firstCookieNamed(t, rec.Result().Cookies(), cfg.Auth.Session.CookieName)
 				session, err := svc.SessionFromToken(t.Context(), sessionCookie.Value)
@@ -159,7 +171,7 @@ func TestRegisteredSSOURLRejectsUnsafeConfiguration(t *testing.T) {
 		_, err := registeredSSOURL(raw)
 		require.Error(t, err, raw)
 	}
-	for _, raw := range []string{"https://accounting.laisky.com/api/auth/sso/callback", "http://127.0.0.1:1234/cb"} {
+	for _, raw := range []string{"https://accounting.laisky.com/api/v1/auth/sso/callback", "http://127.0.0.1:1234/cb"} {
 		_, err := registeredSSOURL(raw)
 		require.NoError(t, err)
 	}

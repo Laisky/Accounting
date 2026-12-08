@@ -23,14 +23,14 @@ func TestServerSSOCredentialLogging(t *testing.T) {
 	cfg := testConfig()
 	cfg.Debug = true
 	cfg.Persistence.Driver = "memory"
-	server, err := NewServer(cfg, log)
+	server, err := NewServer(cfg, log, nil)
 	require.NoError(t, err)
 	for _, path := range []string{
-		"/api/auth/sso/callback?sso_code=secret-code&sso_state=invalid",
-		"/api/auth/sso/callback?sso_code=secret-code&sso_code=second-code",
+		"/api/v1/auth/sso/callback?sso_code=secret-code&sso_state=invalid",
+		"/api/v1/auth/sso/callback?sso_code=secret-code&sso_code=second-code",
 		"/missing?sso_token=secret-token&SSO_CODE=upper-code",
-		"/api/auth/sso/callback?sso_code=malformed;code",
-		"/api/auth/sso/callback?%73so_code=encoded-code",
+		"/api/v1/auth/sso/callback?sso_code=malformed;code",
+		"/api/v1/auth/sso/callback?%73so_code=encoded-code",
 	} {
 		rec := httptest.NewRecorder()
 		server.Handler.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, path, nil))

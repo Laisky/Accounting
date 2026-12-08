@@ -66,7 +66,7 @@ func setSSOVerifierCookie(c *gin.Context, cfg config.Config, value string, maxAg
 	expires := time.Now().Add(time.Duration(maxAge) * time.Second)
 	http.SetCookie(c.Writer, &http.Cookie{ //nolint:gosec // Secure follows the existing session deployment configuration.
 		Name: externalSSOStateCookieName(cfg) + "_pkce", Value: value,
-		Path: "/api/auth/sso", MaxAge: maxAge, Expires: expires,
+		Path: ssoCookiePath, MaxAge: maxAge, Expires: expires,
 		Secure: cfg.Auth.Session.CookieSecure, HttpOnly: true, SameSite: http.SameSiteLaxMode,
 	})
 }
