@@ -1,9 +1,9 @@
 .recordEntryPanel {
-  --record-bg: var(--tone-98p5-0p004-180);
-  --record-surface: var(--tone-100-0-0);
-  --record-ink: var(--tone-20-0p035-235);
+  --record-bg: var(--surface);
+  --record-surface: var(--surface-raised);
+  --record-ink: var(--ink);
   --record-muted: var(--ink-muted);
-  --record-border: var(--tone-90-0p01-190);
+  --record-border: var(--border);
   --record-accent: var(--tone-42-0p13-250);
   --record-keypad: var(--tone-34-0p03-258);
   --record-keypad-line: var(--tone-42-0p027-260);
@@ -94,7 +94,7 @@
   padding: 10px 12px;
   border-radius: 10px;
   background: var(--record-surface);
-  box-shadow: 0 16px 34px var(--tone-48-0p05-230-a14);
+  border: 1px solid var(--record-border);
 }
 
 .selectedCategoryCard span,
@@ -326,8 +326,8 @@
 
 .calculatorGrid .saveKey {
   grid-column: span 2;
-  background: var(--tone-70-0p19-32);
-  font-size: 1.02rem;
+  background: var(--record-accent);
+  font-size: var(--font-size-md);
 }
 
 .calculatorGrid .saveKey:disabled {
@@ -344,7 +344,7 @@
 
 .sectionTitle h2 {
   margin: 0;
-  color: var(--tone-21-0p034-235);
+  color: var(--record-ink);
   font-size: 1.04rem;
   font-weight: 900;
 }
@@ -361,9 +361,9 @@
   display: grid;
   gap: 12px;
   padding: 12px;
-  border-radius: 12px;
-  background: var(--tone-100-0-0);
-  box-shadow: 0 10px 24px var(--tone-60-0p03-220-a10);
+  border: 1px solid var(--record-border);
+  border-radius: var(--radius-md);
+  background: var(--record-surface);
 }
 
 .recordRecentSummary {
@@ -380,19 +380,19 @@
 }
 
 .recordRecentSummary strong {
-  color: var(--tone-23-0p034-235);
+  color: var(--record-ink);
   font-size: 1rem;
   overflow-wrap: anywhere;
 }
 
 .recordRecentSummary small {
-  color: var(--tone-61-0p026-230);
+  color: var(--record-muted);
   font-size: 0.78rem;
   font-weight: 760;
 }
 
 .recordRecentSummary b {
-  color: var(--tone-20-0p035-235);
+  color: var(--record-ink);
   font-size: 0.98rem;
   font-weight: 880;
   white-space: nowrap;
@@ -410,7 +410,7 @@
 }
 
 .recordRecentActions span {
-  color: var(--ink-on-light-muted);
+  color: var(--record-muted);
   font-size: 0.72rem;
   font-weight: 860;
   text-transform: uppercase;
@@ -421,9 +421,25 @@
   padding: 0 10px;
   border: 1px solid var(--tone-86-0p015-185);
   border-radius: 8px;
-  background: var(--tone-100-0-0);
-  color: var(--tone-20-0p035-235);
+  background: var(--record-surface);
+  color: var(--record-ink);
   font-weight: 760;
+}
+
+@media (max-width: 767px) {
+  .recordTypeTabs {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr)) minmax(0, 1.45fr);
+    overflow-x: hidden;
+  }
+
+  .recordTypeTabs button {
+    padding: 0 4px 4px;
+    font-size: 0.82rem;
+    line-height: 1.2;
+    overflow-wrap: anywhere;
+    white-space: normal;
+  }
 }
 
 @media (max-width: 380px) {
@@ -536,10 +552,13 @@
   .recordComposer {
     display: flex;
     flex-direction: column;
+    height: auto;
+    min-width: 0;
+    align-self: start;
     overflow: hidden;
-    border-radius: 16px;
-    background: var(--record-bg);
-    box-shadow: 0 12px 30px var(--tone-60-0p03-220-a12);
+    border: 1px solid var(--record-border);
+    border-radius: var(--radius-md);
+    background: var(--record-surface);
   }
 
   .recordAside {
@@ -548,11 +567,11 @@
     align-content: start;
   }
 
-  /* Frame the gradient hero as the composer header instead of a full-bleed banner. */
+  /* Keep the segmented record header compact; the keypad belongs to the composer. */
   .recordHero {
-    min-height: 96px;
-    border-top-left-radius: 16px;
-    border-top-right-radius: 16px;
+    min-height: 44px;
+    border-top-left-radius: var(--radius-md);
+    border-top-right-radius: var(--radius-md);
   }
 
   /* Fluid tiles fill the wider composer column instead of a fixed 4-up grid. */
@@ -567,13 +586,14 @@
   /* Legible, aligned field controls instead of tiny wrapping pills. */
   .recordFieldChips {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
     gap: 10px;
   }
 
   .recordFieldChips label {
     max-width: none;
-    border-radius: 12px;
+    border: 1px solid var(--record-border);
+    border-radius: var(--radius-sm);
   }
 
   .recordFieldChips span {
@@ -583,14 +603,14 @@
   /* Keep the touch keypad compact so it does not balloon across the wide column. */
   .calculatorDisplay,
   .calculatorGrid {
-    max-width: 360px;
+    max-width: 480px;
     margin-inline: auto;
   }
 
   /* Round the aside cards so they read as panels, not full-bleed phone sections. */
   .categoryManager {
-    border-radius: 16px;
-    box-shadow: 0 10px 24px var(--tone-60-0p03-220-a10);
+    border: 1px solid var(--record-border);
+    border-radius: var(--radius-md);
   }
 
   /* Align money figures by digit width. */

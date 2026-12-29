@@ -12,10 +12,10 @@
       "prevPeriod": "Previous period",
       "timeMode": "Time mode"
     },
-    "cashflow": "cashflow",
+    "cashflow": "cash flow",
     "conversionIssue": "{{value}} entries need exchange rates to appear in base-currency totals.",
     "donut": {
-      "desc": "{{value}} ranked slices totaling {{amount}}.",
+      "desc": "{{value}} groups totaling {{amount}}.",
       "empty": "No entries in this report period.",
       "emptyCaption": "No entries in this period."
     },
@@ -29,7 +29,7 @@
     "flow": {
       "balance": "balance"
     },
-    "heading": "Analyze spending with interactive drilldowns.",
+    "heading": "See income, spending and balance by category.",
     "labels": {
       "noMember": "No member",
       "noMerchant": "No merchant",

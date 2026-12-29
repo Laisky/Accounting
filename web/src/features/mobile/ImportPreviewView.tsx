@@ -18,6 +18,7 @@ import { apiErrorMessage } from '@/lib/apiErrorMessage';
 import './import-preview.css';
 import { ImportAccountMappings } from './ImportAccountMappings';
 import { ImportTransferReviews } from './ImportTransferReviews';
+import { ImportReviewChecklist, jumpToImportSection, type ImportReviewItem } from './ImportReviewChecklist';
 
 type ImportStage = 'empty' | 'ready' | 'staging' | 'staged' | 'applying' | 'applied' | 'failed';
 
@@ -67,9 +68,8 @@ export function ImportPreviewView({
   const metrics = usePreviewMetrics(previewBatch);
   const memberRequirements = useMemberMappingRequirements(previewBatch, actor, members);
   const effectiveMemberMappings = useEffectiveMemberMappings(memberRequirements, memberMappings);
-  const hasMissingMemberMappings = memberRequirements.some(
-    (requirement) => !effectiveMemberMappings[requirement.sourceName],
-  );
+  const missingMembers = memberRequirements.filter((requirement) => !effectiveMemberMappings[requirement.sourceName]);
+  const hasMissingMemberMappings = missingMembers.length > 0;
   const suggestedBookName = previewBatch?.detected.books?.[0] ?? '';
   const [accountReview, setAccountReview] = useState<{ scope: string; mappings: Record<string, string> }>({
     scope: '',
@@ -98,6 +98,47 @@ export function ImportPreviewView({
   });
   const activePlan = hasAccountMappings || hasTransferMappings ? reviewedPlan : baselinePlan;
   const accountPlanReady = activePlan.isSuccess && !activePlan.isFetching && activePlan.data.unresolvedCount === 0;
+  const reviewItems: ImportReviewItem[] = [];
+  if (previewBatch && stage === 'staged') {
+    if (!selectedBookId) reviewItems.push({ target: 'import-destination', label: t('imports.checklist.destination') });
+    if (missingMembers.length)
+      reviewItems.push({
+        target: 'import-members',
+        label: t('imports.checklist.members', { count: missingMembers.length }),
+      });
+    if (previewBatch.errorCount)
+      reviewItems.push({
+        target: 'import-rows',
+        label: t('imports.checklist.fileErrors', { count: previewBatch.errorCount }),
+      });
+    if (activePlan.isSuccess && !activePlan.isFetching) {
+      const plan = activePlan.data;
+      const accounts = plan.requirements.reduce((count, requirement) => count + requirement.unresolvedCount, 0);
+      const monetaryRows = plan.monetaryReviewRows ?? [];
+      const transfers = monetaryRows.filter(
+        (row) => plan.monetaryReviewReasons?.[String(row)] === 'distinct_transfer_legs',
+      ).length;
+      const amounts = monetaryRows.length - transfers;
+      if (accounts)
+        reviewItems.push({ target: 'import-accounts', label: t('imports.checklist.accounts', { count: accounts }) });
+      if (transfers)
+        reviewItems.push({
+          target: plan.transferReviews?.length ? 'import-transfers' : 'import-amounts',
+          label: t('imports.checklist.transfers', { count: transfers }),
+        });
+      if (amounts)
+        reviewItems.push({ target: 'import-amounts', label: t('imports.checklist.amounts', { count: amounts }) });
+    }
+  }
+  const readyToImport = Boolean(
+    previewBatch &&
+    selectedBookId &&
+    previewBatch.errorCount === 0 &&
+    !hasMissingMemberMappings &&
+    accountPlanReady &&
+    stage === 'staged',
+  );
+
   function handleAccountMappingChange(key: string, value: string) {
     const mappings = { ...accountMappings };
     if (value) mappings[key] = value;
@@ -219,12 +260,45 @@ export function ImportPreviewView({
         <h1>{t('imports.chooseSource')}</h1>
       </div>
 
+      {previewBatch ? (
+        <ImportReviewChecklist
+          batchId={previewBatch.id}
+          items={reviewItems}
+          checking={planEnabled && (!activePlan.isSuccess || activePlan.isFetching) && !activePlan.isError}
+          checkFailed={planEnabled && activePlan.isError}
+          ready={readyToImport}
+          completed={stage === 'applied'}
+          working={stage === 'applying'}
+          onRetry={() => void activePlan.refetch()}
+        >
+          {stage !== 'applied' ? (
+            <button className="mobilePrimaryButton" type="button" disabled={!readyToImport} onClick={handleApplyImport}>
+              {stage === 'applying' ? (
+                <>
+                  <Spinner size={16} />
+                  {t('imports.stage.applying')}
+                </>
+              ) : (
+                t('imports.stage.apply')
+              )}
+            </button>
+          ) : null}
+          {applyResult ? (
+            <p className="mobileImportMessage">
+              <CheckCircle2 size={18} />
+              {t('imports.stage.applied', { imported: applyResult.importedCount, skipped: applyResult.skippedCount })}
+            </p>
+          ) : null}
+        </ImportReviewChecklist>
+      ) : null}
+
       <label className={`mobileImportDrop ${selectedFile ? 'mobileImportDropReady' : ''}`}>
         <input
           ref={inputRef}
           type="file"
           accept=".csv,.xlsx"
           aria-label={t('imports.a11y.uploadFile')}
+          disabled={stage === 'staging' || stage === 'applying'}
           onChange={handleFileChange}
         />
         <UploadCloud size={28} />
@@ -236,7 +310,7 @@ export function ImportPreviewView({
         <button
           className="mobilePrimaryButton"
           type="button"
-          disabled={!selectedFile || stage === 'staging'}
+          disabled={!selectedFile || stage === 'staging' || stage === 'applying' || Boolean(previewBatch)}
           onClick={handleStageImport}
         >
           {stage === 'staging' ? (
@@ -248,7 +322,12 @@ export function ImportPreviewView({
             t('imports.stage.stage')
           )}
         </button>
-        <button className="mobileSecondaryButton" type="button" disabled={!selectedFile} onClick={handleClearSelection}>
+        <button
+          className="mobileSecondaryButton"
+          type="button"
+          disabled={!selectedFile || stage === 'staging' || stage === 'applying'}
+          onClick={handleClearSelection}
+        >
           {t('imports.clearFile')}
         </button>
       </div>
@@ -273,11 +352,6 @@ export function ImportPreviewView({
 
       {previewBatch ? (
         <div className="mobileImportPreview" aria-label={t('imports.a11y.previewSummary')}>
-          <p className="mobileImportMessage">
-            <CheckCircle2 size={18} />
-            {t('imports.stage.staged')}
-          </p>
-
           <div className="mobileImportMetrics">
             {metrics.map((metric) => (
               <div key={metric.label}>
@@ -331,46 +405,18 @@ export function ImportPreviewView({
           {planEnabled && activePlan.data && (activePlan.data.monetaryReviewRows?.length || 0) > 0 ? (
             <MonetaryReviewSummary key={accountScope} plan={activePlan.data} />
           ) : null}
-          <PreviewRows batch={previewBatch} />
-          <div className="mobileImportApply">
-            <button
-              className="mobilePrimaryButton"
-              type="button"
-              disabled={
-                !selectedBookId ||
-                previewBatch.errorCount > 0 ||
-                hasMissingMemberMappings ||
-                !accountPlanReady ||
-                stage === 'applying' ||
-                stage === 'applied'
-              }
-              onClick={handleApplyImport}
-            >
-              {stage === 'applying' ? (
-                <>
-                  <Spinner size={16} />
-                  {t('imports.stage.applying')}
-                </>
-              ) : (
-                t('imports.stage.apply')
-              )}
-            </button>
-            {hasMissingMemberMappings ? (
-              <p className="mobileImportMessage mobileImportMessageWarning">
-                <AlertCircle size={18} />
-                {t('imports.memberMapping.missing')}
-              </p>
-            ) : null}
-            {applyResult ? (
-              <p className="mobileImportMessage">
-                <CheckCircle2 size={18} />
-                {t('imports.stage.applied', {
-                  imported: applyResult.importedCount,
-                  skipped: applyResult.skippedCount,
-                })}
-              </p>
-            ) : null}
+          <div id="import-rows" tabIndex={-1}>
+            <PreviewRows batch={previewBatch} />
           </div>
+          {stage === 'staged' ? (
+            <button
+              className="mobileSecondaryButton"
+              type="button"
+              onClick={() => jumpToImportSection('import-checklist')}
+            >
+              {t('imports.checklist.back')}
+            </button>
+          ) : null}
         </div>
       ) : (
         <div className="mobileImportEmpty">
@@ -406,7 +452,12 @@ function BookDestination({
   const createName = newBookName.trim() || suggestedBookName.trim();
 
   return (
-    <div className="mobileImportDestination" aria-label={t('imports.a11y.destinationBook')}>
+    <div
+      id="import-destination"
+      tabIndex={-1}
+      className="mobileImportDestination"
+      aria-label={t('imports.a11y.destinationBook')}
+    >
       <div className="mobileImportSectionHeader">
         <span>{t('imports.destination.title')}</span>
         <strong>{books.find((book) => book.id === selectedBookId)?.name ?? t('imports.destination.none')}</strong>
@@ -468,7 +519,12 @@ function MemberMappings({
   }
 
   return (
-    <div className="mobileImportMemberMappings" aria-label={t('imports.a11y.memberMappings')}>
+    <div
+      id="import-members"
+      tabIndex={-1}
+      className="mobileImportMemberMappings"
+      aria-label={t('imports.a11y.memberMappings')}
+    >
       <div className="mobileImportSectionHeader">
         <span>{t('imports.memberMapping.title')}</span>
         <strong>{t('imports.memberMapping.required', { value: requirements.length })}</strong>
@@ -485,6 +541,7 @@ function MemberMappings({
               value={mappings[requirement.sourceName] ?? ''}
               placeholder={requirement.suggestedUserID || t('imports.memberMapping.placeholder')}
               aria-label={t('imports.memberMapping.userReference', { name: requirement.sourceName })}
+              data-import-required={!mappings[requirement.sourceName]?.trim() && !requirement.suggestedUserID}
               onChange={(event) => onChange(requirement.sourceName, event.target.value)}
             />
             {requirement.suggestedUserID ? (
@@ -584,9 +641,8 @@ function usePreviewMetrics(batch: ImportPreviewBatch | null): PreviewMetric[] {
 
     return [
       { label: t('imports.facts.rows'), value: batch.totalRows ?? batch.rows.length },
-      { label: t('imports.preview.warnings', { value: batch.warningCount }), value: batch.warningCount },
-      { label: t('imports.preview.errors', { value: batch.errorCount }), value: batch.errorCount },
-      { label: t('imports.facts.batch', { id: batch.id.slice(0, 8) }), value: batch.sourceHash.slice(0, 8) },
+      { label: t('imports.preview.warnings'), value: batch.warningCount },
+      { label: t('imports.preview.errors'), value: batch.errorCount },
     ];
   }, [batch, t]);
 }
@@ -598,7 +654,7 @@ function MonetaryReviewSummary({ plan }: { plan: ImportAccountPlan }) {
   const totalPages = Math.max(1, Math.ceil(rows.length / 10));
   const current = Math.min(page, totalPages - 1);
   return (
-    <section className="mobileImportMessage mobileImportMessageError">
+    <section id="import-amounts" tabIndex={-1} className="mobileImportMessage mobileImportMessageError">
       <p>{t('imports.accountMapping.monetaryReview', { count: rows.length, rows: rows.slice(0, 12).join(', ') })}</p>
       <details>
         <summary>{t('imports.accountMapping.reviewDetails')}</summary>

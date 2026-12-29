@@ -8,7 +8,7 @@ import {
   Pencil,
   Plus,
   Search,
-  Shirt,
+  WalletCards,
   Sun,
 } from 'lucide-react';
 import { useRef, type ReactNode } from 'react';
@@ -144,7 +144,7 @@ export function MobileWorkspaceHeader({
       </div>
       <div className="headerActions" aria-label={t('mobile.a11y.workspaceTools')}>
         <button type="button" aria-label={t('mobile.nav.accounts')} onClick={onOpenAccounts}>
-          <Shirt size={22} />
+          <WalletCards size={22} />
         </button>
         <button
           type="button"

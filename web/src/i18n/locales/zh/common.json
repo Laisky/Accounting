@@ -1,14 +1,15 @@
 {
   "common": {
-    "accessEyebrow": "记账访问",
+    "accessEyebrow": "安全登录",
+    "brand": "记账",
     "amount": "金额",
     "balance": "当前余额",
-    "baseCurrency": "本位币",
+    "baseCurrency": "账本币种",
     "category": "分类",
     "checkingSession": "正在检查当前会话。",
     "currency": "币种",
-    "entries": "记录",
-    "entriesCount": "{{value}} 条记录",
+    "entries": "账单",
+    "entriesCount": "{{value}} 笔账单",
     "error": {
       "activityFailed": "无法加载动态。"
     },
@@ -23,12 +24,12 @@
     "note": "备注",
     "off": "关闭",
     "on": "开启",
-    "postEntry": "提交记录",
+    "postEntry": "保存账单",
     "processing": "处理中",
     "signOut": "退出登录",
     "status": {
-      "accountReady": "账户已就绪。",
-      "entryPosted": "记录已提交。"
+      "accountReady": "默认账户已就绪。",
+      "entryPosted": "账单已保存。"
     },
     "total": "合计",
     "undo": "撤销",

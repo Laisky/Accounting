@@ -5,14 +5,14 @@
 .entryDetailHero,
 .entryDetailCard,
 .entryDetailNote {
-  border-radius: 12px;
-  background: var(--tone-100-0-0);
-  box-shadow: 0 10px 28px var(--tone-62-0p04-210-a8);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface-raised);
 }
 
 .entryDetailHero {
   display: grid;
-  grid-template-columns: 48px minmax(0, 1fr) auto;
+  grid-template-columns: 40px minmax(0, 1fr) auto;
   gap: 14px;
   align-items: center;
   min-height: 96px;
@@ -26,22 +26,23 @@
 }
 
 .entryDetailHero strong {
-  color: var(--tone-22-0p034-235);
+  color: var(--ink);
   font-size: 1.08rem;
-  font-weight: 900;
+  font-weight: var(--font-weight-semibold);
   overflow-wrap: anywhere;
 }
 
 .entryDetailHero small {
-  color: var(--tone-64-0p024-230);
+  color: var(--ink-muted);
   font-size: 0.84rem;
-  font-weight: 760;
+  font-weight: var(--font-weight-medium);
 }
 
 .entryDetailHero b {
-  color: var(--tone-18-0p034-235);
+  color: var(--ink);
   font-size: 1.32rem;
-  font-weight: 920;
+  font-weight: var(--font-weight-bold);
+  font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
 
@@ -56,7 +57,7 @@
   gap: 14px;
   align-items: center;
   min-height: 58px;
-  border-bottom: 1px solid var(--tone-94-0p006-185);
+  border-bottom: 1px solid var(--border);
 }
 
 .entryDetailRow:last-child {
@@ -64,15 +65,15 @@
 }
 
 .entryDetailRow span {
-  color: var(--tone-32-0p03-235);
+  color: var(--ink-muted);
   font-size: 0.95rem;
-  font-weight: 760;
+  font-weight: var(--font-weight-medium);
 }
 
 .entryDetailRow strong {
-  color: var(--tone-60-0p025-230);
+  color: var(--ink);
   font-size: 0.95rem;
-  font-weight: 820;
+  font-weight: var(--font-weight-semibold);
   overflow-wrap: anywhere;
   text-align: right;
 }
@@ -80,9 +81,9 @@
 .entryDetailNote {
   min-height: 64px;
   padding: 20px 18px;
-  color: var(--tone-69-0p018-230);
+  color: var(--ink-muted);
   font-size: 0.96rem;
-  font-weight: 760;
+  font-weight: var(--font-weight-medium);
 }
 
 .entryDetailEditorList {
@@ -97,7 +98,7 @@
   display: grid;
   gap: 8px;
   padding: 12px 8px 0;
-  color: var(--tone-54-0p026-230);
+  color: var(--ink-muted);
 }
 
 .entryDetailAudit p {
@@ -105,18 +106,18 @@
   gap: 8px;
   margin: 0;
   font-size: 0.84rem;
-  font-weight: 760;
+  font-weight: var(--font-weight-medium);
 }
 
 .entryDetailAudit strong {
-  font-weight: 820;
+  font-weight: var(--font-weight-semibold);
 }
 
 .entryDetailAudit small {
   padding-top: 2px;
-  color: var(--tone-66-0p022-230);
+  color: var(--ink-muted);
   font-size: 0.8rem;
-  font-weight: 760;
+  font-weight: var(--font-weight-medium);
 }
 
 @media (max-width: 380px) {

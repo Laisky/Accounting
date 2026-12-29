@@ -21,7 +21,12 @@ export function ImportTransferReviews({ reviews, mappings, onChange }: Props) {
   const pageCount = Math.ceil(reviews.length / 10);
   const current = Math.min(page, pageCount - 1);
   return (
-    <section className="mobileImportMemberMappings" aria-label={t('imports.transferReview.title')}>
+    <section
+      id="import-transfers"
+      tabIndex={-1}
+      className="mobileImportMemberMappings"
+      aria-label={t('imports.transferReview.title')}
+    >
       <h3>{t('imports.transferReview.title')}</h3>
       <p>{t('imports.transferReview.explanation')}</p>
       {reviews.slice(current * 10, current * 10 + 10).map((review) => (

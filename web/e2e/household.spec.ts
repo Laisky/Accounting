@@ -132,7 +132,7 @@ test('household owner can add, update and remove a member with scoped role enfor
       other.getByRole('article', { name: 'Book members' }).getByRole('button', { name: 'Add member' }),
     ).toHaveCount(0);
     await expect(other.getByRole('form', { name: 'Book settings' }).getByLabel('Book name')).toBeDisabled();
-    for (const button of await other.getByRole('button', { name: 'Prepare account', exact: true }).all())
+    for (const button of await other.getByRole('button', { name: 'Set up default accounts', exact: true }).all())
       await expect(button).toBeDisabled();
     const valid = await ownerEntry.json();
     const deniedWrite = await other.request.post('/api/v1/books/' + bookId + '/entries', {

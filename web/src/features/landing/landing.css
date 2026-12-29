@@ -46,12 +46,11 @@
   align-items: center;
   min-height: 44px;
   font-size: 1rem;
-  font-weight: 950;
+  font-weight: var(--font-weight-bold);
 }
 
 .landingShell .eyebrow,
-.landingShell h3,
-.landingBrand svg {
+.landingShell h3 {
   color: var(--landing-accent);
 }
 
@@ -68,7 +67,7 @@
   border-radius: 8px;
   color: var(--landing-muted);
   font-size: 0.9rem;
-  font-weight: 850;
+  font-weight: var(--font-weight-semibold);
 }
 
 .landingActions {
@@ -98,7 +97,7 @@
   border-radius: 8px;
   background: var(--landing-panel);
   color: var(--landing-ink);
-  font-weight: 850;
+  font-weight: var(--font-weight-semibold);
 }
 
 .landingSignIn,
@@ -109,7 +108,7 @@
   justify-content: center;
   min-height: 44px;
   border-radius: 8px;
-  font-weight: 900;
+  font-weight: var(--font-weight-semibold);
 }
 
 .landingSignIn {
@@ -140,8 +139,9 @@
 .landingHero h1 {
   max-width: 840px;
   color: var(--landing-ink);
-  font-size: clamp(3rem, 10vw, 7.4rem);
-  line-height: 0.88;
+  font-size: clamp(2.65rem, 6vw, 5.4rem);
+  line-height: 1.04;
+  letter-spacing: -0.025em;
 }
 
 .landingLead {
@@ -196,7 +196,7 @@
   border-bottom: 1px solid var(--tone-33-0p045-238);
   color: var(--tone-93-0p008-250);
   font-size: 0.82rem;
-  font-weight: 850;
+  font-weight: var(--font-weight-semibold);
 }
 
 .ledgerWindowBar strong {
@@ -229,7 +229,7 @@
 .ledgerEntryPreview span {
   color: var(--landing-preview-muted);
   font-size: 0.76rem;
-  font-weight: 850;
+  font-weight: var(--font-weight-semibold);
   text-transform: uppercase;
 }
 
@@ -268,7 +268,7 @@
   min-height: 54px;
   padding: 12px 14px;
   color: var(--tone-42-0p13-250);
-  font-weight: 900;
+  font-weight: var(--font-weight-semibold);
 }
 
 .landingProof,
@@ -306,7 +306,7 @@
 .landingProof span {
   color: var(--landing-accent);
   font-size: 0.74rem;
-  font-weight: 900;
+  font-weight: var(--font-weight-semibold);
   text-transform: uppercase;
 }
 
@@ -416,7 +416,9 @@
 
 @media (max-width: 520px) {
   .landingHeader {
-    grid-template-columns: minmax(0, 1fr) auto;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 12px;
   }
 
   .landingNav {
@@ -424,6 +426,8 @@
   }
 
   .landingActions {
+    flex-wrap: wrap;
+    margin-inline-start: auto;
     gap: 8px;
   }
 

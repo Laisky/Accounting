@@ -15,7 +15,7 @@
 }
 
 .entryDetailForm span {
-  color: var(--tone-56-0p026-230);
+  color: var(--ink-muted);
   font-size: 0.68rem;
   font-weight: 860;
   text-transform: uppercase;
@@ -29,8 +29,8 @@
   padding: 0 10px;
   border: 1px solid var(--tone-87-0p012-185);
   border-radius: 8px;
-  background: var(--tone-99-0p002-180);
-  color: var(--tone-22-0p034-235);
+  background: var(--surface-raised);
+  color: var(--ink);
   font-weight: 780;
 }
 

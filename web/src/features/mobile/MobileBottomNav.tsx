@@ -1,5 +1,6 @@
 import { BarChart3, CircleUserRound, House, Plus, WalletCards } from 'lucide-react';
 import { type ReactNode } from 'react';
+import { AccountingBrand } from '@/components/AccountingBrand';
 import { useTranslation } from 'react-i18next';
 import { type MobileTab } from './mobile-workspace-utils';
 
@@ -23,8 +24,7 @@ export function MobileBottomNav({ activeTab, onOpenTab }: MobileBottomNavProps) 
   return (
     <nav className="bottomNav" aria-label={t('mobile.a11y.mainNavigation')}>
       <div className="navBrand">
-        <WalletCards size={22} aria-hidden="true" />
-        <span>{t('mobile.brand')}</span>
+        <AccountingBrand />
       </div>
       {bottomNavItems.map((item) => {
         // The imports view is reached from the Me tab, so keep Me highlighted while it is open.

@@ -1,4 +1,4 @@
-import { ChevronDown, CreditCard, Eye, Globe2, Landmark, PiggyBank, TrendingUp } from 'lucide-react';
+import { ChevronDown, CreditCard, Globe2, Landmark, PiggyBank, TrendingUp } from 'lucide-react';
 import { type FormEvent, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router';
@@ -220,34 +220,57 @@ export function AccountsView() {
 
   return (
     <section className="tabPanel accountPanel" aria-label={t('mobile.nav.accounts')}>
-      {/* Left column at >=1024px; transparent (display:contents) below, so mobile is unchanged. */}
-      <div className="accountPrimaryColumn">
-        <section className="accountHero" aria-label={t('mobile.accounts.netAssets')}>
-          <div>
-            <span>{t('mobile.accounts.netAssets')}</span>
-            <strong>
-              {allBalancesKnown
-                ? formatMoney(netAssetsCents, displayCurrencyCode)
-                : t('mobile.accounts.balanceUnavailable')}
-              <Eye size={20} />
-            </strong>
-          </div>
-          <small>{t('mobile.accounts.balanceScope')}</small>
-          <footer>
-            <span>
-              {t('mobile.accounts.totalAssets', {
-                amount: allBalancesKnown ? formatMoney(totalAssetsCents, displayCurrencyCode) : '—',
-              })}
-            </span>
-            <i />
-            <span>
-              {t('mobile.accounts.totalLiabilities', {
-                amount: allBalancesKnown ? formatMoney(Math.abs(totalLiabilitiesCents), displayCurrencyCode) : '—',
-              })}
-            </span>
-          </footer>
-        </section>
+      <section className="accountHero" aria-label={t('mobile.accounts.netAssets')}>
+        <div>
+          <span>{t('mobile.accounts.netAssets')}</span>
+          <strong>
+            {allBalancesKnown
+              ? formatMoney(netAssetsCents, displayCurrencyCode)
+              : t('mobile.accounts.balanceUnavailable')}
+          </strong>
+        </div>
+        <small>{t('mobile.accounts.balanceScope')}</small>
+        <footer>
+          <span>
+            {t('mobile.accounts.totalAssets', {
+              amount: allBalancesKnown ? formatMoney(totalAssetsCents, displayCurrencyCode) : '—',
+            })}
+          </span>
+          <span>
+            {t('mobile.accounts.totalLiabilities', {
+              amount: allBalancesKnown ? formatMoney(Math.abs(totalLiabilitiesCents), displayCurrencyCode) : '—',
+            })}
+          </span>
+        </footer>
+      </section>
+      <div className="accountSectionList">
+        <div className="accountListHeader">
+          <h2>{t('mobile.accounts.heading')}</h2>
+          <button
+            className="mobilePrimaryButton accountPrepareButton"
+            data-empty={accounts.length === 0}
+            type="button"
+            disabled={isBusy || !canWrite}
+            onClick={onPrepareAccount}
+          >
+            {t('mobile.accounts.prepareAccount')}
+          </button>
+        </div>
+        <div className="accountGroupList">
+          {sections.map((section) => (
+            <AccountSectionView
+              key={section.id}
+              currencyCode={displayCurrencyCode}
+              onOpenAccount={onOpenAccount}
+              onToggle={handleToggleSection}
+              section={section}
+            />
+          ))}
+        </div>
+        <BookMembersView key={selectedBook?.id ?? 'no-book'} book={selectedBook} />
+      </div>
 
+      <div className="accountPrimaryColumn">
         <BookSettingsView
           key={selectedBook?.id ?? 'empty-book-settings'}
           books={books}
@@ -274,6 +297,7 @@ export function AccountsView() {
           aria-label={t('mobile.accounts.createAccount')}
           onSubmit={handleCreateSubmit}
         >
+          <h2 className="accountFormTitle">{t('mobile.accounts.createAccount')}</h2>
           <label>
             <span>{t('mobile.accounts.accountName')}</span>
             <input
@@ -318,23 +342,6 @@ export function AccountsView() {
           </button>
         </form>
       </div>
-
-      <div className="accountSectionList">
-        <BookMembersView key={selectedBook?.id ?? 'no-book'} book={selectedBook} />
-        {sections.map((section) => (
-          <AccountSectionView
-            key={section.id}
-            currencyCode={displayCurrencyCode}
-            onOpenAccount={onOpenAccount}
-            onToggle={handleToggleSection}
-            section={section}
-          />
-        ))}
-      </div>
-
-      <button className="mobilePrimaryButton" type="button" disabled={isBusy || !canWrite} onClick={onPrepareAccount}>
-        {t('mobile.accounts.prepareAccount')}
-      </button>
     </section>
   );
 }
@@ -368,6 +375,7 @@ function AccountGroupSettingsView({
 
   return (
     <form className="accountControls" aria-label={t('mobile.accounts.groupSettings')} onSubmit={handleGroupNameSubmit}>
+      <h2 className="accountFormTitle">{t('mobile.accounts.groupSettings')}</h2>
       <label className="bookNameField">
         <span>{t('mobile.accounts.groupName')}</span>
         <input
@@ -424,6 +432,7 @@ function BookSettingsView({
 
   return (
     <form className="accountControls" aria-label={t('mobile.accounts.bookSettings')} onSubmit={handleBookNameSubmit}>
+      <h2 className="accountFormTitle">{t('mobile.accounts.bookSettings')}</h2>
       <label>
         <span>{t('mobile.accounts.book')}</span>
         <select
@@ -485,6 +494,14 @@ function AccountSectionView({
   section: AccountSection;
 }) {
   const { t } = useTranslation();
+  const typeLabels: Record<string, string> = {
+    cash: t('mobile.accounts.types.cash'),
+    credit_card: t('mobile.accounts.types.creditCard'),
+    savings: t('mobile.accounts.types.savings'),
+    loan: t('mobile.accounts.types.loan'),
+    payment_platform: t('mobile.accounts.types.paymentPlatform'),
+    investment: t('mobile.accounts.types.investment'),
+  };
   const rowListId = `account-section-${section.id}`;
 
   return (
@@ -523,7 +540,7 @@ function AccountSectionView({
                   <div>
                     <strong>{account.name}</strong>
                     <small>
-                      {account.type} / {account.currency}
+                      {typeLabels[account.type] ?? t('mobile.accounts.type')} / {account.currency}
                     </small>
                   </div>
                   <b>

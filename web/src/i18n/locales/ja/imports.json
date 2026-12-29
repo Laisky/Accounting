@@ -17,7 +17,7 @@
     },
     "acceptedFormat": "Supported formats: CSV or XLSX",
     "auditEvents": "監査イベント",
-    "chooseSource": "ソースを選択し、エクスポートをアップロードして、コミット前にレビューします。",
+    "chooseSource": "取引ファイルを選び、アップロードしてからインポートします。",
     "clearFile": "ファイルをクリア",
     "csvPreviewReady": "CSV/XLSX preview ready",
     "dataImport": "データインポート",
@@ -48,13 +48,7 @@
     "exportDetected": "{{source}} のエクスポートを検出しました",
     "eyebrow": "会計ワークスペース",
     "facts": {
-      "batch": "バッチ {{id}}",
-      "fingerprint": "フィンガープリント",
-      "metadata": "メタデータ",
-      "pending": "保留中",
-      "pendingHash": "保留中のハッシュ",
-      "previewBatch": "プレビューバッチ",
-      "rows": "行数",
+      "rows": "取引",
       "source": "ソース"
     },
     "fileSummary": "{{type}} - {{size}} MB",
@@ -73,17 +67,11 @@
     "noFileSelected": "ファイルが選択されていません",
     "noPreviewRows": "解析されたプレビュー行はありません",
     "none": "なし",
-    "pipeline": {
-      "batch": "プレビューバッチを作成",
-      "hash": "ソースハッシュを計算",
-      "map": "カテゴリと口座をマッピング",
-      "validate": "ソース形式を検証"
-    },
     "preview": {
       "accounts": "{{value}} 件の口座",
       "categories": "{{value}} 件のカテゴリ",
-      "errors": "{{value}} 件のエラー",
-      "warnings": "{{value}} 件の警告",
+      "errors": "エラー",
+      "warnings": "警告",
       "sampled": "プレビュー: 保存済み {{total}} 行のうち {{shown}} 行。適用時にはすべての保存済み行を処理します。",
       "previousRows": "前のプレビュー行",
       "nextRows": "次のプレビュー行"
@@ -102,13 +90,13 @@
     },
     "spreadsheet": "スプレッドシート",
     "stage": {
-      "applied": "Imported {{imported}} rows, skipped {{skipped}}.",
-      "apply": "Apply import",
-      "applyComplete": "Import applied.",
-      "applying": "Applying import",
-      "stage": "インポートをステージング",
-      "staged": "インポートをステージングしました",
-      "staging": "インポートをステージング中"
+      "applied": "インポート：{{imported}} 件・スキップ：{{skipped}} 件",
+      "apply": "インポート",
+      "applyComplete": "インポートが完了しました。",
+      "applying": "取引をインポート中…",
+      "stage": "アップロード",
+      "staged": "アップロード完了。内容を確認してインポートしてください。",
+      "staging": "ファイルをアップロード中…"
     },
     "totalEvents": "合計 {{value}} 件のイベント",
     "unmappedRow": "未マッピングの行",
@@ -152,6 +140,21 @@
       "feeRequired": "同じ通貨で金額が異なる場合は明示的な調整が必要です。",
       "confirm": "振替を確認",
       "confirmed": "確認済み"
+    },
+    "checklist": {
+      "title": "インポート前の確認",
+      "blocked": "以下の項目を確認してからインポートしてください。",
+      "checking": "ファイルと口座を確認中…",
+      "ready": "インポートできます。",
+      "destination": "インポート先の帳簿を選択または作成",
+      "members": "{{count}} 人のメンバーを確認",
+      "accounts": "{{count}} 件の口座を確認",
+      "transfers": "{{count}} 件の振替を確認",
+      "amounts": "{{count}} 件の金額または履歴を確認",
+      "fileErrors": "ファイルの {{count}} 件のエラーを修正",
+      "checkFailed": "口座を確認できませんでした。再試行してください。",
+      "retry": "再試行",
+      "back": "インポートに戻る"
     }
   }
 }

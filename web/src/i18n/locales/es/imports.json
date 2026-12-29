@@ -17,7 +17,7 @@
     },
     "acceptedFormat": "Supported formats: CSV or XLSX",
     "auditEvents": "Eventos de auditoría",
-    "chooseSource": "Elige la fuente, sube la exportación y revísala antes de confirmar.",
+    "chooseSource": "Elige un archivo, súbelo y después importa las transacciones.",
     "clearFile": "Quitar archivo",
     "csvPreviewReady": "CSV/XLSX preview ready",
     "dataImport": "Importación de datos",
@@ -48,13 +48,7 @@
     "exportDetected": "Exportación de {{source}} detectada",
     "eyebrow": "Espacio de trabajo de contabilidad",
     "facts": {
-      "batch": "Lote {{id}}",
-      "fingerprint": "Huella digital",
-      "metadata": "Metadatos",
-      "pending": "Pendiente",
-      "pendingHash": "Hash pendiente",
-      "previewBatch": "Lote de vista previa",
-      "rows": "Filas",
+      "rows": "Transacciones",
       "source": "Fuente"
     },
     "fileSummary": "{{type}} - {{size}} MB",
@@ -73,17 +67,11 @@
     "noFileSelected": "Ningún archivo seleccionado",
     "noPreviewRows": "No se analizaron filas de vista previa",
     "none": "Ninguno",
-    "pipeline": {
-      "batch": "Crear lote de vista previa",
-      "hash": "Calcular hash de origen",
-      "map": "Asignar categorías y cuentas",
-      "validate": "Validar formato de origen"
-    },
     "preview": {
       "accounts": "{{value}} cuentas",
       "categories": "{{value}} categorías",
-      "errors": "{{value}} errores",
-      "warnings": "{{value}} advertencias",
+      "errors": "Errores",
+      "warnings": "Advertencias",
       "sampled": "Vista previa: {{shown}} de {{total}} filas guardadas. La importación procesa todas las filas guardadas.",
       "previousRows": "Filas anteriores",
       "nextRows": "Filas siguientes"
@@ -102,13 +90,13 @@
     },
     "spreadsheet": "Hoja de cálculo",
     "stage": {
-      "applied": "Imported {{imported}} rows, skipped {{skipped}}.",
-      "apply": "Apply import",
-      "applyComplete": "Import applied.",
-      "applying": "Applying import",
-      "stage": "Preparar importación",
-      "staged": "Importación preparada",
-      "staging": "Preparando importación"
+      "applied": "Importadas: {{imported}} · Omitidas: {{skipped}}",
+      "apply": "Importar",
+      "applyComplete": "Importación completada.",
+      "applying": "Importando transacciones…",
+      "stage": "Subir",
+      "staged": "Archivo subido. Revisa las transacciones antes de importarlas.",
+      "staging": "Subiendo archivo…"
     },
     "totalEvents": "{{value}} eventos en total",
     "unmappedRow": "Fila sin asignar",
@@ -152,6 +140,21 @@
       "feeRequired": "Importes desiguales en la misma moneda necesitan ajuste explícito.",
       "confirm": "Confirmar",
       "confirmed": "Confirmado"
+    },
+    "checklist": {
+      "title": "Revisión antes de importar",
+      "blocked": "Completa los puntos siguientes antes de importar.",
+      "checking": "Comprobando archivo y cuentas…",
+      "ready": "Listo para importar.",
+      "destination": "Elegir o crear un libro de destino",
+      "members": "{{count}} miembros por asociar",
+      "accounts": "{{count}} cuentas por revisar",
+      "transfers": "{{count}} transferencias por revisar",
+      "amounts": "{{count}} importes o transacciones anteriores por revisar",
+      "fileErrors": "{{count}} errores del archivo por corregir",
+      "checkFailed": "No se pudieron comprobar las cuentas. Inténtalo de nuevo.",
+      "retry": "Reintentar",
+      "back": "Volver a importar"
     }
   }
 }

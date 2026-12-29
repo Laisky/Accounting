@@ -13,6 +13,7 @@ import {
 import { type FormEvent, type ReactNode, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { LanguageSelector } from '@/components/LanguageSelector';
+import { isNewPasswordLengthValid } from '@/lib/password-length';
 import { useAuditEventsQuery } from '@/hooks/useAudit';
 import { confirmPasswordReset, requestPasswordReset, type AuthActor } from '@/lib/api/auth';
 import { emptyRuntimeConfig, type RuntimeConfig } from '@/lib/api/runtimeConfig';
@@ -280,7 +281,7 @@ function PasswordSettingsView({ email }: { email: string }) {
   const [status, setStatus] = useState('');
   const [error, setError] = useState('');
   const [isBusy, setIsBusy] = useState(false);
-  const canConfirm = Boolean(resetCode.trim()) && Boolean(newPassword.trim()) && !isBusy;
+  const canConfirm = Boolean(resetCode.trim()) && Boolean(newPassword) && !isBusy;
 
   // handleRequestReset receives no parameters and requests a password reset code for the signed-in account.
   async function handleRequestReset() {
@@ -301,6 +302,11 @@ function PasswordSettingsView({ email }: { email: string }) {
   async function handleConfirmReset(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!canConfirm) {
+      return;
+    }
+    if (!isNewPasswordLengthValid(newPassword)) {
+      setStatus('');
+      setError(t('auth.error.passwordLength'));
       return;
     }
 
@@ -352,9 +358,13 @@ function PasswordSettingsView({ email }: { email: string }) {
             type="password"
             value={newPassword}
             autoComplete="new-password"
+            aria-describedby="settings-password-length-hint"
             onChange={(event) => setNewPassword(event.target.value)}
           />
         </label>
+        <small className="passwordLengthHint" id="settings-password-length-hint">
+          {t('auth.fields.passwordLengthHint')}
+        </small>
         <button className="mobilePrimaryButton" type="submit" disabled={!canConfirm}>
           {t('auth.submit.resetPassword')}
         </button>

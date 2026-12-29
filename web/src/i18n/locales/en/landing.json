@@ -1,8 +1,7 @@
 {
   "landing": {
     "header": {
-      "brand": "Accounting",
-      "brandAria": "Accounting home",
+      "brandAria": "{{brand}} home",
       "model": "Model",
       "navLabel": "Product sections",
       "signIn": "Sign in",

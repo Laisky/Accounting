@@ -13,7 +13,12 @@ export function ImportAccountMappings({ plan, mappings, onChange }: Props) {
   const { t } = useTranslation();
   if (!plan.requirements.length) return null;
   return (
-    <section className="mobileImportMemberMappings" aria-label={t('imports.accountMapping.title')}>
+    <section
+      id="import-accounts"
+      tabIndex={-1}
+      className="mobileImportMemberMappings"
+      aria-label={t('imports.accountMapping.title')}
+    >
       <h3>{t('imports.accountMapping.title')}</h3>
       <p>{t('imports.accountMapping.explanation')}</p>
       {plan.requirements.map((requirement) => (
@@ -67,6 +72,7 @@ function MappingGroup({ requirement, plan, mappings, onChange }: Props & { requi
         </span>
         <select
           aria-label={label}
+          data-import-required={requirement.unresolvedCount > 0}
           value={mappings[requirement.key] || requirement.rememberedAccountId || ''}
           onChange={(event) => onChange(requirement.key, event.target.value)}
         >

@@ -1,13 +1,13 @@
 {
   "apiError": {
-    "accessDenied": "You do not have access to that ledger data.",
-    "authenticationRequired": "Please sign in again to continue.",
-    "generic": "The request could not be completed.",
-    "invalidCredentials": "The email or password is incorrect.",
-    "invalidImportInput": "The import file or mapping needs review.",
-    "invalidLedgerInput": "The ledger change needs review.",
-    "invalidRequest": "The request could not be understood.",
-    "notFound": "The requested ledger item was not found.",
-    "rateLimited": "Too many attempts. Please wait and try again."
+    "accessDenied": "你没有权限查看此账本的数据。",
+    "authenticationRequired": "请重新登录后继续。",
+    "generic": "操作未完成，请稍后重试。",
+    "invalidCredentials": "邮箱或密码不正确。",
+    "invalidImportInput": "请核对导入文件和账户选择。",
+    "invalidLedgerInput": "请检查账本或账单信息。",
+    "invalidRequest": "请求内容有误。",
+    "notFound": "未找到所需账本或账单。",
+    "rateLimited": "操作过于频繁，请稍后重试。"
   }
 }

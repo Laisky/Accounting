@@ -28,14 +28,14 @@ describe('App', () => {
     expect(within(nav).queryByRole('button', { name: 'Import' })).not.toBeInTheDocument();
 
     fireEvent.click(within(nav).getByRole('button', { name: 'Record' }));
-    expect(await screen.findByRole('region', { name: 'Record entry' })).toBeInTheDocument();
+    expect(await screen.findByRole('region', { name: 'Record transaction' })).toBeInTheDocument();
     expect(within(nav).getByRole('button', { name: 'Record' })).toHaveAttribute('aria-current', 'page');
     expect(screen.getByRole('tab', { name: 'Income' })).toBeInTheDocument();
     expect(screen.getByRole('tab', { name: 'Expense' })).toHaveAttribute('aria-selected', 'true');
     expect(screen.getByRole('tab', { name: 'Transfer' })).toBeInTheDocument();
     expect(screen.getByRole('tab', { name: 'Borrow/Lend' })).toBeInTheDocument();
     await waitFor(() => expect(screen.getByRole('region', { name: 'Selected category' })).toHaveTextContent('Dining'));
-    expect(screen.getByRole('group', { name: 'Entry fields' })).toBeInTheDocument();
+    expect(screen.getByRole('group', { name: 'Transaction details' })).toBeInTheDocument();
 
     fireEvent.click(within(nav).getByRole('button', { name: 'Home' }));
     expect(await screen.findByRole('region', { name: 'Home' })).toBeInTheDocument();
@@ -89,7 +89,7 @@ describe('App', () => {
   it.each([
     ['/home', 'Home', 'Home'],
     ['/accounts', 'Accounts', 'Accounts'],
-    ['/record', 'Record entry', 'Record'],
+    ['/record', 'Record transaction', 'Record'],
     ['/reports/category', 'Reports', 'Reports'],
     ['/imports', 'Import data', 'Me'],
     ['/me', 'Me', 'Me'],
@@ -108,10 +108,10 @@ describe('App', () => {
     await waitFor(() => expect(transactions).toHaveTextContent('Lunch'));
     fireEvent.click(within(transactions).getByRole('button', { name: 'Open Lunch detail' }));
 
-    expect(await screen.findByRole('region', { name: 'Bill detail for Lunch' })).toBeInTheDocument();
+    expect(await screen.findByRole('region', { name: 'Transaction details for Lunch' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Expense' })).toBeInTheDocument();
-    const billFacts = screen.getByRole('region', { name: 'Bill facts' });
-    expect(billFacts).toHaveTextContent('Payment account');
+    const billFacts = screen.getByRole('region', { name: 'Transaction details' });
+    expect(billFacts).toHaveTextContent('Account');
     expect(billFacts).toHaveTextContent('Cash');
     // Book members load lazily on entry detail, so the creator name resolves asynchronously.
     await waitFor(() => expect(billFacts).toHaveTextContent('Person'));
@@ -124,7 +124,7 @@ describe('App', () => {
     fireEvent.change(within(editor).getByLabelText('Note for Lunch'), { target: { value: 'Dinner' } });
     fireEvent.click(within(editor).getByRole('button', { name: 'Save details' }));
 
-    expect(await screen.findByText('Entry updated.')).toBeInTheDocument();
+    expect(await screen.findByText('Transaction updated.')).toBeInTheDocument();
     expect(fetch).toHaveBeenCalledWith('/api/v1/books/book-1/entries/entry-1', {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
@@ -138,7 +138,7 @@ describe('App', () => {
   it('opens a bill detail URL directly even when the entry is outside the Home page', async () => {
     renderApp('/entries/entry-cny');
 
-    expect(await screen.findByRole('region', { name: 'Bill detail for Converted lunch' })).toBeInTheDocument();
+    expect(await screen.findByRole('region', { name: 'Transaction details for Converted lunch' })).toBeInTheDocument();
     expect(screen.getByText('-CN¥100.00')).toBeInTheDocument();
     expect(screen.getByRole('region', { name: 'Source' })).toHaveTextContent('Manual entry');
     expect(fetch).toHaveBeenCalledWith('/api/v1/books/book-1/entries?page=1&page_size=100');
@@ -180,7 +180,7 @@ describe('App', () => {
     expect(screen.getByRole('heading', { name: 'Accounts' })).toBeInTheDocument();
     expect(screen.getByRole('region', { name: 'Net assets' })).toBeInTheDocument();
     expect(screen.getByText('Credit cards')).toBeInTheDocument();
-    expect(screen.getByText('Savings and IOUs')).toBeInTheDocument();
+    expect(screen.getByText('Savings and loans')).toBeInTheDocument();
     expect(screen.queryByText('cash / USD')).not.toBeInTheDocument();
     releaseAccounts();
     expect(await screen.findByText('cash / USD')).toBeInTheDocument();
@@ -219,8 +219,8 @@ describe('App', () => {
     });
 
     const accountsRegion = screen.getByRole('region', { name: 'Accounts' });
-    fireEvent.click(within(accountsRegion).getByRole('button', { name: 'Prepare account' }));
-    expect(await screen.findByText('Account ready.')).toBeInTheDocument();
+    fireEvent.click(within(accountsRegion).getByRole('button', { name: 'Set up default accounts' }));
+    expect(await screen.findByText('Default accounts ready.')).toBeInTheDocument();
 
     fireEvent.change(screen.getByLabelText('Account name'), { target: { value: 'Travel wallet' } });
     fireEvent.change(screen.getByLabelText('Type'), { target: { value: 'credit_card' } });
@@ -260,7 +260,7 @@ describe('App', () => {
     fireEvent.change(screen.getByPlaceholderText('Add a note...'), { target: { value: 'Team lunch' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
 
-    expect(await screen.findByText('Entry posted.')).toBeInTheDocument();
+    expect(await screen.findByText('Transaction saved.')).toBeInTheDocument();
     expect(fetch).toHaveBeenCalledWith('/api/v1/books/book-1/entries', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -435,7 +435,7 @@ describe('App', () => {
     expect(await screen.findByRole('list', { name: 'Search results' })).toHaveTextContent('Converted lunch');
     expect(screen.getByRole('list', { name: 'Search results' })).toHaveTextContent('CN¥100.00');
     fireEvent.click(screen.getByRole('button', { name: 'Close search' }));
-    expect(await screen.findByRole('region', { name: 'Record entry' })).toBeInTheDocument();
+    expect(await screen.findByRole('region', { name: 'Record transaction' })).toBeInTheDocument();
   });
 
   it('opens shared search URLs with the query already applied', async () => {

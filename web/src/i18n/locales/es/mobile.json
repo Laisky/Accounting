@@ -44,7 +44,7 @@
       "bookSettings": "Configuración del libro",
       "createAccount": "Crear cuenta",
       "currency": "Moneda",
-      "emptyGroup": "No hay cuentas en este grupo.",
+      "emptyGroup": "Sin cuentas",
       "eyebrow": "Cuentas",
       "groupName": "Nombre del grupo de cuentas",
       "groupSettings": "Configuración del grupo de cuentas",
@@ -52,7 +52,7 @@
       "netAssets": "Activos netos",
       "noAccount": "Aún no hay ninguna cuenta conectada.",
       "noBook": "Aún no hay libro",
-      "noMembers": "No hay miembros para este libro.",
+      "noMembers": "Sin miembros",
       "openAccount": "Abrir transacciones de {{name}}",
       "openingBalance": "Saldo inicial",
       "prepareAccount": "Preparar cuenta",
@@ -104,7 +104,6 @@
       "balanceUnavailable": "No disponible",
       "balanceScope": "En los libros actualmente accesibles"
     },
-    "brand": "Accounting",
     "budget": {
       "meter": "Gastado {{spent}} de {{total}} ({{percent}} %)",
       "remaining": "Restante",
@@ -351,7 +350,18 @@
       "timeFor": "Time for {{title}}",
       "title": "Transacciones",
       "deleteConfirmTitle": "¿Eliminar este registro?",
-      "deleteConfirmBody": "«{{title}}» se eliminará. Puedes deshacer durante unos segundos."
+      "deleteConfirmBody": "«{{title}}» se eliminará. Puedes deshacer durante unos segundos.",
+      "types": {
+        "expense": "Gasto",
+        "income": "Ingreso",
+        "transfer": "Transferencia",
+        "refund": "Reembolso",
+        "reimbursement": "Reembolso de gastos",
+        "borrow": "Préstamo recibido",
+        "lend": "Préstamo concedido",
+        "repayment": "Pago de préstamo",
+        "unknown": "Transacción"
+      }
     },
     "shortcuts": {
       "title": "Atajos de teclado",

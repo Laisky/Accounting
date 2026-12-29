@@ -73,17 +73,17 @@ describe('ConfirmDialog', () => {
     render(
       <ConfirmDialog
         open
-        title="Delete this entry?"
+        title="Delete this transaction?"
         description="It will be removed."
-        confirmLabel="Delete entry"
+        confirmLabel="Delete transaction"
         cancelLabel="Cancel"
         destructive
         onConfirm={onConfirm}
         onCancel={onCancel}
       />,
     );
-    expect(screen.getByRole('dialog', { name: 'Delete this entry?' })).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Delete entry' }));
+    expect(screen.getByRole('dialog', { name: 'Delete this transaction?' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Delete transaction' }));
     expect(onConfirm).toHaveBeenCalledTimes(1);
     fireEvent.click(screen.getAllByRole('button', { name: 'Cancel' })[0]!);
     expect(onCancel).toHaveBeenCalledTimes(1);

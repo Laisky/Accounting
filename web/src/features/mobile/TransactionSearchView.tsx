@@ -1,4 +1,5 @@
 import { Search, X } from 'lucide-react';
+import type { TFunction } from 'i18next';
 import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { type Account, type BookMember, type Category, type Entry } from '@/lib/api/ledger';
@@ -69,7 +70,7 @@ export function TransactionSearchView({
         results.length ? (
           <ul className="transactionSearchResults" aria-label={t('mobile.search.results')}>
             {results.map((entry) => {
-              const title = entryTitle(entry, categories);
+              const title = entryTitle(entry, categories, t);
               const account = accounts.find((item) => item.id === entry.accountId);
               return (
                 <li key={entry.id}>
@@ -85,7 +86,7 @@ export function TransactionSearchView({
                         {t('mobile.search.resultMeta', {
                           account: account?.name ?? t('mobile.transactions.accountFallback'),
                           time: formatEntryTime(entry.occurredAt),
-                          type: entry.type,
+                          type: transactionTypeLabel(entry.type, t),
                         })}
                       </span>
                     </div>
@@ -149,9 +150,14 @@ function filterEntries(
 }
 
 // entryTitle receives an entry and categories and returns a compact search result title.
-function entryTitle(entry: Entry, categories: Category[]): string {
+function entryTitle(entry: Entry, categories: Category[], t: TFunction): string {
   const category = categories.find((item) => item.id === entry.categoryId);
-  return entry.note || entry.merchant || category?.name || entry.type;
+  return entry.note || entry.merchant || category?.name || transactionTypeLabel(entry.type, t);
+}
+
+// transactionTypeLabel maps supported ledger types without exposing raw internal identifiers.
+function transactionTypeLabel(type: string, t: TFunction): string {
+  return t('mobile.transactions.types.' + type, { defaultValue: t('mobile.transactions.types.unknown') });
 }
 
 // formatEntryTime receives an ISO timestamp and returns compact UTC date text for search results.

@@ -7,9 +7,10 @@
   gap: 16px;
   overflow: hidden;
   padding: 20px;
-  border-radius: 12px;
-  background: var(--tone-42-0p13-250);
-  color: var(--tone-100-0-0);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface-raised);
+  color: var(--ink);
 }
 
 .accountBalanceHeroText {
@@ -19,15 +20,15 @@
 
 .accountBalanceHeroText span,
 .accountBalanceHero footer span {
-  color: var(--tone-93-0p008-250);
+  color: var(--ink-muted);
   font-size: 0.86rem;
-  font-weight: 820;
+  font-weight: var(--font-weight-semibold);
 }
 
 .accountBalanceHeroText strong {
-  color: var(--tone-100-0-0);
+  color: var(--ink);
   font-size: 2rem;
-  font-weight: 920;
+  font-weight: var(--font-weight-bold);
   line-height: 1;
 }
 
@@ -48,7 +49,7 @@
 
 .accountBalanceLine {
   fill: none;
-  stroke: var(--tone-100-0-0);
+  stroke: var(--accent);
   stroke-linecap: round;
   stroke-linejoin: round;
   stroke-width: 2.4;
@@ -59,7 +60,7 @@
   top: 0;
   bottom: 0;
   width: 0;
-  border-left: 1px dashed var(--tone-100-0-0-a58);
+  border-left: 1px dashed var(--border-strong);
   transform: translateX(-0.5px);
   pointer-events: none;
 }
@@ -68,9 +69,9 @@
   position: absolute;
   width: 13px;
   height: 13px;
-  border: 2.5px solid var(--tone-42-0p13-250);
+  border: 2.5px solid var(--accent);
   border-radius: 999px;
-  background: var(--tone-100-0-0);
+  background: var(--surface-raised);
   box-shadow: 0 2px 8px var(--tone-5-0p018-250-a45);
   transform: translate(-50%, -50%);
   pointer-events: none;
@@ -88,7 +89,7 @@
   justify-items: center;
   padding: 6px 12px;
   border-radius: 10px;
-  background: var(--tone-100-0-0-a96);
+  background: var(--surface-raised);
   box-shadow: 0 6px 18px var(--tone-5-0p018-250-a28);
   transform: translateX(-50%);
   pointer-events: none;
@@ -96,15 +97,15 @@
 }
 
 .accountBalanceTooltipDate {
-  color: var(--tone-52-0p02-250);
+  color: var(--ink-muted);
   font-size: 0.72rem;
-  font-weight: 780;
+  font-weight: var(--font-weight-medium);
 }
 
 .accountBalanceTooltip strong {
-  color: var(--tone-30-0p05-250);
+  color: var(--ink);
   font-size: 1.02rem;
-  font-weight: 920;
+  font-weight: var(--font-weight-bold);
   font-variant-numeric: tabular-nums;
 }
 
@@ -112,7 +113,7 @@
   color: var(--tone-52-0p17-31);
   font-size: 0.76rem;
   font-style: normal;
-  font-weight: 820;
+  font-weight: var(--font-weight-semibold);
   font-variant-numeric: tabular-nums;
 }
 
@@ -132,7 +133,7 @@
 }
 
 .accountBalanceChartTrack:focus-visible {
-  outline: 2px solid var(--tone-100-0-0-a85);
+  outline: 2px solid var(--focus);
   outline-offset: 3px;
   border-radius: 8px;
 }
@@ -156,7 +157,8 @@
 
 .accountMonth {
   overflow: hidden;
-  border-radius: 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
   background: var(--surface-raised);
 }
 

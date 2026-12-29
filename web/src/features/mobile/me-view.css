@@ -5,24 +5,24 @@
  * whitespace + shared card surfaces + section headers.
  */
 .meScreen {
-  --me-ink: var(--tone-21-0p035-235);
-  --me-ink-soft: var(--tone-44-0p03-232);
-  --me-ink-muted: var(--ink-on-light-muted);
-  --me-surface: var(--tone-100-0-0);
-  --me-surface-sunken: var(--tone-98p6-0p004-185);
-  --me-line: var(--tone-92p5-0p006-185);
-  --me-accent: var(--tone-56-0p11-258);
-  --me-accent-soft: var(--tone-95-0p03-258);
+  --me-ink: var(--ink);
+  --me-ink-soft: var(--ink-muted);
+  --me-ink-muted: var(--ink-muted);
+  --me-surface: var(--surface-raised);
+  --me-surface-sunken: var(--surface-sunken);
+  --me-line: var(--border);
+  --me-accent: var(--accent);
+  --me-accent-soft: var(--selection);
   --me-positive-ink: var(--tone-46-0p11-152);
   --me-positive-bg: var(--tone-95-0p042-158);
-  --me-neutral-ink: var(--tone-52-0p018-250);
-  --me-neutral-bg: var(--tone-95p5-0p006-240);
-  --me-radius: 14px;
+  --me-neutral-ink: var(--ink-muted);
+  --me-neutral-bg: var(--surface-sunken);
+  --me-radius: var(--radius-md);
   --me-row-min: 52px;
 
   display: grid;
-  gap: 22px;
-  padding: 4px 0 10px;
+  gap: var(--panel-gap);
+  padding: 0 0 var(--space-3);
 }
 
 .meScreenCompact {
@@ -42,7 +42,7 @@
 
 .meSubpageHeader {
   display: grid;
-  grid-template-columns: 40px minmax(0, 1fr);
+  grid-template-columns: var(--tap-target) minmax(0, 1fr);
   gap: 10px;
   align-items: center;
   padding: 0 2px;
@@ -52,14 +52,14 @@
   margin: 0;
   color: var(--me-ink);
   font-size: 1.16rem;
-  font-weight: 880;
+  font-weight: var(--font-weight-semibold);
   line-height: 1.2;
 }
 
 .meBackButton {
   display: inline-flex;
-  width: 40px;
-  height: 40px;
+  width: var(--tap-target);
+  height: var(--tap-target);
   align-items: center;
   justify-content: center;
   border: 1px solid var(--me-line);
@@ -84,11 +84,9 @@
   gap: 12px 14px;
   padding: 18px;
   border-radius: 18px;
-  background:
-    radial-gradient(circle at 12% -10%, var(--tone-96-0p03-258), transparent 62%),
-    linear-gradient(150deg, var(--tone-99p5-0p003-230), var(--tone-97p5-0p01-250));
-  border: 1px solid var(--tone-91-0p012-250);
-  box-shadow: 0 14px 34px var(--tone-55-0p06-255-a12);
+  background: var(--me-surface);
+  border: 1px solid var(--me-line);
+  box-shadow: none;
 }
 
 .meAvatar {
@@ -98,8 +96,8 @@
   align-items: center;
   justify-content: center;
   border-radius: 999px;
-  background: linear-gradient(140deg, var(--tone-64-0p13-262), var(--tone-60-0p15-292));
-  color: var(--tone-99-0p005-250);
+  background: var(--selection);
+  color: var(--selection-ink);
   box-shadow: inset 0 1px 1px var(--tone-100-0-0-a40);
 }
 
@@ -113,7 +111,7 @@
 .meEmail {
   color: var(--me-ink);
   font-size: 1.06rem;
-  font-weight: 880;
+  font-weight: var(--font-weight-semibold);
   line-height: 1.2;
   overflow-wrap: anywhere;
 }
@@ -126,8 +124,8 @@
   gap: 12px;
   padding: 11px 13px;
   border-radius: 11px;
-  background: var(--tone-100-0-0-a70);
-  border: 1px solid var(--tone-93-0p008-250);
+  background: var(--me-surface-sunken);
+  border: 1px solid var(--me-line);
 }
 
 .meUidText {
@@ -139,7 +137,7 @@
 .meUidText span {
   color: var(--me-ink-muted);
   font-size: 0.68rem;
-  font-weight: 840;
+  font-weight: var(--font-weight-semibold);
   letter-spacing: 0.05em;
   text-transform: uppercase;
 }
@@ -155,16 +153,16 @@
 .meCopyButton {
   display: inline-flex;
   flex-shrink: 0;
-  min-height: 36px;
+  min-height: var(--tap-target);
   align-items: center;
   gap: 6px;
   padding: 0 13px;
-  border: 1px solid var(--tone-88-0p02-258);
+  border: 1px solid var(--border-strong);
   border-radius: 999px;
-  background: var(--tone-100-0-0);
+  background: var(--me-surface);
   color: var(--me-accent);
   font-size: 0.8rem;
-  font-weight: 840;
+  font-weight: var(--font-weight-semibold);
   cursor: pointer;
   transition:
     background 140ms ease,
@@ -185,7 +183,7 @@
   padding: 3px 10px 3px 8px;
   border-radius: 999px;
   font-size: 0.74rem;
-  font-weight: 860;
+  font-weight: var(--font-weight-semibold);
   text-transform: capitalize;
   line-height: 1.4;
 }
@@ -224,7 +222,7 @@
   padding: 0 6px;
   color: var(--me-ink-muted);
   font-size: 0.74rem;
-  font-weight: 860;
+  font-weight: var(--font-weight-semibold);
   letter-spacing: 0.07em;
   text-transform: uppercase;
 }
@@ -266,8 +264,8 @@
 
 .meNavIcon {
   display: inline-flex;
-  width: 40px;
-  height: 40px;
+  width: var(--tap-target);
+  height: var(--tap-target);
   align-items: center;
   justify-content: center;
   border-radius: 11px;
@@ -284,13 +282,13 @@
 .meNavLabel b {
   color: var(--me-ink);
   font-size: 0.98rem;
-  font-weight: 820;
+  font-weight: var(--font-weight-semibold);
 }
 
 .meNavLabel small {
   color: var(--me-ink-muted);
   font-size: 0.8rem;
-  font-weight: 640;
+  font-weight: var(--font-weight-regular);
   line-height: 1.35;
 }
 
@@ -309,7 +307,7 @@
   padding: 6px 2px;
   color: var(--me-ink-muted);
   font-size: 0.86rem;
-  font-weight: 640;
+  font-weight: var(--font-weight-regular);
   text-align: center;
 }
 
@@ -346,7 +344,7 @@
   color: var(--me-ink-muted);
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
   font-size: 0.72rem;
-  font-weight: 640;
+  font-weight: var(--font-weight-regular);
   white-space: nowrap;
 }
 
@@ -378,7 +376,7 @@
 .mePreferenceRow b {
   color: var(--me-ink);
   font-size: 0.96rem;
-  font-weight: 840;
+  font-weight: var(--font-weight-semibold);
   line-height: 1.2;
 }
 
@@ -390,20 +388,20 @@
 }
 
 .mePreferenceRow select {
-  min-height: 38px;
+  min-height: var(--tap-target);
   padding: 0 30px 0 12px;
-  border: 1px solid var(--tone-88-0p012-250);
+  border: 1px solid var(--border-strong);
   border-radius: 9px;
   background: var(--me-surface-sunken);
   color: var(--me-ink);
-  font-weight: 780;
+  font-weight: var(--font-weight-medium);
   cursor: pointer;
 }
 
 .meLanguageRow {
   display: grid;
-  grid-template-columns: 40px minmax(0, 1fr) auto;
-  gap: 13px;
+  grid-template-columns: minmax(0, 1fr) minmax(100px, auto);
+  gap: var(--space-3);
   align-items: center;
   width: 100%;
   min-height: var(--me-row-min);
@@ -418,14 +416,16 @@
   gap: 13px;
   align-items: center;
   color: var(--me-ink);
-  font-size: 0.98rem;
-  font-weight: 820;
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
+  min-width: 0;
+  text-transform: none;
 }
 
 .meLanguageRow .languageSelectorLabel svg {
   flex-shrink: 0;
-  width: 40px;
-  height: 40px;
+  width: var(--tap-target);
+  height: var(--tap-target);
   padding: 11px;
   border-radius: 11px;
   background: var(--me-accent-soft);
@@ -434,14 +434,15 @@
 }
 
 .meLanguageRow select {
-  grid-column: 3;
-  min-height: 38px;
+  grid-column: 2;
+  min-width: 0;
+  min-height: var(--tap-target);
   padding: 0 30px 0 12px;
-  border: 1px solid var(--tone-88-0p012-250);
+  border: 1px solid var(--border-strong);
   border-radius: 9px;
   background: var(--me-surface-sunken);
   color: var(--me-ink);
-  font-weight: 780;
+  font-weight: var(--font-weight-medium);
   cursor: pointer;
 }
 
@@ -462,7 +463,7 @@
   background: var(--tone-99-0p008-30);
   color: var(--tone-50-0p15-28);
   font-size: 0.98rem;
-  font-weight: 860;
+  font-weight: var(--font-weight-semibold);
   cursor: pointer;
   transition: background 140ms ease;
 }
