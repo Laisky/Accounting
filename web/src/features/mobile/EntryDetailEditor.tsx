@@ -112,7 +112,7 @@ export function EntryDetailEditor({
       return;
     }
 
-    const monetaryPatch: EntryUpdateInput & { accountCurrency?: string } = monetaryChanged
+    const monetaryPatch: EntryUpdateInput = monetaryChanged
       ? {
           accountId: draft.accountId,
           amountCents: draft.amountCents,

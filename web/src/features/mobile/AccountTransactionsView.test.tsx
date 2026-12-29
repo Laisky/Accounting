@@ -13,6 +13,7 @@ const account: Account = {
   name: 'Checking',
   type: 'cash',
   currency: 'USD',
+  currencies: ['USD'],
   sharedBookIds: ['book-1'],
   openingBalanceCents: 100000,
   createdAt: '2026-01-01T00:00:00Z',
@@ -140,7 +141,7 @@ describe('AccountTransactionsView', () => {
     render(
       <AccountTransactionsView
         account={account}
-        balance={{ accountId: account.id, currency: 'USD', knownBalanceCents: 125800, unresolvedLegs: 0 }}
+        balances={[{ accountId: account.id, currency: 'USD', knownBalanceCents: 125800, unresolvedLegs: 0 }]}
         categories={categories}
         entries={entries}
         isLoading={false}
@@ -240,7 +241,7 @@ describe('AccountTransactionsView', () => {
     render(
       <AccountTransactionsView
         account={account}
-        balance={{ accountId: account.id, currency: 'USD', knownBalanceCents: 101000, unresolvedLegs: 0 }}
+        balances={[{ accountId: account.id, currency: 'USD', knownBalanceCents: 101000, unresolvedLegs: 0 }]}
         categories={categories}
         entries={[fx]}
         isLoading={false}
@@ -270,7 +271,7 @@ describe('AccountTransactionsView', () => {
     render(
       <AccountTransactionsView
         account={account}
-        balance={{ accountId: account.id, currency: 'USD', knownBalanceCents: 100000, unresolvedLegs: 1 }}
+        balances={[{ accountId: account.id, currency: 'USD', knownBalanceCents: 100000, unresolvedLegs: 1 }]}
         categories={categories}
         entries={[ambiguous]}
         isLoading={false}
@@ -286,7 +287,7 @@ describe('AccountTransactionsView', () => {
     render(
       <AccountTransactionsView
         account={account}
-        balance={{ accountId: account.id, currency: 'USD', knownBalanceCents: 125800, unresolvedLegs: 1 }}
+        balances={[{ accountId: account.id, currency: 'USD', knownBalanceCents: 125800, unresolvedLegs: 1 }]}
         categories={categories}
         entries={entries}
         isLoading={false}
@@ -301,7 +302,7 @@ describe('AccountTransactionsView', () => {
     render(
       <AccountTransactionsView
         account={account}
-        balance={{ accountId: account.id, currency: 'USD', knownBalanceCents: 125800, unresolvedLegs: 0 }}
+        balances={[{ accountId: account.id, currency: 'USD', knownBalanceCents: 125800, unresolvedLegs: 0 }]}
         categories={categories}
         entries={entries}
         isLoading={false}
@@ -349,7 +350,7 @@ describe('AccountTransactionsView', () => {
     render(
       <AccountTransactionsView
         account={account}
-        balance={{ accountId: account.id, currency: 'USD', knownBalanceCents: 125000, unresolvedLegs: 0 }}
+        balances={[{ accountId: account.id, currency: 'USD', knownBalanceCents: 125000, unresolvedLegs: 0 }]}
         categories={categories}
         entries={[entries[0]!, zero]}
         isLoading={false}

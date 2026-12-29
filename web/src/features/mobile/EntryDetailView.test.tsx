@@ -11,6 +11,7 @@ const account: Account = {
   name: 'Wallet',
   type: 'cash',
   currency: 'USD',
+  currencies: ['USD'],
   openingBalanceCents: 0,
   sharedBookIds: ['ledger'],
   createdAt: timestamp,

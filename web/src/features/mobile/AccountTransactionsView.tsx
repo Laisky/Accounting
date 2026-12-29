@@ -19,8 +19,7 @@ import './account-transactions.css';
 
 type AccountTransactionsViewProps = {
   account?: Account;
-  balance?: AccountBalance;
-  balances?: AccountBalance[];
+  balances: AccountBalance[];
   categories: Category[];
   entries: Entry[];
   error?: string;
@@ -49,7 +48,6 @@ type MonthGroup = {
 // AccountTransactionsView receives one account and returns its balance timeline plus monthly transactions.
 export function AccountTransactionsView({
   account,
-  balance,
   balances,
   categories,
   entries,
@@ -63,7 +61,7 @@ export function AccountTransactionsView({
   const currencies = enabledAccountCurrencies(account);
   const [selectedCurrency, setSelectedCurrency] = useState('');
   const currency = currencies.includes(selectedCurrency) ? selectedCurrency : (account?.currency ?? '');
-  const nativeBalances = balances ?? (balance ? [balance] : []);
+  const nativeBalances = balances;
   const accountPoints = useMemo(
     () => (account ? buildBalancePoints(account, currency, entries) : []),
     [account, currency, entries],
