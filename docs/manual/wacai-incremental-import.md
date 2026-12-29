@@ -4,7 +4,7 @@ Import previews retain file-content hashing and the existing explicit destinatio
 ledger. Applying distinct exports to the same destination records only source
 transactions that have not already been imported. It reports new entries and
 skipped source rows separately. Re-applying exactly the same completed batch
-returns its stored summary without another write.
+returns its stored summary without another write. The apply response explicitly marks replayed and newlyImportedCount=0; the plan reports candidateCount and alreadyImportedCount so clients can show Already imported without a redundant action.
 
 ## Source identity
 

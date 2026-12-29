@@ -53,6 +53,7 @@ type wacaiAccountPlan struct {
 	Accounts               []wacaiAccountChoice       `json:"accounts"`
 	UnresolvedCount        int                        `json:"unresolvedCount"`
 	CandidateCount         int                        `json:"candidateCount"`
+	AlreadyImportedCount   int                        `json:"alreadyImportedCount"`
 	MonetaryReviewRows     []int                      `json:"monetaryReviewRows,omitempty"`
 	MonetaryReviewReasons  map[int]string             `json:"monetaryReviewReasons,omitempty"`
 	TransferReviews        []wacaiTransferReview      `json:"transferReviews,omitempty"`
@@ -156,7 +157,7 @@ func planWacaiAccounts(ctx context.Context, service *ledger.Service, actor ledge
 	if err != nil {
 		return wacaiAccountPlan{}, err
 	}
-	plan := wacaiAccountPlan{Requirements: []*wacaiAccountRequirement{}, Accounts: []wacaiAccountChoice{}, CandidateCount: len(candidates), rows: make(map[int]wacaiResolvedRow, len(candidates)), groups: groups, allAccounts: allAccounts}
+	plan := wacaiAccountPlan{Requirements: []*wacaiAccountRequirement{}, Accounts: []wacaiAccountChoice{}, CandidateCount: len(candidates), AlreadyImportedCount: len(batch.Rows) - len(candidates), rows: make(map[int]wacaiResolvedRow, len(candidates)), groups: groups, allAccounts: allAccounts}
 	plan.saveChoices = map[string]wacaiAccountTarget{}
 	remembered, err := service.ImportAccountMappings(ctx, actor, bookID)
 	if err != nil {
@@ -188,7 +189,7 @@ func planWacaiAccounts(ctx context.Context, service *ledger.Service, actor ledge
 		}
 		if entryType == ledger.EntryTypeTransfer {
 			allowedTransfers[row.RowNumber] = true
-			if legs, ok := automaticWacaiTransfer(row, batch.DetectedSchema, book.ReportingCurrency, bookID, allAccounts); ok {
+			if legs, ok := automaticWacaiTransfer(row, batch.DetectedSchema, book.ReportingCurrency); ok {
 				automaticLegs[row.RowNumber] = legs
 			}
 		}

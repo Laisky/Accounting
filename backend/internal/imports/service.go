@@ -258,8 +258,8 @@ func parseWacaiCSV(data []byte) ([]PreviewRow, DetectedSchema, DetectedValues, i
 	if err != nil {
 		return nil, DetectedSchema{}, DetectedValues{}, 0, 0, errors.Wrap(ErrInvalidInput, "parse csv")
 	}
-	if len(records) < 2 {
-		return nil, DetectedSchema{}, DetectedValues{}, 0, 0, errors.Wrap(ErrInvalidInput, "csv requires header and rows")
+	if len(records) == 0 {
+		return nil, DetectedSchema{}, DetectedValues{}, 0, 0, errors.Wrap(ErrInvalidInput, "csv requires a header")
 	}
 
 	return parseWacaiRecords(records, wacaiMetadata{})

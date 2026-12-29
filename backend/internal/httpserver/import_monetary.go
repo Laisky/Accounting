@@ -138,21 +138,6 @@ func wacaiCurrencyMarker(label string) (currency string, conflict bool) {
 	return currency, false
 }
 
-// A known scope-local exact account label/currency can supply missing currency
-// evidence. Conflicting candidates never infer a currency from an exchange ratio.
-func wacaiExistingAccountCurrency(name, bookID string, accounts []ledger.Account) (currency string, conflict bool) {
-	for _, a := range accounts {
-		if a.Name != name || !wacaiAccountInScope(a, bookID) {
-			continue
-		}
-		if currency != "" && currency != a.Currency {
-			return "", true
-		}
-		currency = a.Currency
-	}
-	return currency, false
-}
-
 // A zero source row is informational only if any present signed native amounts
 // are also exactly zero. Malformed or nonzero evidence requires review.
 func wacaiZeroTransferConsistent(row importsvc.PreviewRow, schema importsvc.DetectedSchema) bool {
@@ -188,10 +173,11 @@ func wacaiZeroTransferConsistent(row importsvc.PreviewRow, schema importsvc.Dete
 
 // automaticWacaiTransfer uses only complete, exact, opposite signed evidence
 // with a matching source headline, unambiguous destination currency, and
-// consistent source/destination labels. It never derives a currency or fee
-// from the amount ratio. The comparison valuation is known only when one
+// consistent source/destination labels. Destination currency must be explicit
+// in the immutable source label, never inferred from mutable target-account
+// inventory or amount ratios. The comparison valuation is known only when one
 // observed native currency is the book reporting currency and not contradicted.
-func automaticWacaiTransfer(row importsvc.PreviewRow, schema importsvc.DetectedSchema, reporting, bookID string, accounts []ledger.Account) (*ledger.TransferLegs, bool) {
+func automaticWacaiTransfer(row importsvc.PreviewRow, schema importsvc.DetectedSchema, reporting string) (*ledger.TransferLegs, bool) {
 	evidence, ok := wacaiExactNativeEvidence(row, schema)
 	amount, err := importAmountCents(row.Amount)
 	if !ok || err != nil || evidence.source != amount {
@@ -214,12 +200,9 @@ func automaticWacaiTransfer(row importsvc.PreviewRow, schema importsvc.DetectedS
 		return nil, false
 	}
 	if destination == "" {
-		destination, conflict = wacaiExistingAccountCurrency(dst.name, bookID, accounts)
-		if conflict {
-			return nil, false
-		}
-	}
-	if destination == "" {
+		// For equal, unmarked native legs the established ordinary transfer
+		// path uses the source headline currency for BOTH accounts. Unequal
+		// unmarked amounts require exact explicit user confirmation instead.
 		return nil, false
 	}
 	// Equal same-currency transfers retain the ordinary existing representation.

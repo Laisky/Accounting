@@ -741,7 +741,7 @@ ImportAccountPlanRequest:
 
 ImportAccountPlan:
   type: object
-  required: [requirements, accounts, unresolvedCount, candidateCount, automaticRefundCount, informationalZeroCount, automaticTransferCount]
+  required: [requirements, accounts, unresolvedCount, candidateCount, alreadyImportedCount, automaticRefundCount, informationalZeroCount, automaticTransferCount]
   properties:
     requirements:
       type: array
@@ -773,7 +773,14 @@ ImportAccountPlan:
           currency: { type: string }
           groupName: { type: string }
     unresolvedCount: { type: integer, minimum: 0 }
-    candidateCount: { type: integer, minimum: 0 }
+    candidateCount:
+      type: integer
+      minimum: 0
+      description: Source rows without a durable claim in the selected ledger.
+    alreadyImportedCount:
+      type: integer
+      minimum: 0
+      description: Source rows already covered by a durable claim in the selected ledger, including distinct overlapping exports.
     automaticRefundCount: { type: integer, minimum: 0 }
     informationalZeroCount: { type: integer, minimum: 0 }
     automaticTransferCount: { type: integer, minimum: 0 }
@@ -831,13 +838,20 @@ ImportApplyRequest:
 
 ImportApplyResponse:
   type: object
-  required: [batchId, bookId, status, importedCount, skippedCount, entries, automaticRefundCount, informationalZeroCount, automaticTransferCount]
+  required: [batchId, bookId, status, importedCount, skippedCount, replayed, newlyImportedCount, entries, automaticRefundCount, informationalZeroCount, automaticTransferCount]
   properties:
     batchId: { type: string }
     bookId: { type: string }
     status: { type: string }
     importedCount: { type: integer, minimum: 0 }
     skippedCount: { type: integer, minimum: 0 }
+    replayed:
+      type: boolean
+      description: True when returning the original saved result from an already-applied exact batch; no new writes.
+    newlyImportedCount:
+      type: integer
+      minimum: 0
+      description: Number of entries newly inserted by this request, always zero on replay. Historical importedCount/skippedCount remain the original saved summary on replay.
     automaticRefundCount: { type: integer, minimum: 0 }
     informationalZeroCount: { type: integer, minimum: 0 }
     automaticTransferCount: { type: integer, minimum: 0 }
