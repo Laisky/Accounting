@@ -50,16 +50,20 @@ func NewServer(cfg config.Config, log glog.Logger, metricsHandler http.Handler) 
 		gin.Recovery(),
 		requestIDMiddleware,
 	}
-	if cfg.Telemetry.Enabled {
+	if cfg.Telemetry.PrivateEdge {
+		middlewares = append(middlewares, privateRequestTelemetry(log, cfg.Telemetry.EdgeTrace))
+	} else if cfg.Telemetry.Enabled {
 		middlewares = append(middlewares, otelgin.Middleware(cfg.Telemetry.ServiceName))
 	}
-	middlewares = append(middlewares,
-		gmw.NewLoggerMiddleware(
-			gmw.WithLogger(log.Named("gin")),
-			gmw.WithLevel(log.Level().String()),
-		),
-		securityHeaders(cfg),
-	)
+	if !cfg.Telemetry.PrivateEdge {
+		middlewares = append(middlewares,
+			gmw.NewLoggerMiddleware(
+				gmw.WithLogger(log.Named("gin")),
+				gmw.WithLevel(log.Level().String()),
+			),
+		)
+	}
+	middlewares = append(middlewares, securityHeaders(cfg))
 	router.Use(middlewares...)
 
 	db, err := openStorage(context.Background(), cfg)

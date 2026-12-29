@@ -591,6 +591,29 @@ durations, and bounded port values before telemetry or HTTP serving begins.
 
 Secrets must not be logged or returned by runtime config endpoints.
 
+## Production private edge
+
+B1 uses the canonical Laisky observability edge contract. Set
+`APP_LOG_OTLP_ENDPOINT=http://observability-edge:4319`,
+`APP_LOG_OTLP_ALLOW_PRIVATE_HTTP=true`, `APP_LOG_OTLP_HOST=b1`,
+`APP_LOG_OTLP_ENV=production` and `APP_TRACE_OTLP_ENABLED=true`.
+Resolve `APP_LOG_OTLP_TOKEN` at runtime from the existing edge token in 1Password;
+never store it in source or logs. Keep legacy `ACCOUNTING_OTEL_ENABLED=false`
+and `ACCOUNTING_OTEL_METRICS_ENABLED=false` in this deployment: private mode
+exports one bounded OTLP metric stream and does not install a Prometheus scrape
+reader, avoiding duplicate collection. Other installations retain legacy defaults.
+
+The connection accepts only the exact canonical private endpoint, validates one
+RFC1918 IPv4 DNS answer then dials that literal address directly, and rejects
+proxies and redirects. Native HTTP tests decode authenticated gzip/protobuf
+logs, traces and metrics. Production request telemetry records only the Gin
+route template (or unmatched), a finite HTTP method, numeric status/duration and
+validated W3C traceparent correlation. It never forwards raw paths, queries,
+baggage, tracestate, credentials, IDs from application records, or client
+supplied error descriptions. Client vital labels are enumerated; arbitrary
+client text is not logged. Generic application stdout logs remain local; private
+OTLP access logs report completed requests and server failures.
+
 ## Observability
 
 Accounting follows the `one-api` operational pattern for backend observability:

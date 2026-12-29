@@ -15,7 +15,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - name: Build runtime image
-        run: docker build --tag accounting:qualified .
+        run: docker build --label "org.opencontainers.image.revision=$GITHUB_SHA" --tag accounting:qualified .
       - name: Verify isolated runtime against PostgreSQL
         run: ./scripts/test-container.sh accounting:qualified
       - name: Export qualified OCI image

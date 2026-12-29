@@ -61,3 +61,17 @@ func TestClientTelemetryRejectsUnknownKind(t *testing.T) {
 	rec := postTelemetry(router, `{"kind":"note","metricName":"LCP"}`)
 	require.Equal(t, http.StatusBadRequest, rec.Code)
 }
+
+// A whitelisted JSON field was still capable of adding unbounded metric labels.
+// The actual API must reject unknown metric names and ratings before recording.
+func TestClientTelemetryRejectsUnboundedVitalLabels(t *testing.T) {
+	router := newTelemetryTestRouter(t)
+	cases := []string{
+		`{"kind":"vitals","metricName":"private-fixture-label","metricValue":1,"rating":"good"}`,
+		`{"kind":"vitals","metricName":"LCP","metricValue":1,"rating":"private-fixture-label"}`,
+	}
+	for _, body := range cases {
+		rec := postTelemetry(router, body)
+		require.Equal(t, http.StatusBadRequest, rec.Code)
+	}
+}

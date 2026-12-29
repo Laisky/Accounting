@@ -26,7 +26,7 @@ func metricsMiddleware(metrics *telemetry.Metrics) gin.HandlerFunc {
 		if route == "" {
 			route = "unmatched"
 		}
-		method := c.Request.Method
+		method := telemetry.BoundedMethod(c.Request.Method)
 		ctx := c.Request.Context()
 		metrics.IncActiveRequests(ctx, method, route)
 		defer metrics.DecActiveRequests(ctx, method, route)
@@ -106,20 +106,13 @@ func registerTelemetryRoutes(api *gin.RouterGroup, metrics *telemetry.Metrics) {
 		}
 
 		sanitize(&payload)
-		fields := []zap.Field{
-			zap.String("kind", payload.Kind),
-			zap.String("eventId", payload.EventID),
-			zap.String("requestId", payload.RequestID),
-			zap.String("routePattern", payload.RoutePattern),
-			zap.String("componentStackHash", payload.ComponentStackHash),
-			zap.String("errorName", payload.ErrorName),
-			zap.String("errorMessageHash", payload.ErrorMessageHash),
-			zap.String("metricName", payload.MetricName),
-			zap.Float64("metricValue", payload.MetricValue),
-			zap.String("rating", payload.Rating),
-			zap.String("navigationType", payload.NavigationType),
-			zap.String("userAgentFamily", payload.UserAgentFamily),
-			zap.Int64("timestamp", payload.Timestamp),
+		if payload.Kind == "vitals" && !telemetry.ValidWebVital(payload.MetricName, payload.Rating, payload.MetricValue) {
+			respondAPIMessage(c, http.StatusBadRequest, "invalid telemetry vital")
+			return
+		}
+		fields := []zap.Field{zap.String("kind", payload.Kind)}
+		if payload.Kind == "vitals" {
+			fields = append(fields, zap.String("metric", payload.MetricName), zap.String("rating", payload.Rating), zap.Float64("value", payload.MetricValue))
 		}
 
 		if payload.Kind == "error" {
