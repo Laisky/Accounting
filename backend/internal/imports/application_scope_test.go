@@ -6,6 +6,7 @@ import (
 	"os"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/require"
@@ -58,6 +59,13 @@ func exerciseBookScopedApplications(t *testing.T, store Store, owner, a, b strin
 			upload := PreviewRequest{Actor: actor, Filename: "same.csv", Data: []byte("date,type,amount,currency,account,member,note\n2026-07-01,expense,12.00,USD,Cash,Member," + order[0] + "\n")}
 			preview, err := svc.PreviewWacaiFile(ctx, upload)
 			require.NoError(t, err)
+			// Capture the persisted artifact before application writes; PostgreSQL
+			// stores timestamps at microsecond precision, unlike Go's fresh clock.
+			persistedPreview, err := svc.Batch(ctx, BatchRequest{Actor: actor, BatchID: preview.ID})
+			require.NoError(t, err)
+			require.Equal(t, preview.ID, persistedPreview.ID)
+			require.Equal(t, preview.Rows, persistedPreview.Rows)
+			require.Equal(t, preview.SourceHash, persistedPreview.SourceHash)
 			first := BatchRequest{Actor: actor, BatchID: preview.ID, BookID: order[0]}
 			second := BatchRequest{Actor: actor, BatchID: preview.ID, BookID: order[1]}
 			var claims [2]Batch
@@ -85,7 +93,7 @@ func exerciseBookScopedApplications(t *testing.T, store Store, owner, a, b strin
 			require.Empty(t, firstState.ClaimID)
 			artifact, err := svc.Batch(ctx, BatchRequest{Actor: actor, BatchID: preview.ID})
 			require.NoError(t, err)
-			require.Equal(t, preview, artifact)
+			require.Equal(t, persistedPreview, artifact)
 
 			foreign := BatchRequest{Actor: Actor{UserID: "other-uploader"}, BatchID: preview.ID, BookID: first.BookID, ClaimID: claims[0].ClaimID}
 			_, err = svc.BatchForBook(ctx, foreign)
@@ -125,6 +133,15 @@ func exerciseBookScopedApplications(t *testing.T, store Store, owner, a, b strin
 			for i, expected := range []Batch{firstResult, secondResult} {
 				receipt, err := svc.BatchForBook(ctx, requests[i])
 				require.NoError(t, err)
+				// Receipt generation and reload differ only by PostgreSQL
+				// timestamp precision; verify all metadata exactly and times
+				// within one persisted microsecond.
+				require.WithinDuration(t, expected.CreatedAt, receipt.CreatedAt, time.Microsecond)
+				require.WithinDuration(t, expected.UpdatedAt, receipt.UpdatedAt, time.Microsecond)
+				require.NotNil(t, expected.AppliedAt)
+				require.NotNil(t, receipt.AppliedAt)
+				require.WithinDuration(t, *expected.AppliedAt, *receipt.AppliedAt, time.Microsecond)
+				expected.CreatedAt, expected.UpdatedAt, expected.AppliedAt = receipt.CreatedAt, receipt.UpdatedAt, receipt.AppliedAt
 				require.Equal(t, expected, receipt)
 				_, err = svc.ClaimForApply(ctx, requests[i])
 				require.ErrorIs(t, err, ErrConflict)
@@ -137,10 +154,10 @@ func exerciseBookScopedApplications(t *testing.T, store Store, owner, a, b strin
 			// Same bytes are the same untouched preview even after two applications.
 			again, err := svc.PreviewWacaiFile(ctx, upload)
 			require.NoError(t, err)
-			require.Equal(t, preview, again)
+			require.Equal(t, persistedPreview, again)
 			artifact, err = svc.Batch(ctx, BatchRequest{Actor: actor, BatchID: preview.ID})
 			require.NoError(t, err)
-			require.Equal(t, preview, artifact)
+			require.Equal(t, persistedPreview, artifact)
 		})
 	}
 }
