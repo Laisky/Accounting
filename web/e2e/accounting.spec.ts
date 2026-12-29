@@ -205,10 +205,10 @@ test('record entry fits the phone viewport', async ({ isMobile, page }) => {
   expect(openRecordLayout.visibleBelowKeypad).toBe(false);
 
   await page.getByRole('button', { name: 'All' }).click();
-  await expect(page.getByRole('region', { name: 'Select category' })).toBeVisible();
+  await expect(page.getByRole('dialog', { name: 'Select category' })).toBeVisible();
   await expect(page.getByLabel('Search categories')).toBeVisible();
   await page.getByLabel('Close categories').click();
-  await expect(page.getByRole('region', { name: 'Select category' })).toHaveCount(0);
+  await expect(page.getByRole('dialog', { name: 'Select category' })).toHaveCount(0);
 });
 
 test('user can register and request recovery from the authentication screen', async ({ page }) => {
