@@ -56,11 +56,11 @@ func TestPreviewWacaiFileParsesRealXLSX(t *testing.T) {
 	})
 
 	require.NoError(t, err)
-	require.Equal(t, "wacai-preview-v2", batch.ParserVersion)
+	require.Equal(t, "wacai-preview-v3", batch.ParserVersion)
 	require.NotEmpty(t, batch.Detected.Books)
 	require.NotEmpty(t, batch.Detected.Accounts)
 	require.Contains(t, batch.Detected.Currencies, "CNY")
-	require.Len(t, batch.Rows, maxPreviewRows)
+	require.Len(t, batch.Rows, legacyPreviewRows+301)
 	require.Equal(t, 8, batch.Rows[0].RowNumber)
 	require.NotEmpty(t, batch.Rows[0].SourceType)
 	require.NotEmpty(t, batch.Rows[0].Account)
@@ -72,7 +72,7 @@ func TestPreviewWacaiFileParsesRealXLSX(t *testing.T) {
 	require.Equal(t, "Cash", batch.Rows[0].Account)
 	require.Equal(t, "Savings", batch.Rows[0].DestinationAccount)
 	require.Equal(t, "12.30", batch.Rows[0].Amount)
-	require.Equal(t, 8+maxPreviewRows-1, batch.Rows[len(batch.Rows)-1].RowNumber)
+	require.Equal(t, 8+legacyPreviewRows+301-1, batch.Rows[len(batch.Rows)-1].RowNumber)
 }
 
 // TestPreviewWacaiCSVIsIdempotentByHash verifies repeated uploads return the stored batch.

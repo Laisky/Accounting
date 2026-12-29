@@ -269,6 +269,133 @@ func (s *SQLRepository) CreateImportedEntry(ctx context.Context, entry Entry, id
 	return s.createEntry(ctx, entry, identity)
 }
 
+// CreateImportedEntries atomically claims and writes each bounded group of new rows.
+func (s *SQLRepository) CreateImportedEntries(ctx context.Context, rows []ImportEntry) ([]ImportEntryResult, error) {
+	results := make([]ImportEntryResult, len(rows))
+	if len(rows) == 0 {
+		return results, nil
+	}
+	if len(rows) > MaxImportWriteBatch {
+		return nil, errors.Wrap(ErrInvalidInput, "import batch too large")
+	}
+	bookID := rows[0].Entry.BookID
+	for _, row := range rows {
+		if row.Entry.BookID != bookID || row.Identity == "" {
+			return nil, errors.Wrap(ErrInvalidInput, "import rows must share book and identity")
+		}
+	}
+	var directions []PostingDirection
+	err := s.db.WithTx(ctx, func(tx storage.DBTX) error {
+		args := make([]any, 0, len(rows)*2)
+		for _, row := range rows {
+			args = append(args, bookID, row.Identity)
+		}
+		q := storage.Rebind(s.dialect, "INSERT INTO import_entry_keys (book_id,source_identity) VALUES "+importPlaceholders(len(rows), 2)+" ON CONFLICT (book_id,source_identity) DO NOTHING RETURNING source_identity")
+		claimed, err := func() (map[string]bool, error) {
+			r, err := tx.QueryContext(ctx, q, args...) //nolint:gosec // fixed identifiers and bounded parameters
+			if err != nil {
+				return nil, errors.Wrap(err, "claim import rows")
+			}
+			defer func() { _ = r.Close() }()
+			out := map[string]bool{}
+			for r.Next() {
+				var id string
+				if err := r.Scan(&id); err != nil {
+					return nil, errors.Wrap(err, "scan import claim")
+				}
+				out[id] = true
+			}
+			return out, errors.WithStack(r.Err())
+		}()
+		if err != nil {
+			return err
+		}
+		if len(claimed) == 0 {
+			for i := range results {
+				results[i].Duplicate = true
+			}
+			return nil
+		}
+		rates, err := s.postingRates(ctx, tx)
+		if err != nil {
+			return err
+		}
+		entryArgs := make([]any, 0, len(rows)*19)
+		journalArgs := make([]any, 0, len(rows)*4)
+		postingArgs := make([]any, 0, len(rows)*20)
+		for i, row := range rows {
+			if !claimed[row.Identity] {
+				results[i].Duplicate = true
+				continue
+			}
+			delete(claimed, row.Identity)
+			entry := cloneEntry(row.Entry)
+			entry.ID, err = normalizeEntryID(entry.ID)
+			if err != nil {
+				return err
+			}
+			tags, err := json.Marshal(entry.Tags)
+			if err != nil {
+				return errors.Wrap(err, "encode entry tags")
+			}
+			entryArgs = append(entryArgs, entry.ID, entry.BookID, entry.CreatorUserID, entry.Type, nullString(entry.AccountID), nullString(entry.DestinationAccountID), nullString(entry.CategoryID), entry.AmountCents, entry.TransactionCurrency, entry.AccountCurrency, entry.BookReportingCurrency, entry.ExchangeRate, entry.OccurredAt, entry.Note, entry.Merchant, string(tags), entry.RawSource, entry.CreatedAt, entry.UpdatedAt)
+			postings, err := buildPostings(entry, rates)
+			if err != nil {
+				return err
+			}
+			jid, err := newJournalID()
+			if err != nil {
+				return err
+			}
+			journalArgs = append(journalArgs, jid, entry.ID, entry.BookID, entry.OccurredAt)
+			for _, posting := range postings {
+				pid, err := newPostingID()
+				if err != nil {
+					return err
+				}
+				postingArgs = append(postingArgs, pid, jid, entry.ID, entry.BookID, posting.AccountID, string(posting.Direction), posting.AmountCents, posting.Currency, posting.ReportingCents, entry.OccurredAt)
+				directions = append(directions, posting.Direction)
+			}
+			results[i].Entry = entry
+		}
+		for _, b := range []struct {
+			prefix string
+			width  int
+			args   []any
+		}{
+			{"INSERT INTO entries (id,book_id,creator_user_id,type,account_id,destination_account_id,category_id,amount_cents,transaction_currency,account_currency,book_reporting_currency,exchange_rate,occurred_at,note,merchant,tags,raw_source,created_at,updated_at) VALUES ", 19, entryArgs},
+			{"INSERT INTO journal_entries (id,entry_id,book_id,occurred_at) VALUES ", 4, journalArgs},
+			{"INSERT INTO postings (id,journal_id,entry_id,book_id,account_id,direction,amount_cents,currency,reporting_cents,occurred_at) VALUES ", 10, postingArgs},
+		} {
+			if len(b.args) == 0 {
+				continue
+			}
+			// Keep each SQL statement below 999 bind parameters on both dialects.
+			maxArgs := (900 / b.width) * b.width
+			for start := 0; start < len(b.args); start += maxArgs {
+				end := min(start+maxArgs, len(b.args))
+				q := storage.Rebind(s.dialect, b.prefix+importPlaceholders((end-start)/b.width, b.width))
+				if _, err := tx.ExecContext(ctx, q, b.args[start:end]...); err != nil {
+					return errors.Wrap(err, "write imported entry batch")
+				} //nolint:gosec // static identifiers with bound values
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	for _, d := range directions {
+		recordPostingWritten(ctx, d)
+	}
+	return results, nil
+}
+
+func importPlaceholders(rows, width int) string {
+	row := "(" + strings.Repeat("?,", width-1) + "?)"
+	return strings.Repeat(row+",", rows-1) + row
+}
+
 func (s *SQLRepository) createEntry(ctx context.Context, entry Entry, identity string) (Entry, error) {
 	entryID, err := normalizeEntryID(entry.ID)
 	if err != nil {

@@ -251,6 +251,9 @@ export function ledgerResponse(url: string, init?: RequestInit): Response | null
     currentCategories = currentCategories.map((item) => (item.id === category.id ? category : item));
     return response(category);
   }
+  if (url === '/api/v1/books/book-1/imports/import-batch-1/account-plan' && init?.method === 'POST') {
+    return response({ requirements: [], accounts: [], unresolvedCount: 0, candidateCount: 1 });
+  }
   if (url === '/api/v1/books/book-1/imports/import-batch-1/apply' && init?.method === 'POST') {
     const importedEntry = {
       ...fixtureEntry,

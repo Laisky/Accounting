@@ -24,6 +24,7 @@ type Store interface {
 	Entries(ctx context.Context, bookID string) ([]Entry, error)
 	CreateEntry(ctx context.Context, entry Entry) (Entry, error)
 	CreateImportedEntry(ctx context.Context, entry Entry, identity string) (Entry, error)
+	CreateImportedEntries(ctx context.Context, entries []ImportEntry) ([]ImportEntryResult, error)
 	ExistingImportKeys(ctx context.Context, bookID string, identities []string) (map[string]bool, error)
 	UpdateEntry(ctx context.Context, entry Entry) (Entry, error)
 	DeleteEntry(ctx context.Context, bookID string, entryID string) error
@@ -374,6 +375,57 @@ func (s *MemoryStore) ExistingImportKeys(_ context.Context, bookID string, ident
 		}
 	}
 	return result, nil
+}
+
+// CreateImportedEntries atomically writes a bounded chunk and its source claims.
+func (s *MemoryStore) CreateImportedEntries(_ context.Context, entries []ImportEntry) ([]ImportEntryResult, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if len(entries) > MaxImportWriteBatch {
+		return nil, errors.Wrap(ErrInvalidInput, "import batch too large")
+	}
+	results := make([]ImportEntryResult, len(entries))
+	pending := make([]ImportEntry, 0, len(entries))
+	ids := make(map[string]bool, len(s.entries)+len(entries))
+	for _, entry := range s.entries {
+		ids[entry.ID] = true
+	}
+	claims := make(map[string]map[string]bool)
+	for i, input := range entries {
+		entry := input.Entry
+		if input.Identity == "" {
+			return nil, errors.Wrap(ErrInvalidInput, "import identity is required")
+		}
+		if claims[entry.BookID] == nil {
+			claims[entry.BookID] = make(map[string]bool)
+		}
+		if s.importKeys[entry.BookID][input.Identity] || claims[entry.BookID][input.Identity] {
+			results[i].Duplicate = true
+			continue
+		}
+		id, err := normalizeEntryID(entry.ID)
+		if err != nil {
+			return nil, err
+		}
+		if ids[id] {
+			return nil, errors.WithStack(errors.New("entry id already exists"))
+		}
+		entry.ID = id
+		ids[id] = true
+		entry = cloneEntry(entry)
+		pending = append(pending, ImportEntry{Entry: entry, Identity: input.Identity})
+		claims[entry.BookID][input.Identity] = true
+		results[i].Entry = cloneEntry(entry)
+	}
+	for _, input := range pending {
+		entry := input.Entry
+		if s.importKeys[entry.BookID] == nil {
+			s.importKeys[entry.BookID] = make(map[string]bool)
+		}
+		s.importKeys[entry.BookID][input.Identity] = true
+		s.entries = append(s.entries, entry)
+	}
+	return results, nil
 }
 
 func (s *MemoryStore) CreateImportedEntry(_ context.Context, entry Entry, identity string) (Entry, error) {

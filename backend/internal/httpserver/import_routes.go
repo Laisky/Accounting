@@ -2,9 +2,10 @@ package httpserver
 
 import (
 	"context"
+	"encoding/json"
 	"hash/fnv"
 	"io"
-	"math"
+	"math/big"
 	"net/http"
 	"strconv"
 	"strings"
@@ -24,6 +25,7 @@ import (
 )
 
 const maxImportUploadBytes = 6 * 1024 * 1024
+const maxImportPreviewResponseRows = 500
 const wacaiImportAccountGroupName = "Wacai Import"
 
 // A fixed stripe array serializes same-book import reference resolution inside
@@ -100,7 +102,50 @@ func registerImportRoutes(api *gin.RouterGroup, importService *importsvc.Service
 				"filename": batch.Filename,
 			},
 		})
-		c.JSON(http.StatusCreated, batch)
+		importsvc.ProjectWacaiMemberMetadata(&batch)
+		totalRows := len(batch.Rows)
+		// Bound response payload without changing the persisted rows. Include
+		// late row errors preferentially so validation failures are visible.
+		batch.Rows = sampleImportPreviewRows(batch.Rows, maxImportPreviewResponseRows)
+		c.JSON(http.StatusCreated, struct {
+			importsvc.Batch
+			TotalRows int `json:"totalRows"`
+		}{Batch: batch, TotalRows: totalRows})
+	})
+
+	// Plan resolves complete persisted rows against the selected book without creating references.
+	api.POST("/books/:bookID/imports/:batchID/account-plan", RequireSession(), func(c *gin.Context) {
+		log := gmw.GetLogger(c)
+		actor, ok := auth.ActorFromContext(c.Request.Context())
+		if !ok {
+			respondAPIMessage(c, http.StatusUnauthorized, "authentication required")
+			return
+		}
+		var request wacaiAccountPlanRequest
+		if !decodeStrictJSON(c, &request) {
+			return
+		}
+		batch, err := importService.Batch(c.Request.Context(), importsvc.BatchRequest{Actor: importsvc.Actor{UserID: actor.UserID}, BatchID: c.Param("batchID")})
+		if err != nil {
+			respondImportError(c, log, err)
+			return
+		}
+		if batch.Source != "wacai" || batch.SourceHash != strings.TrimSpace(request.SourceHash) {
+			respondAPIMessage(c, http.StatusConflict, "import batch source hash mismatch")
+			return
+		}
+		ledgerActor := ledger.Actor{UserID: actor.UserID}
+		_, candidates, err := candidateWacaiRows(c.Request.Context(), ledgerService, ledgerActor, c.Param("bookID"), batch)
+		if err != nil {
+			respondLedgerError(c, log, err)
+			return
+		}
+		plan, err := planWacaiAccounts(c.Request.Context(), ledgerService, ledgerActor, c.Param("bookID"), batch, candidates, request.AccountMappings)
+		if err != nil {
+			respondLedgerError(c, log, err)
+			return
+		}
+		c.JSON(http.StatusOK, plan)
 	})
 
 	api.POST("/books/:bookID/imports/:batchID/apply", RequireSession(), func(c *gin.Context) {
@@ -138,6 +183,25 @@ func registerImportRoutes(api *gin.RouterGroup, importService *importsvc.Service
 			respondAPIMessage(c, http.StatusBadRequest, "import batch has row errors")
 			return
 		}
+		if importsvc.PossiblyTruncatedPreview(batch) && batch.Status != importsvc.BatchStatusApplied {
+			respondAPIMessage(c, http.StatusConflict, "legacy preview may be incomplete; stage the original file again")
+			return
+		}
+		// Large, bounded authenticated applies legitimately exceed the general
+		// 30s server budget. Extend only this validated batch route and keep a
+		// shorter work deadline; ordinary HTTP endpoints retain their timeout.
+		if _, err := ledgerService.GetBook(c.Request.Context(), ledger.GetBookRequest{Actor: ledger.Actor{UserID: actor.UserID}, BookID: c.Param("bookID")}); err != nil {
+			respondLedgerError(c, log, err)
+			return
+		}
+		if err := http.NewResponseController(c.Writer).SetWriteDeadline(time.Now().Add(110 * time.Second)); err != nil && !errors.Is(err, http.ErrNotSupported) {
+			respondAPIMessage(c, http.StatusServiceUnavailable, "import response deadline unavailable")
+			return
+		}
+		workCtx, cancelWork := context.WithTimeout(c.Request.Context(), 100*time.Second)
+		defer cancelWork()
+		c.Request = c.Request.WithContext(workCtx)
+
 		if batch.Status == importsvc.BatchStatusApplied {
 			response, err := appliedWacaiBatch(c.Request.Context(), ledgerService, ledger.Actor{UserID: actor.UserID}, c.Param("bookID"), batch)
 			if err != nil {
@@ -180,10 +244,12 @@ func registerImportRoutes(api *gin.RouterGroup, importService *importsvc.Service
 			return
 		}
 
-		response, err := commitWacaiBatch(c.Request.Context(), ledgerService, authService, ledger.Actor{UserID: actor.UserID}, actor.Email, c.Param("bookID"), batch, request.MemberMappings)
+		response, err := commitWacaiBatch(c.Request.Context(), ledgerService, authService, ledger.Actor{UserID: actor.UserID}, actor.Email, c.Param("bookID"), batch, request.MemberMappings, request.AccountMappings)
 		if err != nil {
 			// Compensate: return the batch to preview so the failed apply can be retried.
-			if revertErr := importService.RevertToPreview(c.Request.Context(), importsvc.BatchRequest{
+			revertCtx, cancelRevert := context.WithTimeout(context.WithoutCancel(c.Request.Context()), 10*time.Second)
+			defer cancelRevert()
+			if revertErr := importService.RevertToPreview(revertCtx, importsvc.BatchRequest{
 				Actor:   importsvc.Actor{UserID: actor.UserID},
 				BatchID: batch.ID,
 			}); revertErr != nil {
@@ -192,7 +258,9 @@ func registerImportRoutes(api *gin.RouterGroup, importService *importsvc.Service
 			respondLedgerError(c, log, err)
 			return
 		}
-		if _, err := importService.FinalizeApplied(c.Request.Context(), importsvc.MarkAppliedRequest{
+		finishCtx, cancelFinish := context.WithTimeout(context.WithoutCancel(c.Request.Context()), 10*time.Second)
+		defer cancelFinish()
+		if _, err := importService.FinalizeApplied(finishCtx, importsvc.MarkAppliedRequest{
 			Actor:       importsvc.Actor{UserID: actor.UserID},
 			BatchID:     batch.ID,
 			BookID:      response.BookID,
@@ -207,7 +275,7 @@ func registerImportRoutes(api *gin.RouterGroup, importService *importsvc.Service
 			zap.String("batch_id", batch.ID),
 			zap.String("book_id", response.BookID),
 			zap.Int("imported_count", response.ImportedCount))
-		recordAuditEvent(c, auditService, audit.RecordRequest{
+		auditRequests := []audit.RecordRequest{{
 			ActorID:    actor.UserID,
 			ActorEmail: actor.Email,
 			Action:     audit.ActionImportCommitted,
@@ -220,9 +288,9 @@ func registerImportRoutes(api *gin.RouterGroup, importService *importsvc.Service
 				"imported_count": strconv.Itoa(response.ImportedCount),
 				"skipped_count":  strconv.Itoa(len(response.SkippedRows)),
 			},
-		})
+		}}
 		for _, entry := range response.Entries {
-			recordAuditEvent(c, auditService, audit.RecordRequest{
+			auditRequests = append(auditRequests, audit.RecordRequest{
 				ActorID:    actor.UserID,
 				ActorEmail: actor.Email,
 				Action:     audit.ActionEntryCreated,
@@ -235,13 +303,48 @@ func registerImportRoutes(api *gin.RouterGroup, importService *importsvc.Service
 				},
 			})
 		}
+		if auditService != nil {
+			if _, err := auditService.RecordMany(finishCtx, auditRequests); err != nil {
+				log.Error("import audit batch record failed", zap.Error(err))
+			}
+		}
 		c.JSON(http.StatusCreated, response)
 	})
 }
 
+// sampleImportPreviewRows retains leading rows and prioritizes later errors
+// within the bounded response; all rows remain in the stored batch.
+func sampleImportPreviewRows(rows []importsvc.PreviewRow, limit int) []importsvc.PreviewRow {
+	if len(rows) <= limit {
+		return rows
+	}
+	out := make([]importsvc.PreviewRow, 0, limit)
+	seen := make(map[int]bool, limit)
+	appendRow := func(row importsvc.PreviewRow) {
+		if len(out) >= limit || seen[row.RowNumber] {
+			return
+		}
+		seen[row.RowNumber] = true
+		out = append(out, row)
+	}
+	for _, row := range rows[:min(4, limit)] {
+		appendRow(row)
+	}
+	for _, row := range rows {
+		if len(row.Errors) > 0 {
+			appendRow(row)
+		}
+	}
+	for _, row := range rows {
+		appendRow(row)
+	}
+	return out
+}
+
 type importCommitRequest struct {
-	SourceHash     string            `json:"sourceHash"`
-	MemberMappings map[string]string `json:"memberMappings"`
+	SourceHash      string            `json:"sourceHash"`
+	MemberMappings  map[string]string `json:"memberMappings"`
+	AccountMappings map[string]string `json:"accountMappings"`
 }
 
 type importCommitResponse struct {
@@ -259,64 +362,97 @@ type importSkippedRow struct {
 	Reason    string `json:"reason"`
 }
 
-// commitWacaiBatch receives a parsed Wacai batch and creates ledger entries for mappable rows.
-func commitWacaiBatch(ctx context.Context, ledgerService *ledger.Service, authService *auth.Service, actor ledger.Actor, actorEmail string, bookID string, batch importsvc.Batch, memberMappings map[string]string) (importCommitResponse, error) {
-	unlock := lockWacaiBook(bookID)
-	defer unlock()
+// candidateWacaiRows excludes durable previously imported source identities after authorization.
+func candidateWacaiRows(ctx context.Context, service *ledger.Service, actor ledger.Actor, bookID string, batch importsvc.Batch) (map[int]string, []importsvc.PreviewRow, error) {
 	identities := importsvc.WacaiRowIdentities(batch.Rows)
 	keys := make([]string, 0, len(identities))
 	for _, key := range identities {
 		keys = append(keys, key)
 	}
-	existing, err := ledgerService.ExistingImportKeys(ctx, actor, bookID, keys)
+	existing, err := service.ExistingImportKeys(ctx, actor, bookID, keys)
 	if err != nil {
-		return importCommitResponse{}, err
+		return nil, nil, err
 	}
 	candidates := make([]importsvc.PreviewRow, 0, len(batch.Rows))
 	for _, row := range batch.Rows {
 		if !existing[identities[row.RowNumber]] {
 			candidates = append(candidates, row)
+		} else {
+			delete(identities, row.RowNumber)
 		}
+	}
+	return identities, candidates, nil
+}
+
+// commitWacaiBatch plans all account mappings before making any membership or reference writes.
+func commitWacaiBatch(ctx context.Context, ledgerService *ledger.Service, authService *auth.Service, actor ledger.Actor, actorEmail string, bookID string, batch importsvc.Batch, memberMappings map[string]string, accountMappings map[string]string) (importCommitResponse, error) {
+	unlock := lockWacaiBook(bookID)
+	defer unlock()
+	identities, candidates, err := candidateWacaiRows(ctx, ledgerService, actor, bookID, batch)
+	if err != nil {
+		return importCommitResponse{}, err
+	}
+	plan, err := planWacaiAccounts(ctx, ledgerService, actor, bookID, batch, candidates, accountMappings)
+	if err != nil {
+		return importCommitResponse{}, err
+	}
+	if len(plan.MonetaryReviewRows) > 0 {
+		return importCommitResponse{}, errors.Wrap(ledger.ErrInvalidInput, "monetary source rows require explicit amount/currency/reversal/fee review before apply")
+	}
+
+	if plan.UnresolvedCount > 0 {
+		return importCommitResponse{}, errors.Wrap(ledger.ErrInvalidInput, "resolve all Wacai account mappings before apply")
 	}
 	creators, err := resolveWacaiMemberMappings(ctx, authService, ledgerService, actor, actorEmail, bookID, candidates, memberMappings)
 	if err != nil {
 		return importCommitResponse{}, err
 	}
-	accounts, categories, err := ensureWacaiImportReferences(ctx, ledgerService, actor, bookID, candidates)
+	resolvedAccounts, err := materializeWacaiAccounts(ctx, ledgerService, actor, bookID, plan)
 	if err != nil {
 		return importCommitResponse{}, err
 	}
-
+	categories, err := ensureWacaiImportCategories(ctx, ledgerService, actor, bookID, candidates)
+	if err != nil {
+		return importCommitResponse{}, err
+	}
 	response := importCommitResponse{BatchID: batch.ID, BookID: bookID, Status: "applied", Entries: []ledger.Entry{}}
-	duplicateCount := 0
+	var requests []ledger.CreateEntryRequest
+	var rowNumbers []int
 	for _, row := range batch.Rows {
-		if existing[identities[row.RowNumber]] {
+		identity, missing := identities[row.RowNumber]
+		if !missing {
 			response.SkippedRows = append(response.SkippedRows, importSkippedRow{RowNumber: row.RowNumber, Reason: importsvc.DuplicateSourceRowReason})
-			duplicateCount++
 			continue
 		}
-		entry, skipped, err := commitWacaiRow(ctx, ledgerService, actor, bookID, creators[row.RowNumber], identities[row.RowNumber], row, accounts, categories)
-		if errors.Is(err, ledger.ErrImportDuplicate) {
-			response.SkippedRows = append(response.SkippedRows, importSkippedRow{RowNumber: row.RowNumber, Reason: importsvc.DuplicateSourceRowReason})
-			duplicateCount++
-			continue
-		}
+		request, skipped, err := buildWacaiEntryRequest(actor, bookID, creators[row.RowNumber], identity, row, resolvedAccounts[row.RowNumber], categories)
 		if err != nil {
 			return importCommitResponse{}, err
 		}
 		if skipped != nil {
-			response.SkippedRows = append(response.SkippedRows, *skipped)
-			continue
+			return importCommitResponse{}, errors.Wrapf(ledger.ErrInvalidInput, "row %d requires review before import", row.RowNumber)
 		}
-		response.Entries = append(response.Entries, entry)
+		requests = append(requests, request)
+		rowNumbers = append(rowNumbers, row.RowNumber)
 	}
-
+	for start := 0; start < len(requests); start += ledger.MaxImportWriteBatch {
+		end := min(start+ledger.MaxImportWriteBatch, len(requests))
+		results, err := ledgerService.CreateImportedEntries(ctx, requests[start:end])
+		if err != nil {
+			return importCommitResponse{}, errors.Wrap(err, "create imported entries")
+		}
+		for i, result := range results {
+			if result.Duplicate {
+				response.SkippedRows = append(response.SkippedRows, importSkippedRow{RowNumber: rowNumbers[start+i], Reason: importsvc.DuplicateSourceRowReason})
+			} else {
+				response.Entries = append(response.Entries, result.Entry)
+			}
+		}
+	}
 	response.ImportedCount = len(response.Entries)
 	response.SkippedCount = len(response.SkippedRows)
-	if response.ImportedCount == 0 && duplicateCount == 0 {
+	if response.ImportedCount == 0 && response.SkippedCount == 0 {
 		return importCommitResponse{}, errors.Wrap(ledger.ErrInvalidInput, "no import rows could be committed")
 	}
-
 	return response, nil
 }
 
@@ -351,40 +487,7 @@ func importEntriesByIDs(ctx context.Context, ledgerService *ledger.Service, acto
 		return []ledger.Entry{}, nil
 	}
 
-	wanted := make(map[string]struct{}, len(entryIDs))
-	for _, entryID := range entryIDs {
-		wanted[entryID] = struct{}{}
-	}
-
-	found := make(map[string]ledger.Entry, len(entryIDs))
-	for page := 1; ; page++ {
-		list, err := ledgerService.ListEntries(ctx, ledger.ListEntriesRequest{
-			Actor:    actor,
-			BookID:   bookID,
-			Page:     page,
-			PageSize: 100,
-		})
-		if err != nil {
-			return nil, errors.Wrap(err, "load applied import entries")
-		}
-		for _, entry := range list.Entries {
-			if _, ok := wanted[entry.ID]; ok {
-				found[entry.ID] = entry
-			}
-		}
-		if len(found) == len(wanted) || page*list.PageSize >= list.Total {
-			break
-		}
-	}
-
-	entries := make([]ledger.Entry, 0, len(entryIDs))
-	for _, entryID := range entryIDs {
-		if entry, ok := found[entryID]; ok {
-			entries = append(entries, entry)
-		}
-	}
-
-	return entries, nil
+	return ledgerService.ImportEntriesByIDs(ctx, actor, bookID, entryIDs)
 }
 
 // entryIDsForImportResponse receives committed entries and returns their ids in response order.
@@ -417,89 +520,75 @@ func importSkippedRowsFromService(rows []importsvc.AppliedSkippedRow) []importSk
 	return converted
 }
 
-// ensureWacaiImportReferences receives preview rows and creates missing account and category references.
-func ensureWacaiImportReferences(ctx context.Context, ledgerService *ledger.Service, actor ledger.Actor, bookID string, rows []importsvc.PreviewRow) ([]ledger.Account, []ledger.Category, error) {
-	accounts, err := listAllImportAccounts(ctx, ledgerService, actor)
-	if err != nil {
-		return nil, nil, errors.Wrap(err, "load accounts for import commit")
-	}
-	groups, err := listAllImportAccountGroups(ctx, ledgerService, actor)
-	if err != nil {
-		return nil, nil, errors.Wrap(err, "load account groups for import commit")
-	}
+// ensureWacaiImportCategories creates category references only after account planning succeeds.
+func ensureWacaiImportCategories(ctx context.Context, ledgerService *ledger.Service, actor ledger.Actor, bookID string, rows []importsvc.PreviewRow) ([]ledger.Category, error) {
 	categories, err := listAllImportCategories(ctx, ledgerService, actor, bookID)
 	if err != nil {
-		return nil, nil, errors.Wrap(err, "load categories for import commit")
+		return nil, err
 	}
-
-	groupID := ""
 	for _, row := range rows {
-		if len(row.Errors) > 0 {
-			continue
-		}
 		entryType, ok := importEntryType(row.Type)
-		if !ok {
-			continue
-		}
-		groupID, accounts, err = ensureWacaiImportAccount(ctx, ledgerService, actor, bookID, groups, groupID, accounts, row.Account, row.Currency)
-		if err != nil {
-			return nil, nil, err
-		}
-		if entryType == ledger.EntryTypeTransfer {
-			groupID, accounts, err = ensureWacaiImportAccount(ctx, ledgerService, actor, bookID, groups, groupID, accounts, row.DestinationAccount, row.Currency)
-			if err != nil {
-				return nil, nil, err
-			}
+		if !ok || len(row.Errors) > 0 || entryType == ledger.EntryTypeTransfer {
 			continue
 		}
 		categories, err = ensureWacaiImportCategory(ctx, ledgerService, actor, bookID, categories, row.Category, importCategoryDirection(entryType))
 		if err != nil {
-			return nil, nil, err
+			return nil, err
 		}
 	}
-
-	return accounts, categories, nil
+	return categories, nil
 }
 
-// commitWacaiRow receives one preview row and creates a ledger entry when all references map cleanly.
-func commitWacaiRow(ctx context.Context, ledgerService *ledger.Service, actor ledger.Actor, bookID string, creatorUserID string, sourceIdentity string, row importsvc.PreviewRow, accounts []ledger.Account, categories []ledger.Category) (ledger.Entry, *importSkippedRow, error) {
+// buildWacaiEntryRequest builds one validated candidate from explicit account mappings.
+func buildWacaiEntryRequest(actor ledger.Actor, bookID string, creatorUserID string, sourceIdentity string, row importsvc.PreviewRow, accounts wacaiResolvedRow, categories []ledger.Category) (ledger.CreateEntryRequest, *importSkippedRow, error) {
 	if len(row.Errors) > 0 {
-		return ledger.Entry{}, &importSkippedRow{RowNumber: row.RowNumber, Reason: strings.Join(row.Errors, "; ")}, nil
+		return ledger.CreateEntryRequest{}, &importSkippedRow{RowNumber: row.RowNumber, Reason: strings.Join(row.Errors, "; ")}, nil
 	}
 
-	accountID := accountIDByNameCurrency(accounts, row.Account, row.Currency)
+	accountID := accounts.source.id
 	if accountID == "" {
-		return ledger.Entry{}, &importSkippedRow{RowNumber: row.RowNumber, Reason: "account is not mapped"}, nil
+		return ledger.CreateEntryRequest{}, &importSkippedRow{RowNumber: row.RowNumber, Reason: "account is not mapped"}, nil
 	}
 	entryType, ok := importEntryType(row.Type)
 	if !ok {
-		return ledger.Entry{}, &importSkippedRow{RowNumber: row.RowNumber, Reason: "type is not supported"}, nil
+		return ledger.CreateEntryRequest{}, &importSkippedRow{RowNumber: row.RowNumber, Reason: "type is not supported"}, nil
 	}
 	destinationAccountID := ""
 	if entryType == ledger.EntryTypeTransfer {
-		destinationAccountID = accountIDByNameCurrency(accounts, row.DestinationAccount, row.Currency)
+		destinationAccountID = accounts.destination.id
 		if destinationAccountID == "" {
-			return ledger.Entry{}, &importSkippedRow{RowNumber: row.RowNumber, Reason: "destination account is not mapped"}, nil
+			return ledger.CreateEntryRequest{}, &importSkippedRow{RowNumber: row.RowNumber, Reason: "destination account is not mapped"}, nil
 		}
 	}
 	categoryID := ""
 	if strings.TrimSpace(row.Category) != "" && entryType != ledger.EntryTypeTransfer {
 		categoryID = categoryIDByPathDirection(categories, row.Category, importCategoryDirection(entryType))
 		if categoryID == "" {
-			return ledger.Entry{}, &importSkippedRow{RowNumber: row.RowNumber, Reason: "category is not mapped"}, nil
+			return ledger.CreateEntryRequest{}, &importSkippedRow{RowNumber: row.RowNumber, Reason: "category is not mapped"}, nil
 		}
 	}
 	amountCents, err := importAmountCents(row.Amount)
 	if err != nil {
-		return ledger.Entry{}, nil, err
+		return ledger.CreateEntryRequest{}, nil, err
 	}
 	occurredAt, err := importOccurredAt(row.OccurredAt)
 	if err != nil {
-		return ledger.Entry{}, nil, err
+		return ledger.CreateEntryRequest{}, nil, err
 	}
 
-	entry, err := ledgerService.CreateEntry(ctx, ledger.CreateEntryRequest{
+	sourceMeta, err := json.Marshal(struct {
+		Source       string   `json:"source"`
+		PayerPayee   string   `json:"payerPayee,omitempty"`
+		Member       string   `json:"member,omitempty"`
+		Participants []string `json:"participants,omitempty"`
+	}{"wacai", importsvc.WacaiPayerPayee(row), importsvc.ExplicitWacaiMember(row), row.Participants})
+	if err != nil {
+		return ledger.CreateEntryRequest{}, nil, errors.Wrap(err, "encode Wacai source metadata")
+	}
+
+	return ledger.CreateEntryRequest{
 		ImportIdentity:       sourceIdentity,
+		ImportRawSource:      string(sourceMeta),
 		Actor:                actor,
 		BookID:               bookID,
 		CreatorUserID:        creatorUserID,
@@ -513,12 +602,7 @@ func commitWacaiRow(ctx context.Context, ledgerService *ledger.Service, actor le
 		Note:                 row.Note,
 		Merchant:             row.Merchant,
 		Tags:                 row.Tags,
-	})
-	if err != nil {
-		return ledger.Entry{}, nil, errors.Wrap(err, "create imported entry")
-	}
-
-	return entry, nil, nil
+	}, nil, nil
 }
 
 // listAllImportAccounts receives an actor and returns all personal accounts across bounded pages.
@@ -570,72 +654,6 @@ func listAllImportCategories(ctx context.Context, ledgerService *ledger.Service,
 	}
 
 	return categories, nil
-}
-
-// ensureWacaiImportAccountGroup receives existing groups and returns a group id for imported accounts.
-func ensureWacaiImportAccountGroup(ctx context.Context, ledgerService *ledger.Service, actor ledger.Actor, groups []ledger.AccountGroup) (string, error) {
-	for _, group := range groups {
-		if strings.EqualFold(strings.TrimSpace(group.Name), wacaiImportAccountGroupName) {
-			return group.ID, nil
-		}
-	}
-
-	group, err := ledgerService.CreateAccountGroup(ctx, ledger.CreateAccountGroupRequest{
-		Actor:     actor,
-		Name:      wacaiImportAccountGroupName,
-		SortOrder: len(groups) + 1,
-	})
-	if err != nil {
-		return "", errors.Wrap(err, "create wacai import account group")
-	}
-
-	return group.ID, nil
-}
-
-// ensureWacaiImportAccount receives source account data and creates a missing account when needed.
-func ensureWacaiImportAccount(ctx context.Context, ledgerService *ledger.Service, actor ledger.Actor, bookID string, groups []ledger.AccountGroup, groupID string, accounts []ledger.Account, name string, currency string) (string, []ledger.Account, error) {
-	name = strings.TrimSpace(name)
-	currency = strings.ToUpper(strings.TrimSpace(currency))
-	if name == "" {
-		return groupID, accounts, nil
-	}
-	if accountIDByNameCurrency(accounts, name, currency) != "" {
-		return groupID, accounts, nil
-	}
-	if groupID == "" {
-		var err error
-		groupID, err = ensureWacaiImportAccountGroup(ctx, ledgerService, actor, groups)
-		if err != nil {
-			return "", nil, err
-		}
-	}
-
-	account, err := ledgerService.CreateAccount(ctx, ledger.CreateAccountRequest{
-		Actor:         actor,
-		GroupID:       groupID,
-		Name:          name,
-		Type:          inferWacaiAccountType(name),
-		Currency:      currency,
-		SharedBookIDs: []string{bookID},
-	})
-	if err != nil {
-		return "", nil, errors.Wrapf(err, "create wacai import account %q", name)
-	}
-
-	return groupID, append(accounts, account), nil
-}
-
-// accountIDByNameCurrency receives accounts and source data and returns the exact matching account id.
-func accountIDByNameCurrency(accounts []ledger.Account, name string, currency string) string {
-	name = strings.TrimSpace(name)
-	currency = strings.ToUpper(strings.TrimSpace(currency))
-	for _, account := range accounts {
-		if account.Name == name && account.Currency == currency {
-			return account.ID
-		}
-	}
-
-	return ""
 }
 
 // ensureWacaiImportCategory receives a source category path and creates missing category tree nodes.
@@ -774,12 +792,15 @@ func importEntryType(raw string) (ledger.EntryType, bool) {
 
 // importAmountCents receives a decimal source amount and returns cents.
 func importAmountCents(raw string) (int64, error) {
-	value, err := strconv.ParseFloat(strings.ReplaceAll(strings.TrimSpace(raw), ",", ""), 64)
-	if err != nil || value <= 0 {
-		return 0, errors.Wrap(ledger.ErrInvalidInput, "import amount is invalid")
+	amount, ok := new(big.Rat).SetString(strings.ReplaceAll(strings.TrimSpace(raw), ",", ""))
+	if !ok || amount.Sign() <= 0 {
+		return 0, errors.Wrap(ledger.ErrInvalidInput, "import amount requires review")
 	}
-
-	return int64(math.Round(value * 100)), nil
+	cents := new(big.Rat).Mul(amount, big.NewRat(100, 1))
+	if !cents.IsInt() || !cents.Num().IsInt64() {
+		return 0, errors.Wrap(ledger.ErrInvalidInput, "import amount precision or range requires review")
+	}
+	return cents.Num().Int64(), nil
 }
 
 // importOccurredAt receives a source date string and returns a UTC timestamp.
@@ -797,6 +818,12 @@ func importOccurredAt(raw string) (time.Time, error) {
 // respondImportError receives an import service error and writes a stable API response.
 func respondImportError(c *gin.Context, log glog.Logger, err error) {
 	switch {
+	case errors.Is(err, importsvc.ErrImportRowLimit):
+		respondAPIMessage(c, http.StatusBadRequest, "import exceeds 20000 nonempty rows; split the source file")
+	case errors.Is(err, importsvc.ErrLegacyTruncated):
+		respondAPIMessage(c, http.StatusConflict, "completed legacy import was truncated; use a distinct full export to recover missing rows")
+	case errors.Is(err, importsvc.ErrConflict):
+		respondAPIMessage(c, http.StatusConflict, "import batch state conflict")
 	case errors.Is(err, importsvc.ErrInvalidInput):
 		log.Debug("import input rejected", zap.Error(err))
 		respondAPIMessage(c, http.StatusBadRequest, "invalid import input")

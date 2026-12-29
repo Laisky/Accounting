@@ -109,6 +109,29 @@ func TestSQLRepositoryImportIdentityAtomic(t *testing.T) {
 			entries, err := repo.Entries(ctx, bookID)
 			require.NoError(t, err)
 			require.Len(t, entries, 1)
+			rows := []ledger.ImportEntry{
+				{Entry: entry(), Identity: "wacai:v1:id:fixture-2"},
+				{Entry: entry(), Identity: "wacai:v1:id:batch-a"},
+				{Entry: entry(), Identity: "wacai:v1:id:batch-a"},
+				{Entry: entry(), Identity: "wacai:v1:id:batch-b"},
+			}
+			batch, err := repo.CreateImportedEntries(ctx, rows)
+			require.NoError(t, err)
+			require.Len(t, batch, 4)
+			require.True(t, batch[0].Duplicate)
+			require.False(t, batch[1].Duplicate)
+			require.True(t, batch[2].Duplicate)
+			require.False(t, batch[3].Duplicate)
+			badRows := []ledger.ImportEntry{{Entry: entry(), Identity: "wacai:v1:id:rollback-1"}, {Entry: bad, Identity: "wacai:v1:id:rollback-2"}}
+			_, err = repo.CreateImportedEntries(ctx, badRows)
+			require.Error(t, err)
+			existing, err = repo.ExistingImportKeys(ctx, bookID, []string{badRows[0].Identity, badRows[1].Identity})
+			require.NoError(t, err)
+			require.Empty(t, existing)
+			entries, err = repo.Entries(ctx, bookID)
+			require.NoError(t, err)
+			require.Len(t, entries, 3)
+
 			mismatch, err := repo.ReconcileBook(ctx, bookID)
 			require.NoError(t, err)
 			require.Zero(t, mismatch)

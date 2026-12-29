@@ -17,11 +17,13 @@ import (
 )
 
 const (
-	sourceWacai     = "wacai"
-	parserVersion   = "wacai-preview-v2"
-	maxPreviewBytes = 5 * 1024 * 1024
-	maxPreviewRows  = 500
-	defaultCurrency = "CNY"
+	sourceWacai         = "wacai"
+	parserVersion       = "wacai-preview-v3"
+	legacyParserVersion = "wacai-preview-v2"
+	maxPreviewBytes     = 5 * 1024 * 1024
+	legacyPreviewRows   = 500
+	maxImportRows       = 20000
+	defaultCurrency     = "CNY"
 )
 
 // Service owns import preview use cases and coordinates parser and store access.
@@ -54,15 +56,39 @@ func (s *Service) PreviewWacaiFile(ctx context.Context, request PreviewRequest) 
 	}
 
 	sourceHash := sourceHash(request.Data)
-	if existing, err := s.store.BatchByHash(ctx, request.Actor.UserID, sourceWacai, sourceHash); err == nil {
+	existing, lookupErr := s.store.BatchByHash(ctx, request.Actor.UserID, sourceWacai, sourceHash)
+	if lookupErr == nil && !PossiblyTruncatedPreview(existing) {
 		return existing, nil
-	} else if !errors.Is(err, ErrNotFound) {
-		return Batch{}, errors.Wrap(err, "load import batch by hash")
+	}
+	if lookupErr != nil && !errors.Is(lookupErr, ErrNotFound) {
+		return Batch{}, errors.Wrap(lookupErr, "load import batch by hash")
 	}
 
 	rows, schema, detected, warningCount, errorCount, err := parseWacaiFile(request.Data, extension)
 	if err != nil {
 		return Batch{}, err
+	}
+
+	if lookupErr == nil {
+		if existing.Status == BatchStatusApplied {
+			// Preserve old completed result/audit metadata. A distinct full
+			// export can safely fill the missing tail using row identities.
+			if len(rows) > legacyPreviewRows {
+				return Batch{}, ErrLegacyTruncated
+			}
+			return existing, nil
+		}
+		if existing.Status != BatchStatusPreview {
+			return Batch{}, ErrConflict
+		}
+		existing.Rows = rows
+		existing.DetectedSchema = schema
+		existing.Detected = detected
+		existing.WarningCount = warningCount
+		existing.ErrorCount = errorCount
+		existing.ParserVersion = parserVersion
+		existing.UpdatedAt = time.Now().UTC()
+		return s.store.ReplaceLegacyPreview(ctx, existing)
 	}
 
 	now := time.Now().UTC()
@@ -93,6 +119,11 @@ func (s *Service) PreviewWacaiFile(ctx context.Context, request PreviewRequest) 
 	}
 
 	return stored, nil
+}
+
+// PossiblyTruncatedPreview reports whether v2 might have silently cropped this batch.
+func PossiblyTruncatedPreview(batch Batch) bool {
+	return batch.ParserVersion == legacyParserVersion && len(batch.Rows) == legacyPreviewRows
 }
 
 // PreviewWacaiCSV receives an uploaded CSV file and returns a Wacai preview batch.
@@ -242,17 +273,17 @@ func parseWacaiRecords(records [][]string, metadata wacaiMetadata) ([]PreviewRow
 	}
 
 	headers := normalizeHeaders(records[headerIndex])
-	rows := make([]PreviewRow, 0, min(len(records)-headerIndex-1, maxPreviewRows))
+	rows := make([]PreviewRow, 0, min(len(records)-headerIndex-1, maxImportRows))
 	detected := detectedCollector{}
 	warningCount := 0
 	errorCount := 0
 	for recordIndex := headerIndex + 1; recordIndex < len(records); recordIndex++ {
-		if len(rows) >= maxPreviewRows {
-			break
-		}
 		record := records[recordIndex]
 		if isEmptyRecord(record) {
 			continue
+		}
+		if len(rows) >= maxImportRows {
+			return nil, DetectedSchema{}, DetectedValues{}, 0, 0, ErrImportRowLimit
 		}
 		row := buildPreviewRow(recordIndex+1, headers, record, schema, metadata)
 		validatePreviewRow(&row)
@@ -384,6 +415,51 @@ func buildPreviewRow(rowNumber int, headers []string, record []string, schema De
 	return row
 }
 
+// WacaiPayerPayee reads the independent source counterparty field without
+// changing the legacy normalized Member field used by v1 deduplication.
+func WacaiPayerPayee(row PreviewRow) string {
+	for key, val := range row.Raw {
+		if strings.TrimSpace(key) == "收付款人" {
+			return strings.TrimSpace(val)
+		}
+	}
+	return ""
+}
+
+// ExplicitWacaiMember excludes the source payer/payee from household mapping.
+// Participant names are handled independently by the existing caller.
+func ExplicitWacaiMember(row PreviewRow) string {
+	for _, alias := range []string{"member", "成员"} {
+		for key, val := range row.Raw {
+			if strings.EqualFold(strings.TrimSpace(key), alias) {
+				return strings.TrimSpace(val)
+			}
+		}
+	}
+	for key := range row.Raw {
+		if strings.TrimSpace(key) == "收付款人" {
+			return ""
+		}
+	}
+	return row.Member
+}
+
+// ProjectWacaiMemberMetadata changes only the authorized presentation copy;
+// the original rows and v1 identity inputs remain immutable in persistence.
+func ProjectWacaiMemberMetadata(batch *Batch) {
+	var members orderedValues
+	for i := range batch.Rows {
+		row := &batch.Rows[i]
+		row.PayerPayee = WacaiPayerPayee(*row)
+		row.Member = ExplicitWacaiMember(*row)
+		members.add(row.Member)
+		for _, participant := range row.Participants {
+			members.add(participant)
+		}
+	}
+	batch.Detected.Members = members.items
+}
+
 // valueFor receives a schema, raw row, and field name and returns the mapped raw value.
 func valueFor(schema DetectedSchema, raw map[string]string, field string) string {
 	header := schema.Columns[field]
@@ -448,51 +524,55 @@ func canParseDate(raw string) bool {
 }
 
 type detectedCollector struct {
-	books      []string
-	accounts   []string
-	categories []string
-	currencies []string
-	members    []string
-	merchants  []string
-	tags       []string
+	books, accounts, categories, currencies, members, merchants, tags orderedValues
+}
+
+type orderedValues struct {
+	items []string
+	seen  map[string]struct{}
+}
+
+func (v *orderedValues) add(raw string) {
+	value := strings.TrimSpace(raw)
+	if value == "" {
+		return
+	}
+	if v.seen == nil {
+		v.seen = make(map[string]struct{})
+	}
+	if _, exists := v.seen[value]; exists {
+		return
+	}
+	v.seen[value] = struct{}{}
+	v.items = append(v.items, value)
 }
 
 // add receives a preview row and records unique detected values.
 func (d *detectedCollector) add(row PreviewRow) {
-	d.books = appendUnique(d.books, row.Book)
-	d.accounts = appendUnique(d.accounts, row.Account)
-	d.accounts = appendUnique(d.accounts, row.DestinationAccount)
-	d.categories = appendUnique(d.categories, row.Category)
-	d.currencies = appendUnique(d.currencies, row.Currency)
-	d.members = appendUnique(d.members, row.Member)
+	d.books.add(row.Book)
+	d.accounts.add(row.Account)
+	d.accounts.add(row.DestinationAccount)
+	d.categories.add(row.Category)
+	d.currencies.add(row.Currency)
+	d.members.add(ExplicitWacaiMember(row))
 	for _, participant := range row.Participants {
-		d.members = appendUnique(d.members, participant)
+		d.members.add(participant)
 	}
-	d.merchants = appendUnique(d.merchants, row.Merchant)
+	d.merchants.add(row.Merchant)
 	for _, tag := range row.Tags {
-		d.tags = appendUnique(d.tags, tag)
+		d.tags.add(tag)
 	}
 }
 
 // values returns the collected detected values.
 func (d detectedCollector) values() DetectedValues {
 	return DetectedValues{
-		Books:      d.books,
-		Accounts:   d.accounts,
-		Categories: d.categories,
-		Currencies: d.currencies,
-		Members:    d.members,
-		Merchants:  d.merchants,
-		Tags:       d.tags,
+		Books:      d.books.items,
+		Accounts:   d.accounts.items,
+		Categories: d.categories.items,
+		Currencies: d.currencies.items,
+		Members:    d.members.items,
+		Merchants:  d.merchants.items,
+		Tags:       d.tags.items,
 	}
-}
-
-// appendUnique receives a list and value and returns the list with the trimmed value appended once.
-func appendUnique(values []string, value string) []string {
-	value = strings.TrimSpace(value)
-	if value == "" || slices.Contains(values, value) {
-		return values
-	}
-
-	return append(values, value)
 }

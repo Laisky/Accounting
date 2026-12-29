@@ -83,7 +83,10 @@
       "accounts": "{{value}} 件の口座",
       "categories": "{{value}} 件のカテゴリ",
       "errors": "{{value}} 件のエラー",
-      "warnings": "{{value}} 件の警告"
+      "warnings": "{{value}} 件の警告",
+      "sampled": "プレビュー: 保存済み {{total}} 行のうち {{shown}} 行。適用時にはすべての保存済み行を処理します。",
+      "previousRows": "前のプレビュー行",
+      "nextRows": "次のプレビュー行"
     },
     "readyForMapping": "マッピングの準備完了",
     "recentActivity": "最近のアクティビティ",
@@ -109,6 +112,29 @@
     },
     "totalEvents": "合計 {{value}} 件のイベント",
     "unmappedRow": "未マッピングの行",
-    "uploadPrompt": "Wacai のエクスポートファイルをアップロード"
+    "uploadPrompt": "Wacai のエクスポートファイルをアップロード",
+    "accountMapping": {
+      "monetaryReview": "{{count}} 件の取引はインポート前に金額確認が必要です（行 {{rows}}）。非正数、無効な金額、差額のある振替は明示的な処理が必要です。元データは保持されます。",
+      "title": "口座の確認",
+      "explanation": "取引の適用前に不明・未記録の口座を確認してください。仮口座は実際の口座ではありません。",
+      "source": "出金元",
+      "destination": "入金先",
+      "blank": "元データが空欄",
+      "choose": "口座を選択",
+      "placeholder": "明示的な未割当口座を使う",
+      "create": "指定名の口座を作成",
+      "missing_account": "元口座の記録なし",
+      "ambiguous_account": "複数または帳簿外の口座",
+      "transfer_requires_review": "振替の確認が必要",
+      "rowOverrides": "行ごとの上書き",
+      "rows": "元データの行",
+      "rowNumber": "行番号",
+      "rowAccount": "行の口座",
+      "setOverride": "上書き設定",
+      "removeOverride": "上書き削除",
+      "checking": "口座を確認中…",
+      "error": "口座の対応を確認できません。選択を見直してください。",
+      "unresolved": "未解決の口座数：{{count}}"
+    }
   }
 }

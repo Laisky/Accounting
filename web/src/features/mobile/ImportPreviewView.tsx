@@ -1,3 +1,4 @@
+import { useQuery } from '@tanstack/react-query';
 import { AlertCircle, CheckCircle2, FileSpreadsheet, UploadCloud } from 'lucide-react';
 import { type ChangeEvent, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -6,12 +7,14 @@ import { type AuthActor } from '@/lib/api/auth';
 import {
   applyWacaiImport,
   previewWacaiImport,
+  planWacaiImportAccounts,
   type ImportApplyResponse,
   type ImportPreviewBatch,
 } from '@/lib/api/imports';
 import { type BookListItem, type BookMember } from '@/lib/api/ledger';
 import { apiErrorMessage } from '@/lib/apiErrorMessage';
 import './import-preview.css';
+import { ImportAccountMappings } from './ImportAccountMappings';
 
 type ImportStage = 'empty' | 'ready' | 'staging' | 'staged' | 'applying' | 'applied' | 'failed';
 
@@ -65,6 +68,32 @@ export function ImportPreviewView({
     (requirement) => !effectiveMemberMappings[requirement.sourceName],
   );
   const suggestedBookName = previewBatch?.detected.books?.[0] ?? '';
+  const [accountReview, setAccountReview] = useState<{ scope: string; mappings: Record<string, string> }>({
+    scope: '',
+    mappings: {},
+  });
+  const accountScope = selectedBookId + ':' + (previewBatch?.id ?? '');
+  const accountMappings = accountReview.scope === accountScope ? accountReview.mappings : {};
+  const planEnabled = Boolean(previewBatch && selectedBookId && previewBatch.errorCount === 0 && stage === 'staged');
+  const baselinePlan = useQuery({
+    queryKey: ['imports', 'account-plan', accountScope],
+    queryFn: ({ signal }) => planWacaiImportAccounts(previewBatch!, selectedBookId, {}, signal),
+    enabled: planEnabled,
+  });
+  const hasAccountMappings = Object.keys(accountMappings).length > 0;
+  const reviewedPlan = useQuery({
+    queryKey: ['imports', 'account-plan', accountScope, accountMappings],
+    queryFn: ({ signal }) => planWacaiImportAccounts(previewBatch!, selectedBookId, accountMappings, signal),
+    enabled: planEnabled && hasAccountMappings,
+  });
+  const activePlan = hasAccountMappings ? reviewedPlan : baselinePlan;
+  const accountPlanReady = activePlan.isSuccess && !activePlan.isFetching && activePlan.data.unresolvedCount === 0;
+  function handleAccountMappingChange(key: string, value: string) {
+    const mappings = { ...accountMappings };
+    if (value) mappings[key] = value;
+    else delete mappings[key];
+    setAccountReview({ scope: accountScope, mappings });
+  }
 
   // handleFileChange receives a file input event, stores the selected import file, and clears stale preview data.
   function handleFileChange(event: ChangeEvent<HTMLInputElement>) {
@@ -116,7 +145,13 @@ export function ImportPreviewView({
 
   // handleApplyImport receives no parameters, applies the staged batch, and refreshes surrounding ledger data.
   async function handleApplyImport() {
-    if (!previewBatch || !selectedBookId || previewBatch.errorCount > 0 || hasMissingMemberMappings) {
+    if (
+      !previewBatch ||
+      !selectedBookId ||
+      previewBatch.errorCount > 0 ||
+      hasMissingMemberMappings ||
+      !accountPlanReady
+    ) {
       return;
     }
 
@@ -128,6 +163,7 @@ export function ImportPreviewView({
         batch: previewBatch,
         bookId: selectedBookId,
         memberMappings: effectiveMemberMappings,
+        accountMappings,
       });
       setApplyResult(result);
       setStage('applied');
@@ -246,6 +282,30 @@ export function ImportPreviewView({
             requirements={memberRequirements}
             onChange={handleMemberMappingChange}
           />
+          {planEnabled && baselinePlan.data ? (
+            <ImportAccountMappings
+              plan={baselinePlan.data}
+              mappings={accountMappings}
+              onChange={handleAccountMappingChange}
+            />
+          ) : null}
+          {planEnabled && activePlan.isFetching ? <p>{t('imports.accountMapping.checking')}</p> : null}
+          {planEnabled && activePlan.isError ? (
+            <p className="mobileImportMessage mobileImportMessageError">{t('imports.accountMapping.error')}</p>
+          ) : null}
+          {planEnabled && activePlan.data && activePlan.data.unresolvedCount > 0 ? (
+            <p className="mobileImportMessage mobileImportMessageWarning">
+              {t('imports.accountMapping.unresolved', { count: activePlan.data.unresolvedCount })}
+            </p>
+          ) : null}
+          {planEnabled && (activePlan.data?.monetaryReviewRows?.length || 0) > 0 ? (
+            <p className="mobileImportMessage mobileImportMessageError">
+              {t('imports.accountMapping.monetaryReview', {
+                count: activePlan.data?.monetaryReviewRows?.length,
+                rows: activePlan.data?.monetaryReviewRows?.slice(0, 12).join(', '),
+              })}
+            </p>
+          ) : null}
           <PreviewRows batch={previewBatch} />
           <div className="mobileImportApply">
             <button
@@ -255,6 +315,7 @@ export function ImportPreviewView({
                 !selectedBookId ||
                 previewBatch.errorCount > 0 ||
                 hasMissingMemberMappings ||
+                !accountPlanReady ||
                 stage === 'applying' ||
                 stage === 'applied'
               }
@@ -439,31 +500,51 @@ function DetectedValues({ batch }: { batch: ImportPreviewBatch }) {
 // PreviewRows receives a preview batch and returns the first parsed rows with diagnostics.
 function PreviewRows({ batch }: { batch: ImportPreviewBatch }) {
   const { t } = useTranslation();
-  const rows = batch.rows.slice(0, 4);
+  const [page, setPage] = useState(0);
+  const pageSize = 10;
+  const pages = Math.max(1, Math.ceil(batch.rows.length / pageSize));
+  const currentPage = Math.min(page, pages - 1);
+  const rows = batch.rows.slice(currentPage * pageSize, (currentPage + 1) * pageSize);
 
   if (!rows.length) {
     return <p className="emptyState">{t('imports.noPreviewRows')}</p>;
   }
 
   return (
-    <ul className="mobileImportRows" aria-label={t('imports.a11y.rowDiagnostics')}>
-      {rows.map((row) => {
-        const context = previewRowContext(row);
-        return (
-          <li key={row.rowNumber}>
-            <div>
-              <span>{t('imports.rowNumber', { value: row.rowNumber })}</span>
-              <strong>{previewRowTitle(row, t('imports.unmappedRow'))}</strong>
-            </div>
-            <b>{row.amount ? `${row.currency ?? ''} ${row.amount}`.trim() : t('imports.none')}</b>
-            {context ? <p>{context}</p> : null}
-            {row.errors?.length || row.warnings?.length ? (
-              <small>{[...(row.errors ?? []), ...(row.warnings ?? [])].join('; ')}</small>
-            ) : null}
-          </li>
-        );
-      })}
-    </ul>
+    <div>
+      <p>{t('imports.preview.sampled', { shown: batch.rows.length, total: batch.totalRows ?? batch.rows.length })}</p>
+      <ul className="mobileImportRows" aria-label={t('imports.a11y.rowDiagnostics')}>
+        {rows.map((row) => {
+          const context = previewRowContext(row);
+          return (
+            <li key={row.rowNumber}>
+              <div>
+                <span>{t('imports.rowNumber', { value: row.rowNumber })}</span>
+                <strong>{previewRowTitle(row, t('imports.unmappedRow'))}</strong>
+              </div>
+              <b>{row.amount ? `${row.currency ?? ''} ${row.amount}`.trim() : t('imports.none')}</b>
+              {context ? <p>{context}</p> : null}
+              {row.errors?.length || row.warnings?.length ? (
+                <small>{[...(row.errors ?? []), ...(row.warnings ?? [])].join('; ')}</small>
+              ) : null}
+            </li>
+          );
+        })}
+      </ul>
+      {pages > 1 ? (
+        <div className="accountControls">
+          <button type="button" disabled={currentPage === 0} onClick={() => setPage(currentPage - 1)}>
+            {t('imports.preview.previousRows')}
+          </button>
+          <span>
+            {currentPage + 1}/{pages}
+          </span>
+          <button type="button" disabled={currentPage + 1 >= pages} onClick={() => setPage(currentPage + 1)}>
+            {t('imports.preview.nextRows')}
+          </button>
+        </div>
+      ) : null}
+    </div>
   );
 }
 
@@ -477,7 +558,7 @@ function usePreviewMetrics(batch: ImportPreviewBatch | null): PreviewMetric[] {
     }
 
     return [
-      { label: t('imports.facts.rows'), value: batch.rows.length },
+      { label: t('imports.facts.rows'), value: batch.totalRows ?? batch.rows.length },
       { label: t('imports.preview.warnings', { value: batch.warningCount }), value: batch.warningCount },
       { label: t('imports.preview.errors', { value: batch.errorCount }), value: batch.errorCount },
       { label: t('imports.facts.batch', { id: batch.id.slice(0, 8) }), value: batch.sourceHash.slice(0, 8) },
@@ -555,6 +636,21 @@ function memberMappingRequirements(
     }
   }
 
+  // The complete backend detected-member list includes names after the preview
+  // sample. Never skip their required mappings simply because rows are sampled.
+  if ((batch.totalRows ?? batch.rows.length) > batch.rows.length) {
+    for (const sourceName of batch.detected.members ?? []) {
+      const normalized = normalizeImportMemberName(sourceName);
+      if (
+        normalized &&
+        !isSelfImportMember(normalized, actor) &&
+        !names.some((name) => normalizeImportMemberName(name) === normalized)
+      ) {
+        names.push(sourceName);
+      }
+    }
+  }
+
   return names.map((sourceName) => {
     const knownMember = members.find((member) => {
       const sourceKey = normalizeImportMemberName(sourceName);
@@ -595,6 +691,7 @@ function previewRowContext(row: ImportPreviewBatch['rows'][number]): string {
   const parts = [
     [row.account, row.destinationAccount].filter(Boolean).join(' -> '),
     row.member,
+    row.payerPayee,
     row.participants?.join(', '),
     row.attribute,
     row.tags?.join(', '),

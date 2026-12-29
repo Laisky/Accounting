@@ -1,0 +1,492 @@
+package httpserver
+
+import (
+	"context"
+	"crypto/sha256"
+	"fmt"
+	"math/big"
+	"regexp"
+	"slices"
+	"strconv"
+	"strings"
+
+	importsvc "github.com/Laisky/Accounting/backend/internal/imports"
+	"github.com/Laisky/Accounting/backend/internal/ledger"
+	"github.com/Laisky/errors/v2"
+)
+
+const (
+	wacaiPlaceholder          = "$placeholder"
+	wacaiCreateAccount        = "$new"
+	wacaiPlaceholderGroupName = "Wacai unresolved accounts"
+)
+
+type wacaiAccountPlanRequest struct {
+	SourceHash      string            `json:"sourceHash"`
+	AccountMappings map[string]string `json:"accountMappings"`
+}
+
+type wacaiAccountChoice struct {
+	ID        string `json:"id"`
+	Name      string `json:"name"`
+	Currency  string `json:"currency"`
+	GroupName string `json:"groupName"`
+}
+
+type wacaiAccountRequirement struct {
+	Key                string `json:"key"`
+	Side               string `json:"side"`
+	Currency           string `json:"currency"`
+	SourceName         string `json:"sourceName"`
+	SourceBook         string `json:"sourceBook"`
+	Reason             string `json:"reason"`
+	PlaceholderAllowed bool   `json:"placeholderAllowed"`
+	CreateAllowed      bool   `json:"createAllowed"`
+	RowNumbers         []int  `json:"rowNumbers"`
+	UnresolvedCount    int    `json:"unresolvedCount"`
+}
+
+type wacaiAccountPlan struct {
+	Requirements          []*wacaiAccountRequirement `json:"requirements"`
+	Accounts              []wacaiAccountChoice       `json:"accounts"`
+	UnresolvedCount       int                        `json:"unresolvedCount"`
+	CandidateCount        int                        `json:"candidateCount"`
+	MonetaryReviewRows    []int                      `json:"monetaryReviewRows,omitempty"`
+	MonetaryReviewReasons map[int]string             `json:"monetaryReviewReasons,omitempty"`
+	rows                  map[int]wacaiResolvedRow
+	groups                []ledger.AccountGroup
+	allAccounts           []ledger.Account
+}
+
+func (p *wacaiAccountPlan) addMonetaryReview(row int, reason string) {
+	if p.MonetaryReviewReasons == nil {
+		p.MonetaryReviewReasons = map[int]string{}
+	}
+	p.MonetaryReviewRows = append(p.MonetaryReviewRows, row)
+	p.MonetaryReviewReasons[row] = reason
+	p.UnresolvedCount++
+}
+
+type wacaiResolvedRow struct {
+	source      wacaiAccountTarget
+	destination wacaiAccountTarget
+}
+
+type wacaiAccountTarget struct {
+	id        string
+	name      string
+	currency  string
+	groupName string
+}
+
+func (t wacaiAccountTarget) key() string {
+	if t.id != "" {
+		return "id:" + t.id
+	}
+	if t.name != "" {
+		return "new:" + t.groupName + "\x00" + t.currency + "\x00" + t.name
+	}
+	return ""
+}
+
+type wacaiAccountSide struct {
+	side      string
+	name      string
+	uncertain bool
+}
+
+// planWacaiAccounts resolves the complete persisted candidate set. It is read-only,
+// and the exact same planner is used by apply before membership or reference writes.
+func planWacaiAccounts(ctx context.Context, service *ledger.Service, actor ledger.Actor, bookID string, batch importsvc.Batch, candidates []importsvc.PreviewRow, mappings map[string]string) (wacaiAccountPlan, error) {
+	allAccounts, err := listAllImportAccounts(ctx, service, actor)
+	if err != nil {
+		return wacaiAccountPlan{}, err
+	}
+	groups, err := listAllImportAccountGroups(ctx, service, actor)
+	if err != nil {
+		return wacaiAccountPlan{}, err
+	}
+	plan := wacaiAccountPlan{Requirements: []*wacaiAccountRequirement{}, Accounts: []wacaiAccountChoice{}, CandidateCount: len(candidates), rows: make(map[int]wacaiResolvedRow, len(candidates)), groups: groups, allAccounts: allAccounts}
+	groupNames := make(map[string]string, len(groups))
+	for _, g := range groups {
+		groupNames[g.ID] = g.Name
+	}
+	choices := make(map[string]ledger.Account)
+	for _, account := range allAccounts {
+		if !wacaiAccountInScope(account, bookID) {
+			continue
+		}
+		choices[account.ID] = account
+		plan.Accounts = append(plan.Accounts, wacaiAccountChoice{ID: account.ID, Name: account.Name, Currency: account.Currency, GroupName: groupNames[account.GroupID]})
+	}
+	requirements := map[string]*wacaiAccountRequirement{}
+	// Accept mapping keys belonging to this immutable batch even when a
+	// previously planned row became a durable duplicate before retry.
+	allowedMappings := map[string]bool{}
+	for _, row := range batch.Rows {
+		entryType, ok := importEntryType(row.Type)
+		if !ok {
+			continue
+		}
+		src, dst := wacaiAccountSides(row, batch.DetectedSchema, entryType)
+		for _, side := range []wacaiAccountSide{src, dst} {
+			if side.side == "" {
+				continue
+			}
+			allowedMappings[wacaiAccountMappingKey(row, side)] = true
+			allowedMappings["row:"+strconv.Itoa(row.RowNumber)+":"+side.side] = true
+		}
+	}
+	for _, row := range candidates {
+		entryType, ok := importEntryType(row.Type)
+		if !ok || len(row.Errors) > 0 {
+			return wacaiAccountPlan{}, errors.Wrapf(ledger.ErrInvalidInput, "row %d is not a supported transaction", row.RowNumber)
+		}
+		if _, err := importAmountCents(row.Amount); err != nil {
+			plan.addMonetaryReview(row.RowNumber, "invalid_amount")
+			continue
+		}
+		if _, err := importOccurredAt(row.OccurredAt); err != nil {
+			return wacaiAccountPlan{}, err
+		}
+		switch row.Currency {
+		case "USD", "EUR", "CAD", "CNY":
+		default:
+			return wacaiAccountPlan{}, errors.Wrapf(ledger.ErrInvalidInput, "row %d currency is unsupported", row.RowNumber)
+		}
+		if entryType == ledger.EntryTypeTransfer && wacaiTransferMonetaryReview(row, batch.DetectedSchema) {
+			plan.addMonetaryReview(row.RowNumber, "distinct_transfer_legs")
+			continue
+		}
+
+		src, dst := wacaiAccountSides(row, batch.DetectedSchema, entryType)
+		resolved := wacaiResolvedRow{}
+		for _, side := range []wacaiAccountSide{src, dst} {
+			if side.side == "" {
+				continue
+			}
+			defaultTarget, reason := defaultWacaiAccountTarget(side, row.Currency, bookID, allAccounts)
+			key := wacaiAccountMappingKey(row, side)
+			rowKey := "row:" + strconv.Itoa(row.RowNumber) + ":" + side.side
+			choice, hasChoice := mappings[rowKey]
+
+			if bulkChoice, ok := mappings[key]; ok {
+				if !hasChoice {
+					choice, hasChoice = bulkChoice, true
+				}
+			}
+			target := defaultTarget
+			if hasChoice {
+				target, err = explicitWacaiAccountTarget(choice, side, row.Currency, bookID, choices, groups, allAccounts)
+				if err != nil {
+					return wacaiAccountPlan{}, err
+				}
+			}
+			if reason != "" {
+				requirement := requirements[key]
+				if requirement == nil {
+					requirement = &wacaiAccountRequirement{Key: key, Side: side.side, Currency: row.Currency, SourceName: side.name, SourceBook: row.Book, Reason: reason, PlaceholderAllowed: side.name == "" && !side.uncertain, CreateAllowed: side.name != "" && !side.uncertain, RowNumbers: []int{}}
+					requirements[key] = requirement
+					plan.Requirements = append(plan.Requirements, requirement)
+				}
+				requirement.RowNumbers = append(requirement.RowNumbers, row.RowNumber)
+				if target.key() == "" {
+					requirement.UnresolvedCount++
+					plan.UnresolvedCount++
+				}
+			}
+			if side.side == "source" {
+				resolved.source = target
+			} else {
+				resolved.destination = target
+			}
+		}
+		if entryType == ledger.EntryTypeTransfer && resolved.source.key() != "" && resolved.source.key() == resolved.destination.key() {
+			return wacaiAccountPlan{}, errors.Wrapf(ledger.ErrInvalidInput, "row %d requires distinct transfer accounts", row.RowNumber)
+		}
+		plan.rows[row.RowNumber] = resolved
+	}
+	for key := range mappings {
+		if !allowedMappings[key] {
+			return wacaiAccountPlan{}, errors.Wrap(ledger.ErrInvalidInput, "account mapping does not belong to this import plan")
+		}
+	}
+	return plan, nil
+}
+
+func wacaiAccountMappingKey(row importsvc.PreviewRow, side wacaiAccountSide) string {
+	sum := sha256.Sum256([]byte(fmt.Sprintf("%q\n%q\n%q\n%q\n%t", row.Book, row.Currency, side.side, side.name, side.uncertain)))
+	return fmt.Sprintf("account:%x", sum)
+}
+
+func wacaiAccountInScope(account ledger.Account, bookID string) bool {
+	return len(account.SharedBookIDs) == 0 || slices.Contains(account.SharedBookIDs, bookID)
+}
+
+func defaultWacaiAccountTarget(side wacaiAccountSide, currency, bookID string, accounts []ledger.Account) (wacaiAccountTarget, string) {
+	if side.uncertain {
+		return wacaiAccountTarget{}, "transfer_requires_review"
+	}
+	if side.name == "" {
+		return wacaiAccountTarget{}, "missing_account"
+	}
+	var matches []ledger.Account
+	for _, account := range accounts {
+		if account.Name == side.name {
+			matches = append(matches, account)
+		}
+	}
+	if len(matches) == 0 {
+		return wacaiAccountTarget{name: side.name, currency: currency, groupName: wacaiImportAccountGroupName}, ""
+	}
+	if len(matches) == 1 && matches[0].Currency == currency && wacaiAccountInScope(matches[0], bookID) {
+		return wacaiAccountTarget{id: matches[0].ID}, ""
+	}
+	return wacaiAccountTarget{}, "ambiguous_account"
+}
+
+func explicitWacaiAccountTarget(choice string, side wacaiAccountSide, currency, bookID string, choices map[string]ledger.Account, groups []ledger.AccountGroup, accounts []ledger.Account) (wacaiAccountTarget, error) {
+	if account, ok := choices[choice]; ok {
+		return wacaiAccountTarget{id: account.ID}, nil
+	}
+	switch choice {
+	case wacaiCreateAccount:
+		if side.name == "" || side.uncertain {
+			break
+		}
+		return wacaiAccountTarget{name: side.name, currency: currency, groupName: wacaiImportAccountGroupName}, nil
+	case wacaiPlaceholder:
+		if side.name != "" || side.uncertain {
+			break
+		}
+		// Each side is a distinct non-physical placeholder, scoped to the selected book and currency.
+		name := "Wacai unassigned " + side.side + " (" + currency + ")"
+		var groupIDs []string
+		for _, g := range groups {
+			if g.Name == wacaiPlaceholderGroupName {
+				groupIDs = append(groupIDs, g.ID)
+			}
+		}
+		var matches []ledger.Account
+		for _, a := range accounts {
+			if a.Name == name && a.Currency == currency && slices.Contains(a.SharedBookIDs, bookID) && slices.Contains(groupIDs, a.GroupID) {
+				matches = append(matches, a)
+			}
+		}
+		if len(matches) == 1 {
+			return wacaiAccountTarget{id: matches[0].ID}, nil
+		}
+		if len(matches) > 1 || len(groupIDs) > 1 {
+			return wacaiAccountTarget{}, errors.Wrap(ledger.ErrInvalidInput, "multiple matching import placeholders; select an explicit account")
+		}
+		return wacaiAccountTarget{name: name, currency: currency, groupName: wacaiPlaceholderGroupName}, nil
+	}
+	return wacaiAccountTarget{}, errors.Wrap(ledger.ErrInvalidInput, "account mapping must select an account shared with this book or an allowed explicit creation")
+}
+
+// The old parser's normalized fields remain unchanged for durable row identity.
+// Read immutable raw transfer cells for account placement only. Never treat a
+// thousands separator as an account or invent an unlabelled counterparty.
+var strictWacaiTransferLeg = regexp.MustCompile(`^\s*([^,:：，;|]+?)[:：]\s*([+-][0-9]+(?:,[0-9]{3})*(?:\.[0-9]+)?)\s*(?:[,，;|]\s*|$)`)
+
+// wacaiTransferMonetaryReview distinguishes known equal one-amount transfers
+// from immutable source evidence that needs distinct native leg interpretation.
+// Account mappings alone cannot change or erase conflicting monetary evidence.
+func wacaiTransferMonetaryReview(row importsvc.PreviewRow, schema importsvc.DetectedSchema) bool {
+	raw := strings.TrimSpace(row.Raw[schema.Columns["account"]])
+	if raw == "" || !strings.ContainsAny(raw, ":：") {
+		return false
+	}
+	amount, ok := new(big.Rat).SetString(strings.ReplaceAll(strings.TrimSpace(row.Amount), ",", ""))
+	if !ok || amount.Sign() <= 0 {
+		return true
+	}
+	var debit, credit *big.Rat
+	remaining := raw
+	for remaining != "" {
+		match := strictWacaiTransferLeg.FindStringSubmatch(remaining)
+		if len(match) != 3 {
+			return true
+		}
+		value, ok := new(big.Rat).SetString(strings.ReplaceAll(match[2], ",", ""))
+		if !ok || value.Sign() == 0 {
+			return true
+		}
+		if value.Sign() < 0 {
+			if debit != nil {
+				return true
+			}
+			debit = new(big.Rat).Neg(value)
+		} else {
+			if credit != nil {
+				return true
+			}
+			credit = value
+		}
+		remaining = strings.TrimSpace(remaining[len(match[0]):])
+	}
+	return (debit != nil && debit.Cmp(amount) != 0) || (credit != nil && credit.Cmp(amount) != 0)
+}
+
+func wacaiAccountSides(row importsvc.PreviewRow, schema importsvc.DetectedSchema, entryType ledger.EntryType) (src wacaiAccountSide, dst wacaiAccountSide) {
+	src = wacaiAccountSide{side: "source", name: strings.TrimSpace(row.Account)}
+	dst = wacaiAccountSide{}
+	if entryType != ledger.EntryTypeTransfer {
+		return src, dst
+	}
+	dst.side = "destination"
+	raw := strings.TrimSpace(row.Raw[schema.Columns["account"]])
+	defer func() {
+		if src.name != "" && src.name == dst.name {
+			src.uncertain = true
+			dst.uncertain = true
+		}
+		if src.uncertain || dst.uncertain {
+			label := raw
+			if label == "" {
+				label = strings.TrimSpace(row.Account + " " + row.DestinationAccount)
+			}
+			src.name = label
+			dst.name = label
+		}
+	}()
+	var alternate string
+	for header, value := range row.Raw {
+		switch strings.ToLower(strings.TrimSpace(header)) {
+		case "destination account", "destinationaccount", "destination_account", "target account", "转入账户", "目标账户", "收款账户":
+			value = strings.TrimSpace(value)
+			if value == "" {
+				continue
+			}
+			if alternate != "" && alternate != value {
+				src.uncertain = true
+				dst.uncertain = true
+				return src, dst
+			}
+			alternate = value
+		}
+	}
+	if raw == "" {
+		if src.name != "" {
+			raw = src.name
+		}
+		if raw == "" {
+			dst.name = alternate
+			return src, dst
+		}
+	}
+	if alternate != "" && !strings.ContainsAny(raw, ":：,，;|") {
+		src.name = raw
+		dst.name = alternate
+		return src, dst
+	}
+	src.name = ""
+	remaining := raw
+	for remaining != "" {
+		match := strictWacaiTransferLeg.FindStringSubmatch(remaining)
+		if len(match) != 3 {
+			src.uncertain = true
+			dst.uncertain = true
+			return src, dst
+		}
+		name := strings.TrimSpace(match[1])
+		if name == "" {
+			src.uncertain = true
+			dst.uncertain = true
+			return src, dst
+		}
+		if strings.HasPrefix(match[2], "-") {
+			if src.name != "" {
+				src.uncertain = true
+				dst.uncertain = true
+				return src, dst
+			}
+			src.name = name
+		} else {
+			if dst.name != "" {
+				src.uncertain = true
+				dst.uncertain = true
+				return src, dst
+			}
+			dst.name = name
+		}
+		remaining = strings.TrimSpace(remaining[len(match[0]):])
+	}
+	if alternate != "" {
+		if dst.name != "" && dst.name != alternate {
+			src.uncertain = true
+			dst.uncertain = true
+			return src, dst
+		}
+		dst.name = alternate
+	}
+	return src, dst
+}
+
+// materializeWacaiAccounts creates only targets explicitly resolved by the plan.
+// Separate target keys prevent missing source and destination collapsing into a self-transfer.
+func materializeWacaiAccounts(ctx context.Context, service *ledger.Service, actor ledger.Actor, bookID string, plan wacaiAccountPlan) (map[int]wacaiResolvedRow, error) {
+	if plan.UnresolvedCount > 0 {
+		return nil, errors.Wrap(ledger.ErrInvalidInput, "unresolved Wacai account mappings")
+	}
+	created := map[string]string{}
+	groups := map[string]string{}
+	for _, group := range plan.groups {
+		if groups[group.Name] == "" {
+			groups[group.Name] = group.ID
+		}
+	}
+	resolve := func(target wacaiAccountTarget) (wacaiAccountTarget, error) {
+		if target.id != "" || target.name == "" {
+			return target, nil
+		}
+		key := target.key()
+		if id := created[key]; id != "" {
+			target.id = id
+			return target, nil
+		}
+		groupID := groups[target.groupName]
+		if groupID == "" {
+			group, err := service.CreateAccountGroup(ctx, ledger.CreateAccountGroupRequest{Actor: actor, Name: target.groupName, SortOrder: len(plan.groups) + 1})
+			if err != nil {
+				return target, err
+			}
+			groupID = group.ID
+			groups[target.groupName] = groupID
+		}
+		typeOfAccount := inferWacaiAccountType(target.name)
+		if target.groupName == wacaiPlaceholderGroupName {
+			typeOfAccount = ledger.AccountTypeCash
+		}
+		account, err := service.CreateAccount(ctx, ledger.CreateAccountRequest{Actor: actor, GroupID: groupID, Name: target.name, Type: typeOfAccount, Currency: target.currency, SharedBookIDs: []string{bookID}})
+		if err != nil {
+			return target, err
+		}
+		created[key] = account.ID
+		target.id = account.ID
+		return target, nil
+	}
+	// Resolve in source row order to preserve stable reference creation.
+	numbers := make([]int, 0, len(plan.rows))
+	for number := range plan.rows {
+		numbers = append(numbers, number)
+	}
+	slices.Sort(numbers)
+	for _, number := range numbers {
+		row := plan.rows[number]
+		var err error
+		row.source, err = resolve(row.source)
+		if err != nil {
+			return nil, err
+		}
+		row.destination, err = resolve(row.destination)
+		if err != nil {
+			return nil, err
+		}
+		if row.destination.id != "" && row.source.id == row.destination.id {
+			return nil, errors.Wrap(ledger.ErrInvalidInput, "transfer requires distinct accounts")
+		}
+		plan.rows[number] = row
+	}
+	return plan.rows, nil
+}

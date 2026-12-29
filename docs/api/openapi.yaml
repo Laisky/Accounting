@@ -149,6 +149,8 @@ components:
     AuditEventList: { $ref: "./schemas.yaml#/AuditEventList" }
     ImportPreviewRow: { $ref: "./schemas.yaml#/ImportPreviewRow" }
     ImportPreviewBatch: { $ref: "./schemas.yaml#/ImportPreviewBatch" }
+    ImportAccountPlanRequest: { $ref: "./schemas.yaml#/ImportAccountPlanRequest" }
+    ImportAccountPlan: { $ref: "./schemas.yaml#/ImportAccountPlan" }
     ImportApplyRequest: { $ref: "./schemas.yaml#/ImportApplyRequest" }
     ImportApplyResponse: { $ref: "./schemas.yaml#/ImportApplyResponse" }
 paths:
@@ -212,6 +214,8 @@ paths:
     { $ref: "./paths/ledger.yaml#/~1books~1{bookID}~1entries~1{entryID}" }
   /imports/wacai/preview:
     { $ref: "./paths/ledger.yaml#/~1imports~1wacai~1preview" }
+  /books/{bookID}/imports/{batchID}/account-plan:
+    { $ref: "./paths/ledger.yaml#/~1books~1{bookID}~1imports~1{batchID}~1account-plan" }
   /books/{bookID}/imports/{batchID}/apply:
     {
       $ref: "./paths/ledger.yaml#/~1books~1{bookID}~1imports~1{batchID}~1apply",

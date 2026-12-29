@@ -35,3 +35,33 @@ test('Wacai incremental overlapping CSV imports create only new entries', async 
   await expect(page.getByRole('region', { name: 'Transactions' }).getByText('Synthetic first')).toHaveCount(1);
   await expect(page.getByRole('region', { name: 'Transactions' }).getByText('Synthetic second')).toHaveCount(1);
 });
+
+test('Wacai missing account sides must be deliberately resolved before any rows apply', async ({ page }) => {
+  test.setTimeout(60000);
+  await signIn(page);
+  await page.goto('/imports');
+  await page.getByLabel('Upload Wacai export file').setInputFiles({
+    name: 'wacai-account-review.csv',
+    mimeType: 'text/csv',
+    buffer: Buffer.from(
+      header +
+        '2026-07-01,expense,15.00,USD,,Dining,Household,Self,Market,Synthetic missing source,food\n' +
+        '2026-07-02,transfer,20.00,USD,Bank:-20,,Household,Self,,Synthetic missing destination,\n',
+    ),
+  });
+  await page.getByRole('button', { name: 'Stage import' }).click();
+  const review = page.getByRole('region', { name: 'Account review' });
+  await expect(review).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Apply import' })).toBeDisabled();
+  await review.getByLabel('Household · USD · Source · Blank in source').selectOption('$placeholder');
+  await expect(page.getByRole('button', { name: 'Apply import' })).toBeDisabled();
+  await review.getByLabel('Household · USD · Destination · Blank in source').selectOption('$placeholder');
+  await expect(page.getByRole('button', { name: 'Apply import' })).toBeEnabled();
+  await page.getByRole('button', { name: 'Apply import' }).click();
+  await expect(page.getByText('Imported 2 rows, skipped 0.')).toBeVisible();
+  await page.goto('/home');
+  await expect(page.getByRole('region', { name: 'Transactions' }).getByText('Synthetic missing source')).toHaveCount(1);
+  await expect(
+    page.getByRole('region', { name: 'Transactions' }).getByText('Synthetic missing destination'),
+  ).toHaveCount(1);
+});

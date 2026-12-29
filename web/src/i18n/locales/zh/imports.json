@@ -83,7 +83,10 @@
       "accounts": "{{value}} 个账户",
       "categories": "{{value}} 个分类",
       "errors": "{{value}} 个错误",
-      "warnings": "{{value}} 个警告"
+      "warnings": "{{value}} 个警告",
+      "sampled": "预览样本：已保存 {{total}} 行中的 {{shown}} 行。应用导入时将处理所有已保存行。",
+      "previousRows": "上一页预览",
+      "nextRows": "下一页预览"
     },
     "readyForMapping": "已可映射",
     "recentActivity": "最近动态",
@@ -109,6 +112,29 @@
     },
     "totalEvents": "共 {{value}} 个事件",
     "unmappedRow": "未映射行",
-    "uploadPrompt": "上传 Wacai 导出文件"
+    "uploadPrompt": "上传 Wacai 导出文件",
+    "accountMapping": {
+      "monetaryReview": "{{count}} 笔交易需要先核对金额（行 {{rows}}）：非正数、无效金额或转账借贷金额不一致，需明确冲销、币种或手续费处理。原始数据已保留；账户映射无法解决金额问题。",
+      "title": "账户核对",
+      "explanation": "提交前请核对缺失或不明确的账户。占位账户并非真实账户。",
+      "source": "转出",
+      "destination": "转入",
+      "blank": "原始数据为空",
+      "choose": "选择账户",
+      "placeholder": "使用明确的待分配账户",
+      "create": "创建原名账户",
+      "missing_account": "原始账户未记录",
+      "ambiguous_account": "多个账户或不属于此账本",
+      "transfer_requires_review": "转账需要核对",
+      "rowOverrides": "逐行覆盖",
+      "rows": "源数据行",
+      "rowNumber": "行号",
+      "rowAccount": "行账户",
+      "setOverride": "设定覆盖",
+      "removeOverride": "移除覆盖",
+      "checking": "正在核对账户…",
+      "error": "无法验证账户映射，请核对选择。",
+      "unresolved": "未解决的账户项：{{count}}"
+    }
   }
 }
