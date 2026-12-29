@@ -173,10 +173,6 @@
     font-weight: var(--font-weight-bold);
   }
 
-  .navBrand svg {
-    color: var(--accent);
-  }
-
   .bottomNav button {
     grid-template-columns: 24px minmax(0, 1fr);
     place-items: center start;
@@ -188,15 +184,6 @@
 
   .bottomNav button:hover {
     background: var(--surface-sunken);
-  }
-
-  .navBrand > svg {
-    flex-shrink: 0;
-  }
-
-  .navBrand > span {
-    min-width: 0;
-    overflow-wrap: anywhere;
   }
 
   .bottomNav button > span {

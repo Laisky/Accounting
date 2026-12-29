@@ -1,10 +1,11 @@
-import { ArrowRight, BookOpenCheck, FileCheck2, Landmark, Route, ShieldCheck, UsersRound } from 'lucide-react';
+import { ArrowRight, FileCheck2, Landmark, Route, ShieldCheck, UsersRound } from 'lucide-react';
 import { type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 import { useThemeContext } from '@/contexts/ThemeContext';
 import { type ThemeMode } from '@/features/mobile/mobile-workspace-utils';
 import { LanguageSelector } from '@/components/LanguageSelector';
+import { AccountingBrand } from '@/components/AccountingBrand';
 import { type RuntimeConfig } from '@/lib/api/runtimeConfig';
 import './landing.css';
 
@@ -26,9 +27,12 @@ export function LandingPage({ runtimeConfig }: LandingPageProps) {
   return (
     <main className="landingShell">
       <header className="landingHeader">
-        <a className="landingBrand" href="#top" aria-label={t('landing.header.brandAria')}>
-          <BookOpenCheck size={24} aria-hidden="true" />
-          <span>{t('landing.header.brand')}</span>
+        <a
+          className="landingBrand"
+          href="#top"
+          aria-label={t('landing.header.brandAria', { brand: t('common.brand') })}
+        >
+          <AccountingBrand />
         </a>
         <nav className="landingNav" aria-label={t('landing.header.navLabel')}>
           <a href="#workflows">{t('landing.header.workflows')}</a>

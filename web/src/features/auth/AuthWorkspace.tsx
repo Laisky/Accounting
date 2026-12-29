@@ -2,7 +2,9 @@ import type { TFunction } from 'i18next';
 import { KeyRound, LogIn, Mail, ShieldCheck, UserPlus } from 'lucide-react';
 import { type FormEvent, useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useLocation, useNavigate } from 'react-router';
+import { Link, useLocation, useNavigate } from 'react-router';
+import { AccountingBrand } from '@/components/AccountingBrand';
+import { isNewPasswordLengthValid } from '@/lib/password-length';
 import {
   beginPasskeyLogin,
   confirmEmailVerification,
@@ -71,6 +73,17 @@ export function AuthWorkspace({ runtimeConfig, onAuthenticated }: AuthWorkspaceP
   // handleSubmit receives a form submit event and runs the selected authentication workflow.
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    const candidate =
+      mode === 'register' && verificationStep === 'credentials'
+        ? password
+        : mode === 'recover' && recoveryStep === 'confirm'
+          ? newPassword
+          : null;
+    if (candidate !== null && !isNewPasswordLengthValid(candidate)) {
+      setStatus('');
+      setError(t('auth.error.passwordLength'));
+      return;
+    }
     setIsBusy(true);
     setError('');
     setStatus('');
@@ -233,6 +246,9 @@ export function AuthWorkspace({ runtimeConfig, onAuthenticated }: AuthWorkspaceP
     <main className="shell authShell">
       <section className="authLayout" aria-label={t('auth.a11y.authentication')}>
         <div className="authBrief">
+          <Link className="authBrand" to="/" aria-label={t('landing.header.brandAria', { brand: t('common.brand') })}>
+            <AccountingBrand />
+          </Link>
           <p className="eyebrow">{t('common.accessEyebrow')}</p>
           <h1>{t('auth.heading')}</h1>
           <div className="authMethods" aria-label={t('auth.a11y.availableLoginMethods')}>
@@ -303,13 +319,19 @@ export function AuthWorkspace({ runtimeConfig, onAuthenticated }: AuthWorkspaceP
                   value={password}
                   autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
                   required
-                  minLength={12}
+                  aria-describedby={mode === 'register' ? 'auth-password-length-hint' : undefined}
                   onChange={(event) => {
                     setPassword(event.target.value);
                     resetLoginChallenge();
                   }}
                 />
               </label>
+            ) : null}
+
+            {mode === 'register' && verificationStep !== 'confirm' ? (
+              <small id="auth-password-length-hint" className="passwordLengthHint">
+                {t('auth.fields.passwordLengthHint')}
+              </small>
             ) : null}
 
             {mode === 'register' && verificationStep === 'confirm' ? (
@@ -362,10 +384,13 @@ export function AuthWorkspace({ runtimeConfig, onAuthenticated }: AuthWorkspaceP
                     value={newPassword}
                     autoComplete="new-password"
                     required
-                    minLength={12}
+                    aria-describedby="auth-new-password-length-hint"
                     onChange={(event) => setNewPassword(event.target.value)}
                   />
                 </label>
+                <small id="auth-new-password-length-hint" className="passwordLengthHint">
+                  {t('auth.fields.passwordLengthHint')}
+                </small>
               </>
             ) : null}
 

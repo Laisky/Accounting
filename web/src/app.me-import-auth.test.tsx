@@ -38,23 +38,23 @@ describe('App', () => {
       type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
     });
     fireEvent.change(screen.getByLabelText('Upload Wacai export file'), { target: { files: [file] } });
-    fireEvent.click(screen.getByRole('button', { name: 'Stage import' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Upload$/ }));
 
-    expect(await screen.findByText('Import staged')).toBeInTheDocument();
-    expect(screen.getByLabelText('Import preview summary')).toHaveTextContent('Rows');
+    expect(await screen.findByText('File uploaded. Review before importing.')).toBeInTheDocument();
+    expect(screen.getByLabelText('Import preview summary')).toHaveTextContent('Transactions');
     expect(screen.getByLabelText('Detected import values')).toHaveTextContent('Dining');
     expect(screen.getByLabelText('Import row diagnostics')).toHaveTextContent('Self');
     expect(screen.getByLabelText('Import row diagnostics')).toHaveTextContent('Roommate');
     expect(screen.getByLabelText('Member mappings')).toHaveTextContent('Roommate');
-    expect(screen.getByText('Add member mappings before applying.')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Apply import' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Members to review: 1' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^Import$/ })).toBeDisabled();
     fireEvent.change(screen.getByLabelText('UID or email for Roommate'), {
       target: { value: 'roommate@example.test' },
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Apply import' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Import$/ }));
 
-    expect(await screen.findByText('Imported 1 rows, skipped 0.')).toBeInTheDocument();
-    expect(await screen.findByText('Import applied.')).toBeInTheDocument();
+    expect(await screen.findByText('Imported: 1 · Skipped: 0')).toBeInTheDocument();
+    expect(await screen.findByText('Import complete.')).toBeInTheDocument();
     expect(fetch).toHaveBeenCalledWith('/api/v1/books/book-1/imports/import-batch-1/apply', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },

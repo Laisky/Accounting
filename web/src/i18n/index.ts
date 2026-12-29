@@ -1,4 +1,4 @@
-import i18n from 'i18next';
+import i18n, { t as translate } from 'i18next';
 import LanguageDetector from 'i18next-browser-languagedetector';
 import { initReactI18next } from 'react-i18next';
 
@@ -82,13 +82,14 @@ i18n
     },
   });
 
-// syncHtmlLang receives a language tag and mirrors it onto the <html lang> attribute.
-const syncHtmlLang = (lng: string) => {
+// syncDocumentLanguage updates language metadata and the localized application title.
+const syncDocumentLanguage = (lng: string) => {
   document.documentElement.lang = normalizeLanguage(lng);
+  document.title = translate('common.brand');
 };
-syncHtmlLang(i18n.language);
+syncDocumentLanguage(i18n.language);
 i18n.on('languageChanged', (lng) => {
-  syncHtmlLang(lng);
+  syncDocumentLanguage(lng);
   const language = normalizeLanguage(lng);
   const alreadyLoaded = loadedLanguages.has(language);
   void loadLanguageResources(lng).then((resolved) => {

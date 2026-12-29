@@ -17,18 +17,18 @@
       "createBookFirst": "请先创建账本。",
       "requestFailed": "账本请求失败。"
     },
-    "eyebrow": "账本操作",
+    "eyebrow": "账本管理",
     "fields": {
       "account": "账户",
       "bookName": "账本名称"
     },
-    "heading": "账本、账户、快速记账与审核。",
-    "noAccountConnected": "未连接账户",
-    "noEntriesYet": "暂无记录",
+    "heading": "管理账本和账户，记录与查看账单。",
+    "noAccountConnected": "暂无账户",
+    "noEntriesYet": "暂无账单",
     "panels": {
-      "accountContext": "账户上下文",
+      "accountContext": "账户信息",
       "bookSwitcher": "账本切换",
-      "quickEntry": "快速记账"
+      "quickEntry": "记一笔"
     },
     "status": {
       "accountGroupReady": "账户分组已就绪。",
@@ -36,6 +36,6 @@
       "bookSettingsUpdated": "账本设置已更新。",
       "categoryReady": "分类已就绪。"
     },
-    "transactionReview": "交易审核（{{value}}）"
+    "transactionReview": "账单核对（{{value}}）"
   }
 }

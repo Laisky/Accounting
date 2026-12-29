@@ -44,7 +44,7 @@
       "bookSettings": "帳簿設定",
       "createAccount": "口座を作成",
       "currency": "通貨",
-      "emptyGroup": "このグループに口座はありません。",
+      "emptyGroup": "口座なし",
       "eyebrow": "口座",
       "groupName": "口座グループ名",
       "groupSettings": "口座グループ設定",
@@ -52,7 +52,7 @@
       "netAssets": "純資産",
       "noAccount": "接続されている口座がまだありません。",
       "noBook": "帳簿はまだありません",
-      "noMembers": "この帳簿にメンバーはいません。",
+      "noMembers": "メンバーなし",
       "openAccount": "{{name}} の取引を開く",
       "openingBalance": "開始残高",
       "prepareAccount": "口座を準備",
@@ -104,7 +104,6 @@
       "balanceUnavailable": "不明",
       "balanceScope": "現在アクセスできる帳簿全体"
     },
-    "brand": "Accounting",
     "budget": {
       "meter": "{{total}} 中 {{spent}} を支出（{{percent}}%）",
       "remaining": "残り",
@@ -351,7 +350,18 @@
       "timeFor": "Time for {{title}}",
       "title": "取引",
       "deleteConfirmTitle": "この記録を削除しますか？",
-      "deleteConfirmBody": "「{{title}}」を削除します。数秒間は元に戻せます。"
+      "deleteConfirmBody": "「{{title}}」を削除します。数秒間は元に戻せます。",
+      "types": {
+        "expense": "支出",
+        "income": "収入",
+        "transfer": "振替",
+        "refund": "返金",
+        "reimbursement": "立替精算",
+        "borrow": "借入",
+        "lend": "貸付",
+        "repayment": "返済",
+        "unknown": "取引"
+      }
     },
     "shortcuts": {
       "title": "キーボードショートカット",

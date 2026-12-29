@@ -5,7 +5,7 @@ import { registerAndSignIn } from './helpers';
 const VIEWS = [
   { path: '/home', region: 'Home' },
   { path: '/accounts', region: 'Accounts' },
-  { path: '/record', region: 'Record entry' },
+  { path: '/record', region: 'Record transaction' },
   { path: '/reports/category', region: 'Reports' },
   { path: '/me', region: 'Me' },
 ];

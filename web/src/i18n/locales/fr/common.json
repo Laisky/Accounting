@@ -1,6 +1,7 @@
 {
   "common": {
     "accessEyebrow": "Accès à la comptabilité",
+    "brand": "Accounting",
     "amount": "Montant",
     "balance": "Solde actuel",
     "baseCurrency": "Devise de base",

@@ -1,6 +1,7 @@
 {
   "common": {
     "accessEyebrow": "会計へのアクセス",
+    "brand": "Accounting",
     "amount": "金額",
     "balance": "現在の残高",
     "baseCurrency": "基準通貨",

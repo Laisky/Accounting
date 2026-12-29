@@ -243,12 +243,16 @@
 }
 
 .accountSection li {
+  border-top: 1px solid var(--border-subtle);
+}
+
+/* Empty messages are not account rows: the first 36px track belongs to an icon. */
+.accountSection li:not(.accountEmptyRow) {
   display: grid;
   grid-template-columns: 36px minmax(0, 1fr) auto;
   gap: var(--space-3);
   align-items: center;
   min-height: 60px;
-  border-top: 1px solid var(--border-subtle);
 }
 
 .accountRowButton {
@@ -310,13 +314,14 @@
   white-space: nowrap;
 }
 
-.accountEmptyRow {
-  grid-column: 1 / -1;
+.accountSection .accountEmptyRow {
   display: block;
-  min-height: auto;
-  padding: 18px 0;
+  min-width: 0;
+  padding: 10px 0;
   color: var(--ink-muted);
-  font-weight: 760;
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-regular);
+  overflow-wrap: normal;
 }
 
 .mobilePrimaryButton {

@@ -716,3 +716,9 @@ dd {
   color: var(--tone-20-0p035-235);
   font-weight: 760;
 }
+
+.passwordLengthHint {
+  color: var(--ink-muted);
+  font-size: var(--font-size-sm);
+  font-weight: 400;
+}

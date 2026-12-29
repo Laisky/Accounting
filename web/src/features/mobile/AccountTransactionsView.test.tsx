@@ -183,7 +183,7 @@ describe('AccountTransactionsView', () => {
         members={members}
       />,
     );
-    expect(screen.getByRole('slider', { name: 'Selected-ledger movement chart' })).toHaveAttribute(
+    expect(screen.getByRole('slider', { name: 'Ledger balance trend' })).toHaveAttribute(
       'aria-valuetext',
       expect.stringContaining('$10.00'),
     );
@@ -246,7 +246,7 @@ describe('AccountTransactionsView', () => {
       />,
     );
 
-    const slider = screen.getByRole('slider', { name: 'Selected-ledger movement chart' });
+    const slider = screen.getByRole('slider', { name: 'Ledger balance trend' });
     // Zero movement plus four entries yields five data points (indices 0-4).
     expect(slider).toHaveAttribute('aria-valuemax', '4');
     expect(slider).toHaveAttribute('aria-valuenow', '4');
@@ -255,7 +255,7 @@ describe('AccountTransactionsView', () => {
     fireEvent.focus(slider);
     fireEvent.keyDown(slider, { key: 'Home' });
     expect(slider).toHaveAttribute('aria-valuenow', '0');
-    expect(screen.getByText('Ledger movement start')).toBeInTheDocument();
+    expect(screen.getByText('Opening balance')).toBeInTheDocument();
     expect(screen.getByText('$0.00')).toBeInTheDocument();
 
     fireEvent.keyDown(slider, { key: 'ArrowRight' });
@@ -269,7 +269,7 @@ describe('AccountTransactionsView', () => {
     // Blurring returns the chart to its latest-balance resting state and hides the tooltip.
     fireEvent.blur(slider);
     expect(slider).toHaveAttribute('aria-valuenow', '4');
-    expect(screen.queryByText('Ledger movement start')).not.toBeInTheDocument();
+    expect(screen.queryByText('Opening balance')).not.toBeInTheDocument();
   });
 
   it('filters account entries through source and destination transfer accounts', () => {

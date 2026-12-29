@@ -44,7 +44,7 @@
       "bookSettings": "Paramètres du livre",
       "createAccount": "Créer un compte",
       "currency": "Devise",
-      "emptyGroup": "Aucun compte dans ce groupe.",
+      "emptyGroup": "Aucun compte",
       "eyebrow": "Comptes",
       "groupName": "Nom du groupe de comptes",
       "groupSettings": "Paramètres du groupe de comptes",
@@ -52,7 +52,7 @@
       "netAssets": "Actif net",
       "noAccount": "Aucun compte connecté pour l'instant.",
       "noBook": "Aucun livre",
-      "noMembers": "Aucun membre pour ce livre.",
+      "noMembers": "Aucun membre",
       "openAccount": "Ouvrir les transactions de {{name}}",
       "openingBalance": "Solde initial",
       "prepareAccount": "Préparer un compte",
@@ -104,7 +104,6 @@
       "balanceUnavailable": "Indisponible",
       "balanceScope": "Dans vos registres actuellement accessibles"
     },
-    "brand": "Accounting",
     "budget": {
       "meter": "Dépensé {{spent}} sur {{total}} ({{percent}} %)",
       "remaining": "Restant",
@@ -351,7 +350,18 @@
       "timeFor": "Time for {{title}}",
       "title": "Transactions",
       "deleteConfirmTitle": "Supprimer cette écriture ?",
-      "deleteConfirmBody": "« {{title}} » sera supprimé. Vous pouvez annuler pendant quelques secondes."
+      "deleteConfirmBody": "« {{title}} » sera supprimé. Vous pouvez annuler pendant quelques secondes.",
+      "types": {
+        "expense": "Dépense",
+        "income": "Revenu",
+        "transfer": "Virement",
+        "refund": "Remboursement",
+        "reimbursement": "Remboursement de frais",
+        "borrow": "Emprunt",
+        "lend": "Prêt",
+        "repayment": "Remboursement de prêt",
+        "unknown": "Opération"
+      }
     },
     "shortcuts": {
       "title": "Raccourcis clavier",

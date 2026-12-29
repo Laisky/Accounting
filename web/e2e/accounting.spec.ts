@@ -174,7 +174,7 @@ test('record entry fits the phone viewport', async ({ isMobile, page }) => {
   expect(loginResponse.status()).toBe(200);
 
   await page.goto('/record');
-  await expect(page.getByRole('region', { name: 'Record entry' })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Record transaction' })).toBeVisible();
   await expect(page.getByRole('tab', { name: 'Expense' })).toBeInViewport();
   expect(
     await page.evaluate(() => {
@@ -350,8 +350,8 @@ test('authenticated user uses the mobile accounting tabs', async ({ page }) => {
   await nav.getByRole('button', { name: 'Accounts' }).click();
   await expect(page.getByRole('region', { name: 'Accounts', exact: true })).toBeVisible();
   await expect(page).toHaveURL(/\/accounts$/);
-  await page.locator('button.mobilePrimaryButton', { hasText: 'Prepare account' }).click();
-  await expect(page.getByText('Account ready.')).toBeVisible();
+  await page.locator('button.mobilePrimaryButton', { hasText: 'Set up default accounts' }).click();
+  await expect(page.getByText('Default accounts ready.')).toBeVisible();
   await expect(page.getByRole('article', { name: 'Book members' })).toBeVisible();
   await page.getByLabel('Account name').fill('Travel wallet');
   await page.getByLabel('Opening balance').fill('123.45');
@@ -420,7 +420,7 @@ test('authenticated user uses the mobile accounting tabs', async ({ page }) => {
   await page.getByRole('button', { name: 'Apply calculation' }).click();
   await page.getByPlaceholder('Add a note...').fill('Team lunch');
   await page.getByRole('button', { name: 'Save', exact: true }).click();
-  await expect(page.getByText('Entry posted.')).toBeVisible();
+  await expect(page.getByText('Transaction saved.')).toBeVisible();
   await expect(page).toHaveURL(/\/home$/);
   await expect(page.getByRole('region', { name: 'Transactions' }).getByText('Team lunch')).toBeVisible();
 
@@ -433,7 +433,7 @@ test('authenticated user uses the mobile accounting tabs', async ({ page }) => {
   const categoryExpenseReport = page.locator('.categoryFlowPanel').filter({
     has: page.getByRole('heading', { name: 'Category expense' }),
   });
-  await expect(categoryExpenseReport.getByText('1 entries', { exact: true })).toBeVisible();
+  await expect(categoryExpenseReport.getByText('Transactions: 1', { exact: true })).toBeVisible();
 
   await nav.getByRole('button', { name: 'Home' }).click();
   await expect(page.getByRole('region', { name: 'Home' })).toBeVisible();
@@ -442,14 +442,14 @@ test('authenticated user uses the mobile accounting tabs', async ({ page }) => {
   await nav.getByRole('button', { name: 'Record' }).click();
   // Wait for the lazily-loaded record tab to commit before opening search so the
   // search overlay records the record view (not the prior tab) as its return target.
-  await expect(page.getByRole('region', { name: 'Record entry' })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Record transaction' })).toBeVisible();
   await page.getByRole('button', { name: 'Search transactions' }).click();
   await expect(page.getByRole('region', { name: 'Search transactions' })).toBeVisible();
   await page.getByRole('textbox', { name: 'Search transactions' }).fill('Team lunch');
   await expect(page.getByRole('list', { name: 'Search results' }).getByText('Team lunch')).toBeVisible();
   await expect(page.getByRole('list', { name: 'Search results' }).getByText('$30.00')).toBeVisible();
   await page.getByRole('button', { name: 'Close search' }).click();
-  await expect(page.getByRole('region', { name: 'Record entry' })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Record transaction' })).toBeVisible();
 
   await page.goto('/me');
   await expect(page.getByRole('region', { name: 'Me' })).toBeVisible();
@@ -465,9 +465,9 @@ test('authenticated user uses the mobile accounting tabs', async ({ page }) => {
     ),
   });
   await expect(page.getByText('wacai.csv')).toBeVisible();
-  await page.getByRole('button', { name: 'Stage import' }).click();
-  await expect(page.getByText('Import staged')).toBeVisible();
-  await expect(page.getByLabel('Import preview summary').getByText('Rows', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Upload', exact: true }).click();
+  await expect(page.getByText('File uploaded. Review before importing.')).toBeVisible();
+  await expect(page.getByLabel('Import preview summary').getByText('Transactions', { exact: true })).toBeVisible();
   await expect(page.getByLabel('Detected import values').getByText('Cash')).toBeVisible();
   await expect(page.getByLabel('Detected import values').getByText('Dining')).toBeVisible();
   await expect(page.getByLabel('Import row diagnostics').getByText('Import lunch')).toBeVisible();
@@ -475,12 +475,12 @@ test('authenticated user uses the mobile accounting tabs', async ({ page }) => {
   // Existing Cash is USD. A same-name CNY source must explicitly create a distinct account.
   const importAccountReview = page.getByRole('region', { name: 'Account review' });
   await expect(importAccountReview).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Apply import' })).toBeDisabled();
+  await expect(page.getByRole('button', { name: 'Import', exact: true })).toBeDisabled();
   await importAccountReview.getByLabel('Household · CNY · Source · Cash').selectOption('$new');
-  await expect(page.getByRole('button', { name: 'Apply import' })).toBeEnabled();
-  await page.getByRole('button', { name: 'Apply import' }).click();
-  await expect(page.getByText('Imported 1 rows, skipped 0.')).toBeVisible();
-  await expect(page.getByText('Import applied.')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Import', exact: true })).toBeEnabled();
+  await page.getByRole('button', { name: 'Import', exact: true }).click();
+  await expect(page.getByText('Imported: 1 · Skipped: 0')).toBeVisible();
+  await expect(page.getByText('Import complete.')).toBeVisible();
 
   await nav.getByRole('button', { name: 'Home' }).click();
   await expect(page.getByRole('region', { name: 'Home' })).toBeVisible();

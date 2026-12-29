@@ -13,23 +13,23 @@
       "timeMode": "时间模式"
     },
     "cashflow": "现金流",
-    "conversionIssue": "{{value}} 条记录需要汇率才能计入本位币合计。",
+    "conversionIssue": "{{value}} 笔账单缺少汇率，暂未计入汇总。",
     "donut": {
-      "desc": "{{value}} 个排名分片，合计 {{amount}}。",
-      "empty": "此报表周期内没有记录。",
-      "emptyCaption": "此周期内没有记录。"
+      "desc": "共 {{value}} 项，合计 {{amount}}。",
+      "empty": "所选期间暂无账单。",
+      "emptyCaption": "所选期间暂无账单。"
     },
     "eyebrow": "报表",
     "filter": {
       "book": "账本",
       "flow": "收支",
-      "period": "周期",
+      "period": "期间",
       "total": "合计"
     },
     "flow": {
       "balance": "结余"
     },
-    "heading": "通过交互式下钻分析支出。",
+    "heading": "查看收支、结余及分类统计。",
     "labels": {
       "noMember": "无成员",
       "noMerchant": "无商家",
@@ -50,7 +50,7 @@
       "eyebrow": "{{dimension}} {{flow}}",
       "heading": "{{dimension}} {{target}}"
     },
-    "rankedEmpty": "没有记录符合此周期和筛选条件。",
+    "rankedEmpty": "所选期间和筛选条件下暂无账单。",
     "showAll": "显示全部",
     "showLess": "收起",
     "tabs": {
@@ -69,7 +69,7 @@
     "title": "报表",
     "trend": {
       "balance": "结余",
-      "chartDesc": "所选周期内收入、支出和结余的变化。",
+      "chartDesc": "所选期间内收入、支出和结余的变化。",
       "chartTitle": "现金流趋势图",
       "expense": "支出",
       "filteredTotal": "筛选后合计",
@@ -77,7 +77,7 @@
       "income": "收入",
       "point": "{{period}} — 收入 {{income}}，支出 {{expense}}，结余 {{balance}}",
       "range": "范围 {{low}} 至 {{high}}",
-      "scrubber": "按周期浏览现金流趋势",
+      "scrubber": "按期间查看收支趋势",
       "summary": "趋势汇总"
     }
   }

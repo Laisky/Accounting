@@ -1,6 +1,7 @@
 {
   "common": {
-    "accessEyebrow": "Accounting access",
+    "accessEyebrow": "Secure sign-in",
+    "brand": "Accounting",
     "amount": "Amount",
     "balance": "Current balance",
     "baseCurrency": "Base currency",
@@ -8,7 +9,7 @@
     "checkingSession": "Checking the current session.",
     "currency": "Currency",
     "entries": "Entries",
-    "entriesCount": "{{value}} entries",
+    "entriesCount": "Transactions: {{value}}",
     "error": {
       "activityFailed": "Activity could not be loaded."
     },
@@ -23,12 +24,12 @@
     "note": "Note",
     "off": "off",
     "on": "on",
-    "postEntry": "Post entry",
+    "postEntry": "Save transaction",
     "processing": "Processing",
     "signOut": "Sign out",
     "status": {
-      "accountReady": "Account ready.",
-      "entryPosted": "Entry posted."
+      "accountReady": "Default accounts ready.",
+      "entryPosted": "Transaction saved."
     },
     "total": "Total",
     "undo": "Undo",

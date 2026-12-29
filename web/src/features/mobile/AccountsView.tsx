@@ -494,6 +494,14 @@ function AccountSectionView({
   section: AccountSection;
 }) {
   const { t } = useTranslation();
+  const typeLabels: Record<string, string> = {
+    cash: t('mobile.accounts.types.cash'),
+    credit_card: t('mobile.accounts.types.creditCard'),
+    savings: t('mobile.accounts.types.savings'),
+    loan: t('mobile.accounts.types.loan'),
+    payment_platform: t('mobile.accounts.types.paymentPlatform'),
+    investment: t('mobile.accounts.types.investment'),
+  };
   const rowListId = `account-section-${section.id}`;
 
   return (
@@ -532,7 +540,7 @@ function AccountSectionView({
                   <div>
                     <strong>{account.name}</strong>
                     <small>
-                      {account.type} / {account.currency}
+                      {typeLabels[account.type] ?? t('mobile.accounts.type')} / {account.currency}
                     </small>
                   </div>
                   <b>

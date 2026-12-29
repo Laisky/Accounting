@@ -19,6 +19,15 @@
   gap: 18px;
 }
 
+.authBrand {
+  display: inline-flex;
+  align-items: center;
+  justify-self: start;
+  min-height: var(--tap-target);
+  color: inherit;
+  text-decoration: none;
+}
+
 .authPanel {
   display: grid;
   gap: 18px;

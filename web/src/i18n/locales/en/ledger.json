@@ -17,18 +17,18 @@
       "createBookFirst": "Create a book first.",
       "requestFailed": "Ledger request failed."
     },
-    "eyebrow": "Ledger operations",
+    "eyebrow": "Ledger management",
     "fields": {
       "account": "Account",
       "bookName": "Book name"
     },
-    "heading": "Books, accounts, quick entry, and review.",
-    "noAccountConnected": "No account connected",
-    "noEntriesYet": "No entries yet",
+    "heading": "Manage ledgers, accounts and transactions.",
+    "noAccountConnected": "No accounts yet",
+    "noEntriesYet": "No transactions yet",
     "panels": {
-      "accountContext": "Account context",
+      "accountContext": "Account details",
       "bookSwitcher": "Book switcher",
-      "quickEntry": "Quick entry"
+      "quickEntry": "New transaction"
     },
     "status": {
       "accountGroupReady": "Account group ready.",
