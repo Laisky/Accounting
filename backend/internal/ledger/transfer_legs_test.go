@@ -2,10 +2,11 @@ package ledger
 
 import (
 	"context"
-	"github.com/Laisky/Accounting/backend/internal/storage"
-	"github.com/stretchr/testify/require"
 	"testing"
 	"time"
+
+	"github.com/Laisky/Accounting/backend/internal/storage"
+	"github.com/stretchr/testify/require"
 )
 
 func TestExplicitCrossCurrencyTransferPreservesNativeLegs(t *testing.T) {
