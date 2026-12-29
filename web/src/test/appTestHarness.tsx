@@ -369,7 +369,7 @@ export function renderApp(path = '/') {
 export async function openRecordTab() {
   const nav = await screen.findByRole('navigation', { name: 'Main navigation' });
   fireEvent.click(within(nav).getByRole('button', { name: 'Record' }));
-  return screen.findByRole('region', { name: 'Record entry' });
+  return screen.findByRole('region', { name: 'Record transaction' });
 }
 
 // openMeIndex clicks the bottom Me navigation item and waits for the compact settings index.

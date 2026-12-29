@@ -119,7 +119,7 @@ describe('App', () => {
     expect(screen.getByRole('button', { name: 'Home' })).toHaveAttribute('aria-current', 'page');
 
     fireEvent.click(screen.getByRole('button', { name: 'More options' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Edit entry' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Edit transaction' }));
     const editor = await screen.findByRole('form', { name: 'Edit Lunch' });
     fireEvent.change(within(editor).getByLabelText('Note for Lunch'), { target: { value: 'Dinner' } });
     fireEvent.click(within(editor).getByRole('button', { name: 'Save details' }));
@@ -181,9 +181,9 @@ describe('App', () => {
     expect(screen.getByRole('region', { name: 'Net assets' })).toBeInTheDocument();
     expect(screen.getByText('Credit cards')).toBeInTheDocument();
     expect(screen.getByText('Savings and loans')).toBeInTheDocument();
-    expect(screen.queryByText('cash / USD')).not.toBeInTheDocument();
+    expect(screen.queryByText('Cash / USD')).not.toBeInTheDocument();
     releaseAccounts();
-    expect(await screen.findByText('cash / USD')).toBeInTheDocument();
+    expect(await screen.findByText('Cash / USD')).toBeInTheDocument();
     const creditCardsButton = screen.getByRole('button', { name: /Credit cards/ });
     expect(creditCardsButton).toHaveTextContent('(4)');
     expect(screen.getByRole('button', { name: /Stored-value cards/ })).toHaveTextContent('(0)');
