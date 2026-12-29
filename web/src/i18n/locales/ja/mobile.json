@@ -392,7 +392,9 @@
       "forEntry": "{{title}} の記帳対象",
       "unknown": "不明な記帳対象",
       "archivedName": "無効な対象：{{name}}",
-      "archiveConfirm": "{{name}} を無効にしますか？過去の取引の帰属先は保持されます。"
+      "archiveConfirm": "{{name}} を無効にしますか？過去の取引の帰属先は保持されます。",
+      "yourAccount": "あなたのアカウント",
+      "memberAccount": "メンバー · {{id}}"
     }
   }
 }

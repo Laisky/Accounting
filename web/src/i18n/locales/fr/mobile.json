@@ -392,7 +392,9 @@
       "forEntry": "Sujet pour {{title}}",
       "unknown": "Sujet inconnu",
       "archivedName": "Sujet archivé : {{name}}",
-      "archiveConfirm": "Archiver {{name}} ? Les opérations existantes conservent leur attribution."
+      "archiveConfirm": "Archiver {{name}} ? Les opérations existantes conservent leur attribution.",
+      "yourAccount": "Votre compte",
+      "memberAccount": "Membre · {{id}}"
     }
   }
 }

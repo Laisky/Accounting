@@ -392,7 +392,9 @@
       "forEntry": "{{title}} 的记账对象",
       "unknown": "未知记账对象",
       "archivedName": "已停用：{{name}}",
-      "archiveConfirm": "停用 {{name}}？历史账单仍保留此对象。"
+      "archiveConfirm": "停用 {{name}}？历史账单仍保留此对象。",
+      "yourAccount": "你的账号",
+      "memberAccount": "成员 · {{id}}"
     }
   }
 }

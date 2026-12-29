@@ -392,7 +392,9 @@
       "forEntry": "Sujeto de {{title}}",
       "unknown": "Sujeto desconocido",
       "archivedName": "Sujeto archivado: {{name}}",
-      "archiveConfirm": "¿Archivar {{name}}? Las transacciones existentes conservan su atribución."
+      "archiveConfirm": "¿Archivar {{name}}? Las transacciones existentes conservan su atribución.",
+      "yourAccount": "Tu cuenta",
+      "memberAccount": "Miembro · {{id}}"
     }
   }
 }

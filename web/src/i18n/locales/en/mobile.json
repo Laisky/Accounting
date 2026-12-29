@@ -392,7 +392,9 @@
       "forEntry": "Subject for {{title}}",
       "unknown": "Unknown subject",
       "archivedName": "Archived subject: {{name}}",
-      "archiveConfirm": "Archive {{name}}? Existing transactions keep their attribution."
+      "archiveConfirm": "Archive {{name}}? Existing transactions keep their attribution.",
+      "yourAccount": "Your account",
+      "memberAccount": "Member · {{id}}"
     }
   }
 }
