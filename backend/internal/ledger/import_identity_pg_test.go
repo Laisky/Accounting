@@ -154,7 +154,7 @@ func TestSQLRepositoryImportIdentityAtomic(t *testing.T) {
 			transfer.CategoryID = ""
 			transfer.DestinationAccountID = destination.ID
 			transfer.AmountCents = 1000
-			transfer.TransferLegs = &ledger.TransferLegs{SourceAmountCents: 1000, SourceCurrency: "USD", DestinationAmountCents: 7200, DestinationCurrency: "CNY", ReportingAmountCents: 1000, ReportingCurrency: "USD", FeeTreatment: "none"}
+			transfer.TransferLegs = &ledger.TransferLegs{SourceAmountCents: 1000, SourceCurrency: "USD", DestinationAmountCents: 7200, DestinationCurrency: "CNY", ReportingAmountCents: ledger.ReportingAmount(1000), ValuationStatus: ledger.ValuationKnown, ReportingCurrency: "USD", FeeTreatment: "none"}
 			explicit, err := repo.CreateImportedEntries(ctx, []ledger.ImportEntry{{Entry: transfer, Identity: "wacai:v1:id:explicit-transfer"}})
 			require.NoError(t, err)
 			require.Len(t, explicit, 1)

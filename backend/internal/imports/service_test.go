@@ -189,3 +189,39 @@ func TestPreviewWacaiCSVRejectsInvalidInput(t *testing.T) {
 	require.Error(t, err)
 	require.True(t, errors.Is(err, ErrInvalidInput))
 }
+
+// TestWacaiSubjectProjectionPreservesPersistedIdentity verifies the canonical
+// preview attribution is only derived presentation, never a fingerprint rewrite.
+func TestWacaiSubjectProjectionPreservesPersistedIdentity(t *testing.T) {
+	ctx := context.Background()
+	service := NewService(NewMemoryStore())
+	actor := Actor{UserID: "synthetic"}
+	source := []byte("date,type,amount,currency,account,category,book,收付款人,participants,note\n" +
+		"2026-07-01,expense,1,USD,Cash,Groceries,Fixture,Synthetic payer,Family common,singleton\n" +
+		"2026-07-02,expense,2,USD,Cash,Groceries,Fixture,Other payer,Person A|Person B,multi\n" +
+		"2026-07-03,expense,3,USD,Cash,Groceries,Fixture,Third payer,,blank\n")
+	batch, err := service.PreviewWacaiCSV(ctx, PreviewRequest{Actor: actor, Filename: "synthetic.csv", ContentType: "text/csv", Data: source})
+	require.NoError(t, err)
+	identities := WacaiRowIdentities(batch.Rows)
+	require.Equal(t, "Synthetic payer", batch.Rows[0].Member) // immutable historic normalization
+	require.Equal(t, []string{"Family common"}, batch.Detected.Members)
+	ProjectWacaiMemberMetadata(&batch)
+	require.Equal(t, "Family common", batch.Rows[0].Member)
+	require.Equal(t, "Synthetic payer", batch.Rows[0].PayerPayee)
+	require.Empty(t, batch.Rows[1].Member)
+	require.Equal(t, []string{"Person A", "Person B"}, batch.Rows[1].Participants)
+	require.Empty(t, batch.Rows[2].Member)
+	persisted, err := service.Batch(ctx, BatchRequest{Actor: actor, BatchID: batch.ID})
+	require.NoError(t, err)
+	require.Equal(t, "Synthetic payer", persisted.Rows[0].Member)
+	require.Equal(t, identities, WacaiRowIdentities(persisted.Rows))
+	explicit := []byte("date,type,amount,currency,account,category,book,member,participants,note\n" +
+		"2026-07-04,expense,4,USD,Cash,Groceries,Fixture,Explicit subject,Other person,explicit\n" +
+		"2026-07-05,expense,5,USD,Cash,Groceries,Fixture,,Other person,explicit blank\n")
+	second, err := service.PreviewWacaiCSV(ctx, PreviewRequest{Actor: actor, Filename: "explicit.csv", ContentType: "text/csv", Data: explicit})
+	require.NoError(t, err)
+	require.Equal(t, []string{"Explicit subject"}, second.Detected.Members)
+	ProjectWacaiMemberMetadata(&second)
+	require.Equal(t, "Explicit subject", second.Rows[0].Member)
+	require.Empty(t, second.Rows[1].Member)
+}

@@ -426,8 +426,8 @@ func WacaiPayerPayee(row PreviewRow) string {
 	return ""
 }
 
-// ExplicitWacaiMember excludes the source payer/payee from bookkeeping subject
-// attribution. Participant names remain informational source metadata.
+// ExplicitWacaiMember preserves the literal explicit source member separately
+// from payer/payee and the derived bookkeeping subject label.
 func ExplicitWacaiMember(row PreviewRow) string {
 	for _, alias := range []string{"member", "成员"} {
 		for key, val := range row.Raw {
@@ -444,6 +444,28 @@ func ExplicitWacaiMember(row PreviewRow) string {
 	return row.Member
 }
 
+// WacaiSubjectLabel derives one attribution label without changing source
+// identity. An explicit member field wins even when blank. Historical exports
+// without that field can identify a collective subject by exactly one participant;
+// multiple participants are not an allocation and remain unassigned. A
+// payer/payee is never a bookkeeping subject.
+func WacaiSubjectLabel(row PreviewRow) string {
+	for _, alias := range []string{"member", "成员"} {
+		for key, value := range row.Raw {
+			if strings.EqualFold(strings.TrimSpace(key), alias) {
+				return strings.TrimSpace(value)
+			}
+		}
+	}
+	if explicit := strings.TrimSpace(ExplicitWacaiMember(row)); explicit != "" {
+		return explicit
+	}
+	if len(row.Participants) == 1 {
+		return strings.TrimSpace(row.Participants[0])
+	}
+	return ""
+}
+
 // ProjectWacaiMemberMetadata changes only the authorized presentation copy;
 // the original rows and v1 identity inputs remain immutable in persistence.
 func ProjectWacaiMemberMetadata(batch *Batch) {
@@ -451,7 +473,7 @@ func ProjectWacaiMemberMetadata(batch *Batch) {
 	for i := range batch.Rows {
 		row := &batch.Rows[i]
 		row.PayerPayee = WacaiPayerPayee(*row)
-		row.Member = ExplicitWacaiMember(*row)
+		row.Member = WacaiSubjectLabel(*row)
 		members.add(row.Member)
 	}
 	batch.Detected.Members = members.items
@@ -551,7 +573,7 @@ func (d *detectedCollector) add(row PreviewRow) {
 	d.accounts.add(row.DestinationAccount)
 	d.categories.add(row.Category)
 	d.currencies.add(row.Currency)
-	d.members.add(ExplicitWacaiMember(row))
+	d.members.add(WacaiSubjectLabel(row))
 	d.merchants.add(row.Merchant)
 	for _, tag := range row.Tags {
 		d.tags.add(tag)

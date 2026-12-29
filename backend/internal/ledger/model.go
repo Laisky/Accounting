@@ -274,15 +274,16 @@ type UnshareAccountRequest struct {
 
 // Entry represents one user-facing bill or transaction inside a book.
 // TransferLegs is the explicit, frozen native principal and common reporting valuation.
-// Fee-bearing or unclassified source transactions must remain in review until represented separately.
+// An unclassified source preserves native movements without asserting a fee or an unknown valuation.
 type TransferLegs struct {
 	SourceAmountCents      int64  `json:"sourceAmountCents"`
 	SourceCurrency         string `json:"sourceCurrency"`
 	DestinationAmountCents int64  `json:"destinationAmountCents"`
 	DestinationCurrency    string `json:"destinationCurrency"`
-	ReportingAmountCents   int64  `json:"reportingAmountCents"`
+	ReportingAmountCents   *int64 `json:"reportingAmountCents"`
 	ReportingCurrency      string `json:"reportingCurrency"`
 	FeeTreatment           string `json:"feeTreatment"`
+	ValuationStatus        string `json:"valuationStatus"`
 }
 
 type Entry struct {
@@ -296,6 +297,7 @@ type Entry struct {
 	DestinationAccountID  string        `json:"destinationAccountId,omitempty"`
 	CategoryID            string        `json:"categoryId,omitempty"`
 	AmountCents           int64         `json:"amountCents"`
+	Informational         bool          `json:"informational"`
 	TransactionCurrency   string        `json:"transactionCurrency"`
 	AccountCurrency       string        `json:"accountCurrency"`
 	BookReportingCurrency string        `json:"bookReportingCurrency"`
@@ -312,6 +314,7 @@ type Entry struct {
 // CreateEntryRequest contains validated actor intent for creating a book entry.
 type CreateEntryRequest struct {
 	// ImportIdentity and ImportRawSource are internal trusted source metadata.
+	Informational         bool
 	ImportIdentity        string
 	ImportRawSource       string
 	TransferLegs          *TransferLegs
@@ -426,17 +429,20 @@ type SummaryRequest struct {
 
 // Summary describes ledger totals and visible context for a book.
 type Summary struct {
-	BookID        string           `json:"bookId"`
-	BookName      string           `json:"bookName"`
-	BalanceCents  int64            `json:"balanceCents"`
-	Currency      string           `json:"currency"`
-	EntryCount    int              `json:"entryCount"`
-	IncomeCents   int64            `json:"incomeCents"`
-	ExpenseCents  int64            `json:"expenseCents"`
-	RefundCents   int64            `json:"refundCents"`
-	TransferCount int              `json:"transferCount"`
-	Accounts      []AccountSummary `json:"accounts"`
-	Categories    []Category       `json:"categories"`
+	BookID                string           `json:"bookId"`
+	BookName              string           `json:"bookName"`
+	BalanceCents          int64            `json:"balanceCents"`
+	Currency              string           `json:"currency"`
+	EntryCount            int              `json:"entryCount"`
+	IncomeCents           int64            `json:"incomeCents"`
+	ExpenseCents          int64            `json:"expenseCents"`
+	NetExpenseCents       int64            `json:"netExpenseCents"`
+	InformationalCount    int              `json:"informationalCount"`
+	UnknownValuationCount int              `json:"unknownValuationCount"`
+	RefundCents           int64            `json:"refundCents"`
+	TransferCount         int              `json:"transferCount"`
+	Accounts              []AccountSummary `json:"accounts"`
+	Categories            []Category       `json:"categories"`
 }
 
 // AccountSummary describes an account that is visible to the actor in the current book.

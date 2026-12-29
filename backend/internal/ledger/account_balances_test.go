@@ -74,7 +74,7 @@ func TestAccountBalancesUsesRealFrozenLegsAndScopedMemberships(t *testing.T) {
 	require.Equal(t, int64(8300), get()["wallet"].KnownBalanceCents)
 	id, err := NewEntryID()
 	require.NoError(t, err)
-	_, err = repo.CreateEntry(ctx, Entry{ID: id, BookID: "first", CreatorUserID: "owner", Type: EntryTypeTransfer, AccountID: "wallet", DestinationAccountID: "euros", AmountCents: 1000, TransactionCurrency: "USD", AccountCurrency: "USD", BookReportingCurrency: "USD", OccurredAt: now, CreatedAt: now, UpdatedAt: now, TransferLegs: &TransferLegs{SourceAmountCents: 1000, SourceCurrency: "USD", DestinationAmountCents: 800, DestinationCurrency: "EUR", ReportingAmountCents: 1000, ReportingCurrency: "USD", FeeTreatment: "none"}})
+	_, err = repo.CreateEntry(ctx, Entry{ID: id, BookID: "first", CreatorUserID: "owner", Type: EntryTypeTransfer, AccountID: "wallet", DestinationAccountID: "euros", AmountCents: 1000, TransactionCurrency: "USD", AccountCurrency: "USD", BookReportingCurrency: "USD", OccurredAt: now, CreatedAt: now, UpdatedAt: now, TransferLegs: &TransferLegs{SourceAmountCents: 1000, SourceCurrency: "USD", DestinationAmountCents: 800, DestinationCurrency: "EUR", ReportingAmountCents: ReportingAmount(1000), ValuationStatus: ValuationKnown, ReportingCurrency: "USD", FeeTreatment: "none"}})
 	require.NoError(t, err)
 	require.Equal(t, int64(7300), get()["wallet"].KnownBalanceCents)
 	require.Equal(t, AccountBalance{AccountID: "euros", Currency: "EUR", KnownBalanceCents: 800, UnresolvedLegs: 1}, get()["euros"])
@@ -85,7 +85,7 @@ func TestMemoryAccountBalancesUsesDistinctNativeTransferPrincipal(t *testing.T) 
 		Books:    []Book{{ID: "book", OwnerUserID: "owner", ReportingCurrency: "USD"}},
 		Members:  []BookMember{{BookID: "book", UserID: "owner", Role: RoleOwner}},
 		Accounts: []Account{{ID: "source", UserID: "owner", Currency: "CNY", OpeningBalance: 10000}, {ID: "destination", UserID: "owner", Currency: "USD"}},
-		Entries:  []Entry{{ID: "transfer", BookID: "book", CreatorUserID: "owner", Type: EntryTypeTransfer, AccountID: "source", DestinationAccountID: "destination", AmountCents: 7200, TransactionCurrency: "CNY", AccountCurrency: "CNY", BookReportingCurrency: "USD", TransferLegs: &TransferLegs{SourceAmountCents: 7200, SourceCurrency: "CNY", DestinationAmountCents: 1000, DestinationCurrency: "USD", ReportingAmountCents: 1000, ReportingCurrency: "USD", FeeTreatment: "none"}}},
+		Entries:  []Entry{{ID: "transfer", BookID: "book", CreatorUserID: "owner", Type: EntryTypeTransfer, AccountID: "source", DestinationAccountID: "destination", AmountCents: 7200, TransactionCurrency: "CNY", AccountCurrency: "CNY", BookReportingCurrency: "USD", TransferLegs: &TransferLegs{SourceAmountCents: 7200, SourceCurrency: "CNY", DestinationAmountCents: 1000, DestinationCurrency: "USD", ReportingAmountCents: ReportingAmount(1000), ValuationStatus: ValuationKnown, ReportingCurrency: "USD", FeeTreatment: "none"}}},
 	})
 	balances, err := store.AccountBalances(context.Background(), "owner")
 	require.NoError(t, err)

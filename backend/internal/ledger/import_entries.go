@@ -58,9 +58,13 @@ func (s *Service) CreateImportedEntries(ctx context.Context, requests []CreateEn
 			}
 			subjects[request.SubjectID] = true
 		}
-		account, err := visibleAccountFromList(accounts, actor, bookID, request.AccountID)
-		if err != nil {
-			return nil, err
+		request.TransferLegs = normalizeTransferLegs(request.TransferLegs)
+		var account Account
+		if !request.Informational || strings.TrimSpace(request.AccountID) != "" {
+			account, err = visibleAccountFromList(accounts, actor, bookID, request.AccountID)
+			if err != nil {
+				return nil, errors.Wrap(err, "load imported account")
+			}
 		}
 		var destination Account
 		if strings.TrimSpace(request.DestinationAccountID) != "" {
@@ -79,7 +83,7 @@ func (s *Service) CreateImportedEntries(ctx context.Context, requests []CreateEn
 		if err != nil {
 			return nil, err
 		}
-		if err := validateCreateEntryRequest(request, account, book, category, rates); err != nil {
+		if err := validateCreateEntryRequest(request, account, book, category, rates, trustedImportSource(request)); err != nil {
 			return nil, err
 		}
 		entry, err := newEntryFromRequest(request, book, account, creator)

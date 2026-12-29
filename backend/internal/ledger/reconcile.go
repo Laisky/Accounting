@@ -31,7 +31,12 @@ func (s *SQLRepository) ReconcileBook(ctx context.Context, bookID string) (int, 
 			FROM postings
 			WHERE book_id = ?
 			GROUP BY journal_id
-			HAVING ABS(SUM(CASE WHEN direction = 'debit' THEN reporting_cents ELSE -reporting_cents END)) > COUNT(*)
+			HAVING
+			    (SUM(CASE WHEN valuation_status='unknown' THEN 1 ELSE 0 END)=0
+			     AND ABS(SUM(CASE WHEN direction='debit' THEN reporting_cents ELSE -reporting_cents END))>COUNT(*))
+			 OR (SUM(CASE WHEN valuation_status='unknown' THEN 1 ELSE 0 END)>0
+			     AND (SUM(CASE WHEN valuation_status='unknown' THEN 1 ELSE 0 END)<>COUNT(*)
+			          OR COUNT(*)<>2 OR SUM(CASE WHEN direction='debit' THEN 1 ELSE 0 END)<>1))
 		) AS imbalanced_journals`), bookID).Scan(&mismatches)
 	if err != nil {
 		return 0, errors.Wrap(err, "reconcile book journals")

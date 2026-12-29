@@ -71,7 +71,7 @@ WITH own_accounts AS (
  SELECT id,currency,opening_balance_cents FROM accounts WHERE user_id=?
 ), visible_entries AS (
  SELECT e.id,e.type,e.account_id,e.destination_account_id FROM entries e
- JOIN book_members m ON m.book_id=e.book_id AND m.user_id=?
+ JOIN book_members m ON m.book_id=e.book_id AND m.user_id=? WHERE NOT e.informational
 ), real_legs AS (
  SELECT a.id AS account_id,e.id AS entry_id,
  CASE WHEN e.type IN ('expense','lend','transfer') THEN 'credit'
@@ -135,6 +135,9 @@ func (s *MemoryStore) AccountBalances(_ context.Context, userID string) ([]Accou
 		}
 		acc := newBalanceAccumulator(account.ID, account.Currency, account.OpeningBalance)
 		for _, entry := range s.entries {
+			if entry.Informational {
+				continue
+			}
 			if _, allowed := s.members[entry.BookID][userID]; !allowed {
 				continue
 			}

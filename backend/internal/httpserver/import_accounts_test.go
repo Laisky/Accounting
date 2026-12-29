@@ -61,7 +61,7 @@ func TestWacaiAccountPlanPreventsPartialFinalizationAndResolvesBlanks(t *testing
 	require.Equal(t, http.StatusOK, code, string(raw))
 	var plan wacaiAccountPlan
 	require.NoError(t, json.Unmarshal(raw, &plan))
-	require.Equal(t, 3, plan.UnresolvedCount)
+	require.Equal(t, 2, plan.UnresolvedCount)
 	require.Equal(t, 4, plan.CandidateCount)
 	mappings := map[string]string{}
 	for _, requirement := range plan.Requirements {
@@ -87,8 +87,8 @@ func TestWacaiAccountPlanPreventsPartialFinalizationAndResolvesBlanks(t *testing
 	require.Zero(t, result.SkippedCount)
 	accounts, err := service.ListAccounts(context.Background(), ledger.ListAccountsRequest{Actor: actor, Page: 1, PageSize: 100})
 	require.NoError(t, err)
-	source := accountIDByNameCurrency(accounts.Items, "Wacai unassigned source (USD)", "USD")
-	destination := accountIDByNameCurrency(accounts.Items, "Wacai unassigned destination (USD)", "USD")
+	source := accountIDByNameCurrency(accounts.Items, "Wacai Unspecified source (USD)", "USD")
+	destination := accountIDByNameCurrency(accounts.Items, "Wacai Unspecified destination (USD)", "USD")
 	require.NotEmpty(t, source)
 	require.NotEmpty(t, destination)
 	require.NotEqual(t, source, destination)
@@ -114,6 +114,13 @@ func TestWacaiAccountPlanRequiresExplicitScopeAndCurrency(t *testing.T) {
 	require.NoError(t, err)
 	second, err := service.CreateAccount(context.Background(), ledger.CreateAccountRequest{Actor: actor, GroupID: group.ID, Name: "Synthetic collision", Type: ledger.AccountTypeCash, Currency: "CAD", SharedBookIDs: []string{"book-household"}})
 	require.NoError(t, err)
+	// Two equally eligible exact local USD accounts are genuinely ambiguous;
+	// a different currency or foreign ledger is not an automatic match.
+	for range 2 {
+		_, err := service.CreateAccount(context.Background(), ledger.CreateAccountRequest{Actor: actor, GroupID: group.ID, Name: "Synthetic collision", Type: ledger.AccountTypeCash, Currency: "USD", SharedBookIDs: []string{"book-household"}})
+		require.NoError(t, err)
+	}
+
 	row := importsvc.PreviewRow{RowNumber: 2, Type: "expense", Account: "Synthetic collision", Currency: "USD", Amount: "5", OccurredAt: "2026-07-01"}
 	batch := importsvc.Batch{Rows: []importsvc.PreviewRow{row}}
 	plan, err := planWacaiAccounts(context.Background(), service, actor, "book-household", batch, batch.Rows, nil)
@@ -227,9 +234,9 @@ func TestWacaiPayerPayeeIsNotHouseholdMember(t *testing.T) {
 	require.Equal(t, http.StatusCreated, rec.Code, rec.Body.String())
 	var batch importsvc.Batch
 	require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &batch))
-	require.Empty(t, batch.Detected.Members)
+	require.Equal(t, []string{"Self"}, batch.Detected.Members)
 	require.Len(t, batch.Rows, 2)
-	require.Empty(t, batch.Rows[0].Member)
+	require.Equal(t, "Self", batch.Rows[0].Member)
 	require.Equal(t, "Synthetic payer A", batch.Rows[0].PayerPayee)
 	require.Equal(t, "Synthetic merchant", batch.Rows[0].Merchant)
 	require.Equal(t, []string{"Self"}, batch.Rows[0].Participants)
@@ -248,10 +255,16 @@ func TestWacaiPayerPayeeIsNotHouseholdMember(t *testing.T) {
 	require.NotEmpty(t, result.Entries[0].SubjectID)
 	require.Equal(t, result.Entries[0].SubjectID, result.Entries[1].SubjectID)
 	require.Contains(t, result.Entries[0].RawSource, "Self")
+	var sourceMeta wacaiEntrySourceMetadata
+	require.NoError(t, json.Unmarshal([]byte(result.Entries[0].RawSource), &sourceMeta))
+	require.Equal(t, "Self", sourceMeta.SourceSubject)
+	require.Empty(t, sourceMeta.Member)
+	require.Equal(t, []string{"Self"}, sourceMeta.Participants)
+
 	list, err := service.ListBookSubjects(context.Background(), ledger.ListBookSubjectsRequest{Actor: ledger.Actor{UserID: "user-owner"}, BookID: "book-household", PageSize: 100})
 	require.NoError(t, err)
 	subject := findFixtureSubject(t, list.Items, result.Entries[0].SubjectID)
-	require.Equal(t, "Unspecified", subject.Name)
+	require.Equal(t, "Self", subject.Name)
 	require.Empty(t, subject.LinkedMemberUserID)
 }
 
@@ -266,11 +279,12 @@ func TestWacaiPlanRetainsNonpositiveAmountsForReview(t *testing.T) {
 	}
 	plan, err := planWacaiAccounts(context.Background(), service, actor, "book-household", importsvc.Batch{Rows: rows}, rows, nil)
 	require.NoError(t, err)
-	require.Equal(t, []int{2, 3, 4}, plan.MonetaryReviewRows)
-	require.Equal(t, map[int]string{2: "invalid_amount", 3: "invalid_amount", 4: "invalid_amount"}, plan.MonetaryReviewReasons)
-	require.Equal(t, 3, plan.UnresolvedCount)
+	require.Equal(t, []int{3, 4}, plan.MonetaryReviewRows)
+	require.Equal(t, map[int]string{3: "invalid_amount", 4: "invalid_amount"}, plan.MonetaryReviewReasons)
+	require.Equal(t, 2, plan.UnresolvedCount)
+	require.Equal(t, 1, plan.InformationalZeroCount)
 	require.Equal(t, 4, plan.CandidateCount)
-	require.Len(t, plan.rows, 1)
+	require.Len(t, plan.rows, 2)
 	_, err = materializeWacaiAccounts(context.Background(), service, actor, "book-household", plan)
 	require.ErrorIs(t, err, ledger.ErrInvalidInput)
 	for _, value := range []string{"0", "-2", "1.001", "NaN", "Inf", "9999999999999999999999999"} {
@@ -318,7 +332,7 @@ func TestWacaiDurableAccountMappingAcrossOverlappingBatches(t *testing.T) {
 	var plan wacaiAccountPlan
 	plan = wacaiAccountPlan{}
 	require.NoError(t, json.Unmarshal(raw, &plan))
-	require.Equal(t, 2, plan.UnresolvedCount)
+	require.Zero(t, plan.UnresolvedCount)
 	require.Len(t, plan.Requirements, 1)
 	key := plan.Requirements[0].Key
 	before, err := service.ImportAccountMappings(context.Background(), actor, "book-household")
@@ -358,7 +372,7 @@ func TestWacaiDurableAccountMappingAcrossOverlappingBatches(t *testing.T) {
 	require.Equal(t, http.StatusOK, code, string(raw))
 	plan = wacaiAccountPlan{}
 	require.NoError(t, json.Unmarshal(raw, &plan))
-	require.Equal(t, 2, plan.UnresolvedCount)
+	require.Zero(t, plan.UnresolvedCount)
 	require.Empty(t, plan.Requirements[0].RememberedAccountID)
 	foreign, err := service.ImportAccountMappings(context.Background(), actor, other.ID)
 	require.NoError(t, err)
@@ -397,7 +411,7 @@ func TestWacaiExplicitNativeTransferReview(t *testing.T) {
 	evidence := plan.TransferReviews[0]
 	require.Equal(t, int64(7200), evidence.SourceAmountCents)
 	require.Equal(t, int64(1000), evidence.DestinationAmountCents)
-	legs := ledger.TransferLegs{SourceAmountCents: 7200, SourceCurrency: "CNY", DestinationAmountCents: 1000, DestinationCurrency: "USD", ReportingAmountCents: 1000, ReportingCurrency: "USD", FeeTreatment: "none"}
+	legs := ledger.TransferLegs{SourceAmountCents: 7200, SourceCurrency: "CNY", DestinationAmountCents: 1000, DestinationCurrency: "USD", ReportingAmountCents: ledger.ReportingAmount(1000), ReportingCurrency: "USD", FeeTreatment: "none", ValuationStatus: "known"}
 	bad := legs
 	bad.DestinationAmountCents = 800
 	code, _ = call("apply", map[int]ledger.TransferLegs{2: bad})
@@ -439,7 +453,7 @@ func TestWacaiDistinctDestinationAmountsDoNotCollapseAcrossBatches(t *testing.T)
 		require.Equal(t, http.StatusCreated, rec.Code, rec.Body.String())
 		var batch importsvc.Batch
 		require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &batch))
-		legs := ledger.TransferLegs{SourceAmountCents: 7200, SourceCurrency: "CNY", DestinationAmountCents: creditCents, DestinationCurrency: "USD", ReportingAmountCents: creditCents, ReportingCurrency: "USD", FeeTreatment: "none"}
+		legs := ledger.TransferLegs{SourceAmountCents: 7200, SourceCurrency: "CNY", DestinationAmountCents: creditCents, DestinationCurrency: "USD", ReportingAmountCents: ledger.ReportingAmount(creditCents), ReportingCurrency: "USD", FeeTreatment: "none", ValuationStatus: "known"}
 		data, err := json.Marshal(wacaiAccountPlanRequest{SourceHash: batch.SourceHash, TransferLegMappings: map[int]ledger.TransferLegs{2: legs}})
 		require.NoError(t, err)
 		req = httptest.NewRequest(http.MethodPost, "/api/v1/books/book-household/imports/"+batch.ID+"/apply", bytes.NewReader(data))
@@ -524,4 +538,269 @@ func TestWacaiLegacyOccurrenceFamilyRequiresExplicitReconciliation(t *testing.T)
 	after, err := service.ListEntries(context.Background(), ledger.ListEntriesRequest{Actor: actor, BookID: "book-household"})
 	require.NoError(t, err)
 	require.Equal(t, before.Total, after.Total)
+}
+
+// TestWacaiAutomaticSourceEvidencePlan reproduces exact signed native legs,
+// source refunds, and zero history which previously required manual review.
+func TestWacaiAutomaticSourceEvidencePlan(t *testing.T) {
+	service := ledger.NewService()
+	actor := ledger.Actor{UserID: "user-owner"}
+	schema := importsvc.DetectedSchema{Columns: map[string]string{"account": "account", "currency": "currency", "amount": "amount", "type": "type"}}
+	rows := []importsvc.PreviewRow{
+		{RowNumber: 2, Type: "transfer", Amount: "72.00", Currency: "CNY", OccurredAt: "2026-07-01", Raw: map[string]string{"account": "Source:-72,Destination USD:+10", "currency": "CNY"}},
+		{RowNumber: 3, Type: "expense", Amount: "-12.30", Currency: "USD", OccurredAt: "2026-07-02", Account: "Cash"},
+		{RowNumber: 4, Type: "expense", Amount: "0.00", Currency: "USD", OccurredAt: "2026-07-03"},
+		{RowNumber: 5, Type: "transfer", Amount: "0", Currency: "USD", OccurredAt: "2026-07-04"},
+		{RowNumber: 6, Type: "expense", Amount: "1.00", Currency: "USD", OccurredAt: "2026-07-05"},
+	}
+	plan, err := planWacaiAccounts(context.Background(), service, actor, "book-household", importsvc.Batch{DetectedSchema: schema, Rows: rows}, rows, nil)
+	require.NoError(t, err)
+	require.Zero(t, plan.UnresolvedCount)
+	require.Empty(t, plan.MonetaryReviewRows)
+	require.Len(t, plan.rows, 5)
+}
+
+// TestWacaiAutomaticMonetarySourceApply exercises the actual preview/plan/apply
+// HTTP boundary with only synthetic values and verifies no silent source loss.
+func TestWacaiAutomaticMonetarySourceApply(t *testing.T) {
+	service := ledger.NewService()
+	actor := ledger.Actor{UserID: "user-owner"}
+	router, cfg := testEntryRouter(t, service, "user-owner")
+	cookie := loginSeededUser(t, router, cfg, "user-owner")
+	const header = "date,type,amount,currency,account,category,book,note\n"
+	const native = "2026-07-01,transfer,72.00,CNY,\"Source CNY:-72,Destination USD:+10\",,Household,known destination\n"
+	const refund = "2026-07-05,expense,-12.30,USD,Cash,Groceries,Household,refund\n"
+	const informational = "2026-07-06,expense,0.00,USD,,Groceries,Household,zero expense\n"
+	const blank = "2026-07-09,expense,1.00,USD,,Groceries,Household,ordinary unspecified\n"
+	preview := func(csv string) importsvc.Batch {
+		t.Helper()
+		body, ctype := multipartImportBody(t, "synthetic-monetary.csv", csv)
+		req := httptest.NewRequest(http.MethodPost, "/api/v1/imports/wacai/preview", body)
+		req.Header.Set("Content-Type", ctype)
+		req.AddCookie(cookie)
+		rec := httptest.NewRecorder()
+		router.ServeHTTP(rec, req)
+		require.Equal(t, http.StatusCreated, rec.Code, rec.Body.String())
+		var batch importsvc.Batch
+		require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &batch))
+		require.Zero(t, batch.ErrorCount)
+		return batch
+	}
+	call := func(batch importsvc.Batch, route string, expected int) []byte {
+		t.Helper()
+		payload, err := json.Marshal(wacaiAccountPlanRequest{SourceHash: batch.SourceHash})
+		require.NoError(t, err)
+		req := httptest.NewRequest(http.MethodPost, "/api/v1/books/book-household/imports/"+batch.ID+"/"+route, bytes.NewReader(payload))
+		req.AddCookie(cookie)
+		rec := httptest.NewRecorder()
+		router.ServeHTTP(rec, req)
+		require.Equal(t, expected, rec.Code, rec.Body.String())
+		return rec.Body.Bytes()
+	}
+	full := header + native +
+		"2026-07-02,transfer,10.00,USD,\"Source USD:-10,Destination CAD:+13\",,Household,known source\n" +
+		"2026-07-03,transfer,10.00,CAD,\"Source CAD:-10,Destination CNY:+50\",,Household,unknown fx\n" +
+		"2026-07-04,transfer,10.00,CNY,\"Source CNY:-10,Other CNY:+8\",,Household,unknown same-currency\n" +
+		refund + informational +
+		"2026-07-07,income,0.00,USD,Cash,Salary,Household,zero income\n" +
+		"2026-07-08,transfer,0.00,USD,Cash:-0,,Household,zero transfer\n" +
+		blank
+	batch := preview(full)
+	var plan wacaiAccountPlan
+	require.NoError(t, json.Unmarshal(call(batch, "account-plan", http.StatusOK), &plan))
+	require.Zero(t, plan.UnresolvedCount)
+	require.Empty(t, plan.MonetaryIssues)
+	require.Equal(t, 4, plan.AutomaticTransferCount)
+	require.Equal(t, 1, plan.AutomaticRefundCount)
+	require.Equal(t, 3, plan.InformationalZeroCount)
+	var result importCommitResponse
+	require.NoError(t, json.Unmarshal(call(batch, "apply", http.StatusCreated), &result))
+	require.Equal(t, 9, result.ImportedCount)
+	require.Zero(t, result.SkippedCount)
+	require.Equal(t, 4, result.AutomaticTransferCount)
+	require.Equal(t, 1, result.AutomaticRefundCount)
+	require.Equal(t, 3, result.InformationalZeroCount)
+	byNote := map[string]ledger.Entry{}
+	for _, entry := range result.Entries {
+		byNote[entry.Note] = entry
+		require.Equal(t, actor.UserID, entry.CreatorUserID)
+		require.NotEmpty(t, entry.SubjectID)
+	}
+	for _, name := range []string{"known destination", "known source"} {
+		entry := byNote[name]
+		require.NotNil(t, entry.TransferLegs)
+		require.Equal(t, "known", entry.TransferLegs.ValuationStatus)
+		require.Equal(t, int64(1000), *entry.TransferLegs.ReportingAmountCents)
+		require.Equal(t, "unclassified", entry.TransferLegs.FeeTreatment)
+	}
+	require.Equal(t, int64(7200), byNote["known destination"].TransferLegs.SourceAmountCents)
+	require.Equal(t, int64(1000), byNote["known destination"].TransferLegs.DestinationAmountCents)
+	for _, name := range []string{"unknown fx", "unknown same-currency"} {
+		entry := byNote[name]
+		require.NotNil(t, entry.TransferLegs)
+		require.Equal(t, "unknown", entry.TransferLegs.ValuationStatus)
+		require.Nil(t, entry.TransferLegs.ReportingAmountCents)
+		require.Equal(t, "unclassified", entry.TransferLegs.FeeTreatment)
+	}
+	r := byNote["refund"]
+	require.Equal(t, ledger.EntryTypeRefund, r.Type)
+	require.Equal(t, int64(1230), r.AmountCents)
+	categories, err := service.ListCategories(context.Background(), ledger.ListCategoriesRequest{Actor: actor, BookID: "book-household", PageSize: 100})
+	require.NoError(t, err)
+	require.Equal(t, categoryIDByPathDirection(categories.Items, "Groceries", ledger.CategoryDirectionExpense), r.CategoryID)
+	var meta wacaiEntrySourceMetadata
+	require.NoError(t, json.Unmarshal([]byte(r.RawSource), &meta))
+	require.Equal(t, "expense", meta.SourceType)
+	require.Equal(t, "-12.30", meta.SourceAmount)
+	for _, name := range []string{"zero expense", "zero income", "zero transfer"} {
+		entry := byNote[name]
+		require.True(t, entry.Informational)
+		require.Zero(t, entry.AmountCents)
+		require.Nil(t, entry.TransferLegs)
+	}
+	require.Empty(t, byNote["zero expense"].AccountID)
+	require.Empty(t, byNote["zero transfer"].DestinationAccountID)
+	ordinary := byNote["ordinary unspecified"]
+	require.NotEmpty(t, ordinary.AccountID)
+	require.NoError(t, json.Unmarshal([]byte(ordinary.RawSource), &meta))
+	require.Empty(t, meta.SourceAccount)
+	accounts, err := service.ListAccounts(context.Background(), ledger.ListAccountsRequest{Actor: actor, PageSize: 100})
+	require.NoError(t, err)
+	require.Equal(t, ordinary.AccountID, accountIDByNameCurrency(accounts.Items, "Wacai Unspecified source (USD)", "USD"))
+	// Reordered overlap retains all previously applied identities, imports one
+	// new exact transfer and no duplicate informational or refund record.
+	overlap := preview(header + refund + native + informational + blank + "2026-07-10,transfer,80.00,CNY,\"Source CNY:-80,Destination USD:+11\",,Household,new native\n")
+	plan = wacaiAccountPlan{}
+	require.NoError(t, json.Unmarshal(call(overlap, "account-plan", http.StatusOK), &plan))
+	require.Equal(t, 1, plan.CandidateCount)
+	require.Equal(t, 1, plan.AutomaticTransferCount)
+	result = importCommitResponse{}
+	require.NoError(t, json.Unmarshal(call(overlap, "apply", http.StatusCreated), &result))
+	require.Equal(t, 1, result.ImportedCount)
+	require.Equal(t, 4, result.SkippedCount)
+	require.Equal(t, 1, result.AutomaticTransferCount)
+	require.Zero(t, result.AutomaticRefundCount)
+	require.Zero(t, result.InformationalZeroCount)
+	result = importCommitResponse{}
+	require.NoError(t, json.Unmarshal(call(batch, "apply", http.StatusOK), &result))
+	require.Equal(t, 9, result.ImportedCount)
+	require.Equal(t, 3, result.InformationalZeroCount)
+}
+
+func TestWacaiCurrencyMarkersAndUnresolvedEvidence(t *testing.T) {
+	for _, test := range []struct {
+		label, currency string
+		conflict        bool
+	}{
+		{"Wallet CAD", "CAD", false}, {"CADENCE", "", false}, {"USD123", "", false}, {"Wallet (RMB)", "CNY", false},
+		{"加拿大元钱包", "CAD", false}, {"加币(CAD)", "CAD", false}, {"人民币钱包", "CNY", false}, {"美元钱包", "USD", false}, {"欧元账户", "EUR", false},
+		{"USD/CAD", "", true}, {"美元 CAD", "", true},
+	} {
+		currency, conflict := wacaiCurrencyMarker(test.label)
+		require.Equal(t, test.currency, currency, test.label)
+		require.Equal(t, test.conflict, conflict, test.label)
+	}
+	service := ledger.NewService()
+	actor := ledger.Actor{UserID: "user-owner"}
+	schema := importsvc.DetectedSchema{Columns: map[string]string{"account": "account", "currency": "currency", "type": "type", "amount": "amount"}}
+	rows := []importsvc.PreviewRow{
+		{RowNumber: 2, Type: "transfer", Amount: "10", Currency: "USD", OccurredAt: "2026-07-01", Raw: map[string]string{"account": "Source:-10,Destination CAD USD:+8", "currency": "USD", "type": "转账", "amount": "10.00"}, Note: "conflicting marker"},
+		{RowNumber: 3, Type: "transfer", Amount: "0", Currency: "USD", OccurredAt: "2026-07-02", Raw: map[string]string{"account": "Source:-10,Destination:+10", "currency": "USD"}},
+		{RowNumber: 4, Type: "transfer", Amount: "10", Currency: "USD", OccurredAt: "2026-07-03", Raw: map[string]string{"account": "Source CNY:-10,Destination USD:+10", "currency": "USD"}},
+		{RowNumber: 5, Type: "transfer", Amount: "10", Currency: "USD", OccurredAt: "2026-07-04", Raw: map[string]string{"account": "Source:-11,Destination CAD:+8", "currency": "USD"}},
+	}
+	plan, err := planWacaiAccounts(context.Background(), service, actor, "book-household", importsvc.Batch{DetectedSchema: schema, Rows: rows}, rows, nil)
+	require.NoError(t, err)
+	require.Equal(t, 4, plan.UnresolvedCount)
+	require.Len(t, plan.MonetaryIssues, 4)
+	require.Empty(t, plan.rows)
+	require.Equal(t, "转账", plan.MonetaryIssues[0].SourceType)
+	require.Equal(t, "10.00", plan.MonetaryIssues[0].SourceAmount)
+	require.Equal(t, "conflicting marker", plan.MonetaryIssues[0].Note)
+	require.Equal(t, "manual_review", plan.MonetaryIssues[0].Action)
+	require.Equal(t, "zero_conflicts_with_native_legs", plan.MonetaryReviewReasons[3])
+	require.Zero(t, plan.InformationalZeroCount)
+	// Existing unique exact scope-local account currency is evidence, not a ratio guess.
+	group, err := service.CreateAccountGroup(context.Background(), ledger.CreateAccountGroupRequest{Actor: actor, Name: "Synthetic test accounts"})
+	require.NoError(t, err)
+	wallet, err := service.CreateAccount(context.Background(), ledger.CreateAccountRequest{Actor: actor, GroupID: group.ID, Name: "Known destination", Currency: "CAD", Type: ledger.AccountTypeCash, SharedBookIDs: []string{"book-household"}})
+	require.NoError(t, err)
+	row := importsvc.PreviewRow{RowNumber: 2, Type: "transfer", Amount: "10", Currency: "USD", OccurredAt: "2026-07-01", Raw: map[string]string{"account": "Cash:-10,Known destination:+8", "currency": "USD"}}
+	plan, err = planWacaiAccounts(context.Background(), service, actor, "book-household", importsvc.Batch{DetectedSchema: schema, Rows: []importsvc.PreviewRow{row}}, []importsvc.PreviewRow{row}, nil)
+	require.NoError(t, err)
+	require.Zero(t, plan.UnresolvedCount)
+	require.Equal(t, 1, plan.AutomaticTransferCount)
+	require.Equal(t, wallet.ID, plan.rows[2].destination.id)
+	require.Equal(t, "CAD", plan.rows[2].transferLegs.DestinationCurrency)
+	// An explicit USD marker must not reuse same-label CAD account. The
+	// target ledger safely creates the distinct USD account instead.
+	wrong, err := service.CreateAccount(context.Background(), ledger.CreateAccountRequest{Actor: actor, GroupID: group.ID, Name: "Marked USD", Currency: "CAD", Type: ledger.AccountTypeCash, SharedBookIDs: []string{"book-household"}})
+	require.NoError(t, err)
+	marked := importsvc.PreviewRow{RowNumber: 2, Type: "transfer", Amount: "72", Currency: "CNY", OccurredAt: "2026-07-01", Raw: map[string]string{"account": "Source CNY:-72,Marked USD:+10", "currency": "CNY"}}
+	plan, err = planWacaiAccounts(context.Background(), service, actor, "book-household", importsvc.Batch{DetectedSchema: schema, Rows: []importsvc.PreviewRow{marked}}, []importsvc.PreviewRow{marked}, nil)
+	require.NoError(t, err)
+	require.Zero(t, plan.UnresolvedCount)
+	require.Equal(t, 1, plan.AutomaticTransferCount)
+	require.Empty(t, plan.rows[2].destination.id)
+	require.Equal(t, "USD", plan.rows[2].destination.currency)
+	created, err := materializeWacaiAccounts(context.Background(), service, actor, "book-household", plan)
+	require.NoError(t, err)
+	require.NotEqual(t, wrong.ID, created[2].destination.id)
+
+}
+
+func TestWacaiSingletonParticipantsExplicitPrecedenceAndOverlap(t *testing.T) {
+	service := ledger.NewService()
+	actor := ledger.Actor{UserID: "user-owner"}
+	router, cfg := testEntryRouter(t, service, "user-owner")
+	cookie := loginSeededUser(t, router, cfg, "user-owner")
+	const header = "date,type,amount,currency,account,category,book,participants,note\n"
+	const singleton = "2026-07-01,expense,1.00,USD,Cash,Groceries,Fixture,Family common,singleton\n"
+	apply := func(csv string) importCommitResponse {
+		t.Helper()
+		body, ctype := multipartImportBody(t, "synthetic-participants.csv", csv)
+		req := httptest.NewRequest(http.MethodPost, "/api/v1/imports/wacai/preview", body)
+		req.Header.Set("Content-Type", ctype)
+		req.AddCookie(cookie)
+		rec := httptest.NewRecorder()
+		router.ServeHTTP(rec, req)
+		require.Equal(t, http.StatusCreated, rec.Code, rec.Body.String())
+		var batch importsvc.Batch
+		require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &batch))
+		payload, err := json.Marshal(importCommitRequest{SourceHash: batch.SourceHash})
+		require.NoError(t, err)
+		req = httptest.NewRequest(http.MethodPost, "/api/v1/books/book-household/imports/"+batch.ID+"/apply", bytes.NewReader(payload))
+		req.AddCookie(cookie)
+		rec = httptest.NewRecorder()
+		router.ServeHTTP(rec, req)
+		require.Equal(t, http.StatusCreated, rec.Code, rec.Body.String())
+		var response importCommitResponse
+		require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &response))
+		return response
+	}
+	first := apply(header + singleton + "2026-07-02,expense,2,USD,Cash,Groceries,Fixture,Person A|Person B,multi\n")
+	require.Equal(t, 2, first.ImportedCount)
+	singletonID, multiID := first.Entries[0].SubjectID, first.Entries[1].SubjectID
+	require.NotEqual(t, singletonID, multiID)
+	overlap := apply(header + singleton + "2026-07-03,expense,3,USD,Cash,Groceries,Fixture,Family common,new singleton\n")
+	require.Equal(t, 1, overlap.ImportedCount)
+	require.Equal(t, 1, overlap.SkippedCount)
+	require.Equal(t, singletonID, overlap.Entries[0].SubjectID)
+	explicit := apply("date,type,amount,currency,account,category,book,member,participants,note\n" +
+		"2026-07-04,expense,4,USD,Cash,Groceries,Fixture,Explicit subject,Family common,explicit\n" +
+		"2026-07-05,expense,5,USD,Cash,Groceries,Fixture,,Family common,explicit blank\n")
+	require.Equal(t, 2, explicit.ImportedCount)
+	require.NotEqual(t, singletonID, explicit.Entries[0].SubjectID)
+	require.Equal(t, multiID, explicit.Entries[1].SubjectID)
+	subjects, err := service.ListBookSubjects(context.Background(), ledger.ListBookSubjectsRequest{Actor: actor, BookID: "book-household", PageSize: 100})
+	require.NoError(t, err)
+	for id, name := range map[string]string{singletonID: "Family common", multiID: "Unspecified", explicit.Entries[0].SubjectID: "Explicit subject"} {
+		subject := findFixtureSubject(t, subjects.Items, id)
+		require.Equal(t, name, subject.Name)
+		require.Empty(t, subject.LinkedMemberUserID)
+	}
+	var meta wacaiEntrySourceMetadata
+	require.NoError(t, json.Unmarshal([]byte(first.Entries[1].RawSource), &meta))
+	require.Equal(t, []string{"Person A", "Person B"}, meta.Participants)
+	require.Empty(t, meta.SourceSubject)
 }

@@ -411,6 +411,9 @@ func (s *MemoryStore) Entries(_ context.Context, bookID string) ([]Entry, error)
 func (s *MemoryStore) CreateEntry(_ context.Context, entry Entry) (Entry, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if err := validateStoredSourceCreation(entry, ""); err != nil {
+		return Entry{}, errors.Wrap(err, "validate source record")
+	}
 	return s.createEntry(entry)
 }
 
@@ -446,6 +449,9 @@ func (s *MemoryStore) CreateImportedEntries(_ context.Context, entries []ImportE
 	claims := make(map[string]map[string]bool)
 	for i, input := range entries {
 		entry := input.Entry
+		if err := validateStoredSourceCreation(entry, input.Identity); err != nil {
+			return nil, errors.Wrap(err, "validate imported source record")
+		}
 		if input.Identity == "" {
 			return nil, errors.Wrap(ErrInvalidInput, "import identity is required")
 		}
@@ -498,6 +504,9 @@ func (s *MemoryStore) CreateImportedEntry(_ context.Context, entry Entry, identi
 	}
 	if s.importKeys[entry.BookID][identity] {
 		return Entry{}, ErrImportDuplicate
+	}
+	if err := validateStoredSourceCreation(entry, identity); err != nil {
+		return Entry{}, errors.Wrap(err, "validate source record")
 	}
 	result, err := s.createEntry(entry)
 	if err != nil {
@@ -772,10 +781,7 @@ func cloneBookMember(member BookMember) BookMember {
 // cloneEntry receives an entry and returns a detached copy.
 func cloneEntry(entry Entry) Entry {
 	entry.Tags = slices.Clone(entry.Tags)
-	if entry.TransferLegs != nil {
-		legs := *entry.TransferLegs
-		entry.TransferLegs = &legs
-	}
+	entry.TransferLegs = normalizeTransferLegs(entry.TransferLegs)
 	return entry
 }
 

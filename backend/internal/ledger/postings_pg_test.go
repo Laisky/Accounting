@@ -106,7 +106,7 @@ func TestSQLRepositoryPostgresPostingsAndReconcile(t *testing.T) {
 	_, err = repo.CreateAccount(ctx, ledger.Account{ID: destinationID, UserID: userID, GroupID: groupID, Name: "Euro cash", Type: ledger.AccountTypeCash, Currency: "EUR", SharedBookIDs: []string{bookID}, CreatedAt: now, UpdatedAt: now})
 	require.NoError(t, err)
 	service := ledger.NewServiceWithStore(repo)
-	legs := &ledger.TransferLegs{SourceAmountCents: 1000, SourceCurrency: "USD", DestinationAmountCents: 900, DestinationCurrency: "EUR", ReportingAmountCents: 1000, ReportingCurrency: "USD", FeeTreatment: "none"}
+	legs := &ledger.TransferLegs{SourceAmountCents: 1000, SourceCurrency: "USD", DestinationAmountCents: 900, DestinationCurrency: "EUR", ReportingAmountCents: ledger.ReportingAmount(1000), ValuationStatus: ledger.ValuationKnown, ReportingCurrency: "USD", FeeTreatment: "none"}
 	explicit, err := service.CreateEntry(ctx, ledger.CreateEntryRequest{Actor: ledger.Actor{UserID: userID}, BookID: bookID, SubjectID: "creator:" + userID, Type: ledger.EntryTypeTransfer, AccountID: accountID, DestinationAccountID: destinationID, AmountCents: 1000, TransactionCurrency: "USD", OccurredAt: now, TransferLegs: legs})
 	require.NoError(t, err)
 	roundtrip, err := repo.Entry(ctx, bookID, explicit.ID)

@@ -11,7 +11,7 @@ import (
 
 func TestExplicitCrossCurrencyTransferPreservesNativeLegs(t *testing.T) {
 	entry := Entry{ID: "transfer", BookID: "book", Type: EntryTypeTransfer, AccountID: "wallet-cny", DestinationAccountID: "wallet-usd", AmountCents: 7200, TransactionCurrency: "CNY", AccountCurrency: "CNY", BookReportingCurrency: "USD", OccurredAt: time.Now().UTC()}
-	entry.TransferLegs = &TransferLegs{SourceAmountCents: 7200, SourceCurrency: "CNY", DestinationAmountCents: 1000, DestinationCurrency: "USD", ReportingAmountCents: 1000, ReportingCurrency: "USD", FeeTreatment: "none"}
+	entry.TransferLegs = &TransferLegs{SourceAmountCents: 7200, SourceCurrency: "CNY", DestinationAmountCents: 1000, DestinationCurrency: "USD", ReportingAmountCents: ReportingAmount(1000), ValuationStatus: ValuationKnown, ReportingCurrency: "USD", FeeTreatment: "none"}
 	actual, err := buildPostings(entry, ratesForTest(map[string]string{"CNY": "7.2", "USD": "1"}))
 	require.NoError(t, err)
 	require.Equal(t, int64(7200), actual[0].AmountCents)
@@ -48,7 +48,7 @@ func TestExplicitTransferRoundTripFrozenAfterRateRefreshAndMetadataEdit(t *testi
 		require.NoError(t, err)
 	}
 	service := NewServiceWithStore(repo)
-	legs := &TransferLegs{SourceAmountCents: 7200, SourceCurrency: "CNY", DestinationAmountCents: 1000, DestinationCurrency: "USD", ReportingAmountCents: 1000, ReportingCurrency: "USD", FeeTreatment: "none"}
+	legs := &TransferLegs{SourceAmountCents: 7200, SourceCurrency: "CNY", DestinationAmountCents: 1000, DestinationCurrency: "USD", ReportingAmountCents: ReportingAmount(1000), ValuationStatus: ValuationKnown, ReportingCurrency: "USD", FeeTreatment: "none"}
 	request := CreateEntryRequest{Actor: Actor{UserID: "owner"}, BookID: book.ID, SubjectID: "creator:owner", Type: EntryTypeTransfer, AccountID: "source", DestinationAccountID: "destination", AmountCents: 7200, TransactionCurrency: "CNY", OccurredAt: now, TransferLegs: legs}
 	created, err := service.CreateEntry(ctx, request)
 	require.NoError(t, err)
@@ -93,7 +93,7 @@ func TestExplicitTransferRoundTripFrozenAfterRateRefreshAndMetadataEdit(t *testi
 	_, err = service.CreateEntry(ctx, request)
 	require.ErrorIs(t, err, ErrInvalidInput)
 	wrong = *legs
-	wrong.ReportingAmountCents = 1100
+	wrong.ReportingAmountCents = ReportingAmount(1100)
 	request.TransferLegs = &wrong
 	_, err = service.CreateEntry(ctx, request)
 	require.ErrorIs(t, err, ErrInvalidInput)

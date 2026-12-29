@@ -33,16 +33,32 @@ returns its stored summary without another write.
 
 ## Accounting subjects
 
-A source member label describes the primary bookkeeping subject, not the
-authenticated creator and not a login account. A household common fund can be
+A source explicit member label describes the primary bookkeeping subject, not the
+authenticated creator and not a login account. If the export omits an explicit member field, exactly one participant label is the primary accounting subject; multiple participants are retained as original context without inferring one or allocating amounts. A household common fund can be
 an unlinked subject. The selected destination book owns subject identities and
 reuses a durable source mapping keyed by the original source book namespace and exact trimmed label across overlapping uploads. Case and punctuation are preserved; the blank source identity is distinct from a literal Unspecified label. Explicit
 `subjectMappings` can select an existing subject in that same book; otherwise
 a new label creates a distinct unlinked subject. A missing primary label has a
 deterministic Unspecified subject. A matching member name does not infer an
-association, and an import never adds a book member. Other participants and
-payer/payee labels remain source metadata. Associations can be managed
+association, and an import never adds a book member. The original participant list and payer/payee labels remain source metadata independently; payer/payee never becomes the accounting subject. Associations can be managed
 separately after import, without changing ledger access or historical totals.
+
+## Automatic monetary treatment
+
+Valid Wacai negative expenses are refunds: the original expense category is
+retained and net expense decreases. Explicit zero source rows remain
+informational entry history and are idempotently recorded without changing
+balances. Complete opposite-signed transfer legs preserve both exact native
+amounts. Explicit unambiguous account-label currency markers can establish
+destination currency; observed differences are unclassified, not assumed
+fees or exchange rates. An unestablished reporting valuation is null and
+counted separately rather than treated as zero money. Named accounts are
+resolved deterministically; a missing source account uses an explicitly
+unassigned book/currency account, not a guessed original account.
+
+The plan summarizes automatic refund/zero/transfer counts and presents only
+genuine unresolved monetary evidence with source context and actionable next
+steps. See [Wacai source account and monetary review](../architecture/wacai-source-review.md).
 
 ## Older imported data
 

@@ -3,6 +3,7 @@ package ledger
 import (
 	"context"
 	"math/big"
+	"reflect"
 	"slices"
 	"strings"
 	"time"
@@ -118,9 +119,13 @@ func (s *Service) CreateEntry(ctx context.Context, request CreateEntryRequest) (
 		return Entry{}, errors.Wrap(err, "validate entry subject")
 	}
 
-	account, err := s.visibleAccount(ctx, request.Actor, request.BookID, request.AccountID)
-	if err != nil {
-		return Entry{}, err
+	request.TransferLegs = normalizeTransferLegs(request.TransferLegs)
+	var account Account
+	if !request.Informational || strings.TrimSpace(request.AccountID) != "" {
+		account, err = s.visibleAccount(ctx, request.Actor, request.BookID, request.AccountID)
+		if err != nil {
+			return Entry{}, errors.Wrap(err, "load entry account")
+		}
 	}
 	var destination Account
 	if strings.TrimSpace(request.DestinationAccountID) != "" {
@@ -134,7 +139,7 @@ func (s *Service) CreateEntry(ctx context.Context, request CreateEntryRequest) (
 		return Entry{}, err
 	}
 	var rates map[string]*big.Rat
-	if request.TransferLegs == nil {
+	if request.TransferLegs == nil && !request.Informational {
 		rates, err = s.exchangeRateIndex(ctx)
 		if err != nil {
 			return Entry{}, err
@@ -145,7 +150,7 @@ func (s *Service) CreateEntry(ctx context.Context, request CreateEntryRequest) (
 			return Entry{}, err
 		}
 	}
-	if err := validateCreateEntryRequest(request, account, book, category, rates); err != nil {
+	if err := validateCreateEntryRequest(request, account, book, category, rates, trustedImportSource(request)); err != nil {
 		return Entry{}, err
 	}
 
@@ -191,6 +196,7 @@ func newEntryFromRequest(request CreateEntryRequest, book Book, account Account,
 		DestinationAccountID:  strings.TrimSpace(request.DestinationAccountID),
 		CategoryID:            strings.TrimSpace(request.CategoryID),
 		AmountCents:           request.AmountCents,
+		Informational:         request.Informational,
 		TransactionCurrency:   transactionCurrency,
 		AccountCurrency:       account.Currency,
 		BookReportingCurrency: book.ReportingCurrency,
@@ -252,14 +258,23 @@ func (s *Service) UpdateEntry(ctx context.Context, request UpdateEntryRequest) (
 	}
 
 	patched := patchEntry(entry, request)
+	patched.TransferLegs = normalizeTransferLegs(patched.TransferLegs)
+	// Source-only monetary facts are immutable until a dedicated review/resolution flow exists.
+	sourceOnly := entry.Informational || sourceOnlyTransfer(entry.TransferLegs)
+	if sourceOnly && (patched.AmountCents != entry.AmountCents || patched.Type != entry.Type || patched.AccountID != entry.AccountID || patched.DestinationAccountID != entry.DestinationAccountID || patched.TransactionCurrency != entry.TransactionCurrency || patched.ExchangeRate != entry.ExchangeRate || !reflect.DeepEqual(patched.TransferLegs, normalizeTransferLegs(entry.TransferLegs))) {
+		return Entry{}, errors.Wrap(ErrInvalidInput, "source monetary facts cannot be manually changed")
+	}
 	if request.SubjectID != nil && patched.SubjectID != entry.SubjectID {
 		if err := s.validateEntrySubject(ctx, request.BookID, patched.SubjectID); err != nil {
 			return Entry{}, errors.Wrap(err, "validate changed subject")
 		}
 	}
-	account, err := s.updateEntryAccount(ctx, request.Actor, request.BookID, entry.AccountID, patched.AccountID, request.AccountID != nil)
-	if err != nil {
-		return Entry{}, err
+	var account Account
+	if !patched.Informational || strings.TrimSpace(patched.AccountID) != "" {
+		account, err = s.updateEntryAccount(ctx, request.Actor, request.BookID, entry.AccountID, patched.AccountID, request.AccountID != nil)
+		if err != nil {
+			return Entry{}, errors.Wrap(err, "load updated account")
+		}
 	}
 	var destination Account
 	if strings.TrimSpace(patched.DestinationAccountID) != "" {
@@ -273,7 +288,7 @@ func (s *Service) UpdateEntry(ctx context.Context, request UpdateEntryRequest) (
 		return Entry{}, err
 	}
 	var rates map[string]*big.Rat
-	if patched.TransferLegs == nil {
+	if patched.TransferLegs == nil && !patched.Informational {
 		rates, err = s.exchangeRateIndex(ctx)
 		if err != nil {
 			return Entry{}, err
@@ -284,7 +299,7 @@ func (s *Service) UpdateEntry(ctx context.Context, request UpdateEntryRequest) (
 	if entry.TransferLegs != nil && request.TransferLegs == nil && (patched.Type != entry.Type || patched.AccountID != entry.AccountID || patched.DestinationAccountID != entry.DestinationAccountID || patched.AmountCents != entry.AmountCents || patched.TransactionCurrency != entry.TransactionCurrency || patched.ExchangeRate != entry.ExchangeRate) {
 		return Entry{}, errors.Wrap(ErrInvalidInput, "explicit transfer monetary edits require complete transferLegs")
 	}
-	if patched.TransferLegs != nil && request.TransferLegs == nil {
+	if patched.TransferLegs != nil && (request.TransferLegs == nil || sourceOnly) {
 		// Preserve historical reporting snapshot when the book currency changed.
 		book.ReportingCurrency = entry.BookReportingCurrency
 	}
@@ -302,6 +317,7 @@ func (s *Service) UpdateEntry(ctx context.Context, request UpdateEntryRequest) (
 		DestinationAccountID:  patched.DestinationAccountID,
 		CategoryID:            patched.CategoryID,
 		AmountCents:           patched.AmountCents,
+		Informational:         patched.Informational,
 		TransactionCurrency:   patched.TransactionCurrency,
 		BookReportingCurrency: book.ReportingCurrency,
 		ExchangeRate:          patched.ExchangeRate,
@@ -310,7 +326,7 @@ func (s *Service) UpdateEntry(ctx context.Context, request UpdateEntryRequest) (
 		Merchant:              patched.Merchant,
 		Tags:                  patched.Tags,
 	}
-	if err := validateCreateEntryRequest(validationRequest, account, book, category, rates); err != nil {
+	if err := validateCreateEntryRequest(validationRequest, account, book, category, rates, sourceOnly && entry.RawSource != ""); err != nil {
 		return Entry{}, err
 	}
 
@@ -509,12 +525,23 @@ func visibleAccountFromList(accounts []Account, actor Actor, bookID, accountID s
 }
 
 // validateCreateEntryRequest receives create input, references, and rates and returns an error when constraints fail.
-func validateCreateEntryRequest(request CreateEntryRequest, account Account, book Book, category *Category, rates map[string]*big.Rat) error {
+func trustedImportSource(request CreateEntryRequest) bool {
+	return request.ImportIdentity != "" && request.ImportRawSource != ""
+}
+
+func validateCreateEntryRequest(request CreateEntryRequest, account Account, book Book, category *Category, rates map[string]*big.Rat, trustedSource bool) error {
 	if !isSupportedEntryType(request.Type) {
 		return errors.Wrap(ErrInvalidInput, "entry type is invalid")
 	}
-	if request.AmountCents <= 0 {
+	if request.Informational {
+		if !trustedSource || request.AmountCents != 0 || request.TransferLegs != nil {
+			return errors.Wrap(ErrInvalidInput, "informational entry requires trusted zero source evidence without transfer movement")
+		}
+	} else if request.AmountCents <= 0 {
 		return errors.Wrap(ErrInvalidInput, "amount must be positive")
+	}
+	if sourceOnlyTransfer(request.TransferLegs) && !trustedSource {
+		return errors.Wrap(ErrInvalidInput, "unclassified or unknown transfer requires trusted source evidence")
 	}
 	if request.OccurredAt.IsZero() {
 		return errors.Wrap(ErrInvalidInput, "occurred_at is required")
@@ -526,14 +553,14 @@ func validateCreateEntryRequest(request CreateEntryRequest, account Account, boo
 	if !isSupportedCurrency(transactionCurrency) {
 		return errors.Wrap(ErrInvalidInput, "transaction currency is invalid")
 	}
-	if !isSupportedCurrency(account.Currency) || !isSupportedCurrency(book.ReportingCurrency) {
+	if (!request.Informational || request.AccountID != "") && !isSupportedCurrency(account.Currency) || !isSupportedCurrency(book.ReportingCurrency) {
 		return errors.Wrap(ErrInvalidInput, "account or book currency is invalid")
 	}
 	if request.TransferLegs != nil {
 		if err := validateTransferLegValues(request.TransferLegs, request.Type, request.AccountID, request.DestinationAccountID, request.AmountCents, transactionCurrency, account.Currency, book.ReportingCurrency, request.ExchangeRate); err != nil {
 			return err
 		}
-	} else {
+	} else if !request.Informational {
 		if _, err := convertAmountCents(request.AmountCents, transactionCurrency, book.ReportingCurrency, request.ExchangeRate, rates); err != nil {
 			return errors.Wrap(err, "cannot convert transaction currency to book currency")
 		}
@@ -550,7 +577,7 @@ func validateCreateEntryRequest(request CreateEntryRequest, account Account, boo
 	if len([]rune(strings.TrimSpace(request.Merchant))) > maxMerchantLength {
 		return errors.Wrap(ErrInvalidInput, "merchant is too long")
 	}
-	if request.Type == EntryTypeTransfer && strings.TrimSpace(request.DestinationAccountID) == "" {
+	if !request.Informational && request.Type == EntryTypeTransfer && strings.TrimSpace(request.DestinationAccountID) == "" {
 		return errors.Wrap(ErrInvalidInput, "destination account id is required for transfer")
 	}
 	for _, tag := range normalizeTags(request.Tags) {
@@ -572,7 +599,7 @@ func validateEntryCategory(entryType EntryType, category *Category) error {
 	}
 
 	switch entryType {
-	case EntryTypeExpense:
+	case EntryTypeExpense, EntryTypeRefund:
 		if category.Direction != CategoryDirectionExpense {
 			return errors.Wrap(ErrInvalidInput, "expense entry category must be expense")
 		}
@@ -628,4 +655,20 @@ func isSupportedEntryType(entryType EntryType) bool {
 	default:
 		return false
 	}
+}
+
+// validateStoredSourceCreation rejects source-only records without a durable import claim.
+func validateStoredSourceCreation(entry Entry, identity string) error {
+	if entry.Informational || sourceOnlyTransfer(entry.TransferLegs) {
+		if identity == "" || entry.RawSource == "" {
+			return errors.Wrap(ErrInvalidInput, "source-only entry requires a durable import identity")
+		}
+	}
+	if entry.Informational && (entry.AmountCents != 0 || entry.TransferLegs != nil) {
+		return errors.Wrap(ErrInvalidInput, "invalid informational source entry")
+	}
+	if !entry.Informational && entry.AmountCents <= 0 {
+		return errors.Wrap(ErrInvalidInput, "amount must be positive")
+	}
+	return nil
 }

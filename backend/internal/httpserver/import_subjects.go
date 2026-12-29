@@ -17,7 +17,7 @@ import (
 // case, punctuation, source books, and a literal "Unspecified" versus no label
 // are preserved. The source key never contains a raw personal source label.
 func wacaiSubjectSourceKey(row importsvc.PreviewRow) string {
-	identity := [2]string{strings.TrimSpace(row.Book), strings.TrimSpace(importsvc.ExplicitWacaiMember(row))}
+	identity := [2]string{strings.TrimSpace(row.Book), strings.TrimSpace(importsvc.WacaiSubjectLabel(row))}
 	encoded, _ := json.Marshal(identity) // A fixed string array cannot fail to encode.
 	return fmt.Sprintf("v1:%x", sha256.Sum256(encoded))
 }
@@ -42,8 +42,9 @@ func normalizeWacaiSubjectMappings(mappings map[string]string) (map[string]strin
 }
 
 // resolveWacaiSubjectMappings resolves distinct primary source labels, creating
-// unlinked subjects for unmapped labels. Participants and payees are source
-// metadata only: neither becomes an account, a subject link, nor a permission.
+// unlinked subjects for unmapped labels. A single participant is source attribution
+// only if no explicit member column exists; other participants and payees remain
+// informational. No source label becomes a user, subject link, or permission.
 // A blank primary label has its own deterministic identity and display label.
 func resolveWacaiSubjectMappings(ctx context.Context, ledgerService *ledger.Service, actor ledger.Actor, bookID string, rows []importsvc.PreviewRow, mappings map[string]string) (map[int]string, error) {
 	normalized, err := normalizeWacaiSubjectMappings(mappings)
@@ -56,7 +57,7 @@ func resolveWacaiSubjectMappings(ctx context.Context, ledgerService *ledger.Serv
 		if len(row.Errors) > 0 {
 			continue
 		}
-		label := strings.TrimSpace(importsvc.ExplicitWacaiMember(row))
+		label := strings.TrimSpace(importsvc.WacaiSubjectLabel(row))
 		sourceKey := wacaiSubjectSourceKey(row)
 		subjectID, ok := resolved[sourceKey]
 		if !ok {

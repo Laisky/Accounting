@@ -2372,6 +2372,12 @@ export interface components {
       balanceCents: number;
       currency: string;
       entryCount: number;
+      /** @description Gross expense less true refunds; repayments and reimbursements retain their separate semantics. */
+      netExpenseCents: number;
+      /** @description Source-qualified zero-value records, visible in history but not posted. */
+      informationalCount: number;
+      /** @description Transactions with exact native amounts but no established common reporting valuation; excluded from valuation totals. */
+      unknownValuationCount: number;
     };
     BookListItem: {
       id: string;
@@ -2533,7 +2539,7 @@ export interface components {
       archived?: boolean;
       rawSourceName?: string;
     };
-    /** @description Explicit no-fee transfer principal and frozen reporting valuation. Fee-bearing or unresolved transfers must be reviewed separately. */
+    /** @description Explicit immutable native transfer amounts. Unclassified means the observed difference is not asserted to be a fee or income. A reporting valuation is null when it is not established. */
     TransferLegs: {
       sourceAmountCents: number;
       /** @enum {string} */
@@ -2541,11 +2547,20 @@ export interface components {
       destinationAmountCents: number;
       /** @enum {string} */
       destinationCurrency: 'USD' | 'EUR' | 'CAD' | 'CNY';
-      reportingAmountCents: number;
+      /** @description Exact established common valuation; null when valuationStatus is unknown, never a numeric zero. */
+      reportingAmountCents: number | null;
       /** @enum {string} */
       reportingCurrency: 'USD' | 'EUR' | 'CAD' | 'CNY';
-      /** @enum {string} */
-      feeTreatment: 'none';
+      /**
+       * @description Unknown means native legs are exact but no common reporting valuation is recorded.
+       * @enum {string}
+       */
+      valuationStatus: 'known' | 'unknown';
+      /**
+       * @description Unclassified preserves the original difference without guessing fee, exchange, income, or expense.
+       * @enum {string}
+       */
+      feeTreatment: 'none' | 'unclassified';
     };
     Entry: {
       transferLegs?: components['schemas']['TransferLegs'];
@@ -2555,12 +2570,15 @@ export interface components {
       creatorUserId: string;
       /** @description Stable ledger-local accounting subject used for reporting. */
       subjectId: string;
+      /** @description True only for a source-qualified zero-value historical record; visible in history, no monetary postings. */
+      informational: boolean;
       type: string;
       accountId?: string;
       destinationAccountId?: string;
       categoryId?: string;
       amountCents: number;
       transactionCurrency: string;
+      /** @description Empty only for a source-qualified informational record whose original account is absent. */
       accountCurrency: string;
       bookReportingCurrency: string;
       exchangeRate?: string;
@@ -2728,10 +2746,42 @@ export interface components {
       }[];
       unresolvedCount: number;
       candidateCount: number;
+      automaticRefundCount: number;
+      informationalZeroCount: number;
+      automaticTransferCount: number;
+      /** @description Genuine unresolved source evidence, with concise authorized context and a supported next action. */
+      monetaryIssues?: {
+        rowNumber: number;
+        /** @enum {string} */
+        reason:
+          | 'invalid_amount'
+          | 'distinct_transfer_legs'
+          | 'legacy_identity_conflict'
+          | 'invalid_source'
+          | 'invalid_date'
+          | 'unsupported_currency'
+          | 'zero_conflicts_with_native_legs';
+        occurredAt: string;
+        sourceType: string;
+        /** @description Original immutable source literal. */
+        sourceAmount: string;
+        sourceCurrency: string;
+        sourceAccount?: string;
+        note?: string;
+        /** @enum {string} */
+        action: 'confirm_transfer' | 'correct_source' | 'manual_review';
+      }[];
       /** @description Source rows for which account mapping cannot resolve monetary amount or leg evidence. */
       monetaryReviewRows?: number[];
       monetaryReviewReasons?: {
-        [key: string]: 'invalid_amount' | 'distinct_transfer_legs' | 'legacy_identity_conflict';
+        [key: string]:
+          | 'invalid_amount'
+          | 'distinct_transfer_legs'
+          | 'legacy_identity_conflict'
+          | 'invalid_source'
+          | 'invalid_date'
+          | 'unsupported_currency'
+          | 'zero_conflicts_with_native_legs';
       };
       transferReviews?: {
         rowNumber: number;
@@ -2749,7 +2799,7 @@ export interface components {
     };
     ImportApplyRequest: {
       sourceHash: string;
-      /** @description Map a Wacai source member label to an existing subject ID in the ledger; unmapped labels create stable unlinked subjects. */
+      /** @description Map a Wacai canonical accounting subject label (explicit member or single participant when explicit member field is absent) to an existing ledger subject ID; unmapped labels create stable unlinked subjects. */
       subjectMappings?: {
         [key: string]: string;
       };
@@ -2766,6 +2816,9 @@ export interface components {
       status: string;
       importedCount: number;
       skippedCount: number;
+      automaticRefundCount: number;
+      informationalZeroCount: number;
+      automaticTransferCount: number;
       entries: components['schemas']['Entry'][];
       skippedRows?: {
         rowNumber: number;
