@@ -35,6 +35,8 @@ type PreviewRequest struct {
 type BatchRequest struct {
 	Actor   Actor
 	BatchID string
+	BookID  string
+	ClaimID string
 }
 
 // MarkAppliedRequest contains actor identity and durable commit metadata for an import batch.
@@ -42,6 +44,7 @@ type MarkAppliedRequest struct {
 	Actor       Actor
 	BatchID     string
 	BookID      string
+	ClaimID     string
 	EntryIDs    []string
 	SkippedRows []AppliedSkippedRow
 }
@@ -76,6 +79,7 @@ type Batch struct {
 	SourceHash         string              `json:"sourceHash"`
 	ParserVersion      string              `json:"parserVersion"`
 	Status             BatchStatus         `json:"status"`
+	ClaimID            string              `json:"-"`
 	DetectedSchema     DetectedSchema      `json:"detectedSchema"`
 	Rows               []PreviewRow        `json:"rows"`
 	Detected           DetectedValues      `json:"detected"`

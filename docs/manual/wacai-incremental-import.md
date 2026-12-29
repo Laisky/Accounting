@@ -3,8 +3,8 @@
 Import previews retain file-content hashing and the existing explicit destination
 ledger. Applying distinct exports to the same destination records only source
 transactions that have not already been imported. It reports new entries and
-skipped source rows separately. Re-applying exactly the same completed batch
-returns its stored summary without another write. The apply response explicitly marks replayed and newlyImportedCount=0; the plan reports candidateCount and alreadyImportedCount so clients can show Already imported without a redundant action.
+skipped source rows separately. Re-applying exactly the same completed batch to the same destination ledger
+returns that ledger's stored summary without another write. The immutable uploaded preview can also be applied independently to a different explicitly authorized ledger. The apply response explicitly marks replayed and newlyImportedCount=0; the plan reports candidateCount and alreadyImportedCount so clients can show Already imported without a redundant action.
 
 ## Source identity
 
@@ -69,13 +69,16 @@ If an older applied batch's metadata is inconsistent, the affected ledger's
 future imports fail closed until reconciliation, while other ledgers and
 ordinary application use remain available.
 
-A whole import continues to use the existing batch claim/finalize protocol.
-The per-row source claim prevents duplicate entries on a recoverable retry
-after partial failure; this is not a claim that the entire batch is a single
-database transaction. A process crash leaving a batch in applying state still
-requires the application's existing recovery workflow. The current exact-file
-batch binding remains with its original destination for the same uploader; an
-import into a different destination must be a separate supported source batch.
+A whole import uses a claim/finalize protocol scoped by uploader-owned batch
+and destination ledger. Each authorized ledger has its own application receipt,
+status and committed entry ids. A claim token protects against stale same-ledger
+finalization or compensation; it is never exposed to clients. The per-row
+source claim prevents duplicate entries on a recoverable retry after partial
+failure; this is not a claim that the entire batch is one transaction. A
+process crash leaving an application in applying state still requires the
+existing recovery workflow. The uploaded preview is not a global application:
+the same file can be used independently in another authorized ledger, without
+sharing receipts or automatically reusing physical accounts from another ledger.
 
 ## Expected acceptance
 

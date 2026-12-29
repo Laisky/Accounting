@@ -52,7 +52,8 @@ status, excluded from valuation totals without changing native balances.
 Where an ordinary source account is blank, use an explicitly named unassigned
 destination account scoped to book and currency. It is not a claim to have
 identified the original account. Legitimate named accounts are matched or
-created deterministically within visible scope; unresolved ambiguous matches
+created deterministically within the exclusive destination-book scope. Visible
+unshared or multi-book accounts are selectable only by explicit user choice; unresolved ambiguous matches
 require an explicit choice. No account/money or user identity is invented.
 
 Genuinely missing or contradictory native evidence retains actionable

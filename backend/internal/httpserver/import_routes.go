@@ -35,6 +35,19 @@ const wacaiImportAccountGroupName = "Wacai Import"
 // remain the authoritative cross-instance entry deduplication guard.
 var wacaiImportLocks [64]sync.Mutex
 
+// Account groups belong to the uploader, not to a destination ledger. A
+// separate stripe array protects their materialization across simultaneous
+// imports into different ledgers without coupling either scoped claim.
+var wacaiAccountMaterializeLocks [64]sync.Mutex
+
+func lockWacaiAccountMaterialization(userID string) func() {
+	h := fnv.New32a()
+	_, _ = h.Write([]byte(userID))
+	lock := &wacaiAccountMaterializeLocks[h.Sum32()%uint32(len(wacaiAccountMaterializeLocks))]
+	lock.Lock()
+	return lock.Unlock
+}
+
 func lockWacaiBook(bookID string) func() {
 	h := fnv.New32a()
 	_, _ = h.Write([]byte(bookID))
@@ -127,6 +140,12 @@ func registerImportRoutes(api *gin.RouterGroup, importService *importsvc.Service
 		if !decodeStrictJSON(c, &request) {
 			return
 		}
+		bookID := c.Param("bookID")
+		ledgerActor := ledger.Actor{UserID: actor.UserID}
+		if err := authorizeWacaiBookWriter(c.Request.Context(), ledgerService, ledgerActor, bookID); err != nil {
+			respondLedgerError(c, log, err)
+			return
+		}
 		batch, err := importService.Batch(c.Request.Context(), importsvc.BatchRequest{Actor: importsvc.Actor{UserID: actor.UserID}, BatchID: c.Param("batchID")})
 		if err != nil {
 			respondImportError(c, log, err)
@@ -136,13 +155,12 @@ func registerImportRoutes(api *gin.RouterGroup, importService *importsvc.Service
 			respondAPIMessage(c, http.StatusConflict, "import batch source hash mismatch")
 			return
 		}
-		ledgerActor := ledger.Actor{UserID: actor.UserID}
-		_, candidates, err := candidateWacaiRows(c.Request.Context(), ledgerService, ledgerActor, c.Param("bookID"), batch)
+		_, candidates, err := candidateWacaiRows(c.Request.Context(), ledgerService, ledgerActor, bookID, batch)
 		if err != nil {
 			respondLedgerError(c, log, err)
 			return
 		}
-		plan, err := planWacaiAccounts(c.Request.Context(), ledgerService, ledgerActor, c.Param("bookID"), batch, candidates, request.AccountMappings, request.TransferLegMappings)
+		plan, err := planWacaiAccounts(c.Request.Context(), ledgerService, ledgerActor, bookID, batch, candidates, request.AccountMappings, request.TransferLegMappings)
 		if err != nil {
 			respondLedgerError(c, log, err)
 			return
@@ -165,10 +183,14 @@ func registerImportRoutes(api *gin.RouterGroup, importService *importsvc.Service
 			return
 		}
 
-		batch, err := importService.Batch(c.Request.Context(), importsvc.BatchRequest{
-			Actor:   importsvc.Actor{UserID: actor.UserID},
-			BatchID: c.Param("batchID"),
-		})
+		bookID := c.Param("bookID")
+		ledgerActor := ledger.Actor{UserID: actor.UserID}
+		if err := authorizeWacaiBookWriter(c.Request.Context(), ledgerService, ledgerActor, bookID); err != nil {
+			respondLedgerError(c, log, err)
+			return
+		}
+		batchRequest := importsvc.BatchRequest{Actor: importsvc.Actor{UserID: actor.UserID}, BatchID: c.Param("batchID"), BookID: bookID}
+		batch, err := importService.BatchForBook(c.Request.Context(), batchRequest)
 		if err != nil {
 			respondImportError(c, log, err)
 			return
@@ -198,10 +220,6 @@ func registerImportRoutes(api *gin.RouterGroup, importService *importsvc.Service
 		// Large, bounded authenticated applies legitimately exceed the general
 		// 30s server budget. Extend only this validated batch route and keep a
 		// shorter work deadline; ordinary HTTP endpoints retain their timeout.
-		if _, err := ledgerService.GetBook(c.Request.Context(), ledger.GetBookRequest{Actor: ledger.Actor{UserID: actor.UserID}, BookID: c.Param("bookID")}); err != nil {
-			respondLedgerError(c, log, err)
-			return
-		}
 		if err := http.NewResponseController(c.Writer).SetWriteDeadline(time.Now().Add(110 * time.Second)); err != nil && !errors.Is(err, http.ErrNotSupported) {
 			respondAPIMessage(c, http.StatusServiceUnavailable, "import response deadline unavailable")
 			return
@@ -211,7 +229,7 @@ func registerImportRoutes(api *gin.RouterGroup, importService *importsvc.Service
 		c.Request = c.Request.WithContext(workCtx)
 
 		if batch.Status == importsvc.BatchStatusApplied {
-			response, err := appliedWacaiBatch(c.Request.Context(), ledgerService, ledger.Actor{UserID: actor.UserID}, c.Param("bookID"), batch)
+			response, err := appliedWacaiBatch(c.Request.Context(), ledgerService, ledgerActor, bookID, batch)
 			if err != nil {
 				respondLedgerError(c, log, err)
 				return
@@ -225,19 +243,15 @@ func registerImportRoutes(api *gin.RouterGroup, importService *importsvc.Service
 			return
 		}
 
-		// Claim the batch (preview -> applying) so exactly one of any concurrent applies proceeds.
-		// The loser sees ErrConflict and either replays (if the winner already finished) or 409s.
-		if _, err := importService.ClaimForApply(c.Request.Context(), importsvc.BatchRequest{
-			Actor:   importsvc.Actor{UserID: actor.UserID},
-			BatchID: batch.ID,
-		}); err != nil {
+		// Claim only this destination application. Other authorized ledgers may
+		// independently apply the same immutable uploader-owned artifact.
+		// Same-ledger concurrent losers replay a completed receipt or get 409.
+		claimed, err := importService.ClaimForApply(c.Request.Context(), batchRequest)
+		if err != nil {
 			if errors.Is(err, importsvc.ErrConflict) {
-				latest, lookupErr := importService.Batch(c.Request.Context(), importsvc.BatchRequest{
-					Actor:   importsvc.Actor{UserID: actor.UserID},
-					BatchID: batch.ID,
-				})
+				latest, lookupErr := importService.BatchForBook(c.Request.Context(), batchRequest)
 				if lookupErr == nil && latest.Status == importsvc.BatchStatusApplied {
-					response, replayErr := appliedWacaiBatch(c.Request.Context(), ledgerService, ledger.Actor{UserID: actor.UserID}, c.Param("bookID"), latest)
+					response, replayErr := appliedWacaiBatch(c.Request.Context(), ledgerService, ledgerActor, bookID, latest)
 					if replayErr != nil {
 						respondLedgerError(c, log, replayErr)
 						return
@@ -252,14 +266,19 @@ func registerImportRoutes(api *gin.RouterGroup, importService *importsvc.Service
 			return
 		}
 
-		response, err := commitWacaiBatch(c.Request.Context(), ledgerService, ledger.Actor{UserID: actor.UserID}, c.Param("bookID"), batch, request.SubjectMappings, request.AccountMappings, request.TransferLegMappings)
+		// The scoped claim returns the authoritative immutable source rows and
+		// a private generation token, not the possibly older pre-claim snapshot.
+		batch = claimed
+		response, err := commitWacaiBatch(c.Request.Context(), ledgerService, ledgerActor, bookID, batch, request.SubjectMappings, request.AccountMappings, request.TransferLegMappings)
 		if err != nil {
-			// Compensate: return the batch to preview so the failed apply can be retried.
+			// Compensate only this generation of this ledger application.
 			revertCtx, cancelRevert := context.WithTimeout(context.WithoutCancel(c.Request.Context()), 10*time.Second)
 			defer cancelRevert()
 			if revertErr := importService.RevertToPreview(revertCtx, importsvc.BatchRequest{
 				Actor:   importsvc.Actor{UserID: actor.UserID},
 				BatchID: batch.ID,
+				BookID:  bookID,
+				ClaimID: claimed.ClaimID,
 			}); revertErr != nil {
 				log.Error("revert import batch after failed apply", zap.Error(revertErr))
 			}
@@ -271,7 +290,8 @@ func registerImportRoutes(api *gin.RouterGroup, importService *importsvc.Service
 		if _, err := importService.FinalizeApplied(finishCtx, importsvc.MarkAppliedRequest{
 			Actor:       importsvc.Actor{UserID: actor.UserID},
 			BatchID:     batch.ID,
-			BookID:      response.BookID,
+			BookID:      bookID,
+			ClaimID:     claimed.ClaimID,
 			EntryIDs:    entryIDsForImportResponse(response.Entries),
 			SkippedRows: importSkippedRowsForService(response.SkippedRows),
 		}); err != nil {
@@ -557,14 +577,29 @@ func commitWacaiBatch(ctx context.Context, ledgerService *ledger.Service, actor 
 	return response, nil
 }
 
-// appliedWacaiBatch receives an already-applied batch and returns its stored commit summary.
-func appliedWacaiBatch(ctx context.Context, ledgerService *ledger.Service, actor ledger.Actor, bookID string, batch importsvc.Batch) (importCommitResponse, error) {
-	if batch.AppliedBookID != bookID {
-		return importCommitResponse{}, errors.Wrap(ledger.ErrInvalidInput, "import batch already applied to another book")
+// authorizeWacaiBookWriter authorizes the destination independently of
+// ownership of the uploaded source. Viewer and outsider access never reaches
+// scoped application claims or receipt inspection.
+func authorizeWacaiBookWriter(ctx context.Context, service *ledger.Service, actor ledger.Actor, bookID string) error {
+	book, err := service.GetBook(ctx, ledger.GetBookRequest{Actor: actor, BookID: bookID})
+	if err != nil {
+		return err
 	}
+	switch book.Role {
+	case ledger.RoleOwner, ledger.RoleAdministrator, ledger.RoleMember:
+		return nil
+	default:
+		return errors.Wrap(ledger.ErrAccessDenied, "authorize import writer")
+	}
+}
 
-	if _, err := ledgerService.GetBook(ctx, ledger.GetBookRequest{Actor: actor, BookID: bookID}); err != nil {
+// appliedWacaiBatch receives exactly this ledger's applied state and returns its stored commit summary.
+func appliedWacaiBatch(ctx context.Context, ledgerService *ledger.Service, actor ledger.Actor, bookID string, batch importsvc.Batch) (importCommitResponse, error) {
+	if err := authorizeWacaiBookWriter(ctx, ledgerService, actor, bookID); err != nil {
 		return importCommitResponse{}, err
+	}
+	if batch.Status != importsvc.BatchStatusApplied || batch.AppliedBookID != bookID {
+		return importCommitResponse{}, errors.Wrap(ledger.ErrInvalidInput, "invalid applied import scope")
 	}
 	entries, err := importEntriesByIDs(ctx, ledgerService, actor, bookID, batch.AppliedEntryIDs)
 	if err != nil {
