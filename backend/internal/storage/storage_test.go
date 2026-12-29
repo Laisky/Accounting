@@ -26,6 +26,7 @@ func TestSQLiteStorageMigrateAppliesCoreSchema(t *testing.T) {
 	requireGooseVersion(t, db)
 	requireStorageConformance(t, db)
 	requireSQLiteEntryPlanUsesKeysetIndex(t, db)
+	requireSQLitePostingPlanUsesBalanceIndex(t, db)
 }
 
 // TestSQLiteOperatorConfiguredPath verifies an explicit operator startup path remains supported.
@@ -61,6 +62,7 @@ func TestPostgresStorageMigrateAppliesCoreSchema(t *testing.T) {
 	requireGooseVersion(t, db)
 	requireStorageConformance(t, db)
 	requirePostgresIndexExists(t, db, "entries_book_keyset_idx")
+	requirePostgresIndexExists(t, db, "postings_account_entry_direction_idx")
 }
 
 // TestRebindConvertsPostgresPlaceholders verifies query placeholder conversion is deterministic.
@@ -187,4 +189,22 @@ func requirePostgresIndexExists(t *testing.T, db *DB, indexName string) {
 	err := db.SQLDB().QueryRowContext(context.Background(), `SELECT COUNT(*) FROM pg_indexes WHERE indexname = $1`, indexName).Scan(&count)
 	require.NoError(t, err)
 	require.Equal(t, 1, count)
+}
+
+// requireSQLitePostingPlanUsesBalanceIndex prevents expensive account-wide re-scans
+// in the balance projection's exact posting lookup.
+func requireSQLitePostingPlanUsesBalanceIndex(t *testing.T, db *DB) {
+	t.Helper()
+	rows, err := db.SQLDB().QueryContext(context.Background(), "EXPLAIN QUERY PLAN SELECT amount_cents FROM postings WHERE account_id=? AND entry_id=? AND direction=?", "account", "entry", "debit")
+	require.NoError(t, err)
+	defer func() { require.NoError(t, rows.Close()) }()
+	var plan []string
+	for rows.Next() {
+		var id, parent, unused int
+		var detail string
+		require.NoError(t, rows.Scan(&id, &parent, &unused, &detail))
+		plan = append(plan, detail)
+	}
+	require.NoError(t, rows.Err())
+	require.Contains(t, strings.Join(plan, "\n"), "postings_account_entry_direction_idx (account_id=? AND entry_id=? AND direction=?)")
 }
