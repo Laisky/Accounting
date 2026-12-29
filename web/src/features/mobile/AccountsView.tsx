@@ -1,7 +1,9 @@
 import { ChevronDown, CreditCard, Globe2, Landmark, PiggyBank, TrendingUp } from 'lucide-react';
-import { type FormEvent, useMemo, useState } from 'react';
+import { type FormEvent, useCallback, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate, useSearchParams } from 'react-router';
+import { Sheet } from '@/components/ui';
+import { enabledAccountCurrencies } from '@/lib/accountCurrencies';
 import { useBook } from '@/contexts/BookContext';
 import { useNotice } from '@/contexts/NoticeContext';
 import {
@@ -12,6 +14,7 @@ import {
   useCreateAccountGroupMutation,
   useCreateAccountMutation,
   useUpdateAccountGroupMutation,
+  useUpdateAccountCurrenciesMutation,
 } from '@/hooks/useAccounts';
 import { useCreateBookMutation, useUpdateBookMutation } from '@/hooks/useBooks';
 import { usePrepareStarterAccount } from '@/hooks/usePrepareStarterAccount';
@@ -19,19 +22,19 @@ import { type Account, type AccountGroup, type BookListItem } from '@/lib/api/le
 import { buildRateIndex, formatMoney, supportedCurrencies } from '@/lib/money';
 import { CreateBookForm, BookMembersView } from './BookManagement';
 import { BookSubjectsView } from './BookSubjectsView';
-import { summarizeAccountBalances, type BalanceSummary } from './account-balance-summary';
+import { summarizeAccountBalances, type BalanceSummary, type NativeBalance } from './account-balance-summary';
 import './accounts.css';
 
 export type AccountCreateInput = {
   name: string;
   type: string;
   currency: string;
+  currencies: string[];
   openingBalanceCents: number;
 };
 
 type BalancedAccount = Account & {
-  balanceCents?: number;
-  unresolvedLegs?: number;
+  nativeBalances: NativeBalance[];
   displayName: string;
   isUnassigned: boolean;
 };
@@ -65,11 +68,12 @@ export function AccountsView() {
     [ratesQuery.data],
   );
   const accounts = useMemo(() => {
-    const balances = new Map(balanceQuery.data?.map((balance) => [balance.accountId, balance]));
+    const balances = new Map(
+      balanceQuery.data?.map((balance) => [accountBalanceKey(balance.accountId, balance.currency), balance]),
+    );
     return (accountsQuery.data ?? [])
       .filter((account) => !selectedBook || account.sharedBookIds?.includes(selectedBook.id))
       .map((account) => {
-        const balance = balances.get(account.id);
         const placeholder = rawGroups?.some(
           (group) => group.id === account.groupId && group.name === 'Wacai unresolved accounts',
         )
@@ -86,11 +90,14 @@ export function AccountsView() {
                 { currency: account.currency },
               )
             : account.name,
-          unresolvedLegs: balance?.currency === account.currency ? balance.unresolvedLegs : undefined,
-          balanceCents:
-            balance?.currency === account.currency && Number.isSafeInteger(balance.knownBalanceCents)
-              ? balance.knownBalanceCents
-              : undefined,
+          nativeBalances: enabledAccountCurrencies(account).map((currency) => {
+            const balance = balances.get(accountBalanceKey(account.id, currency));
+            return {
+              currency,
+              unresolvedLegs: balance?.unresolvedLegs,
+              balanceCents: Number.isSafeInteger(balance?.knownBalanceCents) ? balance?.knownBalanceCents : undefined,
+            };
+          }),
         };
       });
   }, [accountsQuery.data, selectedBook, balanceQuery.data, rawGroups, t]);
@@ -99,6 +106,7 @@ export function AccountsView() {
   const createGroup = useCreateAccountGroupMutation();
   const createAccountMutation = useCreateAccountMutation();
   const updateGroup = useUpdateAccountGroupMutation();
+  const updateCurrencies = useUpdateAccountCurrenciesMutation();
   const updateBookMutation = useUpdateBookMutation();
   const starter = usePrepareStarterAccount();
   const bookCurrencyCode = bookCurrency;
@@ -108,6 +116,7 @@ export function AccountsView() {
     createGroup.isPending ||
     createAccountMutation.isPending ||
     updateGroup.isPending ||
+    updateCurrencies.isPending ||
     updateBookMutation.isPending ||
     starter.isPending;
 
@@ -115,6 +124,9 @@ export function AccountsView() {
   const [accountType, setAccountType] = useState('cash');
   const [accountCurrency, setAccountCurrency] = useState(bookCurrency);
   const [openingBalance, setOpeningBalance] = useState('');
+  const [extraCurrencies, setExtraCurrencies] = useState<string[]>([]);
+  const [editing, setEditing] = useState<Account | null>(null);
+  const closeEdit = useCallback(() => setEditing(null), []);
   const [expandedSectionIds, setExpandedSectionIds] = useState<ReadonlySet<string>>(() => new Set(['cash']));
   const primaryGroup = groups[0];
 
@@ -140,6 +152,7 @@ export function AccountsView() {
         name: input.name,
         type: input.type,
         currency: input.currency,
+        currencies: input.currencies,
         sharedBookIds: [book.id],
         openingBalanceCents: input.openingBalanceCents,
       });
@@ -190,9 +203,23 @@ export function AccountsView() {
     () => buildAccountSections(accounts, expandedSectionIds, t, displayCurrencyCode, rateIndex),
     [accounts, displayCurrencyCode, expandedSectionIds, rateIndex, t],
   );
-  const net = summarizeAccountBalances(accounts, displayCurrencyCode, rateIndex);
-  const assets = summarizeAccountBalances(accounts, displayCurrencyCode, rateIndex, 'assets');
-  const liabilities = summarizeAccountBalances(accounts, displayCurrencyCode, rateIndex, 'liabilities');
+  const net = summarizeAccountBalances(
+    accounts.flatMap((account) => account.nativeBalances),
+    displayCurrencyCode,
+    rateIndex,
+  );
+  const assets = summarizeAccountBalances(
+    accounts.flatMap((account) => account.nativeBalances),
+    displayCurrencyCode,
+    rateIndex,
+    'assets',
+  );
+  const liabilities = summarizeAccountBalances(
+    accounts.flatMap((account) => account.nativeBalances),
+    displayCurrencyCode,
+    rateIndex,
+    'liabilities',
+  );
   const balanceLoading = accountsQuery.isLoading || balanceQuery.isLoading;
   const balanceError = accountsQuery.isError || balanceQuery.isError;
   const balancesReady = !balanceLoading && !balanceError;
@@ -212,6 +239,7 @@ export function AccountsView() {
         name: normalizedName,
         type: accountType,
         currency: accountCurrency,
+        currencies: [accountCurrency, ...extraCurrencies.filter((code) => code !== accountCurrency)],
         openingBalanceCents: parseMajorAmountToCents(openingBalance),
       });
     } catch {
@@ -220,6 +248,7 @@ export function AccountsView() {
 
     setAccountName('');
     setOpeningBalance('');
+    setExtraCurrencies([]);
   }
 
   // handleToggleSection receives a section id and toggles that account section's row visibility.
@@ -320,6 +349,7 @@ export function AccountsView() {
                   balanceLoading={balanceLoading}
                   balanceError={balanceError}
                   onOpenAccount={onOpenAccount}
+                  onEditAccount={canWrite ? setEditing : undefined}
                   onToggle={handleToggleSection}
                   section={section}
                 />
@@ -363,9 +393,17 @@ export function AccountsView() {
                   ))}
                 </select>
               </label>
+              <CurrencyChoices
+                defaultCurrency={accountCurrency}
+                selected={extraCurrencies}
+                onChange={setExtraCurrencies}
+              />
               <label>
-                <span>{t('mobile.accounts.openingBalance')}</span>
+                <span>
+                  {t('mobile.accounts.openingBalance')} ({accountCurrency})
+                </span>
                 <input
+                  aria-label={t('mobile.accounts.openingBalance')}
                   inputMode="decimal"
                   value={openingBalance}
                   onChange={(event) => setOpeningBalance(event.target.value)}
@@ -383,6 +421,17 @@ export function AccountsView() {
               onUpdateAccountGroupName={onUpdateAccountGroupName}
             />
           </div>
+          {editing ? (
+            <AccountCurrenciesSheet
+              account={editing}
+              onClose={closeEdit}
+              onSave={async (currencies) => {
+                await updateCurrencies.mutateAsync({ accountId: editing.id, currencies });
+                notifyStatus(t('mobile.accounts.currenciesUpdated'));
+                closeEdit();
+              }}
+            />
+          ) : null}
         </>
       ) : section === 'ledgers' ? (
         <div className="accountSettingsPane">
@@ -407,6 +456,121 @@ export function AccountsView() {
         </div>
       )}
     </section>
+  );
+}
+
+function accountBalanceKey(accountId: string, currency: string) {
+  return accountId + ':' + currency;
+}
+
+function CurrencyChoices({
+  defaultCurrency,
+  selected,
+  locked = [],
+  onChange,
+}: {
+  defaultCurrency: string;
+  selected: string[];
+  locked?: string[];
+  onChange: (currencies: string[]) => void;
+}) {
+  const { t } = useTranslation();
+  const [choice, setChoice] = useState('');
+  const remaining = supportedCurrencies.filter((code) => code !== defaultCurrency && !selected.includes(code));
+  return (
+    <fieldset className="accountCurrencyChoices">
+      <legend>{t('mobile.accounts.additionalCurrencies')}</legend>
+      {selected
+        .filter((code) => code !== defaultCurrency)
+        .map((code) => (
+          <span key={code} className="accountCurrencyChip">
+            {code}
+            {!locked.includes(code) ? (
+              <button
+                type="button"
+                onClick={() => onChange(selected.filter((currency) => currency !== code))}
+                aria-label={t('mobile.accounts.removeCurrency', { currency: code })}
+              >
+                ×
+              </button>
+            ) : null}
+          </span>
+        ))}
+      <div className="accountCurrencyAdd">
+        <select
+          value={choice}
+          onChange={(event) => setChoice(event.target.value)}
+          aria-label={t('mobile.accounts.additionalCurrencies')}
+        >
+          <option value="">{t('mobile.accounts.selectCurrency')}</option>
+          {remaining.map((code) => (
+            <option key={code} value={code}>
+              {code}
+            </option>
+          ))}
+        </select>
+        <button
+          type="button"
+          disabled={!remaining.some((code) => code === choice)}
+          onClick={() => {
+            onChange([...selected, choice]);
+            setChoice('');
+          }}
+        >
+          {t('mobile.accounts.addCurrency')}
+        </button>
+      </div>
+    </fieldset>
+  );
+}
+
+function AccountCurrenciesSheet({
+  account,
+  onClose,
+  onSave,
+}: {
+  account: Account;
+  onClose: () => void;
+  onSave: (currencies: string[]) => Promise<void>;
+}) {
+  const { t } = useTranslation();
+  const current = enabledAccountCurrencies(account);
+  const [currencies, setCurrencies] = useState(current);
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const changed = currencies.length > current.length;
+  return (
+    <Sheet open title={t('mobile.accounts.editCurrencies', { name: account.name })} onClose={onClose}>
+      <form
+        className="accountCreateForm"
+        onSubmit={async (event) => {
+          event.preventDefault();
+          if (!changed || busy) return;
+          setBusy(true);
+          setFailed(false);
+          try {
+            await onSave(currencies);
+          } catch {
+            setFailed(true);
+          } finally {
+            setBusy(false);
+          }
+        }}
+      >
+        <p>{t('mobile.accounts.defaultCurrencyHint', { currency: account.currency })}</p>
+        <CurrencyChoices
+          defaultCurrency={account.currency}
+          selected={currencies}
+          locked={current}
+          onChange={setCurrencies}
+        />
+        <p>{t('mobile.accounts.currencyHistoryHint')}</p>
+        {failed ? <p role="alert">{t('mobile.accounts.currenciesFailed')}</p> : null}
+        <button type="submit" disabled={!changed || busy}>
+          {t('mobile.accounts.saveCurrencies')}
+        </button>
+      </form>
+    </Sheet>
   );
 }
 
@@ -551,6 +715,7 @@ function AccountSectionView({
   balanceLoading,
   balanceError,
   onOpenAccount,
+  onEditAccount,
   onToggle,
   section,
 }: {
@@ -558,6 +723,7 @@ function AccountSectionView({
   balanceLoading: boolean;
   balanceError: boolean;
   onOpenAccount: (accountId: string) => void;
+  onEditAccount?: (account: Account) => void;
   onToggle: (sectionId: string) => void;
   section: AccountSection;
 }) {
@@ -612,14 +778,26 @@ function AccountSectionView({
                     <small>
                       {account.isUnassigned
                         ? t('mobile.accounts.unassignedHint')
-                        : (typeLabels[account.type] ?? t('mobile.accounts.type')) + ' / ' + account.currency}
+                        : (typeLabels[account.type] ?? t('mobile.accounts.type')) +
+                          ' / ' +
+                          enabledAccountCurrencies(account).join(', ')}
                     </small>
                   </div>
-                  <b>
-                    {account.balanceCents === undefined ? '—' : formatMoney(account.balanceCents, account.currency)}
-                    {account.unresolvedLegs ? <small>{t('mobile.accounts.balanceKnownSubtotal')}</small> : null}
-                  </b>
+                  <span className="accountNativeBalances">
+                    {account.nativeBalances.map((balance) => (
+                      <b key={balance.currency}>
+                        {account.nativeBalances.length > 1 ? <small>{balance.currency}</small> : null}
+                        {balance.balanceCents === undefined ? '—' : formatMoney(balance.balanceCents, balance.currency)}
+                        {balance.unresolvedLegs ? <small>{t('mobile.accounts.balanceKnownSubtotal')}</small> : null}
+                      </b>
+                    ))}
+                  </span>
                 </button>
+                {onEditAccount && !account.isUnassigned ? (
+                  <button className="accountCurrenciesEdit" type="button" onClick={() => onEditAccount(account)}>
+                    {t('mobile.accounts.editCurrencies', { name: account.displayName })}
+                  </button>
+                ) : null}
               </li>
             ))
           ) : (
@@ -758,7 +936,11 @@ function buildSection(
     id,
     label,
     count: accounts.length,
-    summary: summarizeAccountBalances(accounts, displayCurrencyCode, rates),
+    summary: summarizeAccountBalances(
+      accounts.flatMap((account) => account.nativeBalances),
+      displayCurrencyCode,
+      rates,
+    ),
     expanded,
     accounts,
   };

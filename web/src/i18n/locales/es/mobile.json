@@ -37,6 +37,16 @@
     },
     "accounts": {
       "sectionNavigation": "Secciones de cuentas",
+      "additionalCurrencies": "Monedas adicionales",
+      "selectCurrency": "Seleccionar moneda",
+      "addCurrency": "Añadir moneda",
+      "removeCurrency": "Quitar {{currency}}",
+      "editCurrencies": "Editar monedas de {{name}}",
+      "defaultCurrencyHint": "Moneda predeterminada: {{currency}}",
+      "currencyHistoryHint": "Las monedas existentes pueden estar en uso en transacciones anteriores y no se pueden quitar.",
+      "saveCurrencies": "Guardar monedas",
+      "currenciesUpdated": "Monedas actualizadas.",
+      "currenciesFailed": "No se pudieron actualizar las monedas.",
       "tabs": {
         "accounts": "Cuentas",
         "ledgers": "Libros",

@@ -37,6 +37,16 @@
     },
     "accounts": {
       "sectionNavigation": "Sections des comptes",
+      "additionalCurrencies": "Devises supplémentaires",
+      "selectCurrency": "Choisir une devise",
+      "addCurrency": "Ajouter une devise",
+      "removeCurrency": "Retirer {{currency}}",
+      "editCurrencies": "Modifier les devises de {{name}}",
+      "defaultCurrencyHint": "Devise par défaut : {{currency}}",
+      "currencyHistoryHint": "Les devises existantes peuvent être utilisées par des opérations passées et ne peuvent pas être retirées.",
+      "saveCurrencies": "Enregistrer les devises",
+      "currenciesUpdated": "Devises mises à jour.",
+      "currenciesFailed": "Impossible de mettre à jour les devises.",
       "tabs": {
         "accounts": "Comptes",
         "ledgers": "Livres",

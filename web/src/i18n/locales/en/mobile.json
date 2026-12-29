@@ -37,6 +37,16 @@
     },
     "accounts": {
       "sectionNavigation": "Account sections",
+      "additionalCurrencies": "Additional currencies",
+      "selectCurrency": "Select currency",
+      "addCurrency": "Add currency",
+      "removeCurrency": "Remove {{currency}}",
+      "editCurrencies": "Edit currencies for {{name}}",
+      "defaultCurrencyHint": "Default currency: {{currency}}",
+      "currencyHistoryHint": "Existing currencies cannot be removed while historical transactions may use them.",
+      "saveCurrencies": "Save currencies",
+      "currenciesUpdated": "Currencies updated.",
+      "currenciesFailed": "Currencies could not be updated.",
       "tabs": {
         "accounts": "Accounts",
         "ledgers": "Ledgers",

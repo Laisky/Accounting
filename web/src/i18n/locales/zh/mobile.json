@@ -37,6 +37,16 @@
     },
     "accounts": {
       "sectionNavigation": "账户页面导航",
+      "additionalCurrencies": "其他币种",
+      "selectCurrency": "选择币种",
+      "addCurrency": "添加币种",
+      "removeCurrency": "移除 {{currency}}",
+      "editCurrencies": "编辑 {{name}} 的币种",
+      "defaultCurrencyHint": "默认币种：{{currency}}",
+      "currencyHistoryHint": "历史交易可能使用已有币种，因此不能移除。",
+      "saveCurrencies": "保存币种",
+      "currenciesUpdated": "币种已更新。",
+      "currenciesFailed": "币种更新失败。",
       "tabs": {
         "accounts": "账户",
         "ledgers": "账本",

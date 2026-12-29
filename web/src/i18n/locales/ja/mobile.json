@@ -37,6 +37,16 @@
     },
     "accounts": {
       "sectionNavigation": "口座メニュー",
+      "additionalCurrencies": "追加通貨",
+      "selectCurrency": "通貨を選択",
+      "addCurrency": "通貨を追加",
+      "removeCurrency": "{{currency}} を削除",
+      "editCurrencies": "{{name}} の通貨を編集",
+      "defaultCurrencyHint": "既定通貨：{{currency}}",
+      "currencyHistoryHint": "過去の取引で使われている可能性がある通貨は削除できません。",
+      "saveCurrencies": "通貨を保存",
+      "currenciesUpdated": "通貨を更新しました。",
+      "currenciesFailed": "通貨を更新できませんでした。",
       "tabs": {
         "accounts": "口座",
         "ledgers": "帳簿",

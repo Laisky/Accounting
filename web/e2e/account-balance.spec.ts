@@ -81,7 +81,7 @@ test('owned wallet balance reflects authorized transactions across all shared bo
   await bookSelect.selectOption(books[1].id);
   await page.getByRole('link', { name: 'Accounts', exact: true }).click();
   await expect(wallet.getByText('$85.00', { exact: true })).toBeVisible();
-  await wallet.getByRole('button').click();
+  await wallet.getByRole('button', { name: 'Open Synthetic shared wallet transactions' }).click();
   await expect(
     page.getByRole('region', { name: 'Account balance summary' }).getByText('$85.00', { exact: true }),
   ).toBeVisible();
