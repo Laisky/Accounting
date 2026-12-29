@@ -43,6 +43,7 @@ const fixtureAccount = {
   name: 'Cash',
   type: 'cash',
   currency: 'USD',
+  currencies: ['USD'],
   sharedBookIds: ['book-1'],
   openingBalanceCents: 0,
   createdAt: '2026-07-01T00:00:00Z',
@@ -268,13 +269,25 @@ export function ledgerResponse(url: string, init?: RequestInit): Response | null
   if (url === '/api/v1/accounts/balances') {
     const accounts = [fixtureAccount, ...fixtureCreditAccounts, ...createdAccounts];
     return response(
-      accounts.map((account) => ({
-        accountId: account.id,
-        currency: account.currency,
-        knownBalanceCents: account.openingBalanceCents,
-        unresolvedLegs: 0,
-      })),
+      accounts.flatMap((account) =>
+        account.currencies.map((currency) => ({
+          accountId: account.id,
+          currency,
+          knownBalanceCents: currency === account.currency ? account.openingBalanceCents : 0,
+          unresolvedLegs: 0,
+        })),
+      ),
     );
+  }
+  if (pathname === '/api/v1/accounts/account-created/currencies' && init?.method === 'PATCH') {
+    const body = JSON.parse(String(init.body ?? '{}')) as { currencies: string[] };
+    const account = createdAccounts.find((item) => item.id === 'account-created');
+    if (!account || !account.currencies.every((currency) => body.currencies.includes(currency))) {
+      return new Response('{}', { status: 400 });
+    }
+    const updated = { ...account, currencies: body.currencies };
+    createdAccounts = createdAccounts.map((item) => (item.id === updated.id ? updated : item));
+    return response(updated);
   }
   if (pathname === '/api/v1/accounts') {
     if (init?.method === 'POST') {
@@ -285,6 +298,7 @@ export function ledgerResponse(url: string, init?: RequestInit): Response | null
         name: body.name ?? fixtureAccount.name,
         type: body.type ?? fixtureAccount.type,
         currency: body.currency ?? fixtureAccount.currency,
+        currencies: body.currencies ?? [body.currency ?? fixtureAccount.currency],
         openingBalanceCents: body.openingBalanceCents ?? 0,
       };
       createdAccounts = [account];
