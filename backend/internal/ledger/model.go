@@ -373,10 +373,12 @@ type UpdateEntryRequest struct {
 
 // ListEntriesRequest contains filters and pagination for listing book entries.
 type ListEntriesRequest struct {
-	Actor    Actor
-	BookID   string
-	Page     int
-	PageSize int
+	Actor          Actor
+	BookID         string
+	Page           int
+	PageSize       int
+	OccurredFrom   time.Time
+	OccurredBefore time.Time
 }
 
 // EntryList contains one page of entries for a book.

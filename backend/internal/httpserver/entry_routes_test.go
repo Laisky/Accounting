@@ -53,6 +53,40 @@ func TestRegisterRoutesBookEntriesListRejectsNonMember(t *testing.T) {
 	require.Contains(t, rec.Body.String(), "ledger access denied")
 }
 
+func TestRegisterRoutesBookEntriesPeriod(t *testing.T) {
+	router, cfg := testEntryRouter(t, ledger.NewService(), "user-owner", "user-stranger")
+	owner := loginSeededUser(t, router, cfg, "user-owner")
+	stranger := loginSeededUser(t, router, cfg, "user-stranger")
+	call := func(cookie *http.Cookie, query string, status int) ledger.EntryList {
+		t.Helper()
+		req := httptest.NewRequest(http.MethodGet, "/api/v1/books/book-household/entries?"+query, nil)
+		req.AddCookie(cookie)
+		rec := httptest.NewRecorder()
+		router.ServeHTTP(rec, req)
+		require.Equal(t, status, rec.Code)
+		var list ledger.EntryList
+		if status == http.StatusOK {
+			require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &list))
+		}
+		return list
+	}
+	all := call(owner, "page=1&page_size=100", http.StatusOK)
+	require.Len(t, all.Entries, 1)
+	at := all.Entries[0].OccurredAt
+	from := at.Format(time.RFC3339)
+	before := at.Add(time.Second).Format(time.RFC3339)
+	period := "occurred_from=" + from + "&occurred_before=" + before
+	filtered := call(owner, period, http.StatusOK)
+	require.Equal(t, all.Entries, filtered.Entries)
+	empty := call(owner, "occurred_before="+from, http.StatusOK)
+	require.Empty(t, empty.Entries)
+	require.Zero(t, empty.Total)
+	call(owner, "occurred_from="+before+"&occurred_before="+from, http.StatusBadRequest)
+	call(owner, "occurred_from=invalid", http.StatusBadRequest)
+	call(owner, "unknown_filter=x", http.StatusBadRequest)
+	call(stranger, period, http.StatusForbidden)
+}
+
 // TestRegisterRoutesBookEntriesCreateControlsServerFields verifies create uses actor and route-owned fields.
 func TestRegisterRoutesBookEntriesCreateControlsServerFields(t *testing.T) {
 	router, cfg := testEntryRouter(t, ledger.NewService(), "user-member")

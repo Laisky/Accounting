@@ -28,6 +28,7 @@ type Store interface {
 	ResolveImportSubject(ctx context.Context, source, sourceKey, subjectID string, candidate BookSubject) (BookSubject, error)
 	Entry(ctx context.Context, bookID string, entryID string) (Entry, error)
 	Entries(ctx context.Context, bookID string) ([]Entry, error)
+	EntriesPage(ctx context.Context, request ListEntriesRequest) (EntryList, error)
 	EntriesBefore(ctx context.Context, bookID string, before *EntryFeedPosition, limit int) ([]Entry, error)
 	CreateEntry(ctx context.Context, entry Entry) (Entry, error)
 	CreateImportedEntry(ctx context.Context, entry Entry, identity string) (Entry, error)
@@ -410,6 +411,25 @@ func (s *MemoryStore) Entries(_ context.Context, bookID string) ([]Entry, error)
 	})
 
 	return entries, nil
+}
+
+// EntriesPage returns one chronologically ordered page restricted to the requested half-open period.
+func (s *MemoryStore) EntriesPage(ctx context.Context, request ListEntriesRequest) (EntryList, error) {
+	entries, err := s.Entries(ctx, request.BookID)
+	if err != nil {
+		return EntryList{}, err
+	}
+	entries = slices.DeleteFunc(entries, func(entry Entry) bool {
+		return (!request.OccurredFrom.IsZero() && entry.OccurredAt.Before(request.OccurredFrom)) ||
+			(!request.OccurredBefore.IsZero() && !entry.OccurredAt.Before(request.OccurredBefore))
+	})
+	total := len(entries)
+	page, size := normalizeEntryPage(request.Page, request.PageSize)
+	if page-1 > total/size || (page-1)*size >= total {
+		return EntryList{Entries: []Entry{}, Page: page, PageSize: size, Total: total}, nil
+	}
+	start := (page - 1) * size
+	return EntryList{Entries: entries[start:min(start+size, total)], Page: page, PageSize: size, Total: total}, nil
 }
 
 // EntriesBefore returns a bounded newest-first page, using the same timestamp and ID ordering as SQL.

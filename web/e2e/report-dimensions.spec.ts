@@ -101,3 +101,41 @@ test('category analytics roll nested child entries into parent; subcategory disp
   ).toBeVisible();
   await expect(page.getByRole('tabpanel', { name: 'Category' }).getByText('Fixture child group')).toHaveCount(0);
 });
+
+test('report masks only incomplete initial period and reveals correct empty state', async ({ page }) => {
+  await signIn(page);
+  const ledger = await createBook(page, 'Fixture empty report');
+  let release!: () => void;
+  const pending = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const seen: URL[] = [];
+  await page.route('**/api/v1/books/*/entries?*', async (route) => {
+    const url = new URL(route.request().url());
+    if (!url.searchParams.has('occurred_from')) {
+      await route.continue();
+      return;
+    }
+    seen.push(url);
+    await pending;
+    await route.continue();
+  });
+  await page.goto('/reports/category');
+  const overlay = page
+    .getByText('Loading reports.')
+    .locator('xpath=ancestor::div[contains(@class,"loadingOverlayViewport")]');
+  await expect(overlay).toBeVisible();
+  const size = await overlay.boundingBox();
+  const viewport = page.viewportSize();
+  expect(size?.width).toBe(viewport?.width);
+  expect(size?.height).toBe(viewport?.height);
+  await expect(page.getByRole('tabpanel')).toHaveCount(0);
+  release();
+  await page.getByLabel('Report book').selectOption(ledger);
+  const panel = page.getByRole('tabpanel', { name: 'Category' });
+  await expect(panel).toBeVisible();
+  await expect(panel.getByText('No entries match this period and filter.').first()).toBeVisible();
+  await expect(overlay).toHaveCount(0);
+  expect(seen.length).toBeGreaterThan(0);
+  expect(seen.every((url) => Boolean(url.searchParams.get('occurred_before')))).toBeTruthy();
+});

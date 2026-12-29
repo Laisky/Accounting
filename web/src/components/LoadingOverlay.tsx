@@ -7,10 +7,11 @@ type LoadingOverlayProps = {
   label: string;
   // delayMs postpones showing the overlay so brief server round-trips do not flash it.
   delayMs?: number;
+  fullScreen?: boolean;
 };
 
 // LoadingOverlay receives a busy flag and label and returns a blocking backdrop that signals server work and blocks input.
-export function LoadingOverlay({ active, label, delayMs = 200 }: LoadingOverlayProps) {
+export function LoadingOverlay({ active, label, delayMs = 200, fullScreen = false }: LoadingOverlayProps) {
   const [revealed, setRevealed] = useState(false);
 
   useEffect(() => {
@@ -33,7 +34,12 @@ export function LoadingOverlay({ active, label, delayMs = 200 }: LoadingOverlayP
   }
 
   return (
-    <div className="loadingOverlay" role="status" aria-live="polite" aria-busy="true">
+    <div
+      className={fullScreen ? 'loadingOverlay loadingOverlayViewport' : 'loadingOverlay'}
+      role="status"
+      aria-live="polite"
+      aria-busy="true"
+    >
       <div className="loadingOverlayCard">
         <Spinner size={26} />
         <span>{label}</span>

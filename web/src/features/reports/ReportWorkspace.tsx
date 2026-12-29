@@ -8,7 +8,8 @@ import { useAccountsQuery, useExchangeRatesQuery } from '@/hooks/useAccounts';
 import { useBookSubjectsQuery } from '@/hooks/useBookSubjects';
 import { useBooksQuery } from '@/hooks/useBooks';
 import { useCategoriesQuery } from '@/hooks/useCategories';
-import { useAllEntriesQuery } from '@/hooks/useEntries';
+import { usePeriodEntriesQuery } from '@/hooks/useEntries';
+import { LoadingOverlay } from '@/components/LoadingOverlay';
 import { buildRateIndex, convertEntryAmountCents, formatMoney } from '@/lib/money';
 import { ReportBreakdownPanel, TrendPanel } from './ReportVisuals';
 
@@ -23,6 +24,7 @@ import {
   flowSectionHeading,
   flowSectionTitle,
   formatPeriod,
+  periodBounds,
   isSectionReportTab,
   subjectReportHeading,
   reportHeading,
@@ -40,10 +42,12 @@ import './reports.css';
 type ReportWorkspaceProps = {
   activeTab: ReportTab;
   baseCurrency?: string;
+  bookId?: string;
+  onBookChange?: (bookId: string) => void;
 };
 
 // ReportWorkspace renders interactive reporting over real ledger entries.
-export function ReportWorkspace({ activeTab, baseCurrency }: ReportWorkspaceProps) {
+export function ReportWorkspace({ activeTab, baseCurrency, bookId, onBookChange }: ReportWorkspaceProps) {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const [selectedBookId, setSelectedBookId] = useState('');
@@ -60,9 +64,10 @@ export function ReportWorkspace({ activeTab, baseCurrency }: ReportWorkspaceProp
   const books = useMemo(() => booksQuery.data ?? [], [booksQuery.data]);
   const accounts = useMemo(() => accountsQuery.data ?? [], [accountsQuery.data]);
   const rates = useMemo(() => ratesQuery.data ?? [], [ratesQuery.data]);
-  const effectiveBookId = selectedBookId || books[0]?.id || '';
+  const effectiveBookId = bookId ?? (selectedBookId || books[0]?.id || '');
+  const [periodStart, periodEnd] = periodBounds(cursorDate, timeMode);
   const categoriesQuery = useCategoriesQuery(effectiveBookId);
-  const entriesQuery = useAllEntriesQuery(effectiveBookId);
+  const entriesQuery = usePeriodEntriesQuery(effectiveBookId, periodStart.toISOString(), periodEnd.toISOString());
   const subjectsQuery = useBookSubjectsQuery(effectiveBookId);
   const categories = useMemo(() => categoriesQuery.data ?? [], [categoriesQuery.data]);
   const subjects = useMemo(() => subjectsQuery.data ?? [], [subjectsQuery.data]);
@@ -156,14 +161,49 @@ export function ReportWorkspace({ activeTab, baseCurrency }: ReportWorkspaceProp
   const shouldShowFlowSections = flowFilter === 'all' && isSectionReportTab(activeTab);
   const activeTabPanelId = `report-panel-${activeTab}`;
   const activeTabButtonId = `report-tab-${activeTab}`;
-  const isLoading =
-    booksQuery.isLoading || (Boolean(effectiveBookId) && (entriesQuery.isLoading || subjectsQuery.isLoading));
+  const requiredQueries = effectiveBookId
+    ? [booksQuery, accountsQuery, ratesQuery, categoriesQuery, entriesQuery, subjectsQuery]
+    : [booksQuery];
+  const isLoading = requiredQueries.some((query) => query.isLoading);
+  const initialFailure = requiredQueries.some((query) => query.isError && query.data === undefined);
   const error =
-    booksQuery.isError || accountsQuery.isError
+    booksQuery.isError || accountsQuery.isError || ratesQuery.isError
       ? t('reports.error.loadFailed')
       : entriesQuery.isError || categoriesQuery.isError || subjectsQuery.isError
         ? t('reports.error.dataFailed')
         : '';
+
+  // Never render temporary empty totals while first loading a book/period; keep cached
+  // values on a background refresh and surface failures instead of fabricated zeroes.
+  if (initialFailure || isLoading) {
+    return (
+      <section className="reportWorkspace" aria-label={t('reports.title')} aria-busy={!initialFailure}>
+        {initialFailure ? (
+          <div role="alert">
+            <p className="authError">{error}</p>
+            <button
+              type="button"
+              className="reportTab"
+              onClick={() => {
+                for (const query of requiredQueries) if (query.isError) void query.refetch();
+              }}
+            >
+              {t('reports.retry')}
+            </button>
+          </div>
+        ) : (
+          <LoadingOverlay active label={t('reports.loading')} delayMs={0} fullScreen />
+        )}
+      </section>
+    );
+  }
+  if (!effectiveBookId) {
+    return (
+      <section className="reportWorkspace" aria-label={t('reports.title')}>
+        <p className="authStatus">{t('reports.noBook')}</p>
+      </section>
+    );
+  }
 
   // handleTimeStep receives a direction and moves the report cursor by month or year.
   function handleTimeStep(direction: -1 | 1) {
@@ -222,7 +262,8 @@ export function ReportWorkspace({ activeTab, baseCurrency }: ReportWorkspaceProp
             aria-label={t('reports.a11y.book')}
             value={selectedBook?.id ?? ''}
             onChange={(event) => {
-              setSelectedBookId(event.target.value);
+              if (onBookChange) onBookChange(event.target.value);
+              else setSelectedBookId(event.target.value);
               setSubjectScope({ bookId: event.target.value, subjectId: '' });
               setIsExpanded(false);
             }}
@@ -368,7 +409,6 @@ export function ReportWorkspace({ activeTab, baseCurrency }: ReportWorkspaceProp
       </div>
 
       {error ? <p className="authError">{error}</p> : null}
-      {isLoading ? <p className="authStatus">{t('reports.loading')}</p> : null}
       {informationalCount > 0 ? (
         <p className="authStatus">{t('reports.informationalExcluded', { value: informationalCount })}</p>
       ) : null}

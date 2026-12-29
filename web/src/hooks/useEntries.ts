@@ -7,6 +7,7 @@ import {
   fetchAllEntries,
   fetchBookMonthSummary,
   fetchEntries,
+  fetchPeriodEntries,
   updateEntry,
   type Entry,
   type EntryUpdateInput,
@@ -31,8 +32,18 @@ function invalidateEntryScopes(queryClient: ReturnType<typeof useQueryClient>, b
 export function useAllEntriesQuery(bookId: string | undefined, enabled = true) {
   return useQuery({
     enabled: Boolean(bookId) && enabled,
-    queryFn: () => fetchAllEntries(bookId ?? ''),
+    queryFn: ({ signal }) => fetchAllEntries(bookId ?? '', signal),
     queryKey: queryKeys.entries.all(bookId ?? 'none'),
+  });
+}
+
+// Report reads only the selected half-open period and cancels obsolete requests on period switches.
+export function usePeriodEntriesQuery(bookId: string | undefined, from: string, before: string) {
+  return useQuery({
+    enabled: Boolean(bookId),
+    queryKey: queryKeys.entries.period(bookId ?? 'none', from, before),
+    queryFn: ({ signal }) => fetchPeriodEntries(bookId ?? '', from, before, signal),
+    staleTime: 60_000,
   });
 }
 

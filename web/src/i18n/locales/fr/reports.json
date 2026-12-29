@@ -91,6 +91,7 @@
       "income": "Revenus par sujet",
       "balance": "Solde par sujet",
       "total": "Total"
-    }
+    },
+    "retry": "Réessayer"
   }
 }

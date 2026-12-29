@@ -184,10 +184,15 @@ export async function createAccount(input: Schemas['AccountCreateRequest']): Pro
 
 // fetchCategories receives a book id and returns categories visible in that book.
 export async function fetchCategories(bookId: string): Promise<Category[]> {
-  const list = await apiRequest<Schemas['CategoryList']>(
-    `/api/v1/books/${encodeURIComponent(bookId)}/categories?page=1&page_size=50`,
-  );
-  return list.items;
+  const categories: Category[] = [];
+  for (let page = 1; ; page++) {
+    const list = await apiRequest<Schemas['CategoryList']>(
+      `/api/v1/books/${encodeURIComponent(bookId)}/categories?page=${page}&page_size=100`,
+    );
+    categories.push(...list.items);
+    if (categories.length >= list.total) return categories;
+    if (list.items.length === 0) throw new Error('Incomplete category page');
+  }
 }
 
 // createCategory receives category settings and returns the created category.
@@ -226,22 +231,34 @@ export async function fetchEntries(
 }
 
 // fetchAllEntries receives a book id and loads every entry page for complete reporting.
-export async function fetchAllEntries(bookId: string): Promise<Entry[]> {
-  const pageSize = 100;
+export async function fetchAllEntries(bookId: string, signal?: AbortSignal): Promise<Entry[]> {
+  return fetchEntryPages(bookId, {}, signal);
+}
+
+export async function fetchPeriodEntries(
+  bookId: string,
+  from: string,
+  before: string,
+  signal?: AbortSignal,
+): Promise<Entry[]> {
+  return fetchEntryPages(bookId, { occurred_from: from, occurred_before: before }, signal);
+}
+
+async function fetchEntryPages(
+  bookId: string,
+  filters: Record<string, string>,
+  signal?: AbortSignal,
+): Promise<Entry[]> {
   const entries: Entry[] = [];
-  let page = 1;
-  let total: number;
-
-  do {
-    const list = await apiRequest<EntryList>(
-      `/api/v1/books/${encodeURIComponent(bookId)}/entries?page=${page}&page_size=${pageSize}`,
-    );
+  for (let page = 1; ; page++) {
+    const query = new URLSearchParams({ ...filters, page: String(page), page_size: '100' });
+    const list = await apiRequest<EntryList>(`/api/v1/books/${encodeURIComponent(bookId)}/entries?${query}`, {
+      signal,
+    });
     entries.push(...list.entries);
-    total = list.total;
-    page += 1;
-  } while (entries.length < total);
-
-  return entries;
+    if (entries.length >= list.total) return entries;
+    if (!list.entries.length) throw new Error('Incomplete entry page');
+  }
 }
 
 // createEntry receives entry details and returns the stored book entry.

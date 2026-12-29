@@ -91,6 +91,7 @@
       "income": "Ingresos por sujeto",
       "balance": "Saldo por sujeto",
       "total": "Total"
-    }
+    },
+    "retry": "Reintentar"
   }
 }

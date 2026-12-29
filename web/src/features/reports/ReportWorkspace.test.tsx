@@ -1,9 +1,10 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Navigate, Route, Routes, useParams } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ReportWorkspace } from './ReportWorkspace';
 import { isReportTab, reportTabPath } from './reportWorkspaceModel';
+import { fetchPeriodEntries } from '@/lib/api/ledger';
 import type { Account, BookListItem, BookSubject, Category, Entry } from '@/lib/api/ledger';
 
 const fixtures = vi.hoisted(() => {
@@ -146,7 +147,7 @@ vi.mock('@/lib/api/ledger', async (importOriginal) => {
   return {
     ...actual,
     fetchAccounts: vi.fn(async () => [fixtures.account]),
-    fetchAllEntries: vi.fn(async () => fixtures.entries),
+    fetchPeriodEntries: vi.fn(async () => fixtures.entries),
     fetchBooks: vi.fn(async () => [fixtures.book]),
     fetchBookSubjects: vi.fn(async () => fixtures.subjects),
     fetchCategories: vi.fn(async () => fixtures.categories),
@@ -192,6 +193,41 @@ describe('ReportWorkspace', () => {
 
   afterEach(() => {
     vi.useRealTimers();
+  });
+
+  it('masks incomplete initial report data until the period request actually settles', async () => {
+    let resolveEntries!: (entries: Entry[]) => void;
+    vi.mocked(fetchPeriodEntries).mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          resolveEntries = resolve;
+        }),
+    );
+    renderReport();
+    const loading = await screen.findByText('Loading reports.');
+    expect(loading.closest('.loadingOverlayViewport')).toBeInTheDocument();
+    expect(screen.queryByRole('tabpanel')).not.toBeInTheDocument();
+    expect(screen.queryByText('Category expense')).not.toBeInTheDocument();
+    await waitFor(() => expect(resolveEntries).toBeTypeOf('function'));
+    resolveEntries([]);
+    const panel = await screen.findByRole('tabpanel', { name: 'Category' });
+    expect(panel).toHaveTextContent('No entries match this period and filter.');
+    expect(screen.queryByText('Loading reports.')).not.toBeInTheDocument();
+    expect(fetchPeriodEntries).toHaveBeenCalledWith(
+      'book-1',
+      '2026-07-01T00:00:00.000Z',
+      '2026-08-01T00:00:00.000Z',
+      expect.any(AbortSignal),
+    );
+  });
+
+  it('reports initial retrieval failure instead of a zero-valued chart and supports retry', async () => {
+    vi.mocked(fetchPeriodEntries).mockRejectedValueOnce(new Error('synthetic timeout'));
+    renderReport();
+    expect(await screen.findByRole('alert')).toBeInTheDocument();
+    expect(screen.queryByRole('tabpanel')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(await screen.findByRole('tabpanel', { name: 'Category' })).toBeInTheDocument();
   });
 
   it('shows category expense, income, and balance sections by default', async () => {

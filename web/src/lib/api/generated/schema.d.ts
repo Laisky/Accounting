@@ -1929,6 +1929,10 @@ export interface paths {
         query?: {
           page?: components['parameters']['Page'];
           page_size?: components['parameters']['PageSize'];
+          /** @description Inclusive occurrence timestamp. */
+          occurred_from?: string;
+          /** @description Exclusive occurrence timestamp. */
+          occurred_before?: string;
         };
         header?: never;
         path: {

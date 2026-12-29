@@ -223,6 +223,37 @@ func (s *SQLRepository) Entries(ctx context.Context, bookID string) ([]Entry, er
 	return s.scanEntries(rows)
 }
 
+// EntriesPage counts only matching book entries and decodes at most one requested page.
+// The existing (book_id, occurred_at, id) index supports range, ordering and pagination.
+func (s *SQLRepository) EntriesPage(ctx context.Context, request ListEntriesRequest) (EntryList, error) {
+	page, size := normalizeEntryPage(request.Page, request.PageSize)
+	filter := ""
+	args := []any{request.BookID}
+	if !request.OccurredFrom.IsZero() {
+		filter += " AND e.occurred_at >= ?"
+		args = append(args, request.OccurredFrom.UTC())
+	}
+	if !request.OccurredBefore.IsZero() {
+		filter += " AND e.occurred_at < ?"
+		args = append(args, request.OccurredBefore.UTC())
+	}
+	result := EntryList{Entries: []Entry{}, Page: page, PageSize: size}
+	if err := s.db.SQLDB().QueryRowContext(ctx, storage.Rebind(s.dialect, "SELECT COUNT(*) FROM entries e WHERE e.book_id = ?"+filter), args...).Scan(&result.Total); err != nil { //nolint:gosec // fixed SQL fragments and bound parameters
+		return EntryList{}, errors.Wrap(err, "count entries in period")
+	}
+	if page-1 > result.Total/size || (page-1)*size >= result.Total {
+		return result, nil
+	}
+	query := entryListSelect + filter + " ORDER BY e.occurred_at ASC, e.id ASC LIMIT ? OFFSET ?"
+	args = append(args, size, (page-1)*size)
+	rows, err := s.db.SQLDB().QueryContext(ctx, storage.Rebind(s.dialect, query), args...) //nolint:gosec // fixed SQL fragments and bound parameters
+	if err != nil {
+		return EntryList{}, errors.Wrap(err, "read entries page")
+	}
+	result.Entries, err = s.scanEntries(rows)
+	return result, err
+}
+
 // EntriesBefore reads only the requested newest-first page using the book/time/ID index.
 func (s *SQLRepository) EntriesBefore(ctx context.Context, bookID string, before *EntryFeedPosition, limit int) ([]Entry, error) {
 	query := entryListSelect

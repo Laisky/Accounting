@@ -5,6 +5,7 @@ import (
 	stderrors "errors"
 	"io"
 	"net/http"
+	"slices"
 	"strconv"
 	"time"
 
@@ -250,16 +251,29 @@ func registerRoutes(router *gin.Engine, cfg config.Config, ledgerService *ledger
 			return
 		}
 
-		pagination, ok := parseEntryPagination(c)
+		pagination, ok := parseEntryPagination(c, "occurred_from", "occurred_before")
 		if !ok {
 			return
 		}
 
+		var occurredFrom, occurredBefore time.Time
+		for key, dest := range map[string]*time.Time{"occurred_from": &occurredFrom, "occurred_before": &occurredBefore} {
+			if value := c.Query(key); value != "" {
+				parsed, err := time.Parse(time.RFC3339, value)
+				if err != nil {
+					respondAPIMessage(c, http.StatusBadRequest, "invalid entry time range")
+					return
+				}
+				*dest = parsed.UTC()
+			}
+		}
 		list, err := ledgerService.ListEntries(c.Request.Context(), ledger.ListEntriesRequest{
-			Actor:    ledger.Actor{UserID: actor.UserID},
-			BookID:   c.Param("bookID"),
-			Page:     pagination.Page,
-			PageSize: pagination.PageSize,
+			Actor:          ledger.Actor{UserID: actor.UserID},
+			BookID:         c.Param("bookID"),
+			Page:           pagination.Page,
+			PageSize:       pagination.PageSize,
+			OccurredFrom:   occurredFrom,
+			OccurredBefore: occurredBefore,
 		})
 		if err != nil {
 			respondLedgerError(c, log, err)
@@ -560,10 +574,10 @@ func parseLedgerSummaryFilter(c *gin.Context) (ledgerSummaryFilter, bool) {
 }
 
 // parseEntryPagination receives a Gin context and returns validated entry pagination values.
-func parseEntryPagination(c *gin.Context) (entryPagination, bool) {
+func parseEntryPagination(c *gin.Context, extraFilters ...string) (entryPagination, bool) {
 	query := c.Request.URL.Query()
 	for key := range query {
-		if key != "page" && key != "page_size" {
+		if key != "page" && key != "page_size" && !slices.Contains(extraFilters, key) {
 			respondAPIMessage(c, http.StatusBadRequest, "invalid query filter")
 			return entryPagination{}, false
 		}

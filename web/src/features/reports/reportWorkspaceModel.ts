@@ -329,7 +329,7 @@ function dimensionKeys(
   }
 }
 
-function periodBounds(cursorDate: Date, timeMode: TimeMode): [Date, Date] {
+export function periodBounds(cursorDate: Date, timeMode: TimeMode): [Date, Date] {
   if (timeMode === 'year') {
     const start = startOfYear(cursorDate);
     const end = new Date(start);

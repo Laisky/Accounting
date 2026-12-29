@@ -91,6 +91,7 @@
       "income": "Subject income",
       "balance": "Subject balance",
       "total": "Total"
-    }
+    },
+    "retry": "Try again"
   }
 }

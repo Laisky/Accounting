@@ -54,6 +54,36 @@ func TestEntryFeedMemoryAndSQLite(t *testing.T) {
 				}
 				return strings.Compare(b.ID, a.ID)
 			})
+			// A report period is half-open, complete and keeps equal timestamps stable.
+			from := now.Add(2 * time.Second)
+			before := now.Add(5 * time.Second)
+			wantPeriod := []string{}
+			for i := len(expected) - 1; i >= 0; i-- {
+				entry := expected[i]
+				if !entry.OccurredAt.Before(from) && entry.OccurredAt.Before(before) {
+					wantPeriod = append(wantPeriod, entry.ID)
+				}
+			}
+			period := ListEntriesRequest{Actor: actor, BookID: book.ID, PageSize: 5, OccurredFrom: from, OccurredBefore: before}
+			gotPeriod := []string{}
+			for i := 1; i <= 4; i++ {
+				period.Page = i
+				result, err := svc.ListEntries(ctx, period)
+				require.NoError(t, err)
+				require.Equal(t, len(wantPeriod), result.Total)
+				for _, entry := range result.Entries {
+					gotPeriod = append(gotPeriod, entry.ID)
+				}
+			}
+			require.Equal(t, wantPeriod, gotPeriod)
+			period.Page = int(^uint(0) >> 1)
+			empty, err := svc.ListEntries(ctx, period)
+			require.NoError(t, err)
+			require.Empty(t, empty.Entries)
+			period.Page = 1
+			period.OccurredFrom = before
+			_, err = svc.ListEntries(ctx, period)
+			require.ErrorIs(t, err, ErrInvalidInput)
 			// Insert newer records during traversal: they must not shift the cursor or duplicate old rows.
 			cursor := ""
 			var got []string

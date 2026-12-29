@@ -32,30 +32,11 @@ func (s *Service) ListEntries(ctx context.Context, request ListEntriesRequest) (
 		return EntryList{}, errors.Wrapf(ErrAccessDenied, "authorize entry list for user %q", request.Actor.UserID)
 	}
 
-	page, pageSize := normalizeEntryPage(request.Page, request.PageSize)
-	entries, err := s.store.Entries(ctx, request.BookID)
-	if err != nil {
-		return EntryList{}, errors.Wrap(err, "load entries")
+	if !request.OccurredFrom.IsZero() && !request.OccurredBefore.IsZero() && !request.OccurredFrom.Before(request.OccurredBefore) {
+		return EntryList{}, errors.Wrap(ErrInvalidInput, "entry time range must be increasing")
 	}
-
-	total := len(entries)
-	start := (page - 1) * pageSize
-	if start >= total {
-		return EntryList{
-			Entries:  []Entry{},
-			Page:     page,
-			PageSize: pageSize,
-			Total:    total,
-		}, nil
-	}
-
-	end := min(start+pageSize, total)
-	return EntryList{
-		Entries:  entries[start:end],
-		Page:     page,
-		PageSize: pageSize,
-		Total:    total,
-	}, nil
+	request.Page, request.PageSize = normalizeEntryPage(request.Page, request.PageSize)
+	return s.store.EntriesPage(ctx, request)
 }
 
 // ImportEntriesByIDs returns entries in their original batch order after a single authorized read.
