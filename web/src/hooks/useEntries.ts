@@ -47,6 +47,16 @@ export function usePeriodEntriesQuery(bookId: string | undefined, from: string, 
   });
 }
 
+// Latest-period navigation needs at most one entry, not an infinite-feed observer.
+export function useLatestEntryQuery(bookId: string | undefined) {
+  return useQuery({
+    enabled: Boolean(bookId),
+    queryKey: [...queryKeys.entries.recent(bookId ?? 'none', 1), 'latest'],
+    queryFn: async ({ signal }) => (await fetchEntries(bookId ?? '', 1, undefined, signal)).entries[0] ?? null,
+    staleTime: 60_000,
+  });
+}
+
 // useRecentEntriesQuery shares one incremental, newest-first feed between Home and entry tools.
 export function useRecentEntriesQuery(bookId: string | undefined, pageSize = 20) {
   return useInfiniteQuery({

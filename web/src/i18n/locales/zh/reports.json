@@ -92,6 +92,8 @@
       "balance": "对象结余",
       "total": "合计"
     },
-    "retry": "重试"
+    "retry": "重试",
+    "emptyPeriod": "{{period}} 暂无交易。请选择其他时间段，或切换月度和年度。",
+    "latestPeriod": "跳转到最近有交易的时间段（{{period}}）"
   }
 }

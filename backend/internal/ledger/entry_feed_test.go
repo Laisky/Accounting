@@ -105,7 +105,7 @@ func TestEntryFeedMemoryAndSQLite(t *testing.T) {
 					break
 				}
 			}
-			want := []string{}
+			want := make([]string, 0, len(expected))
 			for _, e := range expected {
 				want = append(want, e.ID)
 			}

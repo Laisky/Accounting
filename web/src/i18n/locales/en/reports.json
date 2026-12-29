@@ -92,6 +92,8 @@
       "balance": "Subject balance",
       "total": "Total"
     },
-    "retry": "Try again"
+    "retry": "Try again",
+    "emptyPeriod": "No transactions in {{period}}. Choose an earlier period or switch between month and year.",
+    "latestPeriod": "Jump to latest period ({{period}})"
   }
 }

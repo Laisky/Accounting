@@ -92,6 +92,8 @@
       "balance": "対象別収支",
       "total": "合計"
     },
-    "retry": "再試行"
+    "retry": "再試行",
+    "emptyPeriod": "{{period}} に取引がありません。別の期間を選ぶか、月次・年次を切り替えてください。",
+    "latestPeriod": "最新の取引期間へ移動（{{period}}）"
   }
 }

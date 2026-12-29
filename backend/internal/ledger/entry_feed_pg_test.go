@@ -47,7 +47,7 @@ func TestEntryFeedPostgres(t *testing.T) {
 	require.NoError(t, err)
 	require.NotEmpty(t, subjects)
 	now := time.Date(2026, 7, 7, 12, 0, 0, 123456000, time.UTC)
-	expected := []ledger.Entry{}
+	expected := make([]ledger.Entry, 0, 65)
 	for i := range 65 {
 		e, err := svc.CreateEntry(ctx, ledger.CreateEntryRequest{Actor: actor, BookID: book.ID, SubjectID: subjects[0].ID, Type: ledger.EntryTypeExpense, AccountID: account.ID, AmountCents: 1, TransactionCurrency: "USD", OccurredAt: now.Add(time.Duration(i/4) * time.Second)})
 		require.NoError(t, err)
@@ -59,7 +59,7 @@ func TestEntryFeedPostgres(t *testing.T) {
 		}
 		return strings.Compare(b.ID, a.ID)
 	})
-	want := []string{}
+	want := make([]string, 0, len(expected))
 	for _, e := range expected {
 		want = append(want, e.ID)
 	}
@@ -79,4 +79,23 @@ func TestEntryFeedPostgres(t *testing.T) {
 	}
 	require.Equal(t, want, got)
 	require.Empty(t, cursor)
+	period := ledger.ListEntriesRequest{Actor: actor, BookID: book.ID, PageSize: 5, OccurredFrom: now.Add(2 * time.Second), OccurredBefore: now.Add(5 * time.Second)}
+	wantPeriod := []string{}
+	for i := len(expected) - 1; i >= 0; i-- {
+		entry := expected[i]
+		if !entry.OccurredAt.Before(period.OccurredFrom) && entry.OccurredAt.Before(period.OccurredBefore) {
+			wantPeriod = append(wantPeriod, entry.ID)
+		}
+	}
+	gotPeriod := []string{}
+	for i := 1; i <= 4; i++ {
+		period.Page = i
+		result, err := svc.ListEntries(ctx, period)
+		require.NoError(t, err)
+		require.Equal(t, len(wantPeriod), result.Total)
+		for _, entry := range result.Entries {
+			gotPeriod = append(gotPeriod, entry.ID)
+		}
+	}
+	require.Equal(t, wantPeriod, gotPeriod)
 }

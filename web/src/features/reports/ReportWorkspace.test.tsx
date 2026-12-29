@@ -4,7 +4,7 @@ import { MemoryRouter, Navigate, Route, Routes, useParams } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ReportWorkspace } from './ReportWorkspace';
 import { isReportTab, reportTabPath } from './reportWorkspaceModel';
-import { fetchPeriodEntries } from '@/lib/api/ledger';
+import { fetchEntries, fetchPeriodEntries } from '@/lib/api/ledger';
 import type { Account, BookListItem, BookSubject, Category, Entry } from '@/lib/api/ledger';
 
 const fixtures = vi.hoisted(() => {
@@ -148,6 +148,7 @@ vi.mock('@/lib/api/ledger', async (importOriginal) => {
     ...actual,
     fetchAccounts: vi.fn(async () => [fixtures.account]),
     fetchPeriodEntries: vi.fn(async () => fixtures.entries),
+    fetchEntries: vi.fn(async () => ({ entries: [] })),
     fetchBooks: vi.fn(async () => [fixtures.book]),
     fetchBookSubjects: vi.fn(async () => fixtures.subjects),
     fetchCategories: vi.fn(async () => fixtures.categories),
@@ -214,6 +215,28 @@ describe('ReportWorkspace', () => {
     expect(panel).toHaveTextContent('No entries match this period and filter.');
     expect(screen.queryByText('Loading reports.')).not.toBeInTheDocument();
     expect(fetchPeriodEntries).toHaveBeenCalledWith(
+      'book-1',
+      '2026-07-01T00:00:00.000Z',
+      '2026-08-01T00:00:00.000Z',
+      expect.any(AbortSignal),
+    );
+  });
+
+  it('offers explicit bounded navigation from an empty period without changing it automatically', async () => {
+    vi.setSystemTime(new Date('2026-12-29T12:00:00Z'));
+    vi.mocked(fetchPeriodEntries).mockResolvedValueOnce([]);
+    vi.mocked(fetchEntries).mockResolvedValueOnce({ entries: [fixtures.entries[0]!] });
+    renderReport();
+    expect(
+      await screen.findByText('No transactions in 2026/12. Choose an earlier period or switch between month and year.'),
+    ).toBeInTheDocument();
+    const jump = await screen.findByRole('button', { name: 'Jump to latest period (2026/07)' });
+    expect(screen.getByLabelText('Report period')).toHaveTextContent('2026/12');
+    expect(fetchEntries).toHaveBeenCalledWith('book-1', 1, undefined, expect.any(AbortSignal));
+    fireEvent.click(jump);
+    expect(await screen.findByRole('tabpanel', { name: 'Category' })).toHaveTextContent('Dining');
+    expect(screen.getByLabelText('Report period')).toHaveTextContent('2026/07');
+    expect(fetchPeriodEntries).toHaveBeenLastCalledWith(
       'book-1',
       '2026-07-01T00:00:00.000Z',
       '2026-08-01T00:00:00.000Z',

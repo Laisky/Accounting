@@ -8,7 +8,7 @@ import { useAccountsQuery, useExchangeRatesQuery } from '@/hooks/useAccounts';
 import { useBookSubjectsQuery } from '@/hooks/useBookSubjects';
 import { useBooksQuery } from '@/hooks/useBooks';
 import { useCategoriesQuery } from '@/hooks/useCategories';
-import { usePeriodEntriesQuery } from '@/hooks/useEntries';
+import { usePeriodEntriesQuery, useLatestEntryQuery } from '@/hooks/useEntries';
 import { LoadingOverlay } from '@/components/LoadingOverlay';
 import { buildRateIndex, convertEntryAmountCents, formatMoney } from '@/lib/money';
 import { ReportBreakdownPanel, TrendPanel } from './ReportVisuals';
@@ -68,6 +68,16 @@ export function ReportWorkspace({ activeTab, baseCurrency, bookId, onBookChange 
   const [periodStart, periodEnd] = periodBounds(cursorDate, timeMode);
   const categoriesQuery = useCategoriesQuery(effectiveBookId);
   const entriesQuery = usePeriodEntriesQuery(effectiveBookId, periodStart.toISOString(), periodEnd.toISOString());
+  const emptyPeriod = entriesQuery.isSuccess && entriesQuery.data.length === 0;
+  // One newest-first entry is sufficient to offer optional navigation; never pull history.
+  const latestQuery = useLatestEntryQuery(emptyPeriod ? effectiveBookId : undefined);
+  const latestDate = latestQuery.data ? new Date(latestQuery.data.occurredAt) : undefined;
+  const latestPeriod =
+    latestDate && !Number.isNaN(latestDate.getTime()) && (latestDate < periodStart || latestDate >= periodEnd)
+      ? timeMode === 'year'
+        ? startOfYear(latestDate)
+        : startOfMonth(latestDate)
+      : undefined;
   const subjectsQuery = useBookSubjectsQuery(effectiveBookId);
   const categories = useMemo(() => categoriesQuery.data ?? [], [categoriesQuery.data]);
   const subjects = useMemo(() => subjectsQuery.data ?? [], [subjectsQuery.data]);
@@ -409,6 +419,23 @@ export function ReportWorkspace({ activeTab, baseCurrency, bookId, onBookChange 
       </div>
 
       {error ? <p className="authError">{error}</p> : null}
+      {emptyPeriod ? (
+        <div className="reportEmptyPeriod">
+          <p className="authStatus">{t('reports.emptyPeriod', { period: formatPeriod(cursorDate, timeMode) })}</p>
+          {latestPeriod ? (
+            <button
+              className="mobileSecondaryButton"
+              type="button"
+              onClick={() => {
+                setCursorDate(latestPeriod);
+                setIsExpanded(false);
+              }}
+            >
+              {t('reports.latestPeriod', { period: formatPeriod(latestPeriod, timeMode) })}
+            </button>
+          ) : null}
+        </div>
+      ) : null}
       {informationalCount > 0 ? (
         <p className="authStatus">{t('reports.informationalExcluded', { value: informationalCount })}</p>
       ) : null}

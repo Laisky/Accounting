@@ -92,6 +92,8 @@
       "balance": "Saldo por sujeto",
       "total": "Total"
     },
-    "retry": "Reintentar"
+    "retry": "Reintentar",
+    "emptyPeriod": "No hay transacciones en {{period}}. Elige otro período o cambia entre mes y año.",
+    "latestPeriod": "Ir al último período ({{period}})"
   }
 }

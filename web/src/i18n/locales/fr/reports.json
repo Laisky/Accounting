@@ -92,6 +92,8 @@
       "balance": "Solde par sujet",
       "total": "Total"
     },
-    "retry": "Réessayer"
+    "retry": "Réessayer",
+    "emptyPeriod": "Aucune transaction en {{period}}. Choisissez une autre période ou passez du mois à l’année.",
+    "latestPeriod": "Aller à la dernière période ({{period}})"
   }
 }
