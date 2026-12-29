@@ -168,7 +168,7 @@ export function RecordEntryView() {
   useEffect(() => {
     if (categorySheetMode === 'manage') managerRef.current?.querySelector<HTMLInputElement>('input')?.focus();
   }, [categorySheetMode]);
-  const closeCategorySheet = useCallback(() => setCategorySheetMode(null), []);
+  const closeCategorySheet = useCallback(() => setCategorySheetMode(null), [setCategorySheetMode]);
   const hasUserSelectedCategory = useRef(false);
 
   const visibleCategories = useMemo(() => filterCategories(categories, recordType), [categories, recordType]);
