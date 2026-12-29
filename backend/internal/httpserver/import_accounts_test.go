@@ -253,7 +253,6 @@ func TestWacaiPayerPayeeIsNotHouseholdMember(t *testing.T) {
 	subject := findFixtureSubject(t, list.Items, result.Entries[0].SubjectID)
 	require.Equal(t, "Unspecified", subject.Name)
 	require.Empty(t, subject.LinkedMemberUserID)
-
 }
 
 func TestWacaiPlanRetainsNonpositiveAmountsForReview(t *testing.T) {
