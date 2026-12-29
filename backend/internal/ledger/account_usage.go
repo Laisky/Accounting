@@ -2,10 +2,11 @@ package ledger
 
 import (
 	"context"
-	"github.com/Laisky/Accounting/backend/internal/storage"
-	"github.com/Laisky/errors/v2"
 	"slices"
 	"sort"
+
+	"github.com/Laisky/Accounting/backend/internal/storage"
+	"github.com/Laisky/errors/v2"
 )
 
 const maxCategoryAccountUsage = 10
@@ -70,7 +71,7 @@ func (s *MemoryStore) CategoryAccountUsage(_ context.Context, userID, bookID, ca
 			counts[e.AccountID]++
 		}
 	}
-	result := []AccountUsage{}
+	result := make([]AccountUsage, 0, len(counts))
 	for id, count := range counts {
 		result = append(result, AccountUsage{id, count})
 	}

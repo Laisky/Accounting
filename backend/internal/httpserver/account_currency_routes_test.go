@@ -3,11 +3,12 @@ package httpserver
 import (
 	"bytes"
 	"encoding/json"
-	"github.com/Laisky/Accounting/backend/internal/ledger"
-	"github.com/stretchr/testify/require"
 	"net/http"
 	"net/http/httptest"
 	"testing"
+
+	"github.com/Laisky/Accounting/backend/internal/ledger"
+	"github.com/stretchr/testify/require"
 )
 
 func TestAccountCurrencyRoutes(t *testing.T) {

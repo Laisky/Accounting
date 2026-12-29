@@ -3,12 +3,13 @@ package ledger
 import (
 	"context"
 	"fmt"
-	"github.com/Laisky/Accounting/backend/internal/storage"
-	"github.com/google/uuid"
-	"github.com/stretchr/testify/require"
 	"os"
 	"testing"
 	"time"
+
+	"github.com/Laisky/Accounting/backend/internal/storage"
+	"github.com/google/uuid"
+	"github.com/stretchr/testify/require"
 )
 
 func TestAccountCurrencyAndCategoryUsage(t *testing.T) {
