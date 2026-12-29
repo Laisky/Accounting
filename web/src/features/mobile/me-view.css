@@ -7,7 +7,7 @@
 .meScreen {
   --me-ink: var(--tone-21-0p035-235);
   --me-ink-soft: var(--tone-44-0p03-232);
-  --me-ink-muted: var(--tone-60-0p024-230);
+  --me-ink-muted: var(--ink-on-light-muted);
   --me-surface: var(--tone-100-0-0);
   --me-surface-sunken: var(--tone-98p6-0p004-185);
   --me-line: var(--tone-92p5-0p006-185);

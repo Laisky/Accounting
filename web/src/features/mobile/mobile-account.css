@@ -142,7 +142,7 @@
 }
 
 .accountCreateForm span {
-  color: var(--tone-58-0p025-230);
+  color: var(--ink-on-light-muted);
   font-size: 0.72rem;
   font-weight: 860;
   text-transform: uppercase;
@@ -223,7 +223,7 @@
 }
 
 .accountSection small {
-  color: var(--tone-64-0p024-230);
+  color: var(--ink-on-light-muted);
   font-size: 0.86rem;
   font-weight: 760;
 }
@@ -320,8 +320,7 @@
   display: block;
   min-height: auto;
   padding: 18px 0;
-  color: var(--tone-64-0p024-230);
-  font-size: 0.88rem;
+  color: var(--ink-on-light-muted);
   font-weight: 760;
 }
 
