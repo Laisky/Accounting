@@ -246,7 +246,8 @@ func sqlitePath(databaseURL string, dataDir string) (string, error) {
 	if err != nil {
 		return "", errors.Wrap(err, "resolve sqlite path")
 	}
-	if err := os.MkdirAll(filepath.Dir(absPath), 0o700); err != nil {
+	// SQLite location is trusted operator startup configuration; explicit paths may live outside dataDir.
+	if err := os.MkdirAll(filepath.Dir(absPath), 0o700); err != nil { //nolint:gosec // G703: no request-controlled path reaches this startup-only call.
 		return "", errors.Wrap(err, "create sqlite directory")
 	}
 	return absPath, nil

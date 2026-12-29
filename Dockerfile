@@ -2,10 +2,10 @@
 FROM node:24-bookworm-slim AS web
 WORKDIR /src/web
 COPY web/package.json web/pnpm-lock.yaml ./
-RUN corepack enable && corepack pnpm@10.33.0 install --frozen-lockfile
+RUN corepack enable && corepack pnpm@10.34.10 install --frozen-lockfile
 COPY web/ ./
 COPY docs/api/ /src/docs/api/
-RUN corepack pnpm@10.33.0 run build
+RUN corepack pnpm@10.34.10 run build
 
 FROM golang:1.26.12-bookworm AS backend
 WORKDIR /src/backend
