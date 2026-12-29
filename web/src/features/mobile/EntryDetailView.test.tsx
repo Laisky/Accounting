@@ -52,7 +52,7 @@ const entry: Entry = {
 };
 
 function renderDetail() {
-  const onUpdateEntry = vi.fn(async (_entryId: string, _input: EntryUpdateInput) => undefined);
+  const onUpdateEntry = vi.fn<(entryId: string, input: EntryUpdateInput) => Promise<void>>(async () => undefined);
   const onDeleteEntry = vi.fn(async () => undefined);
   render(
     <EntryDetailView

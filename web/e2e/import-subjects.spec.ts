@@ -89,7 +89,7 @@ test('Wacai source subjects import without users, remain stable across overlappi
   expect(imported).toHaveLength(3);
   for (const entry of imported) {
     expect(entry.subjectId).toBe(sharedSubject!.id);
-    expect(entry.creatorUserId).toBe(ownerSubject.linkedMemberUserId);
+    expect(entry.creatorUserId).toBe(ownerSubject!.linkedMemberUserId);
   }
   expect(await subjects()).toHaveLength(2);
   const membersAfter = await (await page.request.get(bookPath + '/members')).json();
