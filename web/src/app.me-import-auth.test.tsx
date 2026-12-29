@@ -62,6 +62,81 @@ describe('App', () => {
     });
   });
 
+  it('does not offer an import when every source row was already claimed', async () => {
+    const fetchMock = vi.mocked(fetch);
+    const previous = fetchMock.getMockImplementation()!;
+    fetchMock.mockImplementation((input, init) => {
+      if (String(input).endsWith('/account-plan')) {
+        return Promise.resolve(
+          response({
+            requirements: [],
+            accounts: [],
+            unresolvedCount: 0,
+            candidateCount: 0,
+            alreadyImportedCount: 1,
+            automaticRefundCount: 0,
+            informationalZeroCount: 0,
+            automaticTransferCount: 0,
+          }),
+        );
+      }
+      return previous(input, init);
+    });
+    renderApp();
+    await openImportFromMe();
+    fireEvent.change(screen.getByLabelText('Upload Wacai export file'), {
+      target: { files: [new File(['data'], 'replay.csv')] },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /^Upload$/ }));
+    expect(await screen.findByText('Already imported. No new records.')).toBeInTheDocument();
+    const summary = screen.getByRole('region', { name: 'Import summary' });
+    expect(within(summary).queryByRole('button', { name: /^Import$/ })).not.toBeInTheDocument();
+    expect(fetchMock.mock.calls.some(([input]) => String(input).endsWith('/apply'))).toBe(false);
+  });
+
+  it('reports a replayed apply response as zero newly imported instead of the saved historical count', async () => {
+    const fetchMock = vi.mocked(fetch);
+    const previous = fetchMock.getMockImplementation()!;
+    fetchMock.mockImplementation((input, init) => {
+      if (String(input).endsWith('/apply')) {
+        return Promise.resolve(
+          response({
+            batchId: 'import-batch-1',
+            bookId: 'book-1',
+            status: 'applied',
+            importedCount: 1,
+            newlyImportedCount: 0,
+            replayed: true,
+            skippedCount: 0,
+            automaticRefundCount: 0,
+            informationalZeroCount: 0,
+            automaticTransferCount: 0,
+            entries: [],
+          }),
+        );
+      }
+      return previous(input, init);
+    });
+    renderApp();
+    await openImportFromMe();
+    fireEvent.change(screen.getByLabelText('Upload Wacai export file'), {
+      target: { files: [new File(['data'], 'race.csv')] },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /^Upload$/ }));
+    const summary = await screen.findByRole('region', { name: 'Import summary' });
+    const apply = within(summary).getByRole('button', { name: /^Import$/ });
+    await waitFor(() => expect(apply).toBeEnabled());
+    fireEvent.click(apply);
+    expect(await screen.findByText('Already imported. No new records.')).toBeInTheDocument();
+    expect(screen.queryByText('Imported: 1 · Already imported: 0')).not.toBeInTheDocument();
+    expect(screen.queryByText('Import complete.')).not.toBeInTheDocument();
+    expect(within(summary).queryByRole('button', { name: /^Import$/ })).not.toBeInTheDocument();
+    expect(within(summary).getByText('Imported', { exact: true }).parentElement).toHaveTextContent('Imported0');
+    expect(within(summary).getByText('Already imported', { exact: true }).parentElement).toHaveTextContent(
+      'Already imported1',
+    );
+  });
+
   it('opens the reports tab with existing report drilldowns', async () => {
     // The report uses the current month, matching the shared July ledger fixtures.
     vi.useFakeTimers({ toFake: ['Date'] });

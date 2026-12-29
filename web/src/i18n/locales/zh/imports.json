@@ -206,7 +206,10 @@
       "createLedger": "新建账本",
       "suggestedLedger": "建议账本名称：{{name}}",
       "interpretationDetails": "查看自动识别说明",
-      "completedTitle": "导入完成"
+      "completedTitle": "导入完成",
+      "newTransactions": "新增",
+      "alreadyImported": "已导入，无新增记录。",
+      "empty": "此文件没有账单。"
     }
   }
 }

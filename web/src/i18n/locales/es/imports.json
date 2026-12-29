@@ -206,7 +206,10 @@
       "createLedger": "Crear un libro",
       "suggestedLedger": "Libro sugerido: {{name}}",
       "interpretationDetails": "Detalles de la interpretación",
-      "completedTitle": "Importación completada"
+      "completedTitle": "Importación completada",
+      "newTransactions": "Nuevas",
+      "alreadyImported": "Ya importadas. No hay registros nuevos.",
+      "empty": "Este archivo no contiene transacciones."
     }
   }
 }

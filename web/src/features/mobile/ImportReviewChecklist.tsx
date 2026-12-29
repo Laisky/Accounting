@@ -25,6 +25,7 @@ export function ImportReviewChecklist({
   checkFailed,
   ready,
   completed,
+  terminal,
   working,
   onRetry,
   children,
@@ -36,6 +37,7 @@ export function ImportReviewChecklist({
   checkFailed: boolean;
   ready: boolean;
   completed: boolean;
+  terminal?: 'alreadyImported' | 'empty';
   working: boolean;
   onRetry: () => void;
   children: ReactNode;
@@ -49,36 +51,38 @@ export function ImportReviewChecklist({
     summaryRef.current?.focus({ preventScroll: true });
   }, [batchId]);
 
-  const message = completed
-    ? ''
-    : working
-      ? t('imports.stage.applying')
-      : checkFailed
-        ? t('imports.checklist.checkFailed')
-        : items.length
-          ? t('imports.checklist.blocked')
-          : checking
-            ? t('imports.checklist.checking')
-            : ready
-              ? t('imports.checklist.ready')
-              : t('imports.checklist.blocked');
+  const message = terminal
+    ? t('imports.review.' + terminal)
+    : completed
+      ? ''
+      : working
+        ? t('imports.stage.applying')
+        : checkFailed
+          ? t('imports.checklist.checkFailed')
+          : items.length
+            ? t('imports.checklist.blocked')
+            : checking
+              ? t('imports.checklist.checking')
+              : ready
+                ? t('imports.checklist.ready')
+                : t('imports.checklist.blocked');
   return (
     <section
       id="import-checklist"
       ref={summaryRef}
       className="importReviewChecklist"
-      data-ready={ready || completed}
+      data-ready={ready || completed || terminal === 'alreadyImported'}
       aria-label={t('imports.checklist.title')}
       tabIndex={-1}
     >
       <div className="importChecklistHeading">
-        {ready || completed ? (
+        {ready || completed || terminal === 'alreadyImported' ? (
           <CheckCircle2 size={20} aria-hidden="true" />
         ) : (
           <AlertCircle size={20} aria-hidden="true" />
         )}
         <div>
-          <h2>{completed ? t('imports.review.completedTitle') : t('imports.checklist.title')}</h2>
+          <h2>{completed && !terminal ? t('imports.review.completedTitle') : t('imports.checklist.title')}</h2>
           {!completed ? <p>{t('imports.stage.staged')}</p> : null}
         </div>
       </div>

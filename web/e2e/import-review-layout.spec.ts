@@ -21,6 +21,7 @@ test('import review groups unresolved source issues, keeps optional details clos
         accounts: [],
         unresolvedCount: 57,
         candidateCount: 57,
+        alreadyImportedCount: 0,
         monetaryReviewRows,
         monetaryReviewReasons: Object.fromEntries(monetaryReviewRows.map((row) => [row, 'invalid_amount'])),
         monetaryIssues: monetaryReviewRows.map((row) => ({

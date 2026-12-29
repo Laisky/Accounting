@@ -206,7 +206,10 @@
       "createLedger": "Créer un registre",
       "suggestedLedger": "Registre suggéré : {{name}}",
       "interpretationDetails": "Détails de l’interprétation",
-      "completedTitle": "Importation terminée"
+      "completedTitle": "Importation terminée",
+      "newTransactions": "Nouvelles",
+      "alreadyImported": "Déjà importées. Aucun nouvel enregistrement.",
+      "empty": "Ce fichier ne contient aucune transaction."
     }
   }
 }

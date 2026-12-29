@@ -206,7 +206,10 @@
       "createLedger": "帳簿を新規作成",
       "suggestedLedger": "推奨帳簿名：{{name}}",
       "interpretationDetails": "自動処理の詳細",
-      "completedTitle": "取込完了"
+      "completedTitle": "取込完了",
+      "newTransactions": "新規",
+      "alreadyImported": "取込済みです。新しい明細はありません。",
+      "empty": "このファイルに取引明細はありません。"
     }
   }
 }

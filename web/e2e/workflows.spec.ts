@@ -15,22 +15,43 @@ async function signIn(page: Page) {
   await page.locator('button.mobilePrimaryButton', { hasText: 'Set up default accounts' }).click();
   await expect(page.getByText('Default accounts ready.')).toBeVisible();
 }
-async function upload(page: Page, name: string, contents: string) {
+async function upload(
+  page: Page,
+  name: string,
+  contents: string,
+  expected?: { candidateCount: number; alreadyImportedCount: number },
+) {
   await page.goto('/imports');
   await expect(page.getByRole('region', { name: 'Import data' })).toBeVisible();
   await page
     .getByLabel('Upload Wacai export file')
     .setInputFiles({ name, mimeType: 'text/csv', buffer: Buffer.from(contents) });
+  const planResponse = expected
+    ? page.waitForResponse(
+        (response) =>
+          response.url().endsWith('/account-plan') && response.request().method() === 'POST' && response.ok(),
+      )
+    : undefined;
   await page.getByRole('button', { name: 'Upload', exact: true }).click();
   await expect(page.getByText('File uploaded.')).toBeVisible();
+  if (expected && planResponse) {
+    expect(await (await planResponse).json()).toMatchObject(expected);
+    const counts = page.getByRole('region', { name: 'Import summary' }).locator('.importReviewCounts');
+    await expect(counts.getByText('New', { exact: true }).locator('..').locator('dd')).toHaveText(
+      String(expected.candidateCount),
+    );
+    await expect(counts.getByText('Already imported', { exact: true }).locator('..').locator('dd')).toHaveText(
+      String(expected.alreadyImportedCount),
+    );
+  }
   await page.getByRole('button', { name: 'Import', exact: true }).click();
 }
 test('Wacai incremental overlapping CSV imports create only new entries', async ({ page }) => {
   test.setTimeout(60000);
   await signIn(page);
-  await upload(page, 'wacai-first.csv', header + row);
+  await upload(page, 'wacai-first.csv', header + row, { candidateCount: 1, alreadyImportedCount: 0 });
   await expect(page.getByText('Imported: 1 · Already imported: 0')).toBeVisible();
-  await upload(page, 'wacai-overlap.csv', header + row2 + row);
+  await upload(page, 'wacai-overlap.csv', header + row2 + row, { candidateCount: 1, alreadyImportedCount: 1 });
   await expect(page.getByText('Imported: 1 · Already imported: 1')).toBeVisible();
   await page.goto('/home');
   await expect(page.getByRole('region', { name: 'Transactions' }).getByText('Synthetic first')).toHaveCount(1);
@@ -230,4 +251,176 @@ test('first import suggests a ledger without creating one until explicitly reque
   expect(await books()).toHaveLength(1);
   await checklist.getByRole('button', { name: 'Import', exact: true }).click();
   await expect(page.getByText('Imported: 1 · Already imported: 0')).toBeVisible();
+});
+
+test('exact full replay has no Import action; changing destination replans and completed state stays scoped', async ({
+  page,
+}) => {
+  test.setTimeout(90000);
+  await signIn(page);
+  await upload(page, 'synthetic-replay.csv', header + row, { candidateCount: 1, alreadyImportedCount: 0 });
+  await expect(page.getByText('Imported: 1 · Already imported: 0')).toBeVisible();
+  const firstBook = (await (await page.request.get('/api/v1/books')).json()).items[0];
+  const secondResponse = await page.request.post('/api/v1/books', {
+    data: { name: 'Synthetic second ledger', reportingCurrency: 'USD' },
+  });
+  expect(secondResponse.status()).toBe(201);
+  const secondBook = await secondResponse.json();
+
+  await page.goto('/imports');
+  const destination = page.getByLabel('Import into');
+  await destination.selectOption(firstBook.id);
+  await page.getByLabel('Upload Wacai export file').setInputFiles({
+    name: 'synthetic-replay.csv',
+    mimeType: 'text/csv',
+    buffer: Buffer.from(header + row),
+  });
+  const applyRequests: string[] = [];
+  page.on('request', (request) => {
+    if (request.url().endsWith('/apply') && request.method() === 'POST') applyRequests.push(request.url());
+  });
+  const firstPlan = page.waitForResponse(
+    (response) =>
+      response.url().includes('/books/' + firstBook.id + '/') &&
+      response.url().endsWith('/account-plan') &&
+      response.ok(),
+  );
+  await page.getByRole('button', { name: 'Upload', exact: true }).click();
+  expect(await (await firstPlan).json()).toMatchObject({
+    candidateCount: 0,
+    alreadyImportedCount: 1,
+    unresolvedCount: 0,
+  });
+  const summary = page.getByRole('region', { name: 'Import summary' });
+  const counts = summary.locator('.importReviewCounts');
+  await expect(summary.getByText('Already imported. No new records.')).toBeVisible();
+  await expect(summary.getByRole('button', { name: 'Import', exact: true })).toHaveCount(0);
+  await expect(counts.getByText('New', { exact: true }).locator('..').locator('dd')).toHaveText('0');
+  await expect(counts.getByText('Already imported', { exact: true }).locator('..').locator('dd')).toHaveText('1');
+  expect(applyRequests).toHaveLength(0);
+
+  const secondPlan = page.waitForResponse(
+    (response) =>
+      response.url().includes('/books/' + secondBook.id + '/') &&
+      response.url().endsWith('/account-plan') &&
+      response.ok(),
+  );
+  await destination.selectOption(secondBook.id);
+  const plan = await (await secondPlan).json();
+  expect(plan).toMatchObject({ candidateCount: 1, alreadyImportedCount: 0 });
+  await expect(summary.getByText('Already imported. No new records.')).toHaveCount(0);
+  const confirm = summary.getByRole('button', { name: 'Import', exact: true });
+  if (plan.unresolvedCount) {
+    // A same-name existing account in the first ledger is out of scope; explicitly
+    // choose a new account if that real backend policy requires the decision.
+    await page
+      .getByRole('region', { name: 'Account review' })
+      .getByLabel('Household · USD · Source · Cash')
+      .selectOption('$new');
+  }
+  await expect(confirm).toBeEnabled();
+  await expect(counts.getByText('New', { exact: true }).locator('..').locator('dd')).toHaveText('1');
+  await expect(counts.getByText('Already imported', { exact: true }).locator('..').locator('dd')).toHaveText('0');
+
+  // Delay the actual mutation to verify destination cannot change via this panel.
+  let releaseApply: () => void = () => {};
+  const applyGate = new Promise<void>((resolve) => {
+    releaseApply = resolve;
+  });
+  await page.route('**/apply', async (route) => {
+    await applyGate;
+    await route.continue();
+  });
+  await confirm.click();
+  await expect(destination).toBeDisabled();
+  releaseApply();
+  await expect(page.getByText('Imported: 1 · Already imported: 0')).toBeVisible();
+  await expect(destination).toBeEnabled();
+  expect(applyRequests).toHaveLength(1);
+  expect(applyRequests[0]).toContain('/books/' + secondBook.id + '/');
+
+  // Switching after a completed import must also replan, not display its old result.
+  const returnPlan = page.waitForResponse(
+    (response) =>
+      response.url().includes('/books/' + firstBook.id + '/') &&
+      response.url().endsWith('/account-plan') &&
+      response.ok(),
+  );
+  await destination.selectOption(firstBook.id);
+  expect(await (await returnPlan).json()).toMatchObject({ candidateCount: 0, alreadyImportedCount: 1 });
+  await expect(summary.getByText('Already imported. No new records.')).toBeVisible();
+  await expect(summary.getByRole('button', { name: 'Import', exact: true })).toHaveCount(0);
+  await expect(page.getByText('Imported: 1 · Already imported: 0')).toHaveCount(0);
+  expect(applyRequests).toHaveLength(1);
+});
+
+test('valid header-only source is empty, not already imported, and has no Import action', async ({ page }) => {
+  await signIn(page);
+  await page.goto('/imports');
+  await page.getByLabel('Upload Wacai export file').setInputFiles({
+    name: 'synthetic-empty.csv',
+    mimeType: 'text/csv',
+    buffer: Buffer.from(header),
+  });
+  await page.getByRole('button', { name: 'Upload', exact: true }).click();
+  const summary = page.getByRole('region', { name: 'Import summary' });
+  await expect(summary.getByText('No transactions in this file.')).toBeVisible();
+  await expect(summary.getByText('Already imported. No new records.')).toHaveCount(0);
+  await expect(summary.getByRole('button', { name: 'Import', exact: true })).toHaveCount(0);
+});
+
+test('global ledger switch during actual import cannot display the old destination result', async ({ page }) => {
+  test.setTimeout(90000);
+  await signIn(page);
+  const first = (await (await page.request.get('/api/v1/books')).json()).items[0];
+  const create = await page.request.post('/api/v1/books', {
+    data: { name: 'Synthetic race ledger', reportingCurrency: 'USD' },
+  });
+  expect(create.status()).toBe(201);
+  const second = await create.json();
+  await page.goto('/imports');
+  const destination = page.getByLabel('Import into');
+  await destination.selectOption(first.id);
+  await page.getByLabel('Upload Wacai export file').setInputFiles({
+    name: 'synthetic-race.csv',
+    mimeType: 'text/csv',
+    buffer: Buffer.from(header + row),
+  });
+  await page.getByRole('button', { name: 'Upload', exact: true }).click();
+  const summary = page.getByRole('region', { name: 'Import summary' });
+  const confirm = summary.getByRole('button', { name: 'Import', exact: true });
+  await expect(confirm).toBeEnabled();
+  let releaseApply: () => void = () => {};
+  const gate = new Promise<void>((resolve) => {
+    releaseApply = resolve;
+  });
+  await page.route('**/apply', async (route) => {
+    await gate;
+    await route.continue();
+  });
+  await confirm.click();
+  try {
+    await expect(destination).toBeDisabled();
+    await page.locator('.bookSwitcher select').selectOption(second.id);
+    await expect(destination).toHaveValue(second.id);
+    const secondPlan = page.waitForResponse(
+      (response) =>
+        response.url().includes('/books/' + second.id + '/') &&
+        response.url().endsWith('/account-plan') &&
+        response.ok(),
+    );
+    releaseApply();
+    expect(await (await secondPlan).json()).toMatchObject({ candidateCount: 1, alreadyImportedCount: 0 });
+    await expect(summary.getByRole('button', { name: 'Import', exact: true })).toBeVisible();
+    await expect(page.getByText('Imported: 1 · Already imported: 0')).toHaveCount(0);
+    await expect(page.getByText('Import complete.')).toHaveCount(0);
+  } finally {
+    releaseApply();
+  }
+  const entries = async (id: string) => {
+    const data = await (await page.request.get('/api/v1/books/' + id + '/entries?page=1&page_size=100')).json();
+    return data.items ?? data.entries;
+  };
+  expect(await entries(first.id)).toHaveLength(1);
+  expect(await entries(second.id)).toHaveLength(0);
 });

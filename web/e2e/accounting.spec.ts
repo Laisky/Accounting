@@ -473,15 +473,34 @@ test('authenticated user uses the mobile accounting tabs', async ({ page }) => {
   await expect(page.getByLabel('Detected import values').getByText('Dining')).toBeVisible();
   await expect(page.getByLabel('Import row diagnostics').getByText('Import lunch')).toBeVisible();
   await expect(page.getByLabel('Import row diagnostics').getByText('CNY 12.30')).toBeVisible();
-  // Existing Cash is USD. A same-name CNY source must explicitly create a distinct account.
+  // A uniquely named source in another native currency can create a distinct
+  // canonical account without assigning the transaction to existing USD Cash.
   const importAccountReview = page.getByRole('region', { name: 'Account review' });
-  await expect(importAccountReview).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Import', exact: true })).toBeDisabled();
-  await importAccountReview.getByLabel('Household · CNY · Source · Cash').selectOption('$new');
+  await expect(importAccountReview).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Import', exact: true })).toBeEnabled();
   await page.getByRole('button', { name: 'Import', exact: true }).click();
   await expect(page.getByText('Imported: 1 · Already imported: 0')).toBeVisible();
   await expect(page.getByText('Import complete.')).toBeVisible();
+  const importBooks = await (await page.request.get('/api/v1/books')).json();
+  const importBook = importBooks.items[0];
+  const importEntriesData = await (
+    await page.request.get('/api/v1/books/' + importBook.id + '/entries?page=1&page_size=100')
+  ).json();
+  const importedEntry = (importEntriesData.items ?? importEntriesData.entries).find(
+    (entry: { note: string }) => entry.note === 'Import lunch',
+  );
+  expect(importedEntry).toBeDefined();
+  expect(importedEntry.accountCurrency).toBe('CNY');
+  const importAccountsData = await (await page.request.get('/api/v1/accounts?page=1&page_size=100')).json();
+  const nativeAccount = importAccountsData.items.find(
+    (account: { id: string }) => account.id === importedEntry.accountId,
+  );
+  const existingUSD = importAccountsData.items.find(
+    (account: { name: string; currency: string }) => account.name === 'Cash' && account.currency === 'USD',
+  );
+  expect(nativeAccount?.currency).toBe('CNY');
+  expect(existingUSD?.id).toBeTruthy();
+  expect(nativeAccount?.id).not.toBe(existingUSD.id);
 
   await nav.getByRole('button', { name: 'Home' }).click();
   await expect(page.getByRole('region', { name: 'Home' })).toBeVisible();

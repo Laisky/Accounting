@@ -206,7 +206,10 @@
       "createLedger": "Create a new ledger",
       "suggestedLedger": "Suggested ledger: {{name}}",
       "interpretationDetails": "How these were interpreted",
-      "completedTitle": "Import complete"
+      "completedTitle": "Import complete",
+      "newTransactions": "New",
+      "alreadyImported": "Already imported. No new records.",
+      "empty": "No transactions in this file."
     }
   }
 }

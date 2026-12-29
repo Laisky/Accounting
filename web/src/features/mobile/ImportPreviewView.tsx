@@ -32,7 +32,7 @@ type ImportPreviewViewProps = {
   onCreateBook: (name: string) => Promise<string>;
   selectedBookId: string;
   setSelectedBookId: (bookID: string) => void;
-  onApplied: () => void;
+  onApplied: (result: ImportApplyResponse) => void;
   // onProcessingChange reports a blocking-work label to the shell (empty string when idle).
   onProcessingChange: (label: string) => void;
 };
@@ -49,18 +49,35 @@ export function ImportPreviewView({
 }: ImportPreviewViewProps) {
   const { t } = useTranslation();
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
-  const [stage, setStage] = useState<ImportStage>('empty');
+  const [stageState, setStage] = useState<ImportStage>('empty');
   const [previewBatch, setPreviewBatch] = useState<ImportPreviewBatch | null>(null);
-  const [applyResult, setApplyResult] = useState<ImportApplyResponse | null>(null);
+  const [storedApplyResult, setApplyResult] = useState<ImportApplyResponse | null>(null);
+  const applyResult =
+    storedApplyResult?.bookId === selectedBookId && storedApplyResult.batchId === previewBatch?.id
+      ? storedApplyResult
+      : null;
+  const stage = stageState === 'applied' && !applyResult ? 'staged' : stageState;
+  const [previousDestination, setPreviousDestination] = useState(selectedBookId);
+  if (previousDestination !== selectedBookId) {
+    setPreviousDestination(selectedBookId);
+    setApplyResult(null);
+    if (stageState === 'applied') setStage('staged');
+  }
   const [subjectReview, setSubjectReview] = useState<{ scope: string; mappings: Record<string, string> }>({
     scope: '',
     mappings: {},
   });
   const [newBookName, setNewBookName] = useState('');
-  const [error, setError] = useState('');
+  const [failure, setFailure] = useState<{ message: string; bookId?: string }>({ message: '' });
+  const error = failure.bookId && failure.bookId !== selectedBookId ? '' : failure.message;
+  function setError(message: string, bookId?: string) {
+    setFailure({ message, bookId });
+  }
   const [isCreatingBook, setIsCreatingBook] = useState(false);
   const inputRef = useRef<HTMLInputElement | null>(null);
   const metrics = usePreviewMetrics(previewBatch);
+  const sourceRowCount = previewBatch ? (previewBatch.totalRows ?? previewBatch.rows.length) : 0;
+  const emptySource = Boolean(previewBatch && sourceRowCount === 0 && previewBatch.errorCount === 0);
   const sourceSubjects = useMemo(() => sourceSubjectNames(previewBatch), [previewBatch]);
   const suggestedBookName = previewBatch?.detected.books?.[0] ?? '';
   const [accountReview, setAccountReview] = useState<{ scope: string; mappings: Record<string, string> }>({
@@ -76,7 +93,9 @@ export function ImportPreviewView({
   const accountMappings = accountReview.scope === accountScope ? accountReview.mappings : {};
   const transferLegMappings = transferReview.scope === accountScope ? transferReview.mappings : {};
   const hasTransferMappings = Object.keys(transferLegMappings).length > 0;
-  const planEnabled = Boolean(previewBatch && selectedBookId && previewBatch.errorCount === 0 && stage === 'staged');
+  const planEnabled = Boolean(
+    previewBatch && !emptySource && selectedBookId && previewBatch.errorCount === 0 && stage === 'staged',
+  );
   const baselinePlan = useQuery({
     queryKey: ['imports', 'account-plan', accountScope],
     queryFn: ({ signal }) => planWacaiImportAccounts(previewBatch!, selectedBookId, {}, signal),
@@ -92,6 +111,22 @@ export function ImportPreviewView({
   const activePlan = hasAccountMappings || hasTransferMappings ? reviewedPlan : baselinePlan;
   const accountPlanReady = activePlan.isSuccess && !activePlan.isFetching && activePlan.data.unresolvedCount === 0;
   const currentPlan = activePlan.isSuccess && !activePlan.isFetching ? activePlan.data : undefined;
+  const appliedAlreadyImported = applyResult
+    ? applyResult.replayed
+      ? applyResult.importedCount + applyResult.skippedCount
+      : applyResult.skippedCount
+    : undefined;
+  const alreadyImportedCount = applyResult ? appliedAlreadyImported : currentPlan?.alreadyImportedCount;
+  const newCount = applyResult ? applyResult.newlyImportedCount : currentPlan?.candidateCount;
+  const allAlreadyImportedPlan = Boolean(
+    planEnabled && accountPlanReady && currentPlan?.candidateCount === 0 && currentPlan.alreadyImportedCount > 0,
+  );
+  const allAlreadyImportedApply = Boolean(applyResult?.newlyImportedCount === 0 && (appliedAlreadyImported ?? 0) > 0);
+  const terminal = emptySource
+    ? 'empty'
+    : allAlreadyImportedPlan || allAlreadyImportedApply
+      ? 'alreadyImported'
+      : undefined;
   const monetaryIssues = currentPlan?.monetaryIssues ?? [];
   const monetaryRows = monetaryIssues.map((issue) => issue.rowNumber);
   const accountsToReview = currentPlan?.requirements.reduce((count, item) => count + item.unresolvedCount, 0);
@@ -109,7 +144,7 @@ export function ImportPreviewView({
   );
   const unresolvedTransferCount = actionableIssues.length;
   const sourceCorrectionIssues = monetaryIssues.filter((issue) => !actionableIssues.includes(issue));
-  const interpretation = applyResult ?? currentPlan;
+  const interpretation = terminal ? undefined : (applyResult ?? currentPlan);
   const interpretedCounts = interpretation
     ? [
         { label: t('imports.review.automaticRefunds'), value: interpretation.automaticRefundCount },
@@ -119,7 +154,7 @@ export function ImportPreviewView({
     : [];
 
   const reviewItems: ImportReviewItem[] = [];
-  if (previewBatch && stage === 'staged') {
+  if (previewBatch && stage === 'staged' && !terminal) {
     if (!selectedBookId) reviewItems.push({ target: 'import-destination', label: t('imports.checklist.destination') });
     if (previewBatch.errorCount)
       reviewItems.push({
@@ -143,7 +178,13 @@ export function ImportPreviewView({
       });
   }
   const readyToImport = Boolean(
-    previewBatch && selectedBookId && previewBatch.errorCount === 0 && accountPlanReady && stage === 'staged',
+    previewBatch &&
+    selectedBookId &&
+    previewBatch.errorCount === 0 &&
+    accountPlanReady &&
+    currentPlan &&
+    currentPlan.candidateCount > 0 &&
+    stage === 'staged',
   );
 
   function handleAccountMappingChange(key: string, value: string) {
@@ -209,7 +250,7 @@ export function ImportPreviewView({
 
   // handleApplyImport receives no parameters, applies the staged batch, and refreshes surrounding ledger data.
   async function handleApplyImport() {
-    if (!previewBatch || !selectedBookId || previewBatch.errorCount > 0 || !accountPlanReady) {
+    if (!readyToImport || !previewBatch || !selectedBookId) {
       return;
     }
 
@@ -226,9 +267,9 @@ export function ImportPreviewView({
       });
       setApplyResult(result);
       setStage('applied');
-      onApplied();
+      onApplied(result);
     } catch (err) {
-      setError(apiErrorMessage(t, err, 'imports.error.applyFailed'));
+      setError(apiErrorMessage(t, err, 'imports.error.applyFailed'), selectedBookId);
       setStage('staged');
     } finally {
       onProcessingChange('');
@@ -245,7 +286,7 @@ export function ImportPreviewView({
   // handleCreateDestinationBook receives no parameters and creates a destination book from the typed name.
   async function handleCreateDestinationBook() {
     const name = newBookName.trim() || suggestedBookName.trim();
-    if (!name) {
+    if (!name || stage === 'staging' || stage === 'applying' || isCreatingBook) {
       return;
     }
 
@@ -279,15 +320,19 @@ export function ImportPreviewView({
           completed={stage === 'applied'}
           working={stage === 'applying'}
           onRetry={() => void activePlan.refetch()}
+          terminal={terminal}
           counts={
-            applyResult
+            applyResult || terminal || accountPlanReady
               ? [
-                  { label: t('imports.review.sourceRows'), value: previewBatch.totalRows ?? previewBatch.rows.length },
-                  { label: t('imports.review.imported'), value: applyResult.importedCount },
-                  { label: t('imports.review.skipped'), value: applyResult.skippedCount },
+                  { label: t('imports.review.sourceRows'), value: sourceRowCount },
+                  {
+                    label: t(applyResult ? 'imports.review.imported' : 'imports.review.newTransactions'),
+                    value: emptySource ? 0 : newCount,
+                  },
+                  { label: t('imports.review.skipped'), value: emptySource ? 0 : alreadyImportedCount },
                 ]
               : [
-                  { label: t('imports.review.sourceRows'), value: previewBatch.totalRows ?? previewBatch.rows.length },
+                  { label: t('imports.review.sourceRows'), value: sourceRowCount },
                   { label: t('imports.review.accountChoices'), value: accountsToReview },
                   { label: t('imports.review.amountIssues'), value: currentPlan ? monetaryRows.length : undefined },
                 ]
@@ -314,7 +359,7 @@ export function ImportPreviewView({
               ) : null}
             </div>
           ) : null}
-          {stage !== 'applied' ? (
+          {stage !== 'applied' && !terminal ? (
             <button className="mobilePrimaryButton" type="button" disabled={!readyToImport} onClick={handleApplyImport}>
               {stage === 'applying' ? (
                 <>
@@ -326,10 +371,13 @@ export function ImportPreviewView({
               )}
             </button>
           ) : null}
-          {applyResult ? (
+          {applyResult && !terminal ? (
             <p className="mobileImportMessage">
               <CheckCircle2 size={18} />
-              {t('imports.stage.applied', { imported: applyResult.importedCount, skipped: applyResult.skippedCount })}
+              {t('imports.stage.applied', {
+                imported: applyResult.newlyImportedCount,
+                skipped: appliedAlreadyImported,
+              })}
             </p>
           ) : null}
         </ImportReviewChecklist>
@@ -396,16 +444,19 @@ export function ImportPreviewView({
         </button>
       </div>
 
-      <BookDestination
-        books={books}
-        isCreatingBook={isCreatingBook}
-        newBookName={newBookName}
-        selectedBookId={selectedBookId}
-        suggestedBookName={suggestedBookName}
-        onCreateBook={handleCreateDestinationBook}
-        onNewBookNameChange={setNewBookName}
-        onSelectBook={setSelectedBookId}
-      />
+      {!emptySource ? (
+        <BookDestination
+          books={books}
+          disabled={stage === 'staging' || stage === 'applying'}
+          isCreatingBook={isCreatingBook}
+          newBookName={newBookName}
+          selectedBookId={selectedBookId}
+          suggestedBookName={suggestedBookName}
+          onCreateBook={handleCreateDestinationBook}
+          onNewBookNameChange={setNewBookName}
+          onSelectBook={setSelectedBookId}
+        />
+      ) : null}
 
       {error ? (
         <p className="mobileImportMessage mobileImportMessageError">
@@ -416,14 +467,14 @@ export function ImportPreviewView({
 
       {previewBatch ? (
         <div className="mobileImportPreview" aria-label={t('imports.a11y.previewSummary')}>
-          {planEnabled && baselinePlan.data ? (
+          {planEnabled && !terminal && baselinePlan.data ? (
             <ImportAccountMappings
               plan={activePlan.data ?? baselinePlan.data}
               mappings={accountMappings}
               onChange={handleAccountMappingChange}
             />
           ) : null}
-          {planEnabled && transferReviews.length ? (
+          {planEnabled && !terminal && transferReviews.length ? (
             <ImportTransferReviews
               key={accountScope}
               reviews={transferReviews}
@@ -444,7 +495,7 @@ export function ImportPreviewView({
               onReplace={() => inputRef.current?.click()}
             />
           ) : null}
-          {sourceSubjects.length ? (
+          {sourceSubjects.length && !terminal ? (
             <details className="importDisclosure">
               <summary>{t('imports.subjectMapping.title')}</summary>
               <SubjectMappings
@@ -474,7 +525,7 @@ export function ImportPreviewView({
             <DetectedValues batch={previewBatch} />
             <PreviewRows key={previewBatch.id} batch={previewBatch} />
           </details>
-          {stage === 'staged' ? (
+          {stage === 'staged' && !terminal ? (
             <button
               className="mobileSecondaryButton"
               type="button"
@@ -497,6 +548,7 @@ export function ImportPreviewView({
 // BookDestination receives book state and renders destination selection plus a create-book path.
 function BookDestination({
   books,
+  disabled,
   isCreatingBook,
   newBookName,
   onCreateBook,
@@ -506,6 +558,7 @@ function BookDestination({
   suggestedBookName,
 }: {
   books: BookListItem[];
+  disabled: boolean;
   isCreatingBook: boolean;
   newBookName: string;
   onCreateBook: () => void;
@@ -530,7 +583,11 @@ function BookDestination({
       </div>
       <label>
         <span>{t('imports.destination.select')}</span>
-        <select value={selectedBookId} disabled={!books.length} onChange={(event) => onSelectBook(event.target.value)}>
+        <select
+          value={selectedBookId}
+          disabled={disabled || isCreatingBook || !books.length}
+          onChange={(event) => onSelectBook(event.target.value)}
+        >
           {books.map((book) => (
             <option key={book.id} value={book.id}>
               {book.name}
@@ -549,6 +606,7 @@ function BookDestination({
             <input
               type="text"
               value={newBookName}
+              disabled={disabled || isCreatingBook}
               placeholder={suggestedBookName || t('imports.destination.placeholder')}
               onChange={(event) => onNewBookNameChange(event.target.value)}
             />
@@ -556,7 +614,7 @@ function BookDestination({
           <button
             className="mobileSecondaryButton"
             type="button"
-            disabled={!createName || isCreatingBook}
+            disabled={disabled || !createName || isCreatingBook}
             onClick={onCreateBook}
           >
             {isCreatingBook ? (
