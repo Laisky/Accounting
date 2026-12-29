@@ -2,6 +2,10 @@
   min-width: 0;
 }
 
+.bookSubjects > .bookMemberHint {
+  padding: var(--space-2) var(--space-4);
+}
+
 .subjectRows {
   display: grid;
 }
@@ -26,7 +30,7 @@
   margin: 0;
 }
 
-.subjectRow .subjectEditForm {
+.bookSubjects .subjectRow .subjectEditForm {
   padding: 0;
   border: 0;
   box-shadow: none;
@@ -35,14 +39,18 @@
   gap: 8px;
 }
 
-.subjectRow .subjectEditForm button {
+.bookSubjects .subjectRow .subjectEditForm > label {
+  grid-column: auto;
+}
+
+.bookSubjects .subjectRow .subjectEditForm button {
   min-width: 0;
   grid-column: auto;
   white-space: normal;
 }
 
 @media (max-width: 420px) {
-  .subjectRow .subjectEditForm {
+  .bookSubjects .subjectRow .subjectEditForm {
     grid-template-columns: 1fr;
   }
 }

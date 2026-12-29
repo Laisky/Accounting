@@ -168,3 +168,46 @@ test('empty account and member rows use the full card width and stay compact acr
   });
   expect(fit).toBe(true);
 });
+
+test('record attribution and currency are visible without horizontal scrolling on narrow phones', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await registerAndSignIn(page, 'layout-record-subject');
+  await page.goto('/accounts');
+  await page.getByRole('button', { name: 'Set up default accounts' }).click();
+  const management = page.getByRole('article', { name: 'Bookkeeping subjects' });
+  await expect(management).toBeVisible();
+  const form = management.getByRole('form', { name: 'Add subject' });
+  await form.getByLabel('Subject name').fill('Household expenses');
+  await form.getByRole('button', { name: 'Add subject' }).click();
+  await expect(management.getByRole('region', { name: 'Household expenses' })).toBeVisible();
+  await page.goto('/record');
+  const fields = page.locator('.recordFieldChips');
+  const subject = fields.getByRole('combobox', { name: 'Subject', exact: true });
+  await expect(subject.locator('option').filter({ hasText: 'Household expenses' })).toBeAttached();
+  await expect(subject).toHaveValue('');
+  for (const width of [320, 390, 840, 1440]) {
+    await page.setViewportSize({ width, height: width > 390 ? 900 : 844 });
+    const geometry = await fields.evaluate((el) => {
+      const parent = el.getBoundingClientRect();
+      return {
+        overflow: el.scrollWidth - el.clientWidth,
+        allVisible: Array.from(el.querySelectorAll('input,select')).every((control) => {
+          const rect = control.getBoundingClientRect();
+          return (
+            rect.left >= parent.left &&
+            rect.right <= parent.right + 1 &&
+            rect.top >= parent.top &&
+            rect.bottom <= parent.bottom + 1
+          );
+        }),
+      };
+    });
+    expect(geometry.overflow).toBeLessThanOrEqual(1);
+    expect(geometry.allVisible).toBe(true);
+  }
+  await page.setViewportSize({ width: 390, height: 844 });
+  await subject.selectOption({ label: 'Household expenses' });
+  await expect(subject).toHaveValue(/.+/);
+  await page.getByRole('button', { name: '1', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Save', exact: true })).toBeEnabled();
+});

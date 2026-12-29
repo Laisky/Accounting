@@ -203,23 +203,20 @@
 }
 
 .recordFieldChips {
-  display: flex;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-content: start;
   gap: 6px;
+  min-height: 0;
   max-width: 100%;
   padding: 0 12px 8px;
-  overflow: auto hidden;
-  overscroll-behavior-x: contain;
-  scrollbar-width: none;
-  scroll-padding-inline: 12px;
-}
-
-.recordFieldChips::-webkit-scrollbar {
-  display: none;
+  overflow: hidden auto;
+  overscroll-behavior-y: contain;
+  scroll-padding-block: 6px;
 }
 
 .recordFieldChips label {
   display: inline-grid;
-  flex: 0 0 clamp(108px, 31vw, 148px);
   gap: 3px;
   min-width: 0;
   max-width: none;
@@ -235,7 +232,7 @@
 .recordFieldChips span {
   overflow: hidden;
   color: var(--record-muted);
-  font-size: 0.52rem;
+  font-size: 0.64rem;
   font-weight: 850;
   text-overflow: ellipsis;
   text-transform: uppercase;
@@ -246,12 +243,29 @@
 .recordFieldChips input {
   width: 100%;
   min-width: 0;
-  min-height: 24px;
+  min-height: 28px;
   border: 0;
   background: transparent;
   color: var(--record-ink);
-  font-size: 0.72rem;
+  font-size: 0.78rem;
   font-weight: 850;
+}
+
+@media (min-width: 560px) {
+  .recordFieldChips {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.recordFieldChips label:has(input[type='checkbox']) {
+  grid-column: 1 / -1;
+  grid-template-columns: 24px minmax(0, 1fr);
+  align-items: center;
+}
+
+.recordFieldChips label:has(input[type='checkbox']) span {
+  text-transform: none;
+  white-space: normal;
 }
 
 .calculatorPad {
