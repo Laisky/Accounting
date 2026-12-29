@@ -214,6 +214,7 @@ test('record attribution and currency are visible without horizontal scrolling o
   await registerAndSignIn(page, 'layout-record-subject');
   await page.goto('/accounts');
   await page.getByRole('button', { name: 'Set up default accounts' }).click();
+  await page.getByRole('link', { name: 'Members & subjects' }).click();
   const management = page.getByRole('article', { name: 'Bookkeeping subjects' });
   await expect(management).toBeVisible();
   const form = management.getByRole('form', { name: 'Add subject' });

@@ -377,7 +377,7 @@ test('authenticated user uses the mobile accounting tabs', async ({ page }) => {
   await page.getByLabel('Opening balance').fill('123.45');
   await page.getByRole('button', { name: 'Create account' }).click();
   await expect(page.getByText('Account created.')).toBeVisible();
-  await expect(page.getByText('Travel wallet')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Open Travel wallet', exact: true })).toBeVisible();
   await expect(page.getByRole('listitem').filter({ hasText: 'Travel wallet' }).getByText('$123.45')).toBeVisible();
   await expect(nav).toBeInViewport();
   await page.getByRole('link', { name: 'Ledgers' }).click();
@@ -500,8 +500,8 @@ test('authenticated user uses the mobile accounting tabs', async ({ page }) => {
   await expect(page.getByLabel('Detected import values').getByText('Dining')).toBeVisible();
   await expect(page.getByLabel('Import row diagnostics').getByText('Import lunch')).toBeVisible();
   await expect(page.getByLabel('Import row diagnostics').getByText('CNY 12.30')).toBeVisible();
-  // A uniquely named source in another native currency can create a distinct
-  // canonical account without assigning the transaction to existing USD Cash.
+  // A uniquely matched physical Cash account enables the imported native
+  // currency without duplicating the existing USD account or changing its default.
   const importAccountReview = page.getByRole('region', { name: 'Account review' });
   await expect(importAccountReview).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Import', exact: true })).toBeEnabled();
@@ -525,9 +525,11 @@ test('authenticated user uses the mobile accounting tabs', async ({ page }) => {
   const existingUSD = importAccountsData.items.find(
     (account: { name: string; currency: string }) => account.name === 'Cash' && account.currency === 'USD',
   );
-  expect(nativeAccount?.currency).toBe('CNY');
   expect(existingUSD?.id).toBeTruthy();
-  expect(nativeAccount?.id).not.toBe(existingUSD.id);
+  expect(nativeAccount?.id).toBe(existingUSD.id);
+  expect(nativeAccount?.currency).toBe('USD');
+  expect(nativeAccount?.currencies).toEqual(expect.arrayContaining(['USD', 'CNY']));
+  expect(importAccountsData.items.filter((account: { name: string }) => account.name === 'Cash')).toHaveLength(1);
 
   await nav.getByRole('button', { name: 'Home' }).click();
   await expect(page.getByRole('region', { name: 'Home' })).toBeVisible();
