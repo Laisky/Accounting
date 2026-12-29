@@ -24,6 +24,10 @@ test('manage an unlinked household subject, record independent actors and preser
   await page.getByRole('button', { name: 'Set up default accounts' }).click();
   const section = page.getByRole('article', { name: 'Bookkeeping subjects' });
   await expect(section).toBeVisible();
+  const ownerSubject = section.getByRole('region', { name: 'Me', exact: true });
+  await expect(ownerSubject).toBeVisible();
+  await expect(ownerSubject.getByLabel('Subject name')).toHaveValue('Me');
+  await expect(ownerSubject.getByText('Your account', { exact: true }).first()).toBeVisible();
   const create = section.getByRole('form', { name: 'Add subject' });
   await create.getByLabel('Subject name').fill('家庭公共');
   await expect(create.getByLabel('Linked member (optional)')).toHaveValue('');
