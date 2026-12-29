@@ -14,7 +14,7 @@
       "back": "返回账户",
       "balance": "余额",
       "balanceAfter": "余额 {{amount}}",
-      "balanceChart": "账户余额图",
+      "balanceChart": "当前账本资金变动图",
       "chartPoint": "{{date}}：{{amount}}",
       "chartPointChange": "{{date}}：{{amount}}（{{change}}）",
       "empty": "此账户暂无交易。",
@@ -24,13 +24,15 @@
       "loading": "正在加载账户交易。",
       "monthFlows": "流入 {{income}} / 流出 {{expense}}",
       "notFound": "未找到账户。",
-      "opening": "初始余额",
+      "opening": "账本变动起点",
       "searchAccount": "搜索此账户",
       "searchTitle": "搜索 {{name}}",
       "summary": "账户余额概览",
       "title": "账户交易",
       "totalIn": "总流入 {{amount}}",
-      "totalOut": "总流出 {{amount}}"
+      "totalOut": "总流出 {{amount}}",
+      "ledgerMovement": "当前账本资金变动",
+      "movementUnavailable": "无法确定历史币种变动"
     },
     "accounts": {
       "accountName": "账户名称",
@@ -74,7 +76,9 @@
         "loan": "借款",
         "paymentPlatform": "线上钱包",
         "savings": "储蓄"
-      }
+      },
+      "balanceUnavailable": "无法确定",
+      "balanceScope": "涵盖当前可访问的账本"
     },
     "brand": "Accounting",
     "budget": {

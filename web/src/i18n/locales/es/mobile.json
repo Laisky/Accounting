@@ -14,7 +14,7 @@
       "back": "Volver a cuentas",
       "balance": "Saldo",
       "balanceAfter": "Saldo {{amount}}",
-      "balanceChart": "Gráfico de saldo de cuenta",
+      "balanceChart": "Gráfico de movimientos del libro",
       "chartPoint": "{{date}}: {{amount}}",
       "chartPointChange": "{{date}}: {{amount}} ({{change}})",
       "empty": "Todavía no hay transacciones en esta cuenta.",
@@ -24,13 +24,15 @@
       "loading": "Cargando transacciones de la cuenta.",
       "monthFlows": "Entradas {{income}} / Salidas {{expense}}",
       "notFound": "Cuenta no encontrada.",
-      "opening": "Saldo inicial",
+      "opening": "Inicio de movimientos del libro",
       "searchAccount": "Buscar en esta cuenta",
       "searchTitle": "Buscar {{name}}",
       "summary": "Resumen del saldo de cuenta",
       "title": "Transacciones de cuenta",
       "totalIn": "Entradas totales {{amount}}",
-      "totalOut": "Salidas totales {{amount}}"
+      "totalOut": "Salidas totales {{amount}}",
+      "ledgerMovement": "Movimiento del libro seleccionado",
+      "movementUnavailable": "Movimiento histórico no disponible"
     },
     "accounts": {
       "accountName": "Nombre de la cuenta",
@@ -74,7 +76,9 @@
         "loan": "Préstamo",
         "paymentPlatform": "Cartera en línea",
         "savings": "Ahorros"
-      }
+      },
+      "balanceUnavailable": "No disponible",
+      "balanceScope": "En los libros actualmente accesibles"
     },
     "brand": "Accounting",
     "budget": {

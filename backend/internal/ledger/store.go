@@ -32,6 +32,7 @@ type Store interface {
 	CreateAccountGroup(ctx context.Context, group AccountGroup) (AccountGroup, error)
 	UpdateAccountGroup(ctx context.Context, group AccountGroup) (AccountGroup, error)
 	Accounts(ctx context.Context) ([]Account, error)
+	AccountBalances(ctx context.Context, userID string) ([]AccountBalance, error)
 	CreateAccount(ctx context.Context, account Account) (Account, error)
 	UpdateAccount(ctx context.Context, account Account) (Account, error)
 	ExchangeRates(ctx context.Context) ([]ExchangeRate, error)

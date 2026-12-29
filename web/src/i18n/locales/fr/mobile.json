@@ -14,7 +14,7 @@
       "back": "Retour aux comptes",
       "balance": "Solde",
       "balanceAfter": "Solde {{amount}}",
-      "balanceChart": "Graphique du solde du compte",
+      "balanceChart": "Graphique des mouvements du registre",
       "chartPoint": "{{date}} : {{amount}}",
       "chartPointChange": "{{date}} : {{amount}} ({{change}})",
       "empty": "Aucune transaction dans ce compte.",
@@ -24,13 +24,15 @@
       "loading": "Chargement des transactions du compte.",
       "monthFlows": "Entrées {{income}} / Sorties {{expense}}",
       "notFound": "Compte introuvable.",
-      "opening": "Solde d'ouverture",
+      "opening": "Début des mouvements du registre",
       "searchAccount": "Rechercher dans ce compte",
       "searchTitle": "Rechercher {{name}}",
       "summary": "Résumé du solde du compte",
       "title": "Transactions du compte",
       "totalIn": "Total entrées {{amount}}",
-      "totalOut": "Total sorties {{amount}}"
+      "totalOut": "Total sorties {{amount}}",
+      "ledgerMovement": "Mouvement du registre sélectionné",
+      "movementUnavailable": "Mouvement historique indisponible"
     },
     "accounts": {
       "accountName": "Nom du compte",
@@ -74,7 +76,9 @@
         "loan": "Prêt",
         "paymentPlatform": "Portefeuille en ligne",
         "savings": "Épargne"
-      }
+      },
+      "balanceUnavailable": "Indisponible",
+      "balanceScope": "Dans vos registres actuellement accessibles"
     },
     "brand": "Accounting",
     "budget": {

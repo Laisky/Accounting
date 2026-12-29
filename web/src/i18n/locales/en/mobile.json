@@ -14,7 +14,7 @@
       "back": "Back to accounts",
       "balance": "Balance",
       "balanceAfter": "Balance {{amount}}",
-      "balanceChart": "Account balance chart",
+      "balanceChart": "Selected-ledger movement chart",
       "chartPoint": "{{date}}: {{amount}}",
       "chartPointChange": "{{date}}: {{amount}} ({{change}})",
       "empty": "No transactions in this account yet.",
@@ -24,13 +24,15 @@
       "loading": "Loading account transactions.",
       "monthFlows": "In {{income}} / Out {{expense}}",
       "notFound": "Account not found.",
-      "opening": "Opening balance",
+      "opening": "Ledger movement start",
       "searchAccount": "Search this account",
       "searchTitle": "Search {{name}}",
       "summary": "Account balance summary",
       "title": "Account transactions",
       "totalIn": "Total in {{amount}}",
-      "totalOut": "Total out {{amount}}"
+      "totalOut": "Total out {{amount}}",
+      "ledgerMovement": "Selected-ledger movement",
+      "movementUnavailable": "Historical currency movement unavailable"
     },
     "accounts": {
       "accountName": "Account name",
@@ -74,7 +76,9 @@
         "loan": "Loan",
         "paymentPlatform": "Online wallet",
         "savings": "Savings"
-      }
+      },
+      "balanceUnavailable": "Unavailable",
+      "balanceScope": "Across your currently accessible ledgers"
     },
     "brand": "Accounting",
     "budget": {

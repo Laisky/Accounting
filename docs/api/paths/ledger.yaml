@@ -336,6 +336,19 @@
             },
         }
       default: { $ref: "../openapi.yaml#/components/responses/Error" }
+/accounts/balances:
+  get:
+    tags: [ledger]
+    description: Owner-only native-currency projection over current ledger memberships.
+    responses:
+      "200":
+        description: Personal account balances
+        content:
+          application/json:
+            schema:
+              type: array
+              items: { $ref: "../openapi.yaml#/components/schemas/AccountBalance" }
+      default: { $ref: "../openapi.yaml#/components/responses/Error" }
 /accounts:
   get:
     tags: [ledger]

@@ -8,6 +8,11 @@ export type BookListItem = Schemas['BookListItem'];
 export type BookMember = Schemas['BookMember'];
 export type AccountGroup = Schemas['AccountGroup'];
 export type Account = Schemas['Account'];
+export type AccountBalance = Schemas['AccountBalance'];
+
+export async function fetchAccountBalances(signal?: AbortSignal): Promise<AccountBalance[]> {
+  return apiRequest<AccountBalance[]>('/api/v1/accounts/balances', { signal });
+}
 export type Category = Schemas['Category'];
 export type Entry = Schemas['Entry'];
 export type ExchangeRate = Schemas['ExchangeRate'];

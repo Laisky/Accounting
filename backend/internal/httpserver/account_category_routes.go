@@ -151,6 +151,22 @@ func registerAccountCategoryRoutes(api *gin.RouterGroup, ledgerService *ledger.S
 		c.JSON(http.StatusOK, group)
 	})
 
+	// Personal balance projection over the actor's current ledger memberships.
+	api.GET("/accounts/balances", RequireSession(), func(c *gin.Context) {
+		log := gmw.GetLogger(c)
+		actor, ok := auth.ActorFromContext(c.Request.Context())
+		if !ok {
+			respondAPIMessage(c, http.StatusUnauthorized, "authentication required")
+			return
+		}
+		balances, err := ledgerService.AccountBalances(c.Request.Context(), ledger.Actor{UserID: actor.UserID})
+		if err != nil {
+			respondLedgerError(c, log, err)
+			return
+		}
+		c.JSON(http.StatusOK, balances)
+	})
+
 	api.GET("/accounts", RequireSession(), func(c *gin.Context) {
 		log := gmw.GetLogger(c)
 

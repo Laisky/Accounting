@@ -421,3 +421,20 @@ func TestRegisterRoutesCategoriesUpdateRejectsUnknownAndInvalidInput(t *testing.
 	router.ServeHTTP(rec, req)
 	require.Equal(t, http.StatusNotFound, rec.Code)
 }
+
+func TestAccountBalancesRequireSessionAndReturnOnlyOwnedAccounts(t *testing.T) {
+	router, cfg := testEntryRouter(t, ledger.NewService(), "user-member")
+	req := httptest.NewRequest(http.MethodGet, "/api/v1/accounts/balances", nil)
+	rec := httptest.NewRecorder()
+	router.ServeHTTP(rec, req)
+	require.Equal(t, http.StatusUnauthorized, rec.Code)
+	req = httptest.NewRequest(http.MethodGet, "/api/v1/accounts/balances", nil)
+	req.AddCookie(loginSeededUser(t, router, cfg, "user-member"))
+	rec = httptest.NewRecorder()
+	router.ServeHTTP(rec, req)
+	require.Equal(t, http.StatusOK, rec.Code)
+	var balances []ledger.AccountBalance
+	require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &balances))
+	require.Len(t, balances, 1)
+	require.Equal(t, "acct-shared-card", balances[0].AccountID)
+}

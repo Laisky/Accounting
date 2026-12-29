@@ -1513,6 +1513,43 @@ export interface paths {
     };
     trace?: never;
   };
+  '/accounts/balances': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** @description Owner-only native-currency projection over current ledger memberships. */
+    get: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path?: never;
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Personal account balances */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': components['schemas']['AccountBalance'][];
+          };
+        };
+        default: components['responses']['Error'];
+      };
+    };
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/accounts': {
     parameters: {
       query?: never;
@@ -2259,6 +2296,13 @@ export interface components {
       createdAt: string;
       /** Format: date-time */
       updatedAt: string;
+    };
+    AccountBalance: {
+      accountId: string;
+      currency: string;
+      /** @description Opening balance plus known real postings in current actor-visible ledgers; not a complete balance when unresolvedLegs is nonzero. */
+      knownBalanceCents: number;
+      unresolvedLegs: number;
     };
     AccountList: components['schemas']['PageInfo'] & {
       items: components['schemas']['Account'][];

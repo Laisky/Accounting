@@ -206,6 +206,17 @@ export function ledgerResponse(url: string, init?: RequestInit): Response | null
     };
     return response(currentGroup);
   }
+  if (url === '/api/v1/accounts/balances') {
+    const accounts = [fixtureAccount, ...fixtureCreditAccounts, ...createdAccounts];
+    return response(
+      accounts.map((account) => ({
+        accountId: account.id,
+        currency: account.currency,
+        knownBalanceCents: account.openingBalanceCents,
+        unresolvedLegs: 0,
+      })),
+    );
+  }
   if (url === '/api/v1/accounts' || url === '/api/v1/accounts?page=1&page_size=50') {
     if (init?.method === 'POST') {
       const body = JSON.parse(String(init.body ?? '{}')) as Partial<typeof fixtureAccount>;
