@@ -46,8 +46,8 @@ func sourceOnlyTransfer(legs *TransferLegs) bool {
 // validateTransferLegValues enforces native principal and explicit valuation, without inventing a fee.
 func validateTransferLegValues(legs *TransferLegs, typ EntryType, sourceID, destID string, amount int64, transactionCurrency, accountCurrency, reportingCurrency, exchangeRate string) error {
 	legs = normalizeTransferLegs(legs)
-	if typ != EntryTypeTransfer || strings.TrimSpace(sourceID) == "" || strings.TrimSpace(destID) == "" || strings.TrimSpace(sourceID) == strings.TrimSpace(destID) {
-		return errors.Wrap(ErrInvalidInput, "explicit transfer requires distinct source and destination accounts")
+	if typ != EntryTypeTransfer || strings.TrimSpace(sourceID) == "" || strings.TrimSpace(destID) == "" || (strings.TrimSpace(sourceID) == strings.TrimSpace(destID) && legs.SourceCurrency == legs.DestinationCurrency) {
+		return errors.Wrap(ErrInvalidInput, "explicit transfer requires distinct account/currency balances")
 	}
 	if legs.SourceAmountCents <= 0 || legs.DestinationAmountCents <= 0 ||
 		!isSupportedCurrency(legs.SourceCurrency) || !isSupportedCurrency(legs.DestinationCurrency) || !isSupportedCurrency(legs.ReportingCurrency) {
@@ -81,7 +81,7 @@ func validateTransferLegValues(legs *TransferLegs, typ EntryType, sourceID, dest
 	return nil
 }
 func validateTransferLegAccounts(legs *TransferLegs, source, destination Account, reportingCurrency string) error {
-	if source.Currency != legs.SourceCurrency || destination.Currency != legs.DestinationCurrency || reportingCurrency != legs.ReportingCurrency {
+	if !accountAllowsCurrency(source, legs.SourceCurrency) || !accountAllowsCurrency(destination, legs.DestinationCurrency) || reportingCurrency != legs.ReportingCurrency {
 		return errors.Wrap(ErrInvalidInput, "explicit transfer currencies must match the source, destination and reporting currencies")
 	}
 	return nil

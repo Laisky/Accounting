@@ -48,6 +48,8 @@ type Store interface {
 	UpdateAccountGroup(ctx context.Context, group AccountGroup) (AccountGroup, error)
 	Accounts(ctx context.Context) ([]Account, error)
 	AccountBalances(ctx context.Context, userID string) ([]AccountBalance, error)
+	EnableAccountCurrencies(ctx context.Context, userID, accountID string, currencies []string) error
+	CategoryAccountUsage(ctx context.Context, userID, bookID, categoryID string) ([]AccountUsage, error)
 	CreateAccount(ctx context.Context, account Account) (Account, error)
 	UpdateAccount(ctx context.Context, account Account) (Account, error)
 	ExchangeRates(ctx context.Context) ([]ExchangeRate, error)
@@ -861,6 +863,7 @@ func cloneAccountGroup(group AccountGroup) AccountGroup {
 // cloneAccount receives an account and returns a detached copy.
 func cloneAccount(account Account) Account {
 	account.SharedBookIDs = slices.Clone(account.SharedBookIDs)
+	account.Currencies = accountCurrencySet(account)
 	return account
 }
 

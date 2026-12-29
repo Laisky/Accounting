@@ -17,6 +17,7 @@ type accountCreateRequest struct {
 	Name                string   `json:"name"`
 	Type                string   `json:"type"`
 	Currency            string   `json:"currency"`
+	Currencies          []string `json:"currencies"`
 	SharedBookIDs       []string `json:"sharedBookIds"`
 	OpeningBalanceCents int64    `json:"openingBalanceCents"`
 }
@@ -50,6 +51,41 @@ type categoryUpdateRequest struct {
 
 // registerAccountCategoryRoutes receives an API group and registers protected account and category endpoints.
 func registerAccountCategoryRoutes(api *gin.RouterGroup, ledgerService *ledger.Service, auditService *audit.Service) {
+	api.PATCH("/accounts/:accountID/currencies", RequireSession(), func(c *gin.Context) {
+		log := gmw.GetLogger(c)
+		actor, ok := auth.ActorFromContext(c.Request.Context())
+		if !ok {
+			respondAPIMessage(c, http.StatusUnauthorized, "authentication required")
+			return
+		}
+		var request struct {
+			Currencies []string `json:"currencies"`
+		}
+		if !decodeStrictJSON(c, &request) {
+			return
+		}
+		account, err := ledgerService.EnableAccountCurrencies(c.Request.Context(), ledger.Actor{UserID: actor.UserID}, c.Param("accountID"), request.Currencies)
+		if err != nil {
+			respondLedgerError(c, log, err)
+			return
+		}
+		c.JSON(http.StatusOK, account)
+	})
+	api.GET("/books/:bookID/categories/:categoryID/account-usage", RequireSession(), func(c *gin.Context) {
+		log := gmw.GetLogger(c)
+		actor, ok := auth.ActorFromContext(c.Request.Context())
+		if !ok {
+			respondAPIMessage(c, http.StatusUnauthorized, "authentication required")
+			return
+		}
+		usage, err := ledgerService.CategoryAccountUsage(c.Request.Context(), ledger.Actor{UserID: actor.UserID}, c.Param("bookID"), c.Param("categoryID"))
+		if err != nil {
+			respondLedgerError(c, log, err)
+			return
+		}
+		c.JSON(http.StatusOK, usage)
+	})
+
 	api.GET("/accounts/groups", RequireSession(), func(c *gin.Context) {
 		log := gmw.GetLogger(c)
 
@@ -216,6 +252,7 @@ func registerAccountCategoryRoutes(api *gin.RouterGroup, ledgerService *ledger.S
 			Name:           request.Name,
 			Type:           ledger.AccountType(request.Type),
 			Currency:       request.Currency,
+			Currencies:     request.Currencies,
 			SharedBookIDs:  request.SharedBookIDs,
 			OpeningBalance: request.OpeningBalanceCents,
 		})

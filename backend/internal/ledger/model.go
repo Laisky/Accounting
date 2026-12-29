@@ -151,6 +151,7 @@ type Account struct {
 	Name           string      `json:"name"`
 	Type           AccountType `json:"type"`
 	Currency       string      `json:"currency"`
+	Currencies     []string    `json:"currencies"`
 	SharedBookIDs  []string    `json:"sharedBookIds,omitempty"`
 	OpeningBalance int64       `json:"openingBalanceCents"`
 	CreatedAt      time.Time   `json:"createdAt"`
@@ -261,6 +262,7 @@ type CreateAccountRequest struct {
 	Name           string
 	Type           AccountType
 	Currency       string
+	Currencies     []string
 	SharedBookIDs  []string
 	OpeningBalance int64
 }
@@ -328,6 +330,7 @@ type CreateEntryRequest struct {
 	CategoryID            string
 	AmountCents           int64
 	TransactionCurrency   string
+	AccountCurrency       string
 	BookReportingCurrency string
 	ExchangeRate          string
 	OccurredAt            time.Time
@@ -364,6 +367,7 @@ type UpdateEntryRequest struct {
 	CategoryID           *string
 	AmountCents          *int64
 	TransactionCurrency  *string
+	AccountCurrency      *string
 	ExchangeRate         *string
 	OccurredAt           *time.Time
 	Note                 *string

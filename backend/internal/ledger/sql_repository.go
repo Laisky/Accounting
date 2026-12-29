@@ -687,9 +687,10 @@ func (s *SQLRepository) Accounts(ctx context.Context) ([]Account, error) {
 	// One snapshot/read connection for both accounts and shares. A nested query
 	// while iterating account rows deadlocks SQLite's one-connection pool.
 	rows, err := s.db.SQLDB().QueryContext(ctx, `
-		SELECT a.id, a.user_id, a.group_id, a.name, a.type, a.currency, a.opening_balance_cents, a.created_at, a.updated_at, sh.book_id
+		SELECT a.id, a.user_id, a.group_id, a.name, a.type, a.currency, a.opening_balance_cents, a.created_at, a.updated_at, sh.book_id, ac.currency
 		FROM accounts a LEFT JOIN account_shared_books sh ON sh.account_id=a.id
-		ORDER BY a.id, sh.book_id`)
+		LEFT JOIN account_currencies ac ON ac.account_id=a.id
+		ORDER BY a.id, sh.book_id, ac.currency`)
 	if err != nil {
 		return nil, errors.Wrap(err, "list accounts")
 	}
@@ -697,21 +698,27 @@ func (s *SQLRepository) Accounts(ctx context.Context) ([]Account, error) {
 	accounts := []Account{}
 	for rows.Next() {
 		var account Account
-		var share sql.NullString
-		if err := rows.Scan(&account.ID, &account.UserID, &account.GroupID, &account.Name, &account.Type, &account.Currency, &account.OpeningBalance, (*sqlTime)(&account.CreatedAt), (*sqlTime)(&account.UpdatedAt), &share); err != nil {
+		var share, currency sql.NullString
+		if err := rows.Scan(&account.ID, &account.UserID, &account.GroupID, &account.Name, &account.Type, &account.Currency, &account.OpeningBalance, (*sqlTime)(&account.CreatedAt), (*sqlTime)(&account.UpdatedAt), &share, &currency); err != nil {
 			return nil, errors.Wrap(err, "scan account")
 		}
 		if len(accounts) == 0 || accounts[len(accounts)-1].ID != account.ID {
 			account.SharedBookIDs = []string{}
 			accounts = append(accounts, account)
 		}
-		if share.Valid {
-			last := &accounts[len(accounts)-1]
+		last := &accounts[len(accounts)-1]
+		if share.Valid && !slices.Contains(last.SharedBookIDs, share.String) {
 			last.SharedBookIDs = append(last.SharedBookIDs, share.String)
+		}
+		if currency.Valid && !slices.Contains(last.Currencies, currency.String) {
+			last.Currencies = append(last.Currencies, currency.String)
 		}
 	}
 	if err := rows.Err(); err != nil {
 		return nil, errors.Wrap(err, "iterate accounts")
+	}
+	for i := range accounts {
+		accounts[i].Currencies = accountCurrencySet(accounts[i])
 	}
 	return accounts, nil
 }
@@ -835,6 +842,11 @@ func (s *SQLRepository) insertAccount(ctx context.Context, tx storage.DBTX, acco
 		account.ID, account.UserID, account.GroupID, account.Name, account.Type, account.Currency, account.OpeningBalance, account.CreatedAt, account.UpdatedAt)
 	if err != nil {
 		return errors.Wrap(err, "insert account")
+	}
+	for _, currency := range accountCurrencySet(account) {
+		if _, err := tx.ExecContext(ctx, storage.Rebind(s.dialect, `INSERT INTO account_currencies(account_id,currency) VALUES (?,?)`), account.ID, currency); err != nil {
+			return errors.Wrap(err, "insert account currency")
+		}
 	}
 	for _, bookID := range normalizeIDs(account.SharedBookIDs) {
 		if _, err := tx.ExecContext(ctx, storage.Rebind(s.dialect, `

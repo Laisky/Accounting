@@ -69,24 +69,33 @@ func (s *SQLRepository) AccountBalances(ctx context.Context, userID string) ([]A
 	rows, err := s.db.SQLDB().QueryContext(ctx, storage.Rebind(s.dialect, `
 WITH own_accounts AS (
  SELECT id,currency,opening_balance_cents FROM accounts WHERE user_id=?
+), own_currencies AS (
+ SELECT a.id,c.currency,CASE WHEN a.currency=c.currency THEN a.opening_balance_cents ELSE 0 END AS opening_balance_cents
+ FROM own_accounts a JOIN account_currencies c ON c.account_id=a.id
 ), visible_entries AS (
- SELECT e.id,e.type,e.account_id,e.destination_account_id FROM entries e
- JOIN book_members m ON m.book_id=e.book_id AND m.user_id=? WHERE NOT e.informational
-), real_legs AS (
- SELECT a.id AS account_id,e.id AS entry_id,
+ SELECT e.id,e.type,e.account_id,e.destination_account_id,e.account_currency,e.transaction_currency,
+ t.destination_currency FROM entries e
+ JOIN book_members m ON m.book_id=e.book_id AND m.user_id=?
+ LEFT JOIN entry_transfer_legs t ON t.entry_id=e.id WHERE NOT e.informational
+), native_legs AS (
+ SELECT a.id AS account_id,e.id AS entry_id,e.account_currency AS expected_currency,
  CASE WHEN e.type IN ('expense','lend','transfer') THEN 'credit'
  WHEN e.type IN ('income','borrow','refund','reimbursement','repayment') THEN 'debit' ELSE 'unknown' END AS direction
  FROM own_accounts a JOIN visible_entries e ON e.account_id=a.id
  UNION ALL
- SELECT a.id AS account_id,e.id AS entry_id,'debit' AS direction
+ SELECT a.id AS account_id,e.id AS entry_id,COALESCE(e.destination_currency,e.transaction_currency) AS expected_currency,'debit' AS direction
  FROM own_accounts a JOIN visible_entries e ON e.destination_account_id=a.id AND e.type='transfer'
+), real_legs AS (
+ SELECT l.*,COALESCE(c.currency,a.currency) AS balance_currency
+ FROM native_legs l JOIN own_accounts a ON a.id=l.account_id
+ LEFT JOIN own_currencies c ON c.id=l.account_id AND c.currency=l.expected_currency
 )
 SELECT a.id,a.currency,a.opening_balance_cents,l.entry_id,l.direction,
  COUNT(p.id),MAX(p.amount_cents),MAX(p.currency)
-FROM own_accounts a LEFT JOIN real_legs l ON l.account_id=a.id
-LEFT JOIN postings p ON p.entry_id=l.entry_id AND p.account_id=a.id AND p.direction=l.direction
+FROM own_currencies a LEFT JOIN real_legs l ON l.account_id=a.id AND l.balance_currency=a.currency
+LEFT JOIN postings p ON p.entry_id=l.entry_id AND p.account_id=a.id AND p.direction=l.direction AND p.currency=l.expected_currency
 GROUP BY a.id,a.currency,a.opening_balance_cents,l.entry_id,l.direction
-ORDER BY a.id,l.entry_id,l.direction
+ORDER BY a.id,a.currency,l.entry_id,l.direction
 `), userID, userID)
 	if err != nil {
 		return nil, errors.Wrap(err, "read account balances")
@@ -103,7 +112,7 @@ ORDER BY a.id,l.entry_id,l.direction
 		if err := rows.Scan(&id, &currency, &opening, &entryID, &direction, &count, &amount, &postedCurrency); err != nil {
 			return nil, errors.Wrap(err, "scan account balance")
 		}
-		if acc == nil || acc.result.AccountID != id {
+		if acc == nil || acc.result.AccountID != id || acc.result.Currency != currency {
 			if acc != nil {
 				result = append(result, acc.balance())
 			}
@@ -133,7 +142,21 @@ func (s *MemoryStore) AccountBalances(_ context.Context, userID string) ([]Accou
 		if account.UserID != userID {
 			continue
 		}
-		acc := newBalanceAccumulator(account.ID, account.Currency, account.OpeningBalance)
+		accs := map[string]*balanceAccumulator{}
+		for _, currency := range accountCurrencySet(account) {
+			opening := int64(0)
+			if currency == account.Currency {
+				opening = account.OpeningBalance
+			}
+			accs[currency] = newBalanceAccumulator(account.ID, currency, opening)
+		}
+		add := func(direction PostingDirection, count int, amount int64, currency string) {
+			acc := accs[currency]
+			if acc == nil {
+				acc = accs[account.Currency]
+			}
+			acc.add(direction, count, amount, currency)
+		}
 		for _, entry := range s.entries {
 			if entry.Informational {
 				continue
@@ -144,10 +167,10 @@ func (s *MemoryStore) AccountBalances(_ context.Context, userID string) ([]Accou
 			if entry.Type == EntryTypeTransfer && entry.TransferLegs != nil {
 				legs := entry.TransferLegs
 				if entry.AccountID == account.ID {
-					acc.add(PostingCredit, 1, legs.SourceAmountCents, legs.SourceCurrency)
+					add(PostingCredit, 1, legs.SourceAmountCents, legs.SourceCurrency)
 				}
 				if entry.DestinationAccountID == account.ID {
-					acc.add(PostingDebit, 1, legs.DestinationAmountCents, legs.DestinationCurrency)
+					add(PostingDebit, 1, legs.DestinationAmountCents, legs.DestinationCurrency)
 				}
 				continue
 			}
@@ -161,18 +184,20 @@ func (s *MemoryStore) AccountBalances(_ context.Context, userID string) ([]Accou
 				default:
 					direction = ""
 				}
-				amount, err := convertAmountCents(entry.AmountCents, entry.TransactionCurrency, account.Currency, entry.ExchangeRate, nil)
+				amount, err := convertAmountCents(entry.AmountCents, entry.TransactionCurrency, entry.AccountCurrency, entry.ExchangeRate, nil)
 				count := 1
-				if err != nil || entry.AccountCurrency != account.Currency {
+				if err != nil || !accountAllowsCurrency(account, entry.AccountCurrency) {
 					count = 0
 				}
-				acc.add(direction, count, amount, account.Currency)
+				add(direction, count, amount, entry.AccountCurrency)
 			}
 			if entry.Type == EntryTypeTransfer && entry.DestinationAccountID == account.ID {
-				acc.add(PostingDebit, 1, entry.AmountCents, entry.TransactionCurrency)
+				add(PostingDebit, 1, entry.AmountCents, entry.TransactionCurrency)
 			}
 		}
-		result = append(result, acc.balance())
+		for _, currency := range accountCurrencySet(account) {
+			result = append(result, accs[currency].balance())
+		}
 	}
 	return result, nil
 }

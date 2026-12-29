@@ -73,6 +73,10 @@ func (s *Service) CreateImportedEntries(ctx context.Context, requests []CreateEn
 				return nil, err
 			}
 		}
+		account, err = selectEntryAccountCurrency(account, request.AccountCurrency, request.TransferLegs)
+		if err != nil {
+			return nil, err
+		}
 		if request.TransferLegs != nil {
 			if err := validateTransferLegAccounts(request.TransferLegs, account, destination, book.ReportingCurrency); err != nil {
 				return nil, err
@@ -81,6 +85,9 @@ func (s *Service) CreateImportedEntries(ctx context.Context, requests []CreateEn
 
 		category, err := entryCategoryFromList(categories, request.CategoryID)
 		if err != nil {
+			return nil, err
+		}
+		if err := validateImplicitTransferDestination(request.Type, request.TransferLegs, request.Informational, request.TransactionCurrency, account, destination); err != nil {
 			return nil, err
 		}
 		if err := validateCreateEntryRequest(request, account, book, category, rates, trustedImportSource(request)); err != nil {

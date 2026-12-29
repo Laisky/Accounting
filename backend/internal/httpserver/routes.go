@@ -314,6 +314,7 @@ func registerRoutes(router *gin.Engine, cfg config.Config, ledgerService *ledger
 			CategoryID:            request.CategoryID,
 			AmountCents:           request.AmountCents,
 			TransactionCurrency:   request.TransactionCurrency,
+			AccountCurrency:       request.AccountCurrency,
 			BookReportingCurrency: request.BookReportingCurrency,
 			ExchangeRate:          request.ExchangeRate,
 			TransferLegs:          request.TransferLegs,
@@ -373,6 +374,7 @@ func registerRoutes(router *gin.Engine, cfg config.Config, ledgerService *ledger
 			CategoryID:           request.CategoryID,
 			AmountCents:          request.AmountCents,
 			TransactionCurrency:  request.TransactionCurrency,
+			AccountCurrency:      request.AccountCurrency,
 			ExchangeRate:         request.ExchangeRate,
 			TransferLegs:         request.TransferLegs,
 			OccurredAt:           occurredAt,
@@ -452,6 +454,7 @@ type entryCreateRequest struct {
 	CategoryID            string               `json:"categoryId"`
 	AmountCents           int64                `json:"amountCents"`
 	TransactionCurrency   string               `json:"transactionCurrency"`
+	AccountCurrency       string               `json:"accountCurrency"`
 	BookReportingCurrency string               `json:"bookReportingCurrency"`
 	ExchangeRate          string               `json:"exchangeRate"`
 	OccurredAt            string               `json:"occurredAt"`
@@ -469,6 +472,7 @@ type entryUpdateRequest struct {
 	CategoryID           *string              `json:"categoryId"`
 	AmountCents          *int64               `json:"amountCents"`
 	TransactionCurrency  *string              `json:"transactionCurrency"`
+	AccountCurrency      *string              `json:"accountCurrency"`
 	ExchangeRate         *string              `json:"exchangeRate"`
 	OccurredAt           *string              `json:"occurredAt"`
 	Note                 *string              `json:"note"`

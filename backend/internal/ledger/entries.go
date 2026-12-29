@@ -126,10 +126,17 @@ func (s *Service) CreateEntry(ctx context.Context, request CreateEntryRequest) (
 			return Entry{}, err
 		}
 	}
+	account, err = selectEntryAccountCurrency(account, request.AccountCurrency, request.TransferLegs)
+	if err != nil {
+		return Entry{}, err
+	}
 	if request.TransferLegs != nil {
 		if err := validateTransferLegAccounts(request.TransferLegs, account, destination, book.ReportingCurrency); err != nil {
 			return Entry{}, err
 		}
+	}
+	if err := validateImplicitTransferDestination(request.Type, request.TransferLegs, request.Informational, request.TransactionCurrency, account, destination); err != nil {
+		return Entry{}, err
 	}
 	if err := validateCreateEntryRequest(request, account, book, category, rates, trustedImportSource(request)); err != nil {
 		return Entry{}, err
@@ -240,9 +247,15 @@ func (s *Service) UpdateEntry(ctx context.Context, request UpdateEntryRequest) (
 
 	patched := patchEntry(entry, request)
 	patched.TransferLegs = normalizeTransferLegs(patched.TransferLegs)
+	if request.AccountCurrency != nil {
+		patched.AccountCurrency = strings.ToUpper(strings.TrimSpace(*request.AccountCurrency))
+	}
+	if request.TransferLegs != nil && request.AccountCurrency == nil {
+		patched.AccountCurrency = request.TransferLegs.SourceCurrency
+	}
 	// Source-only monetary facts are immutable until a dedicated review/resolution flow exists.
 	sourceOnly := entry.Informational || sourceOnlyTransfer(entry.TransferLegs)
-	if sourceOnly && (patched.AmountCents != entry.AmountCents || patched.Type != entry.Type || patched.AccountID != entry.AccountID || patched.DestinationAccountID != entry.DestinationAccountID || patched.TransactionCurrency != entry.TransactionCurrency || patched.ExchangeRate != entry.ExchangeRate || !reflect.DeepEqual(patched.TransferLegs, normalizeTransferLegs(entry.TransferLegs))) {
+	if sourceOnly && (patched.AmountCents != entry.AmountCents || patched.Type != entry.Type || patched.AccountID != entry.AccountID || patched.DestinationAccountID != entry.DestinationAccountID || patched.TransactionCurrency != entry.TransactionCurrency || patched.AccountCurrency != entry.AccountCurrency || patched.ExchangeRate != entry.ExchangeRate || !reflect.DeepEqual(patched.TransferLegs, normalizeTransferLegs(entry.TransferLegs))) {
 		return Entry{}, errors.Wrap(ErrInvalidInput, "source monetary facts cannot be manually changed")
 	}
 	if request.SubjectID != nil && patched.SubjectID != entry.SubjectID {
@@ -264,6 +277,13 @@ func (s *Service) UpdateEntry(ctx context.Context, request UpdateEntryRequest) (
 			return Entry{}, err
 		}
 	}
+	if patched.AccountID != entry.AccountID && request.AccountCurrency == nil && request.TransferLegs == nil {
+		patched.AccountCurrency = account.Currency
+	}
+	account, err = selectEntryAccountCurrency(account, patched.AccountCurrency, patched.TransferLegs)
+	if err != nil {
+		return Entry{}, err
+	}
 	category, err := s.entryCategory(ctx, request.BookID, patched.CategoryID)
 	if err != nil {
 		return Entry{}, err
@@ -277,7 +297,7 @@ func (s *Service) UpdateEntry(ctx context.Context, request UpdateEntryRequest) (
 	}
 
 	// A monetary edit to an explicit transfer requires the complete replacement valuation.
-	if entry.TransferLegs != nil && request.TransferLegs == nil && (patched.Type != entry.Type || patched.AccountID != entry.AccountID || patched.DestinationAccountID != entry.DestinationAccountID || patched.AmountCents != entry.AmountCents || patched.TransactionCurrency != entry.TransactionCurrency || patched.ExchangeRate != entry.ExchangeRate) {
+	if entry.TransferLegs != nil && request.TransferLegs == nil && (patched.Type != entry.Type || patched.AccountID != entry.AccountID || patched.DestinationAccountID != entry.DestinationAccountID || patched.AmountCents != entry.AmountCents || patched.TransactionCurrency != entry.TransactionCurrency || patched.AccountCurrency != entry.AccountCurrency || patched.ExchangeRate != entry.ExchangeRate) {
 		return Entry{}, errors.Wrap(ErrInvalidInput, "explicit transfer monetary edits require complete transferLegs")
 	}
 	if patched.TransferLegs != nil && (request.TransferLegs == nil || sourceOnly) {
@@ -306,6 +326,9 @@ func (s *Service) UpdateEntry(ctx context.Context, request UpdateEntryRequest) (
 		Note:                  patched.Note,
 		Merchant:              patched.Merchant,
 		Tags:                  patched.Tags,
+	}
+	if err := validateImplicitTransferDestination(patched.Type, patched.TransferLegs, patched.Informational, patched.TransactionCurrency, account, destination); err != nil {
+		return Entry{}, err
 	}
 	if err := validateCreateEntryRequest(validationRequest, account, book, category, rates, sourceOnly && entry.RawSource != ""); err != nil {
 		return Entry{}, err
@@ -381,7 +404,7 @@ func updateEntryRequestHasFields(request UpdateEntryRequest) bool {
 		request.DestinationAccountID != nil ||
 		request.CategoryID != nil ||
 		request.AmountCents != nil ||
-		request.TransactionCurrency != nil ||
+		request.TransactionCurrency != nil || request.AccountCurrency != nil ||
 		request.ExchangeRate != nil ||
 		request.OccurredAt != nil ||
 		request.Note != nil ||

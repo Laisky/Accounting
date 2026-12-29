@@ -150,6 +150,7 @@ func (s *Service) CreateAccount(ctx context.Context, request CreateAccountReques
 		Name:           strings.TrimSpace(request.Name),
 		Type:           request.Type,
 		Currency:       strings.ToUpper(strings.TrimSpace(request.Currency)),
+		Currencies:     normalizedCurrencies(request.Currencies),
 		SharedBookIDs:  normalizeIDs(request.SharedBookIDs),
 		OpeningBalance: request.OpeningBalance,
 		CreatedAt:      now,
@@ -309,6 +310,14 @@ func validateCreateAccountRequest(request CreateAccountRequest) error {
 	}
 	if !isSupportedAccountType(request.Type) {
 		return errors.Wrap(ErrInvalidInput, "account type is invalid")
+	}
+	if len(request.Currencies) > maxAccountCurrencies {
+		return errors.Wrap(ErrInvalidInput, "too many account currencies")
+	}
+	for _, currency := range request.Currencies {
+		if !isSupportedCurrency(currency) {
+			return errors.Wrap(ErrInvalidInput, "account currency is invalid")
+		}
 	}
 	if !isSupportedCurrency(request.Currency) {
 		return errors.Wrap(ErrInvalidInput, "account currency is invalid")
