@@ -757,13 +757,22 @@ func TestWacaiSameArtifactIndependentBooks(t *testing.T) {
 			}
 			accounts, err := service.ListAccounts(ctx, ledger.ListAccountsRequest{Actor: actor, PageSize: 100})
 			require.NoError(t, err)
+			scopes := map[string][]string{}
+			for _, account := range accounts.Items {
+				scopes[account.ID] = account.SharedBookIDs
+			}
 			for _, book := range books {
-				for _, account := range accounts.Items {
-					if account.ID == results[book].Entries[0].AccountID {
-						require.Equal(t, []string{book}, account.SharedBookIDs)
-					}
+				require.Equal(t, []string{book}, scopes[results[book].Entries[0].AccountID])
+			}
+			groups, err := service.ListAccountGroups(ctx, ledger.ListAccountGroupsRequest{Actor: actor, PageSize: 100})
+			require.NoError(t, err)
+			groupCount := 0
+			for _, item := range groups.Items {
+				if item.Name == wacaiImportAccountGroupName {
+					groupCount++
 				}
 			}
+			require.Equal(t, 1, groupCount)
 			// A separate artifact demonstrates explicitly selecting visible
 			// personal or multi-ledger accounts remains supported per ledger.
 			batch = preview(header + "2026-07-02,expense,2.00,USD,Scoped wallet,Groceries,Source ledger,Collective,explicit shared choice\n")
