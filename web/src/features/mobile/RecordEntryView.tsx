@@ -1,7 +1,6 @@
 import { Camera, ChevronDown, List, Search, Settings2 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { apiRequest } from '@/lib/apiClient';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router';
 import { localInputTimestamp } from '@/lib/timestamp';
@@ -16,7 +15,13 @@ import {
   useUpdateCategoryMutation,
 } from '@/hooks/useCategories';
 import { useCreateEntryMutation, useRecentEntriesQuery } from '@/hooks/useEntries';
-import { type Category, type CategoryCreateInput, type CategoryUpdateInput, type TransferLegs } from '@/lib/api/ledger';
+import {
+  fetchCategoryAccountUsage,
+  type Category,
+  type CategoryCreateInput,
+  type CategoryUpdateInput,
+  type TransferLegs,
+} from '@/lib/api/ledger';
 import { formatMoney } from '@/lib/money';
 import { Sheet } from '@/components/ui/Sheet';
 import { enabledAccountCurrencies } from '@/lib/accountCurrencies';
@@ -118,7 +123,7 @@ export function RecordEntryView() {
           categoryId: category?.id,
           amountCents: input.amountCents,
           transactionCurrency: input.transactionCurrency,
-          ...{ accountCurrency: input.accountCurrency },
+          accountCurrency: input.accountCurrency,
           bookReportingCurrency: selectedBook.reportingCurrency,
           occurredAt: input.occurredAt,
           note: input.note,
@@ -165,6 +170,8 @@ export function RecordEntryView() {
   ).data;
   const [selectedCategoryId, setSelectedCategoryId] = useState('');
   const [accountId, setAccountId] = useState('');
+  const [sourceBookId, setSourceBookId] = useState('');
+  const [destinationBookId, setDestinationBookId] = useState('');
   const [destinationAccountId, setDestinationAccountId] = useState('');
   const [destinationAmount, setDestinationAmount] = useState('');
   const [reportingAmount, setReportingAmount] = useState('');
@@ -190,7 +197,6 @@ export function RecordEntryView() {
     if (categorySheetMode === 'manage') managerRef.current?.querySelector<HTMLInputElement>('input')?.focus();
   }, [categorySheetMode]);
   const closeCategorySheet = useCallback(() => setCategorySheetMode(null), [setCategorySheetMode]);
-  const hasUserSelectedCategory = useRef(false);
 
   const visibleCategories = useMemo(() => filterCategories(categories, recordType), [categories, recordType]);
   const parentCategoryIds = useMemo(() => categoryParentIds(categories), [categories]);
@@ -205,18 +211,39 @@ export function RecordEntryView() {
   const categoryPrefs = useMemo(() => buildCategoryPreferences(recentEntries), [recentEntries]);
   const selectedCategory =
     selectableCategories.find((category) => category.id === selectedCategoryId) ?? shortcuts[0]?.category;
-  const selectedAccount = accounts.find((account) => account.id === accountId) ?? accounts[0];
-  const destinationAccount =
-    accounts.find((account) => account.id === destinationAccountId && account.id !== selectedAccount?.id) ??
-    accounts.find((account) => account.id !== selectedAccount?.id);
+  const preference = selectedCategory ? categoryPrefs.get(selectedCategory.id) : undefined;
+  const manualAccount =
+    sourceBookId === selectedBookId ? accounts.find((account) => account.id === accountId) : undefined;
+  const selectedAccount =
+    manualAccount ?? accounts.find((account) => account.id === preference?.accountId) ?? accounts[0];
   const sourceCurrencies = enabledAccountCurrencies(selectedAccount);
-  const destinationCurrencies = enabledAccountCurrencies(destinationAccount);
-  const transferCurrency = sourceCurrencies.includes(currency)
-    ? currency
-    : (selectedAccount?.currency ?? selectedBookCurrency ?? 'USD');
-  const destinationCurrency = destinationCurrencies.includes(destinationCurrencyChoice)
-    ? destinationCurrencyChoice
-    : (destinationAccount?.currency ?? '');
+  const preferredCurrency = manualAccount ? currency : preference?.currency;
+  const transferCurrency =
+    preferredCurrency && sourceCurrencies.includes(preferredCurrency)
+      ? preferredCurrency
+      : (selectedAccount?.currency ?? selectedBookCurrency ?? 'USD');
+  // Same physical wallet can exchange between distinct enabled native currencies.
+  const eligibleDestinations = accounts.filter(
+    (account) =>
+      account.id !== selectedAccount?.id || enabledAccountCurrencies(account).some((item) => item !== transferCurrency),
+  );
+  const manualDestination =
+    destinationBookId === selectedBookId
+      ? eligibleDestinations.find((account) => account.id === destinationAccountId)
+      : undefined;
+  const destinationAccount =
+    manualDestination ??
+    eligibleDestinations.find((account) => account.id !== selectedAccount?.id) ??
+    eligibleDestinations[0];
+  const destinationCurrencies = enabledAccountCurrencies(destinationAccount).filter(
+    (item) => destinationAccount?.id !== selectedAccount?.id || item !== transferCurrency,
+  );
+  const destinationCurrency =
+    manualDestination && destinationCurrencies.includes(destinationCurrencyChoice)
+      ? destinationCurrencyChoice
+      : destinationCurrencies.includes(destinationAccount?.currency ?? '')
+        ? destinationAccount!.currency
+        : (destinationCurrencies[0] ?? '');
   const amountCents = amountToCents(calculateExpression(amountExpression));
   const isTransfer = recordType === 'transfer';
   const isFXTransfer = isTransfer && Boolean(destinationAccount && transferCurrency !== destinationCurrency);
@@ -250,50 +277,16 @@ export function RecordEntryView() {
   const usageQuery = useQuery({
     enabled: Boolean(selectedBookId && selectedCategory?.id),
     queryKey: ['books', selectedBookId, 'entries', 'categoryAccountUsage', selectedCategory?.id],
-    queryFn: ({ signal }) =>
-      apiRequest<Array<{ accountId: string; count: number }>>(
-        `/api/v1/books/${encodeURIComponent(selectedBookId)}/categories/${encodeURIComponent(selectedCategory?.id ?? '')}/account-usage`,
-        { signal },
-      ),
+    queryFn: ({ signal }) => fetchCategoryAccountUsage(selectedBookId, selectedCategory?.id ?? '', signal),
   });
   const usage = usageQuery.data ?? [];
   const categoryCreateDirection: CategoryDirection =
     recordType === 'income' || recordType === 'borrow' ? 'income' : 'expense';
 
-  useEffect(() => {
-    if (!accountId && accounts[0]) {
-      setAccountId(accounts[0].id);
-    }
-    if (!destinationAccountId) {
-      setDestinationAccountId(accounts.find((account) => account.id !== accounts[0]?.id)?.id ?? '');
-    }
-  }, [accountId, accounts, destinationAccountId]);
-
-  useEffect(() => {
-    if (selectedCategoryId || !selectedCategory || hasUserSelectedCategory.current) {
-      return;
-    }
-    setSelectedCategoryId(selectedCategory.id);
-    const preference = categoryPrefs.get(selectedCategory.id);
-    if (preference?.accountId) {
-      setAccountId(preference.accountId);
-    }
-    if (preference?.currency) {
-      setCurrency(preference.currency);
-    }
-  }, [categoryPrefs, selectedCategory, selectedCategoryId]);
-
-  // applyCategoryPreference receives a category and applies its most recent account and currency choices.
+  // Preferences are derived only when the user has not selected an account in
+  // this ledger. Query refetches never write into the manual currency choice.
   function applyCategoryPreference(category: Category) {
-    hasUserSelectedCategory.current = true;
     setSelectedCategoryId(category.id);
-    const preference = categoryPrefs.get(category.id);
-    if (preference?.accountId) {
-      setAccountId(preference.accountId);
-    }
-    if (preference?.currency) {
-      setCurrency(preference.currency);
-    }
   }
 
   // handleSheetCategorySelect receives a category from the expanded sheet and returns to the compact composer.
@@ -499,6 +492,8 @@ export function RecordEntryView() {
               value={transferCurrency}
               disabled={!sourceCurrencies.length}
               onChange={(event) => {
+                if (selectedAccount) setAccountId(selectedAccount.id);
+                setSourceBookId(selectedBookId);
                 setCurrency(event.target.value);
                 setDestinationAmount('');
                 setReportingAmount('');
@@ -535,6 +530,8 @@ export function RecordEntryView() {
                   value={destinationCurrency}
                   disabled={!destinationCurrencies.length}
                   onChange={(event) => {
+                    if (destinationAccount) setDestinationAccountId(destinationAccount.id);
+                    setDestinationBookId(selectedBookId);
                     setDestinationCurrencyChoice(event.target.value);
                     setDestinationAmount('');
                     setReportingAmount('');
@@ -653,18 +650,16 @@ export function RecordEntryView() {
       >
         {accountPickerMode ? (
           <RecordAccountPicker
-            accounts={
-              accountPickerMode === 'destination'
-                ? accounts.filter((account) => account.id !== selectedAccount?.id)
-                : accounts
-            }
+            accounts={accountPickerMode === 'destination' ? eligibleDestinations : accounts}
             usage={usage}
             selectedId={accountPickerMode === 'destination' ? destinationAccount?.id : selectedAccount?.id}
             onSelect={(account) => {
               if (accountPickerMode === 'destination') {
+                setDestinationBookId(selectedBookId);
                 setDestinationAccountId(account.id);
                 setDestinationCurrencyChoice(account.currency);
               } else {
+                setSourceBookId(selectedBookId);
                 setAccountId(account.id);
                 setCurrency(account.currency);
               }

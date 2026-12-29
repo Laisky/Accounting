@@ -51,12 +51,33 @@ test('Record chooses one multi-currency account identity, searches by currency a
       expect(response.status()).toBe(201);
     }
   }
+  const secondBookResponse = await page.request.post('/api/v1/books', {
+    data: { name: 'Isolated currency ledger', reportingCurrency: 'CNY' },
+  });
+  expect(secondBookResponse.status()).toBe(201);
+  const secondBook = (await secondBookResponse.json()).id;
+  const secondAccount = await page.request.post('/api/v1/accounts', {
+    data: {
+      name: 'CNY-only wallet',
+      type: 'cash',
+      currency: 'CNY',
+      currencies: ['CNY'],
+      groupId,
+      openingBalanceCents: 0,
+      sharedBookIds: [secondBook],
+    },
+  });
+  expect(secondAccount.status()).toBe(201);
   const ranked = await page.request.get('/api/v1/books/' + book + '/categories/' + category + '/account-usage');
   expect(ranked.ok()).toBeTruthy();
   const usage = await ranked.json();
   expect(usage).toHaveLength(10);
   expect(usage[0]).toEqual({ accountId: main.id, count: 20 });
-  await page.goto('/record');
+  const openRecord = async () => {
+    await page.goto('/record');
+    await page.getByRole('combobox', { name: 'Switch book' }).selectOption(book);
+  };
+  await openRecord();
   await page.getByRole('button', { name: 'Account', exact: true }).click();
   const picker = page.getByRole('dialog', { name: 'Account', exact: true });
   await expect(picker).toBeVisible();
@@ -77,15 +98,46 @@ test('Record chooses one multi-currency account identity, searches by currency a
     await dialog.getByRole('button', { name: new RegExp(name) }).click();
   };
   for (const currency of ['CAD', 'USD']) {
+    let releaseRanking: (() => void) | undefined;
+    const rankPattern = '**/category-shortcuts?direction=expense';
+    if (currency === 'USD') {
+      const gate = new Promise<void>((resolve) => {
+        releaseRanking = resolve;
+      });
+      await page.route(rankPattern, async (route) => {
+        await gate;
+        await route.continue();
+      });
+      await openRecord();
+    }
     await choose('Account', 'Multi wallet');
     const selector = page.getByLabel('Currency', { exact: true });
     await expect(selector.locator('option')).toHaveCount(2);
     await selector.selectOption(currency);
+    await expect(selector).toHaveValue(currency);
+    if (releaseRanking) {
+      releaseRanking();
+      await expect(page.locator('.categoryShortcutScroll').getByRole('button').first()).toContainText(
+        'Wallet usage fixture',
+      );
+      await page.unroute(rankPattern);
+      await expect(selector).toHaveValue(currency);
+      await page.getByRole('combobox', { name: 'Switch book' }).selectOption(secondBook);
+      await expect(selector).toHaveValue('CNY');
+      await page.getByRole('combobox', { name: 'Switch book' }).selectOption(book);
+      await expect(selector).toHaveValue('USD');
+    }
+    await page.getByRole('button', { name: 'All', exact: true }).click();
+    const categories = page.getByRole('dialog', { name: 'Select category' });
+    await categories.getByRole('textbox', { name: 'Search categories' }).fill('Wallet usage fixture');
+    await categories.getByRole('button', { name: /Wallet usage fixture/ }).click();
+    await expect(selector).toHaveValue(currency);
     await page.getByRole('button', { name: '5', exact: true }).click();
     await page.getByPlaceholder('Add a note...').fill('Native ' + currency);
+    await expect(selector).toHaveValue(currency);
     await page.getByRole('button', { name: 'Save', exact: true }).click();
     await expect(page.getByText('Transaction saved.')).toBeVisible();
-    await page.goto('/record');
+    await openRecord();
   }
   await page.getByRole('tab', { name: 'Transfer', exact: true }).click();
   await choose('Account', 'Multi wallet');
@@ -97,6 +149,19 @@ test('Record chooses one multi-currency account identity, searches by currency a
   await page.getByLabel('Incoming amount', { exact: true }).fill('50');
   await page.getByRole('checkbox', { name: /I confirm these amounts/ }).check();
   await page.getByPlaceholder('Add a note...').fill('Native transfer');
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(page.getByText('Transaction saved.')).toBeVisible();
+  await openRecord();
+  await page.getByRole('tab', { name: 'Transfer', exact: true }).click();
+  await choose('Account', 'Multi wallet');
+  await choose('To account', 'Multi wallet');
+  await page.getByLabel('Source currency', { exact: true }).selectOption('CAD');
+  await expect(page.getByLabel('Destination currency', { exact: true })).toHaveValue('USD');
+  await expect(page.getByLabel('Destination currency', { exact: true }).locator('option')).toHaveCount(1);
+  await page.getByRole('button', { name: '8', exact: true }).click();
+  await page.getByLabel('Incoming amount', { exact: true }).fill('6');
+  await page.getByRole('checkbox', { name: /I confirm these amounts/ }).check();
+  await page.getByPlaceholder('Add a note...').fill('Native internal exchange');
   await page.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(page.getByText('Transaction saved.')).toBeVisible();
   const list = await page.request.get('/api/v1/books/' + book + '/entries?page=1&page_size=100');
@@ -112,6 +177,17 @@ test('Record chooses one multi-currency account identity, searches by currency a
     });
   }
   const transfer = entries.find((item: { note: string }) => item.note === 'Native transfer');
+  const internal = entries.find((item: { note: string }) => item.note === 'Native internal exchange');
+  expect(internal).toMatchObject({
+    accountId: main.id,
+    destinationAccountId: main.id,
+    transferLegs: {
+      sourceCurrency: 'CAD',
+      sourceAmountCents: 800,
+      destinationCurrency: 'USD',
+      destinationAmountCents: 600,
+    },
+  });
   expect(transfer.transferLegs).toMatchObject({
     sourceCurrency: 'CAD',
     sourceAmountCents: 7200,
