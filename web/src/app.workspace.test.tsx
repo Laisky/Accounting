@@ -60,7 +60,7 @@ describe('App', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Edit book' }));
     expect(await screen.findByRole('region', { name: 'Accounts' })).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'Accounts' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Ledgers' })).toHaveAttribute('aria-current', 'page');
     expect(screen.getByLabelText('Book name')).toHaveValue('Household');
   });
 

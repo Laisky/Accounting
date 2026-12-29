@@ -122,7 +122,7 @@ function ShellFrame() {
       return;
     }
 
-    navigate('/accounts');
+    navigate('/accounts?section=ledgers');
   }
 
   const outletContext: ShellOutletContext = { entryEditorOpenSignal, setProcessing: setProcessingLabel };
