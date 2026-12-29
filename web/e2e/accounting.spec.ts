@@ -377,8 +377,9 @@ test('authenticated user uses the mobile accounting tabs', async ({ page }) => {
   await page.getByLabel('Opening balance').fill('123.45');
   await page.getByRole('button', { name: 'Create account' }).click();
   await expect(page.getByText('Account created.')).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Open Travel wallet', exact: true })).toBeVisible();
-  await expect(page.getByRole('listitem').filter({ hasText: 'Travel wallet' }).getByText('$123.45')).toBeVisible();
+  const travelWallet = page.getByRole('button', { name: 'Open Travel wallet transactions', exact: true });
+  await expect(travelWallet).toBeVisible();
+  await expect(travelWallet).toContainText('$123.45');
   await expect(nav).toBeInViewport();
   await page.getByRole('link', { name: 'Ledgers' }).click();
   await page.getByLabel('Base currency').selectOption('EUR');
