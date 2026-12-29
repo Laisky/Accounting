@@ -467,6 +467,12 @@ test('authenticated user uses the mobile accounting tabs', async ({ page }) => {
   await expect(page.getByLabel('Detected import values').getByText('Dining')).toBeVisible();
   await expect(page.getByLabel('Import row diagnostics').getByText('Import lunch')).toBeVisible();
   await expect(page.getByLabel('Import row diagnostics').getByText('CNY 12.30')).toBeVisible();
+  // Existing Cash is USD. A same-name CNY source must explicitly create a distinct account.
+  const importAccountReview = page.getByRole('region', { name: 'Account review' });
+  await expect(importAccountReview).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Apply import' })).toBeDisabled();
+  await importAccountReview.getByLabel('Household · CNY · Source · Cash').selectOption('$new');
+  await expect(page.getByRole('button', { name: 'Apply import' })).toBeEnabled();
   await page.getByRole('button', { name: 'Apply import' }).click();
   await expect(page.getByText('Imported 1 rows, skipped 0.')).toBeVisible();
   await expect(page.getByText('Import applied.')).toBeVisible();
