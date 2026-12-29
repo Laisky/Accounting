@@ -28,10 +28,11 @@ type wacaiAccountPlanRequest struct {
 }
 
 type wacaiAccountChoice struct {
-	ID        string `json:"id"`
-	Name      string `json:"name"`
-	Currency  string `json:"currency"`
-	GroupName string `json:"groupName"`
+	Currencies []string `json:"currencies"`
+	ID         string   `json:"id"`
+	Name       string   `json:"name"`
+	Currency   string   `json:"currency"`
+	GroupName  string   `json:"groupName"`
 }
 
 type wacaiAccountRequirement struct {
@@ -118,6 +119,7 @@ type wacaiAccountTarget struct {
 	name      string
 	currency  string
 	groupName string
+	forceNew  bool
 }
 
 func (t wacaiAccountTarget) key() string {
@@ -125,7 +127,10 @@ func (t wacaiAccountTarget) key() string {
 		return "id:" + t.id
 	}
 	if t.name != "" {
-		return "new:" + t.groupName + "\x00" + t.currency + "\x00" + t.name
+		if t.groupName == wacaiPlaceholderGroupName {
+			return "new:" + t.groupName + "\x00" + t.currency + "\x00" + t.name
+		}
+		return "new:" + t.groupName + "\x00" + string(inferWacaiAccountType(t.name)) + "\x00" + t.name
 	}
 	return ""
 }
@@ -173,7 +178,7 @@ func planWacaiAccounts(ctx context.Context, service *ledger.Service, actor ledge
 			continue
 		}
 		choices[account.ID] = account
-		plan.Accounts = append(plan.Accounts, wacaiAccountChoice{ID: account.ID, Name: account.Name, Currency: account.Currency, GroupName: groupNames[account.GroupID]})
+		plan.Accounts = append(plan.Accounts, wacaiAccountChoice{ID: account.ID, Name: account.Name, Currency: account.Currency, Currencies: wacaiEnabledCurrencies(account), GroupName: groupNames[account.GroupID]})
 	}
 	requirements := map[string]*wacaiAccountRequirement{}
 	// Accept mapping keys belonging to this immutable batch even when a
@@ -265,7 +270,7 @@ func planWacaiAccounts(ctx context.Context, service *ledger.Service, actor ledge
 					continue
 				}
 				target, _ := defaultWacaiAccountTarget(side, row.Currency, bookID, allAccounts)
-				if target.id == "" {
+				if target.id == "" || !slices.Contains(wacaiEnabledCurrencies(choices[target.id]), target.currency) {
 					continue
 				}
 				if side.side == "source" {
@@ -340,7 +345,7 @@ func planWacaiAccounts(ctx context.Context, service *ledger.Service, actor ledge
 				if saved, ok := remembered[key]; ok {
 					if _, eligible := choices[saved]; eligible {
 						rememberedID = saved
-						target = wacaiAccountTarget{id: saved}
+						target = wacaiAccountTarget{id: saved, currency: currency}
 						if reason == "" {
 							reason = "remembered_account"
 						}
@@ -361,7 +366,7 @@ func planWacaiAccounts(ctx context.Context, service *ledger.Service, actor ledge
 				}
 			}
 
-			if hasLegs && target.key() != "" && wacaiTargetCurrency(target, choices) != currency {
+			if hasLegs && target.key() != "" && target.currency != currency {
 				if hasChoice {
 					return wacaiAccountPlan{}, errors.Wrap(ledger.ErrInvalidInput, "mapped account currency conflicts with explicit native transfer leg")
 				}
@@ -389,14 +394,14 @@ func planWacaiAccounts(ctx context.Context, service *ledger.Service, actor ledge
 			}
 		}
 		if entryType == ledger.EntryTypeTransfer && !hasLegs && resolved.source.key() != "" && resolved.destination.key() != "" {
-			if wacaiTargetCurrency(resolved.source, choices) != row.Currency || wacaiTargetCurrency(resolved.destination, choices) != row.Currency {
+			if resolved.source.currency != row.Currency || resolved.destination.currency != row.Currency {
 				plan.addTransferReview(row, batch.DetectedSchema, book.ReportingCurrency)
 				continue
 			}
 		}
 
-		if entryType == ledger.EntryTypeTransfer && resolved.source.key() != "" && resolved.source.key() == resolved.destination.key() {
-			return wacaiAccountPlan{}, errors.Wrapf(ledger.ErrInvalidInput, "row %d requires distinct transfer accounts", row.RowNumber)
+		if entryType == ledger.EntryTypeTransfer && resolved.source.key() != "" && resolved.source.key() == resolved.destination.key() && resolved.source.currency == resolved.destination.currency {
+			return wacaiAccountPlan{}, errors.Wrapf(ledger.ErrInvalidInput, "row %d requires distinct account-currency balances", row.RowNumber)
 		}
 		plan.rows[row.RowNumber] = resolved
 	}
@@ -424,6 +429,17 @@ func wacaiAccountExclusiveToBook(account ledger.Account, bookID string) bool {
 	return len(account.SharedBookIDs) == 1 && account.SharedBookIDs[0] == bookID
 }
 
+// wacaiEnabledCurrencies includes the account's preferred currency for older
+// in-memory fixtures as well as every enabled native subbalance.
+func wacaiEnabledCurrencies(account ledger.Account) []string {
+	currencies := slices.Clone(account.Currencies)
+	if account.Currency != "" && !slices.Contains(currencies, account.Currency) {
+		currencies = append(currencies, account.Currency)
+	}
+	slices.Sort(currencies)
+	return slices.Compact(currencies)
+}
+
 func defaultWacaiAccountTarget(side wacaiAccountSide, currency, bookID string, accounts []ledger.Account) (wacaiAccountTarget, string) {
 	if side.uncertain {
 		return wacaiAccountTarget{}, "transfer_requires_review"
@@ -431,31 +447,55 @@ func defaultWacaiAccountTarget(side wacaiAccountSide, currency, bookID string, a
 	if side.name == "" {
 		return wacaiAccountTarget{}, "missing_account"
 	}
+	if _, marker := wacaiAccountCurrencySuffix(side.name); marker != "" && marker != currency {
+		return wacaiAccountTarget{}, "ambiguous_account"
+	}
+	name := canonicalWacaiAccountName(side.name, currency)
+	class := inferWacaiAccountType(name)
 	var matches []ledger.Account
+	classConflict := false
 	for _, account := range accounts {
-		if account.Name == side.name && account.Currency == currency && wacaiAccountExclusiveToBook(account, bookID) {
-			matches = append(matches, account)
+		if !wacaiAccountExclusiveToBook(account, bookID) {
+			continue
 		}
+		accountName := strings.TrimSpace(account.Name)
+		if base, marker := wacaiAccountCurrencySuffix(accountName); marker != "" &&
+			slices.Contains(wacaiEnabledCurrencies(account), marker) {
+			accountName = base
+		}
+		if accountName != name {
+			continue
+		}
+		// An explicit class marker (cash, credit, loan, etc.) may not silently
+		// absorb a conflicting existing class. Unmarked names have no reliable
+		// source class; exact unique scoped matching is the only evidence.
+		if class != ledger.AccountTypeSavings && account.Type != class {
+			classConflict = true
+			continue
+		}
+		matches = append(matches, account)
 	}
-	if len(matches) == 0 {
-		return wacaiAccountTarget{name: side.name, currency: currency, groupName: wacaiImportAccountGroupName}, ""
+	if len(matches) == 0 && !classConflict {
+		return wacaiAccountTarget{name: name, currency: currency, groupName: wacaiImportAccountGroupName}, ""
 	}
-	if len(matches) == 1 {
-		return wacaiAccountTarget{id: matches[0].ID}, ""
+	if len(matches) == 1 && !classConflict {
+		return wacaiAccountTarget{id: matches[0].ID, currency: currency}, ""
 	}
+	// Do not merge already-existing physical accounts or ambiguous legacy
+	// suffix variants. The user can explicitly select the intended target.
 	return wacaiAccountTarget{}, "ambiguous_account"
 }
 
 func explicitWacaiAccountTarget(choice string, side wacaiAccountSide, currency, bookID string, choices map[string]ledger.Account, groups []ledger.AccountGroup, accounts []ledger.Account) (wacaiAccountTarget, error) {
 	if account, ok := choices[choice]; ok {
-		return wacaiAccountTarget{id: account.ID}, nil
+		return wacaiAccountTarget{id: account.ID, currency: currency}, nil
 	}
 	switch choice {
 	case wacaiCreateAccount:
 		if side.name == "" || side.uncertain {
 			break
 		}
-		return wacaiAccountTarget{name: side.name, currency: currency, groupName: wacaiImportAccountGroupName}, nil
+		return wacaiAccountTarget{name: canonicalWacaiAccountName(side.name, currency), currency: currency, groupName: wacaiImportAccountGroupName, forceNew: true}, nil
 	case wacaiPlaceholder:
 		if side.name != "" || side.uncertain {
 			break
@@ -475,7 +515,7 @@ func explicitWacaiAccountTarget(choice string, side wacaiAccountSide, currency, 
 			}
 		}
 		if len(matches) == 1 {
-			return wacaiAccountTarget{id: matches[0].ID}, nil
+			return wacaiAccountTarget{id: matches[0].ID, currency: currency}, nil
 		}
 		if len(matches) > 1 || len(groupIDs) > 1 {
 			return wacaiAccountTarget{}, errors.Wrap(ledger.ErrInvalidInput, "multiple matching import placeholders; select an explicit account")
@@ -489,13 +529,6 @@ func explicitWacaiAccountTarget(choice string, side wacaiAccountSide, currency, 
 // Read immutable raw transfer cells for account placement only. Never treat a
 // thousands separator as an account or invent an unlabelled counterparty.
 var strictWacaiTransferLeg = regexp.MustCompile(`^\s*([^,:：，;|]+?)[:：]\s*([+-][0-9]+(?:,[0-9]{3})*(?:\.[0-9]+)?)\s*(?:[,，;|]\s*|$)`)
-
-func wacaiTargetCurrency(target wacaiAccountTarget, choices map[string]ledger.Account) string {
-	if target.id != "" {
-		return choices[target.id].Currency
-	}
-	return target.currency
-}
 
 type wacaiNativeEvidence struct {
 	source, destination         int64
@@ -737,6 +770,14 @@ func materializeWacaiAccounts(ctx context.Context, service *ledger.Service, acto
 	if err != nil {
 		return nil, err
 	}
+	freshAccounts, err := listAllImportAccounts(ctx, service, actor)
+	if err != nil {
+		return nil, err
+	}
+	accountByID := make(map[string]ledger.Account, len(freshAccounts))
+	for _, account := range freshAccounts {
+		accountByID[account.ID] = account
+	}
 	groupCount := len(freshGroups)
 	created := map[string]string{}
 	groups := map[string]string{}
@@ -745,14 +786,45 @@ func materializeWacaiAccounts(ctx context.Context, service *ledger.Service, acto
 			groups[group.Name] = group.ID
 		}
 	}
+	enableNative := func(target wacaiAccountTarget) (wacaiAccountTarget, error) {
+		account, ok := accountByID[target.id]
+		if !ok || !wacaiAccountInScope(account, bookID) {
+			return target, errors.Wrap(ledger.ErrInvalidInput, "mapped account is no longer available in this ledger")
+		}
+		currencies := wacaiEnabledCurrencies(account)
+		if !slices.Contains(currencies, target.currency) {
+			updated, err := service.EnableAccountCurrencies(ctx, actor, target.id, append(currencies, target.currency))
+			if err != nil {
+				return target, err
+			}
+			accountByID[target.id] = updated
+		}
+		return target, nil
+	}
 	resolve := func(target wacaiAccountTarget) (wacaiAccountTarget, error) {
-		if target.id != "" || target.name == "" {
+		if target.id != "" {
+			return enableNative(target)
+		}
+		if target.name == "" {
 			return target, nil
 		}
 		key := target.key()
 		if id := created[key]; id != "" {
 			target.id = id
-			return target, nil
+			return enableNative(target)
+		}
+		// Plans can predate another application. Re-evaluate existing scoped
+		// identities under the uploader materialization lock.
+		if target.groupName == wacaiImportAccountGroupName && !target.forceNew {
+			fresh, reason := defaultWacaiAccountTarget(wacaiAccountSide{side: "source", name: target.name}, target.currency, bookID, freshAccounts)
+			if reason != "" {
+				return target, errors.Wrap(ledger.ErrInvalidInput, "account identity changed; review the import plan")
+			}
+			if fresh.id != "" {
+				target.id = fresh.id
+				created[key] = fresh.id
+				return enableNative(target)
+			}
 		}
 		groupID := groups[target.groupName]
 		if groupID == "" {
@@ -773,6 +845,8 @@ func materializeWacaiAccounts(ctx context.Context, service *ledger.Service, acto
 			return target, err
 		}
 		created[key] = account.ID
+		accountByID[account.ID] = account
+		freshAccounts = append(freshAccounts, account)
 		target.id = account.ID
 		return target, nil
 	}
@@ -793,8 +867,8 @@ func materializeWacaiAccounts(ctx context.Context, service *ledger.Service, acto
 		if err != nil {
 			return nil, err
 		}
-		if row.destination.id != "" && row.source.id == row.destination.id {
-			return nil, errors.Wrap(ledger.ErrInvalidInput, "transfer requires distinct accounts")
+		if row.destination.id != "" && row.source.id == row.destination.id && row.source.currency == row.destination.currency {
+			return nil, errors.Wrap(ledger.ErrInvalidInput, "transfer requires distinct account-currency balances")
 		}
 		plan.rows[number] = row
 	}

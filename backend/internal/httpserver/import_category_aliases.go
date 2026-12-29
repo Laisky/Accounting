@@ -54,6 +54,59 @@ var wacaiExpenseCategoryAliases = map[string]string{
 	"人情/礼金红包": "Shopping/Gifts",
 }
 
+// Flat English exports also reuse unambiguous built-in leaf identities.
+// Ambiguous broad labels (e.g. Insurance, Travel, Interest) are intentionally
+// not guessed across unrelated parent categories.
+var wacaiEnglishExpenseAliases = map[string]string{
+	"breakfast":           "Food & Dining/Breakfast",
+	"lunch":               "Food & Dining/Lunch",
+	"dinner":              "Food & Dining/Dinner",
+	"coffee & drinks":     "Food & Dining/Coffee & Drinks",
+	"groceries":           "Food & Dining/Groceries",
+	"snacks":              "Food & Dining/Snacks",
+	"public transit":      "Transportation/Public Transit",
+	"taxi & ride share":   "Transportation/Taxi & Ride Share",
+	"fuel":                "Transportation/Fuel",
+	"parking":             "Transportation/Parking",
+	"vehicle maintenance": "Transportation/Vehicle Maintenance",
+	"tolls":               "Transportation/Tolls",
+	"clothing & shoes":    "Shopping/Clothing & Shoes",
+	"home goods":          "Shopping/Home Goods",
+	"electronics":         "Shopping/Electronics",
+	"gifts":               "Shopping/Gifts",
+	"personal care":       "Shopping/Personal Care",
+	"baby & kids":         "Shopping/Baby & Kids",
+	"rent or mortgage":    "Housing & Utilities/Rent or Mortgage",
+	"utilities":           "Housing & Utilities/Utilities",
+	"internet":            "Housing & Utilities/Internet",
+	"phone":               "Housing & Utilities/Phone",
+	"property fees":       "Housing & Utilities/Property Fees",
+	"medical":             "Health/Medical",
+	"pharmacy":            "Health/Pharmacy",
+	"fitness":             "Health/Fitness",
+	"movies & shows":      "Life & Entertainment/Movies & Shows",
+	"games":               "Life & Entertainment/Games",
+	"hobbies":             "Life & Entertainment/Hobbies",
+	"office supplies":     "Work & Study/Office Supplies",
+	"business travel":     "Work & Study/Business Travel",
+	"bank fees":           "Finance & Giving/Bank Fees",
+	"interest paid":       "Finance & Giving/Interest Paid",
+	"taxes":               "Finance & Giving/Taxes",
+	"charity":             "Finance & Giving/Charity",
+}
+
+var wacaiEnglishIncomeAliases = map[string]string{
+	"salary":         "Work Income/Salary",
+	"bonus":          "Work Income/Bonus",
+	"freelance":      "Work Income/Freelance",
+	"reimbursement":  "Work Income/Reimbursement",
+	"dividends":      "Investment Income/Dividends",
+	"capital gains":  "Investment Income/Capital Gains",
+	"gifts received": "Other Income/Gifts Received",
+	"refunds":        "Other Income/Refunds",
+	"cashback":       "Other Income/Cashback",
+}
+
 var wacaiIncomeCategoryAliases = map[string]string{
 	"工资薪水": "Work Income/Salary",
 	"奖金":   "Work Income/Bonus",
@@ -91,10 +144,16 @@ func wacaiCategoryPath(categories []ledger.Category, sourcePath string, directio
 		}
 	}
 	aliases := wacaiExpenseCategoryAliases
+	english := wacaiEnglishExpenseAliases
 	if direction == ledger.CategoryDirectionIncome {
 		aliases = wacaiIncomeCategoryAliases
+		english = wacaiEnglishIncomeAliases
 	}
-	if target := aliases[source]; target != "" &&
+	target := aliases[source]
+	if target == "" {
+		target = english[strings.ToLower(source)]
+	}
+	if target != "" &&
 		categoryIDByPathDirection(categories, target, direction) != "" {
 		return target
 	}

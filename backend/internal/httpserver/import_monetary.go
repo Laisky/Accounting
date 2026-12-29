@@ -122,6 +122,7 @@ var wacaiCurrencyMarkers = []struct {
 }
 
 func wacaiCurrencyMarker(label string) (currency string, conflict bool) {
+	_, currency = wacaiAccountCurrencySuffix(label)
 	for _, marker := range wacaiCurrencyMarkers {
 		matched := marker.ascii.MatchString(label)
 		for _, alias := range marker.aliases {

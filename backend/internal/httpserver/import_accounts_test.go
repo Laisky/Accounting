@@ -647,7 +647,7 @@ func TestWacaiAutomaticMonetarySourceApply(t *testing.T) {
 	require.Equal(t, int64(1230), r.AmountCents)
 	categories, err := service.ListCategories(context.Background(), ledger.ListCategoriesRequest{Actor: actor, BookID: "book-household", PageSize: 100})
 	require.NoError(t, err)
-	require.Equal(t, categoryIDByPathDirection(categories.Items, "Groceries", ledger.CategoryDirectionExpense), r.CategoryID)
+	require.Equal(t, categoryIDByPathDirection(categories.Items, "Food & Dining/Groceries", ledger.CategoryDirectionExpense), r.CategoryID)
 	var meta wacaiEntrySourceMetadata
 	require.NoError(t, json.Unmarshal([]byte(r.RawSource), &meta))
 	require.Equal(t, "expense", meta.SourceType)
@@ -741,8 +741,8 @@ func TestWacaiCurrencyMarkersAndUnresolvedEvidence(t *testing.T) {
 	require.Zero(t, plan.AutomaticTransferCount)
 	require.Equal(t, wallet.ID, plan.rows[2].destination.id)
 	require.Equal(t, "CAD", plan.rows[2].transferLegs.DestinationCurrency)
-	// An explicit USD marker must not reuse same-label CAD account. The
-	// target ledger safely creates the distinct USD account instead.
+	// An explicit USD marker does not infer a posting from the default CAD currency.
+	// The existing exact physical account gains its USD native subbalance.
 	wrong, err := service.CreateAccount(context.Background(), ledger.CreateAccountRequest{Actor: actor, GroupID: group.ID, Name: "Marked USD", Currency: "CAD", Type: ledger.AccountTypeCash, SharedBookIDs: []string{"book-household"}})
 	require.NoError(t, err)
 	marked := importsvc.PreviewRow{RowNumber: 2, Type: "transfer", Amount: "72", Currency: "CNY", OccurredAt: "2026-07-01", Raw: map[string]string{"account": "Source CNY:-72,Marked USD:+10", "currency": "CNY"}}
@@ -750,11 +750,14 @@ func TestWacaiCurrencyMarkersAndUnresolvedEvidence(t *testing.T) {
 	require.NoError(t, err)
 	require.Zero(t, plan.UnresolvedCount)
 	require.Equal(t, 1, plan.AutomaticTransferCount)
-	require.Empty(t, plan.rows[2].destination.id)
+	require.Equal(t, wrong.ID, plan.rows[2].destination.id)
 	require.Equal(t, "USD", plan.rows[2].destination.currency)
 	created, err := materializeWacaiAccounts(context.Background(), service, actor, "book-household", plan)
 	require.NoError(t, err)
-	require.NotEqual(t, wrong.ID, created[2].destination.id)
+	require.Equal(t, wrong.ID, created[2].destination.id)
+	accounts, err := service.ListAccounts(context.Background(), ledger.ListAccountsRequest{Actor: actor, PageSize: 100})
+	require.NoError(t, err)
+	require.Equal(t, wrong.ID, accountIDByNameCurrency(accounts.Items, "Marked USD", "USD"))
 }
 
 func TestWacaiSingletonParticipantsExplicitPrecedenceAndOverlap(t *testing.T) {
@@ -841,7 +844,7 @@ func TestWacaiTransferPlanIndependentOfExistingAccountCurrencies(t *testing.T) {
 	require.Zero(t, after.AutomaticTransferCount)
 	require.Nil(t, after.rows[2].transferLegs, "unmarked equal legs use only headline currency, unaffected by inventory")
 	require.Equal(t, "USD", after.rows[2].destination.currency)
-	require.Empty(t, after.rows[2].destination.id)
+	require.Equal(t, wallet.ID, after.rows[2].destination.id)
 	unequal := equal
 	unequal.Raw = map[string]string{"account": "Cash:-10,Unmarked destination:+8", "currency": "USD"}
 	review := plan(unequal)
@@ -959,7 +962,9 @@ func TestWacaiTransferAttributionFullAndOverlappingOrders(t *testing.T) {
 			require.Nil(t, transfer.TransferLegs)
 			require.Equal(t, "USD", transfer.TransactionCurrency)
 			require.Equal(t, int64(1000), transfer.AmountCents)
-			require.NotEqual(t, prior.AccountID, transfer.DestinationAccountID)
+			require.Equal(t, prior.AccountID, transfer.DestinationAccountID)
+			require.Equal(t, "CAD", prior.AccountCurrency)
+			require.Equal(t, "USD", transfer.AccountCurrency)
 			accounts, err := service.ListAccounts(context.Background(), ledger.ListAccountsRequest{Actor: actor, PageSize: 100})
 			require.NoError(t, err)
 			require.Equal(t, transfer.DestinationAccountID, accountIDByNameCurrency(accounts.Items, "Unmarked destination", "USD"))

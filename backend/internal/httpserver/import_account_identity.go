@@ -49,6 +49,9 @@ func wacaiAccountCurrencySuffix(label string) (base, currency string) {
 func canonicalWacaiAccountName(label, nativeCurrency string) string {
 	base, marker := wacaiAccountCurrencySuffix(label)
 	if marker != "" && marker == nativeCurrency {
+		if _, conflict := wacaiCurrencyMarker(label); conflict {
+			return strings.TrimSpace(label)
+		}
 		return base
 	}
 	return strings.TrimSpace(label)

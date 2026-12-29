@@ -8,6 +8,7 @@ import (
 	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
 
@@ -586,7 +587,7 @@ func TestFullWacaiPreviewSampleAppliesEveryStoredRow(t *testing.T) {
 // accountIDByNameCurrency is a test-only fixture lookup; production must resolve explicit book-scoped mappings.
 func accountIDByNameCurrency(accounts []ledger.Account, name, currency string) string {
 	for _, account := range accounts {
-		if account.Name == name && account.Currency == currency {
+		if account.Name == name && slices.Contains(wacaiEnabledCurrencies(account), currency) {
 			return account.ID
 		}
 	}

@@ -33,6 +33,12 @@ func TestWacaiCategorySemanticResolution(t *testing.T) {
 	require.Equal(t, "餐饮/早餐代购", wacaiCategoryPath(categories, "餐饮/早餐代购", ledger.CategoryDirectionExpense))
 	require.Equal(t, "Food & Dining/早餐代购", wacaiCategoryPath(categories[:2], "餐饮/早餐代购", ledger.CategoryDirectionExpense))
 	require.Equal(t, "医教/医疗药品", wacaiCategoryPath(categories, "医教/医疗药品", ledger.CategoryDirectionExpense))
+	categories[1].Archived = false
+	require.Equal(t, "Food & Dining/Breakfast", wacaiCategoryPath(categories, "Breakfast", ledger.CategoryDirectionExpense))
+	require.Equal(t, "Food & Dining/Breakfast", wacaiCategoryPath(categories, "breakfast", ledger.CategoryDirectionExpense))
+	require.Equal(t, "Work Income/Salary", wacaiCategoryPath(categories, "Salary", ledger.CategoryDirectionIncome))
+	require.Equal(t, "Salary", wacaiCategoryPath(categories, "Salary", ledger.CategoryDirectionExpense))
+	require.Equal(t, "Insurance", wacaiCategoryPath(categories, "Insurance", ledger.CategoryDirectionExpense))
 }
 
 func TestWacaiSemanticCategoryImportPreservesSourceAndOverlaps(t *testing.T) {
@@ -46,6 +52,7 @@ func TestWacaiSemanticCategoryImportPreservesSourceAndOverlaps(t *testing.T) {
 		"2026-07-03,收入,12.00,加币,Cash,工资薪水,Household,synthetic salary",
 		"2026-07-04,支出,2.00,人民币,Cash,餐饮/独立自定义,Household,synthetic custom",
 		"2026-07-05,支出,-2.00,人民币,Cash,餐饮/早餐,Household,synthetic refund",
+		"2026-07-06,expense,4.00,CNY,Cash,Breakfast,Household,synthetic English breakfast",
 	}
 	apply := func(input []string) importCommitResponse {
 		t.Helper()
@@ -70,7 +77,7 @@ func TestWacaiSemanticCategoryImportPreservesSourceAndOverlaps(t *testing.T) {
 	first := apply(rows[:4])
 	require.Equal(t, 4, first.NewlyImportedCount)
 	second := apply(rows[2:])
-	require.Equal(t, 1, second.NewlyImportedCount)
+	require.Equal(t, 2, second.NewlyImportedCount)
 	require.Equal(t, 2, second.SkippedCount)
 
 	categories, err := service.ListCategories(context.Background(), ledger.ListCategoriesRequest{
@@ -89,7 +96,8 @@ func TestWacaiSemanticCategoryImportPreservesSourceAndOverlaps(t *testing.T) {
 	}
 	require.Empty(t, categoryIDByPathDirection(categories.Items, "餐饮", ledger.CategoryDirectionExpense))
 	require.Empty(t, categoryIDByPathDirection(categories.Items, "交通", ledger.CategoryDirectionExpense))
-	require.Len(t, second.Entries, 1)
+	require.Len(t, second.Entries, 2)
 	require.Equal(t, ledger.EntryTypeRefund, second.Entries[0].Type)
 	require.Equal(t, first.Entries[0].CategoryID, second.Entries[0].CategoryID)
+	require.Equal(t, first.Entries[0].CategoryID, second.Entries[1].CategoryID)
 }
