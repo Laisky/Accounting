@@ -38,7 +38,7 @@ func TestPrivateRequestTelemetryRouteAndPanic(t *testing.T) {
 	require.NotContains(t, span.Attributes(), "private-fixture-secret")
 	require.NotContains(t, span.Name(), "private-fixture-secret")
 	for _, a := range span.Attributes() {
-		require.NotContains(t, a.Value.Emit(), "private-fixture-secret")
+		require.NotContains(t, a.Value.String(), "private-fixture-secret")
 	}
 	recorderHTTP = httptest.NewRecorder()
 	router.ServeHTTP(recorderHTTP, httptest.NewRequest(http.MethodGet, "/fixture-panic", nil))

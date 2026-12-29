@@ -3,6 +3,7 @@ package telemetry
 import (
 	"compress/gzip"
 	"context"
+	"errors"
 	"io"
 	"net"
 	"net/http"
@@ -16,7 +17,6 @@ import (
 	"github.com/Laisky/Accounting/backend/internal/config"
 	"github.com/stretchr/testify/require"
 	"go.opentelemetry.io/otel"
-	"go.opentelemetry.io/otel/log/global"
 	collectorlogs "go.opentelemetry.io/proto/otlp/collector/logs/v1"
 	collectormetrics "go.opentelemetry.io/proto/otlp/collector/metrics/v1"
 	collectortraces "go.opentelemetry.io/proto/otlp/collector/trace/v1"
@@ -57,9 +57,12 @@ func TestEdgeTransportRejectsNonprivateAndMixedResults(t *testing.T) {
 	for _, ips := range [][]netip.Addr{{netip.MustParseAddr("127.0.0.1")}, {netip.MustParseAddr("192.0.2.1")}, {netip.MustParseAddr("10.2.3.4"), netip.MustParseAddr("10.2.3.5")}, {netip.MustParseAddr("fd00::1")}} {
 		client := newEdgeHTTPClient(func(context.Context, string, string) ([]netip.Addr, error) { return ips, nil }, func(context.Context, string, string) (net.Conn, error) {
 			t.Fatal("unsafe lookup reached dial")
-			return nil, nil
+			return nil, errors.New("unexpected dial")
 		})
-		_, err := client.Get(privateEdgeEndpoint + "/v1/logs")
+		resp, err := client.Get(privateEdgeEndpoint + "/v1/logs")
+		if resp != nil {
+			require.NoError(t, resp.Body.Close())
+		}
 		require.Error(t, err)
 	}
 }
@@ -91,7 +94,11 @@ func TestPrivateEdgeNativeOTLPAndTraceContinuity(t *testing.T) {
 				w.WriteHeader(400)
 				return
 			}
-			defer gz.Close()
+			defer func() {
+				if err := gz.Close(); err != nil {
+					t.Errorf("close gzip reader: %v", err)
+				}
+			}()
 			reader = gz
 		}
 		body, err := io.ReadAll(reader)
@@ -115,11 +122,11 @@ func TestPrivateEdgeNativeOTLPAndTraceContinuity(t *testing.T) {
 		w.WriteHeader(200)
 	}))
 	defer srv.Close()
-	oldTracer, oldMeter, oldLogs, oldPropagator := otel.GetTracerProvider(), otel.GetMeterProvider(), global.GetLoggerProvider(), otel.GetTextMapPropagator()
+	oldTracer, oldMeter, oldLogs, oldPropagator := otel.GetTracerProvider(), otel.GetMeterProvider(), otel.GetLoggerProvider(), otel.GetTextMapPropagator()
 	defer func() {
 		otel.SetTracerProvider(oldTracer)
 		otel.SetMeterProvider(oldMeter)
-		global.SetLoggerProvider(oldLogs)
+		otel.SetLoggerProvider(oldLogs)
 		otel.SetTextMapPropagator(oldPropagator)
 	}()
 	// Only injected synthetic test dial differs from the validated transport; no

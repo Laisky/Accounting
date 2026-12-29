@@ -1,14 +1,16 @@
 package httpserver
 
 import (
-	"github.com/Laisky/Accounting/backend/internal/telemetry"
+	"net/http"
+	"time"
+
 	gmw "github.com/Laisky/gin-middlewares/v7"
 	glog "github.com/Laisky/go-utils/v6/log"
 	"github.com/Laisky/zap"
 	"github.com/gin-gonic/gin"
 	"go.opentelemetry.io/otel/trace"
-	"net/http"
-	"time"
+
+	"github.com/Laisky/Accounting/backend/internal/telemetry"
 )
 
 // privateRequestTelemetry avoids raw URL, request metadata and client IDs in

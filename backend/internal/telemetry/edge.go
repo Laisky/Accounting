@@ -18,7 +18,6 @@ import (
 	"go.opentelemetry.io/otel/exporters/otlp/otlpmetric/otlpmetrichttp"
 	"go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracehttp"
 	"go.opentelemetry.io/otel/log"
-	"go.opentelemetry.io/otel/log/global"
 	"go.opentelemetry.io/otel/propagation"
 	sdklog "go.opentelemetry.io/otel/sdk/log"
 	sdkmetric "go.opentelemetry.io/otel/sdk/metric"
@@ -121,7 +120,7 @@ func initPrivateEdge(ctx context.Context, cfg config.TelemetryConfig, client *ht
 	}
 	otel.SetTextMapPropagator(propagation.TraceContext{})
 	otel.SetMeterProvider(mp)
-	global.SetLoggerProvider(lp)
+	otel.SetLoggerProvider(lp)
 	return bundle, nil
 }
 
@@ -152,5 +151,5 @@ func EndRequest(ctx context.Context, method, route string, status int, elapsed t
 		record.SetSeverityText("INFO")
 	}
 	record.AddAttributes(attribute.String("http.request.method", method), attribute.String("http.route", route), attribute.Int("http.response.status_code", status), attribute.Float64("duration_ms", float64(elapsed)/float64(time.Millisecond)))
-	global.Logger("accounting/http").Emit(ctx, record)
+	otel.Logger("accounting/http").Emit(ctx, record)
 }
