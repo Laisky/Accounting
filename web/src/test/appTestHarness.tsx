@@ -294,6 +294,9 @@ export function ledgerResponse(url: string, init?: RequestInit): Response | null
     const accounts = [fixtureAccount, ...fixtureCreditAccounts, ...createdAccounts];
     return response(paginate(accounts, searchParams, 50));
   }
+  if (pathname.startsWith('/api/v1/books/book-1/categories/') && pathname.endsWith('/account-usage')) {
+    return response([{ accountId: fixtureAccount.id, count: 1 }]);
+  }
   if (pathname === '/api/v1/books/book-1/category-shortcuts') {
     const direction = new URL(url, 'http://localhost').searchParams.get('direction');
     const parents = new Set(

@@ -34,8 +34,16 @@ test('explicit cross-currency transfer requires both amounts and fee review and 
   await page.goto('/record');
   await page.getByRole('tab', { name: 'Transfer' }).click();
   await page.getByLabel('Book', { exact: true }).selectOption(book.id);
-  await page.getByLabel('Account', { exact: true }).selectOption(accounts[0].id);
-  await page.getByLabel('To account', { exact: true }).selectOption(accounts[1].id);
+  await page.getByRole('button', { name: 'Account', exact: true }).click();
+  await page
+    .getByRole('dialog', { name: 'Account', exact: true })
+    .getByRole('button', { name: /Synthetic CNY/ })
+    .click();
+  await page.getByRole('button', { name: 'To account', exact: true }).click();
+  await page
+    .getByRole('dialog', { name: 'To account', exact: true })
+    .getByRole('button', { name: /Synthetic USD/ })
+    .click();
   await page.getByRole('button', { name: '7', exact: true }).click();
   await page.getByRole('button', { name: '2', exact: true }).click();
   const save = page.getByRole('button', { name: 'Save', exact: true });

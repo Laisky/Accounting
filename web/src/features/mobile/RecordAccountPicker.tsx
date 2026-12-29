@@ -1,0 +1,107 @@
+import { Check, Search } from 'lucide-react';
+import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { type Account } from '@/lib/api/ledger';
+
+import { enabledAccountCurrencies } from '@/lib/accountCurrencies';
+
+type Usage = { accountId: string; count: number };
+
+const classKeys: Record<string, string> = {
+  cash: 'cash',
+  credit_card: 'creditCard',
+  savings: 'savings',
+  loan: 'loan',
+  payment_platform: 'paymentPlatform',
+  investment: 'investment',
+};
+
+export function RecordAccountPicker({
+  accounts,
+  usage,
+  selectedId,
+  onSelect,
+}: {
+  accounts: Account[];
+  usage: Usage[];
+  selectedId?: string;
+  onSelect: (account: Account) => void;
+}) {
+  const { t } = useTranslation();
+  const [query, setQuery] = useState('');
+  const match = query.trim().toLocaleLowerCase();
+  const visible = accounts.filter((account) =>
+    [
+      account.name,
+      ...enabledAccountCurrencies(account),
+      t('mobile.accounts.types.' + (classKeys[account.type] ?? 'cash')),
+    ].some((value) => value.toLocaleLowerCase().includes(match)),
+  );
+  const byId = new Map(visible.map((account) => [account.id, account]));
+  const frequent = usage
+    .filter((item) => item.count > 0)
+    .slice(0, 10)
+    .flatMap(({ accountId }) => {
+      const account = byId.get(accountId);
+      return account ? [account] : [];
+    });
+  const frequentIds = new Set(frequent.map((account) => account.id));
+  const groups = new Map<string, Account[]>();
+  for (const account of visible) {
+    if (frequentIds.has(account.id)) continue;
+    const type = classKeys[account.type] ?? 'other';
+    groups.set(type, [...(groups.get(type) ?? []), account]);
+  }
+  function renderGroup(label: string, items: Account[]) {
+    return (
+      <section className="recordAccountPickerGroup" key={label} aria-label={label}>
+        <h3>{label}</h3>
+        {items.map((account) => (
+          <button
+            key={account.id}
+            type="button"
+            className="recordAccountPickerRow"
+            onClick={() => onSelect(account)}
+            aria-pressed={account.id === selectedId}
+          >
+            <span>
+              <strong>{account.name}</strong>
+              <small>{enabledAccountCurrencies(account).join(' · ')}</small>
+            </span>
+            {account.id === selectedId ? <Check size={18} aria-hidden="true" /> : null}
+          </button>
+        ))}
+      </section>
+    );
+  }
+  return (
+    <div className="recordAccountPicker">
+      <label className="categorySheetSearch">
+        <Search size={18} aria-hidden="true" />
+        <input
+          aria-label={t('mobile.record.searchAccounts')}
+          placeholder={t('mobile.record.searchAccounts')}
+          value={query}
+          onChange={(event) => setQuery(event.target.value)}
+        />
+      </label>
+      <div className="recordAccountPickerBody">
+        {frequent.length ? renderGroup(t('mobile.record.frequentAccounts'), frequent) : null}
+        {Object.values(classKeys)
+          .concat('other')
+          .flatMap((type) => {
+            const items = groups.get(type);
+            return items
+              ? [
+                  renderGroup(
+                    type === 'other' ? t('mobile.record.otherAccounts') : t('mobile.accounts.types.' + type),
+                    items.sort((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id)),
+                  ),
+                ]
+              : [];
+          })}
+        {!visible.length ? <p className="categorySheetEmpty">{t('mobile.record.noMatchingAccounts')}</p> : null}
+      </div>
+    </div>
+  );
+}

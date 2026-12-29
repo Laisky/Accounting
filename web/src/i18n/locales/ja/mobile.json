@@ -275,6 +275,12 @@
       "reports": "レポート"
     },
     "record": {
+      "closeAccounts": "口座リストを閉じる",
+      "searchAccounts": "口座を検索",
+      "frequentAccounts": "よく使う口座",
+      "otherAccounts": "その他の口座",
+      "noMatchingAccounts": "該当する口座がありません",
+      "destinationCurrency": "振替先の通貨",
       "account": "Account",
       "allCategories": "All",
       "applyCalculation": "Apply calculation",

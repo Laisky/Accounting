@@ -275,6 +275,12 @@
       "reports": "报表"
     },
     "record": {
+      "closeAccounts": "关闭账户列表",
+      "searchAccounts": "搜索账户",
+      "frequentAccounts": "常用账户",
+      "otherAccounts": "其他账户",
+      "noMatchingAccounts": "无匹配账户",
+      "destinationCurrency": "转入币种",
       "account": "账户",
       "allCategories": "全部",
       "applyCalculation": "使用计算结果",

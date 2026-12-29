@@ -1,0 +1,123 @@
+import { expect, test } from '@playwright/test';
+import { defaultSubjectId, registerAndSignIn } from './helpers';
+
+test('Record chooses one multi-currency account identity, searches by currency and posts independent native legs', async ({
+  page,
+  isMobile,
+}) => {
+  test.setTimeout(120000);
+  await page.setViewportSize({ width: isMobile ? 390 : 1440, height: 900 });
+  await registerAndSignIn(page, 'record-multicurrency');
+  const created = await page.request.post('/api/v1/books', {
+    data: { name: 'Native wallets', reportingCurrency: 'CAD' },
+  });
+  expect(created.status()).toBe(201);
+  const book = (await created.json()).id;
+  const subjectId = await defaultSubjectId(page, book);
+  const cg = await page.request.post('/api/v1/accounts/groups', { data: { name: 'Wallets' } });
+  expect(cg.status()).toBe(201);
+  const groupId = (await cg.json()).id;
+  const makeAccount = async (name: string, type: string, currency: string, currencies: string[]) => {
+    const response = await page.request.post('/api/v1/accounts', {
+      data: { name, type, currency, currencies, groupId, openingBalanceCents: 0, sharedBookIds: [book] },
+    });
+    expect(response.status()).toBe(201);
+    return await response.json();
+  };
+  const main = await makeAccount('Multi wallet', 'cash', 'CAD', ['CAD', 'USD']);
+  const dest = await makeAccount('Travel wallet', 'savings', 'USD', ['USD', 'CAD']);
+  const others = [];
+  for (let i = 0; i < 11; i++)
+    others.push(await makeAccount('Other wallet ' + i, i % 2 ? 'cash' : 'savings', 'CAD', ['CAD']));
+  const categoryResponse = await page.request.post('/api/v1/books/' + book + '/categories', {
+    data: { name: 'Wallet usage fixture', direction: 'expense', sortOrder: 0 },
+  });
+  expect(categoryResponse.status()).toBe(201);
+  const category = (await categoryResponse.json()).id;
+  for (const [account, count] of [[main, 20], [dest, 3], ...others.map((a, i) => [a, (i % 3) + 1])] as const) {
+    for (let i = 0; i < count; i++) {
+      const response = await page.request.post('/api/v1/books/' + book + '/entries', {
+        data: {
+          type: 'expense',
+          categoryId: category,
+          subjectId,
+          accountId: account.id,
+          amountCents: 10,
+          accountCurrency: 'CAD',
+          transactionCurrency: 'CAD',
+          occurredAt: new Date(Date.UTC(2026, 0, 1 + i)).toISOString(),
+        },
+      });
+      expect(response.status()).toBe(201);
+    }
+  }
+  const ranked = await page.request.get('/api/v1/books/' + book + '/categories/' + category + '/account-usage');
+  expect(ranked.ok()).toBeTruthy();
+  const usage = await ranked.json();
+  expect(usage).toHaveLength(10);
+  expect(usage[0]).toEqual({ accountId: main.id, count: 20 });
+  await page.goto('/record');
+  await page.getByRole('button', { name: 'Account', exact: true }).click();
+  const picker = page.getByRole('dialog', { name: 'Account', exact: true });
+  await expect(picker).toBeVisible();
+  const frequently = picker.getByRole('region', { name: 'Frequently used' });
+  await expect(frequently.getByRole('button')).toHaveCount(10);
+  await expect(frequently.getByRole('button').first()).toContainText('Multi wallet');
+  await expect(picker.getByRole('button', { name: /Multi wallet/ })).toHaveCount(1);
+  await picker.getByRole('textbox', { name: 'Search accounts' }).fill('USD');
+  await expect(picker.locator('.recordAccountPickerRow')).toHaveCount(2);
+  await expect(picker.getByRole('button', { name: /Multi wallet/ })).toContainText('CAD · USD');
+  await page.keyboard.press('Escape');
+  await expect(picker).not.toBeVisible();
+  await expect(page.getByRole('button', { name: 'Account', exact: true })).toBeFocused();
+  const choose = async (label: string, name: string) => {
+    await page.getByRole('button', { name: label, exact: true }).click();
+    const dialog = page.getByRole('dialog', { name: label, exact: true });
+    await dialog.getByRole('textbox', { name: 'Search accounts' }).fill(name);
+    await dialog.getByRole('button', { name: new RegExp(name) }).click();
+  };
+  for (const currency of ['CAD', 'USD']) {
+    await choose('Account', 'Multi wallet');
+    const selector = page.getByLabel('Currency', { exact: true });
+    await expect(selector.locator('option')).toHaveCount(2);
+    await selector.selectOption(currency);
+    await page.getByRole('button', { name: '5', exact: true }).click();
+    await page.getByPlaceholder('Add a note...').fill('Native ' + currency);
+    await page.getByRole('button', { name: 'Save', exact: true }).click();
+    await expect(page.getByText('Transaction saved.')).toBeVisible();
+    await page.goto('/record');
+  }
+  await page.getByRole('tab', { name: 'Transfer', exact: true }).click();
+  await choose('Account', 'Multi wallet');
+  await choose('To account', 'Travel wallet');
+  await page.getByLabel('Currency', { exact: true }).selectOption('CAD');
+  await page.getByLabel('Destination currency', { exact: true }).selectOption('USD');
+  await page.getByRole('button', { name: '7', exact: true }).click();
+  await page.getByRole('button', { name: '2', exact: true }).click();
+  await page.getByLabel('Incoming amount', { exact: true }).fill('50');
+  await page.getByRole('checkbox', { name: /I confirm these amounts/ }).check();
+  await page.getByPlaceholder('Add a note...').fill('Native transfer');
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(page.getByText('Transaction saved.')).toBeVisible();
+  const list = await page.request.get('/api/v1/books/' + book + '/entries?page=1&page_size=100');
+  expect(list.ok()).toBeTruthy();
+  const entries = (await list.json()).entries;
+  for (const currency of ['CAD', 'USD']) {
+    const entry = entries.find((item: { note: string }) => item.note === 'Native ' + currency);
+    expect(entry).toMatchObject({
+      accountId: main.id,
+      accountCurrency: currency,
+      transactionCurrency: currency,
+      amountCents: 500,
+    });
+  }
+  const transfer = entries.find((item: { note: string }) => item.note === 'Native transfer');
+  expect(transfer.transferLegs).toMatchObject({
+    sourceCurrency: 'CAD',
+    sourceAmountCents: 7200,
+    destinationCurrency: 'USD',
+    destinationAmountCents: 5000,
+    reportingCurrency: 'CAD',
+    reportingAmountCents: 7200,
+  });
+});

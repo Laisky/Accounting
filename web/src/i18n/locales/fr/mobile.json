@@ -275,6 +275,12 @@
       "reports": "Rapports"
     },
     "record": {
+      "closeAccounts": "Fermer les comptes",
+      "searchAccounts": "Rechercher des comptes",
+      "frequentAccounts": "Fréquemment utilisés",
+      "otherAccounts": "Autres comptes",
+      "noMatchingAccounts": "Aucun compte correspondant",
+      "destinationCurrency": "Devise de destination",
       "account": "Account",
       "allCategories": "All",
       "applyCalculation": "Apply calculation",
