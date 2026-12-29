@@ -58,7 +58,7 @@ func (s *Service) PreviewWacaiFile(ctx context.Context, request PreviewRequest) 
 	sourceHash := sourceHash(request.Data)
 	existing, lookupErr := s.store.BatchByHash(ctx, request.Actor.UserID, sourceWacai, sourceHash)
 	if lookupErr == nil && !PossiblyTruncatedPreview(existing) {
-		return existing, nil
+		return artifactView(existing), nil
 	}
 	if lookupErr != nil && !errors.Is(lookupErr, ErrNotFound) {
 		return Batch{}, errors.Wrap(lookupErr, "load import batch by hash")
@@ -76,7 +76,7 @@ func (s *Service) PreviewWacaiFile(ctx context.Context, request PreviewRequest) 
 			if len(rows) > legacyPreviewRows {
 				return Batch{}, ErrLegacyTruncated
 			}
-			return existing, nil
+			return artifactView(existing), nil
 		}
 		if existing.Status != BatchStatusPreview {
 			return Batch{}, ErrConflict
@@ -88,7 +88,11 @@ func (s *Service) PreviewWacaiFile(ctx context.Context, request PreviewRequest) 
 		existing.ErrorCount = errorCount
 		existing.ParserVersion = parserVersion
 		existing.UpdatedAt = time.Now().UTC()
-		return s.store.ReplaceLegacyPreview(ctx, existing)
+		updated, err := s.store.ReplaceLegacyPreview(ctx, existing)
+		if err != nil {
+			return Batch{}, errors.Wrap(err, "replace legacy preview")
+		}
+		return artifactView(updated), nil
 	}
 
 	now := time.Now().UTC()
@@ -118,7 +122,7 @@ func (s *Service) PreviewWacaiFile(ctx context.Context, request PreviewRequest) 
 		return Batch{}, errors.Wrap(err, "save import batch")
 	}
 
-	return stored, nil
+	return artifactView(stored), nil
 }
 
 // PossiblyTruncatedPreview reports whether v2 might have silently cropped this batch.
@@ -149,21 +153,39 @@ func (s *Service) Batch(ctx context.Context, request BatchRequest) (Batch, error
 		return Batch{}, errors.Wrap(err, "load import batch")
 	}
 
+	return artifactView(batch), nil
+}
+
+// BatchForBook loads the uploader preview and only the selected destination application.
+func (s *Service) BatchForBook(ctx context.Context, request BatchRequest) (Batch, error) {
+	if err := validateApplicationRequest(request); err != nil {
+		return Batch{}, errors.Wrap(err, "validate import application read")
+	}
+	batch, err := s.store.BatchForBook(ctx, request.Actor.UserID, strings.TrimSpace(request.BatchID), strings.TrimSpace(request.BookID))
+	if err != nil {
+		return Batch{}, errors.Wrap(err, "load import application")
+	}
 	return batch, nil
+}
+
+func validateApplicationRequest(request BatchRequest) error {
+	if request.Actor.UserID == "" {
+		return errors.Wrap(ErrInvalidInput, "actor user id is required")
+	}
+	if strings.TrimSpace(request.BatchID) == "" || strings.TrimSpace(request.BookID) == "" {
+		return errors.Wrap(ErrInvalidInput, "batch and book id are required")
+	}
+	return nil
 }
 
 // ClaimForApply verifies ownership and atomically transitions a batch from preview to applying,
 // returning the claimed batch. It returns ErrConflict when the batch is already applying or applied,
 // which the apply handler uses to serialize concurrent applies and to route replays.
 func (s *Service) ClaimForApply(ctx context.Context, request BatchRequest) (Batch, error) {
-	if request.Actor.UserID == "" {
-		return Batch{}, errors.Wrap(ErrInvalidInput, "actor user id is required")
+	if err := validateApplicationRequest(request); err != nil {
+		return Batch{}, errors.Wrap(err, "validate import claim")
 	}
-	if strings.TrimSpace(request.BatchID) == "" {
-		return Batch{}, errors.Wrap(ErrInvalidInput, "batch id is required")
-	}
-
-	return s.store.ClaimForApply(ctx, request.Actor.UserID, strings.TrimSpace(request.BatchID))
+	return s.store.ClaimForApply(ctx, request.Actor.UserID, strings.TrimSpace(request.BatchID), strings.TrimSpace(request.BookID))
 }
 
 // FinalizeApplied verifies commit metadata and atomically transitions a claimed (applying) batch
@@ -178,6 +200,9 @@ func (s *Service) FinalizeApplied(ctx context.Context, request MarkAppliedReques
 	}
 	if strings.TrimSpace(request.BookID) == "" {
 		return Batch{}, errors.Wrap(ErrInvalidInput, "book id is required")
+	}
+	if strings.TrimSpace(request.ClaimID) == "" {
+		return Batch{}, errors.Wrap(ErrConflict, "application claim is required")
 	}
 	entryIDs := normalizeAppliedEntryIDs(request.EntryIDs)
 	if len(entryIDs) == 0 {
@@ -198,14 +223,13 @@ func (s *Service) FinalizeApplied(ctx context.Context, request MarkAppliedReques
 // RevertToPreview verifies ownership and returns an applying batch to preview as the
 // compensating action for a failed apply. It is idempotent.
 func (s *Service) RevertToPreview(ctx context.Context, request BatchRequest) error {
-	if request.Actor.UserID == "" {
-		return errors.Wrap(ErrInvalidInput, "actor user id is required")
+	if err := validateApplicationRequest(request); err != nil {
+		return errors.Wrap(err, "validate import reversion")
 	}
-	if strings.TrimSpace(request.BatchID) == "" {
-		return errors.Wrap(ErrInvalidInput, "batch id is required")
+	if strings.TrimSpace(request.ClaimID) == "" {
+		return errors.Wrap(ErrConflict, "application claim is required")
 	}
-
-	return s.store.RevertToPreview(ctx, request.Actor.UserID, strings.TrimSpace(request.BatchID))
+	return s.store.RevertToPreview(ctx, request.Actor.UserID, strings.TrimSpace(request.BatchID), strings.TrimSpace(request.BookID), request.ClaimID)
 }
 
 // sourceHash receives source bytes and returns a SHA-256 hex digest.

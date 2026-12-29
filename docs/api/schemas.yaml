@@ -690,6 +690,7 @@ ImportPreviewRow:
       items: { type: string }
 ImportPreviewBatch:
   type: object
+  description: Reusable immutable uploader-owned source preview; application receipts and new/duplicate counts are scoped independently to each authorized destination ledger.
   required:
     [id, source, filename, sourceHash, rows, errorCount, warningCount, detected]
   properties:

@@ -592,3 +592,259 @@ func accountIDByNameCurrency(accounts []ledger.Account, name, currency string) s
 	}
 	return ""
 }
+
+// TestWacaiSameArtifactIndependentBooks proves immutable source bytes may
+// independently be applied to two destination ledgers in either order or
+// concurrently, with distinct scoped references and receipts.
+func TestWacaiSameArtifactIndependentBooks(t *testing.T) {
+	for _, mode := range []string{"forward", "reverse", "concurrent"} {
+		t.Run(mode, func(t *testing.T) {
+			ctx := context.Background()
+			actor := ledger.Actor{UserID: "user-owner"}
+			service := ledger.NewService()
+			a, err := service.CreateBook(ctx, ledger.CreateBookRequest{Actor: actor, Name: "Synthetic ledger A", ReportingCurrency: "USD"})
+			require.NoError(t, err)
+			b, err := service.CreateBook(ctx, ledger.CreateBookRequest{Actor: actor, Name: "Synthetic ledger B", ReportingCurrency: "USD"})
+			require.NoError(t, err)
+			books := []string{a.ID, b.ID}
+			// Personal/global and intentionally multi-ledger accounts remain
+			// visible explicit choices; automatic import must not pool them.
+			group, err := service.CreateAccountGroup(ctx, ledger.CreateAccountGroupRequest{Actor: actor, Name: "Synthetic existing wallets"})
+			require.NoError(t, err)
+			global, err := service.CreateAccount(ctx, ledger.CreateAccountRequest{Actor: actor, GroupID: group.ID, Name: "Scoped wallet", Currency: "USD", Type: ledger.AccountTypeCash})
+			require.NoError(t, err)
+			shared, err := service.CreateAccount(ctx, ledger.CreateAccountRequest{Actor: actor, GroupID: group.ID, Name: "Scoped wallet", Currency: "USD", Type: ledger.AccountTypeCash, SharedBookIDs: books})
+			require.NoError(t, err)
+			expectedSubjects := map[string]string{}
+			for _, book := range books {
+				subject, err := service.CreateBookSubject(ctx, ledger.CreateBookSubjectRequest{Actor: actor, BookID: book, Name: "Explicit destination subject " + book})
+				require.NoError(t, err)
+				expectedSubjects[book] = subject.ID
+			}
+			router, cfg := testEntryRouter(t, service, "user-owner")
+			cookie := loginSeededUser(t, router, cfg, "user-owner")
+			const header = "date,type,amount,currency,account,category,book,member,note\n"
+			const original = "2026-07-01,expense,10.00,USD,Scoped wallet,Groceries,Source ledger,Collective,synthetic expense\n"
+			preview := func(csv string) importsvc.Batch {
+				t.Helper()
+				body, ctype := multipartImportBody(t, "synthetic-multi-ledger.csv", csv)
+				req := httptest.NewRequest(http.MethodPost, "/api/v1/imports/wacai/preview", body)
+				req.Header.Set("Content-Type", ctype)
+				req.AddCookie(cookie)
+				rec := httptest.NewRecorder()
+				router.ServeHTTP(rec, req)
+				require.Equal(t, http.StatusCreated, rec.Code, rec.Body.String())
+				var batch importsvc.Batch
+				require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &batch))
+				return batch
+			}
+			batch := preview(header + original)
+			call := func(book, route string, payload []byte) (int, []byte) {
+				req := httptest.NewRequest(http.MethodPost, "/api/v1/books/"+book+"/imports/"+batch.ID+"/"+route, bytes.NewReader(payload))
+				req.AddCookie(cookie)
+				rec := httptest.NewRecorder()
+				router.ServeHTTP(rec, req)
+				return rec.Code, rec.Body.Bytes()
+			}
+			planPayload, err := json.Marshal(wacaiAccountPlanRequest{SourceHash: batch.SourceHash})
+			require.NoError(t, err)
+			getPlan := func(book string, candidate, already int) {
+				t.Helper()
+				code, body := call(book, "account-plan", planPayload)
+				require.Equal(t, http.StatusOK, code, string(body))
+				var plan wacaiAccountPlan
+				require.NoError(t, json.Unmarshal(body, &plan))
+				require.Equal(t, candidate, plan.CandidateCount)
+				require.Equal(t, already, plan.AlreadyImportedCount)
+				require.Zero(t, plan.UnresolvedCount)
+				if candidate > 0 {
+					choices := map[string]bool{}
+					for _, choice := range plan.Accounts {
+						choices[choice.ID] = true
+					}
+					require.True(t, choices[global.ID])
+					require.True(t, choices[shared.ID])
+				}
+			}
+			payloads := map[string][]byte{}
+			for _, book := range books {
+				getPlan(book, 1, 0)
+				data, err := json.Marshal(importCommitRequest{SourceHash: batch.SourceHash, SubjectMappings: map[string]string{"Collective": expectedSubjects[book]}})
+				require.NoError(t, err)
+				payloads[book] = data
+			}
+			parseApply := func(book string, code int, raw []byte, expected int) importCommitResponse {
+				t.Helper()
+				require.Equal(t, expected, code, string(raw))
+				var result importCommitResponse
+				require.NoError(t, json.Unmarshal(raw, &result))
+				require.Equal(t, batch.ID, result.BatchID)
+				require.Equal(t, book, result.BookID)
+				require.Equal(t, 1, result.ImportedCount)
+				require.Len(t, result.Entries, 1)
+				require.Equal(t, book, result.Entries[0].BookID)
+				require.Equal(t, expectedSubjects[book], result.Entries[0].SubjectID)
+				if expected == http.StatusCreated {
+					require.False(t, result.Replayed)
+					require.Equal(t, 1, result.NewlyImportedCount)
+				} else {
+					require.True(t, result.Replayed)
+					require.Zero(t, result.NewlyImportedCount)
+				}
+				return result
+			}
+			results := map[string]importCommitResponse{}
+			if mode == "concurrent" {
+				type response struct {
+					book string
+					code int
+					body []byte
+				}
+				ready := make(chan struct{})
+				done := make(chan response, 2)
+				for _, book := range books {
+					go func(book string) {
+						<-ready
+						code, body := call(book, "apply", payloads[book])
+						done <- response{book, code, body}
+					}(book)
+				}
+				close(ready)
+				for range 2 {
+					r := <-done
+					results[r.book] = parseApply(r.book, r.code, r.body, http.StatusCreated)
+				}
+			} else {
+				order := books
+				if mode == "reverse" {
+					order = []string{b.ID, a.ID}
+				}
+				code, body := call(order[0], "apply", payloads[order[0]])
+				results[order[0]] = parseApply(order[0], code, body, http.StatusCreated)
+				// Failure in the second ledger must not alter the first receipt.
+				foreignPayload, err := json.Marshal(importCommitRequest{SourceHash: batch.SourceHash, AccountMappings: map[string]string{"row:2:source": results[order[0]].Entries[0].AccountID}})
+				require.NoError(t, err)
+				code, body = call(order[1], "apply", foreignPayload)
+				require.Equal(t, http.StatusBadRequest, code, string(body))
+				getPlan(order[0], 0, 1)
+				getPlan(order[1], 1, 0)
+				code, body = call(order[1], "apply", payloads[order[1]])
+				results[order[1]] = parseApply(order[1], code, body, http.StatusCreated)
+			}
+			require.NotEqual(t, results[a.ID].Entries[0].ID, results[b.ID].Entries[0].ID)
+			require.NotEqual(t, results[a.ID].Entries[0].AccountID, results[b.ID].Entries[0].AccountID)
+			require.NotEqual(t, results[a.ID].Entries[0].SubjectID, results[b.ID].Entries[0].SubjectID)
+			// Re-staging returns the identical global immutable preview artifact,
+			// not the most recently applied destination receipt.
+			reuploaded := preview(header + original)
+			require.Equal(t, batch.ID, reuploaded.ID)
+			require.Equal(t, importsvc.BatchStatusPreview, reuploaded.Status)
+			require.Empty(t, reuploaded.AppliedBookID)
+			require.Empty(t, reuploaded.AppliedEntryIDs)
+			for _, book := range books {
+				getPlan(book, 0, 1)
+				code, body := call(book, "apply", payloads[book])
+				replayed := parseApply(book, code, body, http.StatusOK)
+				require.Equal(t, results[book].Entries, replayed.Entries)
+				entry := results[book].Entries[0]
+				require.NotEqual(t, global.ID, entry.AccountID)
+				require.NotEqual(t, shared.ID, entry.AccountID)
+				entries, err := service.ListEntries(ctx, ledger.ListEntriesRequest{Actor: actor, BookID: book, PageSize: 100})
+				require.NoError(t, err)
+				require.Equal(t, 1, entries.Total)
+				require.Equal(t, entry.ID, entries.Entries[0].ID)
+				require.Equal(t, int64(1000), entry.AmountCents)
+			}
+			accounts, err := service.ListAccounts(ctx, ledger.ListAccountsRequest{Actor: actor, PageSize: 100})
+			require.NoError(t, err)
+			for _, book := range books {
+				for _, account := range accounts.Items {
+					if account.ID == results[book].Entries[0].AccountID {
+						require.Equal(t, []string{book}, account.SharedBookIDs)
+					}
+				}
+			}
+			// A separate artifact demonstrates explicitly selecting visible
+			// personal or multi-ledger accounts remains supported per ledger.
+			batch = preview(header + "2026-07-02,expense,2.00,USD,Scoped wallet,Groceries,Source ledger,Collective,explicit shared choice\n")
+			for _, choice := range []struct{ book, id string }{{a.ID, global.ID}, {b.ID, shared.ID}} {
+				data, err := json.Marshal(importCommitRequest{SourceHash: batch.SourceHash, AccountMappings: map[string]string{"row:2:source": choice.id}})
+				require.NoError(t, err)
+				code, body := call(choice.book, "apply", data)
+				require.Equal(t, http.StatusCreated, code, string(body))
+				var result importCommitResponse
+				require.NoError(t, json.Unmarshal(body, &result))
+				require.Equal(t, 1, result.NewlyImportedCount)
+				require.Equal(t, choice.id, result.Entries[0].AccountID)
+				require.Equal(t, expectedSubjects[choice.book], result.Entries[0].SubjectID)
+			}
+		})
+	}
+}
+
+// TestWacaiScopedApplicationWriterAuthorization covers uploader ownership
+// independently of current target membership, including permission changes
+// after a successful apply and another writer's attempted receipt access.
+func TestWacaiScopedApplicationWriterAuthorization(t *testing.T) {
+	ctx := context.Background()
+	service := testEntryPolicyLedgerService()
+	router, cfg := testEntryRouter(t, service, "user-owner", "user-member", "user-viewer", "user-outsider")
+	ownerCookie := loginSeededUser(t, router, cfg, "user-owner")
+	memberCookie := loginSeededUser(t, router, cfg, "user-member")
+	viewerCookie := loginSeededUser(t, router, cfg, "user-viewer")
+	outsiderCookie := loginSeededUser(t, router, cfg, "user-outsider")
+	csv := "date,type,amount,currency,account,category,book,member,note\n2026-07-01,expense,1.00,USD,Synthetic wallet,Food,Source ledger,Collective,synthetic source\n"
+	preview := func(cookie *http.Cookie) importsvc.Batch {
+		t.Helper()
+		body, ctype := multipartImportBody(t, "synthetic-permissions.csv", csv)
+		req := httptest.NewRequest(http.MethodPost, "/api/v1/imports/wacai/preview", body)
+		req.Header.Set("Content-Type", ctype)
+		req.AddCookie(cookie)
+		rec := httptest.NewRecorder()
+		router.ServeHTTP(rec, req)
+		require.Equal(t, http.StatusCreated, rec.Code, rec.Body.String())
+		var batch importsvc.Batch
+		require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &batch))
+		return batch
+	}
+	call := func(cookie *http.Cookie, batch importsvc.Batch, route string, expected int) []byte {
+		t.Helper()
+		payload, err := json.Marshal(wacaiAccountPlanRequest{SourceHash: batch.SourceHash})
+		require.NoError(t, err)
+		req := httptest.NewRequest(http.MethodPost, "/api/v1/books/book/imports/"+batch.ID+"/"+route, bytes.NewReader(payload))
+		req.AddCookie(cookie)
+		rec := httptest.NewRecorder()
+		router.ServeHTTP(rec, req)
+		require.Equal(t, expected, rec.Code, rec.Body.String())
+		return rec.Body.Bytes()
+	}
+	viewerBatch := preview(viewerCookie)
+	outsiderBatch := preview(outsiderCookie)
+	memberBatch := preview(memberCookie)
+	for _, route := range []string{"account-plan", "apply"} {
+		call(viewerCookie, viewerBatch, route, http.StatusForbidden)
+		call(outsiderCookie, outsiderBatch, route, http.StatusForbidden)
+		// Even an owner/writer cannot read another uploader's immutable artifact.
+		call(ownerCookie, memberBatch, route, http.StatusNotFound)
+	}
+	var applied importCommitResponse
+	require.NoError(t, json.Unmarshal(call(memberCookie, memberBatch, "apply", http.StatusCreated), &applied))
+	require.Equal(t, 1, applied.NewlyImportedCount)
+	owner := ledger.Actor{UserID: "user-owner"}
+	_, err := service.UpdateBookMemberRole(ctx, ledger.UpdateBookMemberRoleRequest{Actor: owner, BookID: "book", UserID: "user-member", Role: ledger.RoleViewer})
+	require.NoError(t, err)
+	for _, route := range []string{"account-plan", "apply"} {
+		call(memberCookie, memberBatch, route, http.StatusForbidden)
+	}
+	_, err = service.UpdateBookMemberRole(ctx, ledger.UpdateBookMemberRoleRequest{Actor: owner, BookID: "book", UserID: "user-member", Role: ledger.RoleMember})
+	require.NoError(t, err)
+	var replay importCommitResponse
+	require.NoError(t, json.Unmarshal(call(memberCookie, memberBatch, "apply", http.StatusOK), &replay))
+	require.True(t, replay.Replayed)
+	require.Zero(t, replay.NewlyImportedCount)
+	require.Equal(t, applied.Entries, replay.Entries)
+	require.NoError(t, service.RemoveBookMember(ctx, ledger.RemoveBookMemberRequest{Actor: owner, BookID: "book", UserID: "user-member"}))
+	for _, route := range []string{"account-plan", "apply"} {
+		call(memberCookie, memberBatch, route, http.StatusForbidden)
+	}
+}

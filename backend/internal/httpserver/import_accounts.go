@@ -62,7 +62,6 @@ type wacaiAccountPlan struct {
 	InformationalZeroCount int                        `json:"informationalZeroCount"`
 	AutomaticTransferCount int                        `json:"automaticTransferCount"`
 	rows                   map[int]wacaiResolvedRow
-	groups                 []ledger.AccountGroup
 	allAccounts            []ledger.Account
 	saveChoices            map[string]wacaiAccountTarget
 }
@@ -157,7 +156,7 @@ func planWacaiAccounts(ctx context.Context, service *ledger.Service, actor ledge
 	if err != nil {
 		return wacaiAccountPlan{}, err
 	}
-	plan := wacaiAccountPlan{Requirements: []*wacaiAccountRequirement{}, Accounts: []wacaiAccountChoice{}, CandidateCount: len(candidates), AlreadyImportedCount: len(batch.Rows) - len(candidates), rows: make(map[int]wacaiResolvedRow, len(candidates)), groups: groups, allAccounts: allAccounts}
+	plan := wacaiAccountPlan{Requirements: []*wacaiAccountRequirement{}, Accounts: []wacaiAccountChoice{}, CandidateCount: len(candidates), AlreadyImportedCount: len(batch.Rows) - len(candidates), rows: make(map[int]wacaiResolvedRow, len(candidates)), allAccounts: allAccounts}
 	plan.saveChoices = map[string]wacaiAccountTarget{}
 	remembered, err := service.ImportAccountMappings(ctx, actor, bookID)
 	if err != nil {
@@ -418,6 +417,13 @@ func wacaiAccountInScope(account ledger.Account, bookID string) bool {
 	return len(account.SharedBookIDs) == 0 || slices.Contains(account.SharedBookIDs, bookID)
 }
 
+// Automatic import identity is destination-ledger exclusive. Visible unshared
+// or multi-ledger accounts remain explicit choices (including saved explicit
+// mappings), but cannot silently pool source postings across independent books.
+func wacaiAccountExclusiveToBook(account ledger.Account, bookID string) bool {
+	return len(account.SharedBookIDs) == 1 && account.SharedBookIDs[0] == bookID
+}
+
 func defaultWacaiAccountTarget(side wacaiAccountSide, currency, bookID string, accounts []ledger.Account) (wacaiAccountTarget, string) {
 	if side.uncertain {
 		return wacaiAccountTarget{}, "transfer_requires_review"
@@ -427,14 +433,14 @@ func defaultWacaiAccountTarget(side wacaiAccountSide, currency, bookID string, a
 	}
 	var matches []ledger.Account
 	for _, account := range accounts {
-		if account.Name == side.name && account.Currency == currency && wacaiAccountInScope(account, bookID) {
+		if account.Name == side.name && account.Currency == currency && wacaiAccountExclusiveToBook(account, bookID) {
 			matches = append(matches, account)
 		}
 	}
 	if len(matches) == 0 {
 		return wacaiAccountTarget{name: side.name, currency: currency, groupName: wacaiImportAccountGroupName}, ""
 	}
-	if len(matches) == 1 && matches[0].Currency == currency && wacaiAccountInScope(matches[0], bookID) {
+	if len(matches) == 1 {
 		return wacaiAccountTarget{id: matches[0].ID}, ""
 	}
 	return wacaiAccountTarget{}, "ambiguous_account"
@@ -464,7 +470,7 @@ func explicitWacaiAccountTarget(choice string, side wacaiAccountSide, currency, 
 		}
 		var matches []ledger.Account
 		for _, a := range accounts {
-			if a.Name == name && a.Currency == currency && slices.Contains(a.SharedBookIDs, bookID) && slices.Contains(groupIDs, a.GroupID) {
+			if a.Name == name && a.Currency == currency && wacaiAccountExclusiveToBook(a, bookID) && slices.Contains(groupIDs, a.GroupID) {
 				matches = append(matches, a)
 			}
 		}
@@ -719,9 +725,22 @@ func materializeWacaiAccounts(ctx context.Context, service *ledger.Service, acto
 	if plan.UnresolvedCount > 0 {
 		return nil, errors.Wrap(ledger.ErrInvalidInput, "unresolved Wacai account mappings")
 	}
+	if len(plan.rows) == 0 && len(plan.saveChoices) == 0 {
+		return plan.rows, nil
+	}
+	// Refresh uploader-owned groups after acquiring an independent user
+	// materialization lock; plans in different books can predate one another's
+	// account-group creation. Source/application claims remain book-scoped.
+	unlock := lockWacaiAccountMaterialization(actor.UserID)
+	defer unlock()
+	freshGroups, err := listAllImportAccountGroups(ctx, service, actor)
+	if err != nil {
+		return nil, err
+	}
+	groupCount := len(freshGroups)
 	created := map[string]string{}
 	groups := map[string]string{}
-	for _, group := range plan.groups {
+	for _, group := range freshGroups {
 		if groups[group.Name] == "" {
 			groups[group.Name] = group.ID
 		}
@@ -737,12 +756,13 @@ func materializeWacaiAccounts(ctx context.Context, service *ledger.Service, acto
 		}
 		groupID := groups[target.groupName]
 		if groupID == "" {
-			group, err := service.CreateAccountGroup(ctx, ledger.CreateAccountGroupRequest{Actor: actor, Name: target.groupName, SortOrder: len(plan.groups) + 1})
+			group, err := service.CreateAccountGroup(ctx, ledger.CreateAccountGroupRequest{Actor: actor, Name: target.groupName, SortOrder: groupCount + 1})
 			if err != nil {
 				return target, err
 			}
 			groupID = group.ID
 			groups[target.groupName] = groupID
+			groupCount++
 		}
 		typeOfAccount := inferWacaiAccountType(target.name)
 		if target.groupName == wacaiPlaceholderGroupName {

@@ -1022,3 +1022,42 @@ func TestWacaiHeaderOnlyPreviewAndPlanNoAction(t *testing.T) {
 	require.Equal(t, importsvc.BatchStatusPreview, replay.Status)
 	require.Equal(t, preview.UpdatedAt, replay.UpdatedAt)
 }
+
+// TestWacaiIndependentDestinationPlansShareOnlyAccountGroup reproduces the
+// interleaving of two concurrent destination plans which both precede any
+// uploader-level group creation. Their accounts must remain distinct while
+// their reusable presentation group is created once.
+func TestWacaiIndependentDestinationPlansShareOnlyAccountGroup(t *testing.T) {
+	ctx := context.Background()
+	actor := ledger.Actor{UserID: "user-owner"}
+	service := ledger.NewService()
+	a, err := service.CreateBook(ctx, ledger.CreateBookRequest{Actor: actor, Name: "Synthetic A", ReportingCurrency: "USD"})
+	require.NoError(t, err)
+	b, err := service.CreateBook(ctx, ledger.CreateBookRequest{Actor: actor, Name: "Synthetic B", ReportingCurrency: "USD"})
+	require.NoError(t, err)
+	rows := []importsvc.PreviewRow{{RowNumber: 2, Type: "expense", Amount: "1", Currency: "USD", OccurredAt: "2026-07-01", Book: "Source ledger"}}
+	batch := importsvc.Batch{Rows: rows}
+	planA, err := planWacaiAccounts(ctx, service, actor, a.ID, batch, rows, nil)
+	require.NoError(t, err)
+	require.Zero(t, planA.UnresolvedCount)
+	planB, err := planWacaiAccounts(ctx, service, actor, b.ID, batch, rows, nil)
+	require.NoError(t, err)
+	require.Zero(t, planB.UnresolvedCount)
+	// Both immutable source plans now have the same old account-group snapshot.
+	// Materialize concurrently or sequentially with that snapshot: scope
+	// separation must not leave duplicate global presentation groups.
+	first, err := materializeWacaiAccounts(ctx, service, actor, a.ID, planA)
+	require.NoError(t, err)
+	second, err := materializeWacaiAccounts(ctx, service, actor, b.ID, planB)
+	require.NoError(t, err)
+	require.NotEqual(t, first[2].source.id, second[2].source.id)
+	groups, err := service.ListAccountGroups(ctx, ledger.ListAccountGroupsRequest{Actor: actor, PageSize: 100})
+	require.NoError(t, err)
+	count := 0
+	for _, group := range groups.Items {
+		if group.Name == wacaiPlaceholderGroupName {
+			count++
+		}
+	}
+	require.Equal(t, 1, count, "stale per-ledger plans must not duplicate uploader-level group")
+}

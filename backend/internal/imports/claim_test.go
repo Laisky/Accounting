@@ -20,7 +20,7 @@ func TestMemoryStoreClaimForApplyExclusive(t *testing.T) {
 	_, err := store.SaveBatch(context.Background(), previewBatch("u1", "b1"))
 	require.NoError(t, err)
 
-	assertExclusiveClaim(t, store, "u1", "b1")
+	assertExclusiveClaim(t, store, "u1", "b1", "book1")
 }
 
 // TestMemoryStoreApplyLifecycleTransitions verifies the preview→applying→applied CAS chain and compensation.
@@ -30,32 +30,32 @@ func TestMemoryStoreApplyLifecycleTransitions(t *testing.T) {
 	_, err := store.SaveBatch(ctx, previewBatch("u1", "b1"))
 	require.NoError(t, err)
 
-	claimed, err := store.ClaimForApply(ctx, "u1", "b1")
+	claimed, err := store.ClaimForApply(ctx, "u1", "b1", "book1")
 	require.NoError(t, err)
 	require.Equal(t, BatchStatusApplying, claimed.Status)
 
 	// A second claim on an in-flight batch conflicts.
-	_, err = store.ClaimForApply(ctx, "u1", "b1")
+	_, err = store.ClaimForApply(ctx, "u1", "b1", "book1")
 	require.ErrorIs(t, err, ErrConflict)
 
 	// Reverting the claim restores preview and re-enables claiming.
-	require.NoError(t, store.RevertToPreview(ctx, "u1", "b1"))
-	reclaimed, err := store.ClaimForApply(ctx, "u1", "b1")
+	require.NoError(t, store.RevertToPreview(ctx, "u1", "b1", "book1", claimed.ClaimID))
+	reclaimed, err := store.ClaimForApply(ctx, "u1", "b1", "book1")
 	require.NoError(t, err)
 	require.Equal(t, BatchStatusApplying, reclaimed.Status)
 
 	// Finalizing an applying batch records commit metadata.
-	applied, err := store.FinalizeApplied(ctx, MarkAppliedRequest{Actor: Actor{UserID: "u1"}, BatchID: "b1", BookID: "book1", EntryIDs: []string{"e1", "e2"}})
+	applied, err := store.FinalizeApplied(ctx, MarkAppliedRequest{Actor: Actor{UserID: "u1"}, BatchID: "b1", BookID: "book1", ClaimID: reclaimed.ClaimID, EntryIDs: []string{"e1", "e2"}})
 	require.NoError(t, err)
 	require.Equal(t, BatchStatusApplied, applied.Status)
 	require.Equal(t, "book1", applied.AppliedBookID)
 
 	// Finalizing again conflicts because the batch is no longer applying (idempotent replay is the service's job).
-	_, err = store.FinalizeApplied(ctx, MarkAppliedRequest{Actor: Actor{UserID: "u1"}, BatchID: "b1", BookID: "book1", EntryIDs: []string{"e1"}})
+	_, err = store.FinalizeApplied(ctx, MarkAppliedRequest{Actor: Actor{UserID: "u1"}, BatchID: "b1", BookID: "book1", ClaimID: reclaimed.ClaimID, EntryIDs: []string{"e1"}})
 	require.ErrorIs(t, err, ErrConflict)
 
 	// Reverting a non-applying batch is a no-op.
-	require.NoError(t, store.RevertToPreview(ctx, "u1", "b1"))
+	require.NoError(t, store.RevertToPreview(ctx, "u1", "b1", "book1", reclaimed.ClaimID))
 }
 
 // TestSQLRepositoryClaimForApplySQLite exercises the conditional-UPDATE CAS on migrated sqlite.
@@ -102,16 +102,16 @@ func runClaimContract(t *testing.T, db *storage.DB) {
 	_, err = repo.SaveBatch(ctx, previewBatch(userID, "batch_claim"))
 	require.NoError(t, err)
 
-	assertExclusiveClaim(t, repo, userID, "batch_claim")
+	winner := assertExclusiveClaim(t, repo, userID, "batch_claim", bookID)
 
 	// The exclusive winner left the batch applying; finalize it, then a second finalize conflicts.
-	applied, err := repo.FinalizeApplied(ctx, MarkAppliedRequest{Actor: Actor{UserID: userID}, BatchID: "batch_claim", BookID: bookID, EntryIDs: []string{"e1", "e2"}})
+	applied, err := repo.FinalizeApplied(ctx, MarkAppliedRequest{Actor: Actor{UserID: userID}, BatchID: "batch_claim", BookID: bookID, ClaimID: winner.ClaimID, EntryIDs: []string{"e1", "e2"}})
 	require.NoError(t, err)
 	require.Equal(t, BatchStatusApplied, applied.Status)
 	require.Equal(t, bookID, applied.AppliedBookID)
 	require.Equal(t, []string{"e1", "e2"}, applied.AppliedEntryIDs)
 
-	_, err = repo.FinalizeApplied(ctx, MarkAppliedRequest{Actor: Actor{UserID: userID}, BatchID: "batch_claim", BookID: bookID, EntryIDs: []string{"e1"}})
+	_, err = repo.FinalizeApplied(ctx, MarkAppliedRequest{Actor: Actor{UserID: userID}, BatchID: "batch_claim", BookID: bookID, ClaimID: winner.ClaimID, EntryIDs: []string{"e1"}})
 	require.ErrorIs(t, err, ErrConflict)
 }
 
@@ -131,18 +131,20 @@ func previewBatch(userID string, batchID string) Batch {
 }
 
 // assertExclusiveClaim runs many concurrent claims and asserts exactly one wins and the rest fail.
-func assertExclusiveClaim(t *testing.T, store Store, userID string, batchID string) {
+func assertExclusiveClaim(t *testing.T, store Store, userID, batchID, bookID string) Batch {
 	t.Helper()
 
 	const workers = 16
 	var wg sync.WaitGroup
 	var successes int64
 	var failures int64
+	winners := make(chan Batch, workers)
 	wg.Add(workers)
 	for range workers {
 		go func() {
 			defer wg.Done()
-			if _, err := store.ClaimForApply(context.Background(), userID, batchID); err == nil {
+			if claimed, err := store.ClaimForApply(context.Background(), userID, batchID, bookID); err == nil {
+				winners <- claimed
 				atomic.AddInt64(&successes, 1)
 			} else {
 				atomic.AddInt64(&failures, 1)
@@ -153,4 +155,5 @@ func assertExclusiveClaim(t *testing.T, store Store, userID string, batchID stri
 
 	require.Equal(t, int64(1), successes, "exactly one concurrent claim must succeed")
 	require.Equal(t, int64(workers-1), failures, "every other concurrent claim must fail")
+	return <-winners
 }

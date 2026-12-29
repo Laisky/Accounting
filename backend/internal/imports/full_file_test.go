@@ -65,7 +65,7 @@ func TestCompletePreviewBoundsAndLegacyRestaging(t *testing.T) {
 	require.NoError(t, err)
 	_, err = service.PreviewWacaiFile(ctx, request)
 	require.ErrorIs(t, err, ErrLegacyTruncated)
-	persisted, err := service.Batch(ctx, BatchRequest{Actor: request.Actor, BatchID: legacy.ID})
+	persisted, err := service.BatchForBook(ctx, BatchRequest{Actor: request.Actor, BatchID: legacy.ID, BookID: legacy.AppliedBookID})
 	require.NoError(t, err)
 	require.Equal(t, BatchStatusApplied, persisted.Status)
 	require.Equal(t, legacy.AppliedEntryIDs, persisted.AppliedEntryIDs)

@@ -135,13 +135,14 @@ func TestFinalizeAppliedStoresCommitMetadata(t *testing.T) {
 	})
 	require.ErrorIs(t, err, ErrConflict)
 
-	_, err = service.ClaimForApply(context.Background(), BatchRequest{Actor: Actor{UserID: "user-owner"}, BatchID: created.ID})
+	claimed, err := service.ClaimForApply(context.Background(), BatchRequest{Actor: Actor{UserID: "user-owner"}, BatchID: created.ID, BookID: "book-household"})
 	require.NoError(t, err)
 
 	applied, err := service.FinalizeApplied(context.Background(), MarkAppliedRequest{
 		Actor:    Actor{UserID: "user-owner"},
 		BatchID:  created.ID,
 		BookID:   "book-household",
+		ClaimID:  claimed.ClaimID,
 		EntryIDs: []string{" entry-1 ", "entry-1", "entry-2"},
 		SkippedRows: []AppliedSkippedRow{
 			{RowNumber: 3, Reason: "account is not mapped"},
@@ -156,7 +157,7 @@ func TestFinalizeAppliedStoresCommitMetadata(t *testing.T) {
 
 	// Re-finalizing an already-applied batch conflicts (idempotent replay is the handler's job).
 	_, err = service.FinalizeApplied(context.Background(), MarkAppliedRequest{
-		Actor: Actor{UserID: "user-owner"}, BatchID: created.ID, BookID: "book-household", EntryIDs: []string{"entry-3"},
+		Actor: Actor{UserID: "user-owner"}, BatchID: created.ID, BookID: "book-household", ClaimID: claimed.ClaimID, EntryIDs: []string{"entry-3"},
 	})
 	require.ErrorIs(t, err, ErrConflict)
 }

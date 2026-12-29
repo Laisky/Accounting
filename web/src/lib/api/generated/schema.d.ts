@@ -2052,6 +2052,7 @@ export interface paths {
     };
     get?: never;
     put?: never;
+    /** @description Read-only plan scoped to the selected authorized ledger; already-imported counts come from its durable source identities, not other ledgers. */
     post: {
       parameters: {
         query?: never;
@@ -2095,6 +2096,7 @@ export interface paths {
     };
     get?: never;
     put?: never;
+    /** @description Independently apply the immutable uploader-owned preview to this authorized destination ledger. Exact same-ledger replay returns its stored receipt with no new writes. */
     post: {
       parameters: {
         query?: never;
@@ -2111,8 +2113,17 @@ export interface paths {
         };
       };
       responses: {
-        /** @description Import apply result */
+        /** @description Exact saved application receipt replay (zero newly imported) */
         200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': components['schemas']['ImportApplyResponse'];
+          };
+        };
+        /** @description New destination-specific application receipt (including a distinct all-duplicate no-op) */
+        201: {
           headers: {
             [name: string]: unknown;
           };
@@ -2680,6 +2691,7 @@ export interface components {
       warnings?: string[];
       errors?: string[];
     };
+    /** @description Reusable immutable uploader-owned source preview; application receipts and new/duplicate counts are scoped independently to each authorized destination ledger. */
     ImportPreviewBatch: {
       id: string;
       source: string;

@@ -694,6 +694,7 @@
 /books/{bookID}/imports/{batchID}/account-plan:
   post:
     tags: [imports]
+    description: Read-only plan scoped to the selected authorized ledger; already-imported counts come from its durable source identities, not other ledgers.
     parameters:
       - { $ref: "../openapi.yaml#/components/parameters/BookID" }
       - { $ref: "../openapi.yaml#/components/parameters/BatchID" }
@@ -712,6 +713,7 @@
 /books/{bookID}/imports/{batchID}/apply:
   post:
     tags: [imports]
+    description: Independently apply the immutable uploader-owned preview to this authorized destination ledger. Exact same-ledger replay returns its stored receipt with no new writes.
     parameters:
       [
         { $ref: "../openapi.yaml#/components/parameters/BookID" },
@@ -732,7 +734,7 @@
     responses:
       "200":
         {
-          description: Import apply result,
+          description: Exact saved application receipt replay (zero newly imported),
           content:
             {
               application/json:
@@ -744,4 +746,9 @@
                 },
             },
         }
+      "201":
+        description: New destination-specific application receipt (including a distinct all-duplicate no-op)
+        content:
+          application/json:
+            schema: { $ref: "../openapi.yaml#/components/schemas/ImportApplyResponse" }
       default: { $ref: "../openapi.yaml#/components/responses/Error" }
