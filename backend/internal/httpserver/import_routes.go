@@ -351,18 +351,59 @@ type importCommitRequest struct {
 }
 
 type importCommitResponse struct {
-	BatchID       string             `json:"batchId"`
-	BookID        string             `json:"bookId"`
-	Status        string             `json:"status"`
-	ImportedCount int                `json:"importedCount"`
-	SkippedCount  int                `json:"skippedCount"`
-	Entries       []ledger.Entry     `json:"entries"`
-	SkippedRows   []importSkippedRow `json:"skippedRows,omitempty"`
+	BatchID                string             `json:"batchId"`
+	BookID                 string             `json:"bookId"`
+	Status                 string             `json:"status"`
+	ImportedCount          int                `json:"importedCount"`
+	SkippedCount           int                `json:"skippedCount"`
+	Entries                []ledger.Entry     `json:"entries"`
+	SkippedRows            []importSkippedRow `json:"skippedRows,omitempty"`
+	AutomaticRefundCount   int                `json:"automaticRefundCount"`
+	InformationalZeroCount int                `json:"informationalZeroCount"`
+	AutomaticTransferCount int                `json:"automaticTransferCount"`
 }
 
 type importSkippedRow struct {
 	RowNumber int    `json:"rowNumber"`
 	Reason    string `json:"reason"`
+}
+
+// wacaiEntrySourceMetadata preserves original literals, including an explicitly
+// absent account, and the deterministic source classification without changing
+// durable import identity.
+type wacaiEntrySourceMetadata struct {
+	Source                   string   `json:"source"`
+	PayerPayee               string   `json:"payerPayee,omitempty"`
+	Member                   string   `json:"member,omitempty"`
+	Participants             []string `json:"participants,omitempty"`
+	SourceType               string   `json:"sourceType"`
+	SourceAmount             string   `json:"sourceAmount"`
+	SourceCurrency           string   `json:"sourceCurrency"`
+	SourceAccount            string   `json:"sourceAccount"`
+	SourceDestinationAccount string   `json:"sourceDestinationAccount,omitempty"`
+	SourceBook               string   `json:"sourceBook,omitempty"`
+	SourceSubject            string   `json:"sourceSubject,omitempty"`
+	AutomaticRefund          bool     `json:"automaticRefund,omitempty"`
+	AutomaticTransfer        bool     `json:"automaticTransfer,omitempty"`
+	Informational            bool     `json:"informational,omitempty"`
+}
+
+func (r *importCommitResponse) countSourceClassifications() {
+	for _, entry := range r.Entries {
+		var meta wacaiEntrySourceMetadata
+		if json.Unmarshal([]byte(entry.RawSource), &meta) != nil || meta.Source != "wacai" {
+			continue
+		}
+		if meta.AutomaticRefund {
+			r.AutomaticRefundCount++
+		}
+		if meta.AutomaticTransfer {
+			r.AutomaticTransferCount++
+		}
+		if meta.Informational {
+			r.InformationalZeroCount++
+		}
+	}
 }
 
 // reviewedWacaiIdentities keeps existing ordinary/source-ID identities exactly.
@@ -474,7 +515,7 @@ func commitWacaiBatch(ctx context.Context, ledgerService *ledger.Service, actor 
 			response.SkippedRows = append(response.SkippedRows, importSkippedRow{RowNumber: row.RowNumber, Reason: importsvc.DuplicateSourceRowReason})
 			continue
 		}
-		request, skipped, err := buildWacaiEntryRequest(actor, bookID, subjects[row.RowNumber], identity, row, resolvedAccounts[row.RowNumber], categories)
+		request, skipped, err := buildWacaiEntryRequest(actor, bookID, subjects[row.RowNumber], identity, row, batch.DetectedSchema, resolvedAccounts[row.RowNumber], categories)
 		if err != nil {
 			return importCommitResponse{}, err
 		}
@@ -500,6 +541,7 @@ func commitWacaiBatch(ctx context.Context, ledgerService *ledger.Service, actor 
 	}
 	response.ImportedCount = len(response.Entries)
 	response.SkippedCount = len(response.SkippedRows)
+	response.countSourceClassifications()
 	if response.ImportedCount == 0 && response.SkippedCount == 0 {
 		return importCommitResponse{}, errors.Wrap(ledger.ErrInvalidInput, "no import rows could be committed")
 	}
@@ -520,7 +562,7 @@ func appliedWacaiBatch(ctx context.Context, ledgerService *ledger.Service, actor
 		return importCommitResponse{}, err
 	}
 
-	return importCommitResponse{
+	response := importCommitResponse{
 		BatchID:       batch.ID,
 		BookID:        bookID,
 		Status:        string(importsvc.BatchStatusApplied),
@@ -528,7 +570,9 @@ func appliedWacaiBatch(ctx context.Context, ledgerService *ledger.Service, actor
 		SkippedCount:  len(batch.AppliedSkippedRows),
 		Entries:       entries,
 		SkippedRows:   importSkippedRowsFromService(batch.AppliedSkippedRows),
-	}, nil
+	}
+	response.countSourceClassifications()
+	return response, nil
 }
 
 // importEntriesByIDs receives stored imported entry ids and returns visible entries in stored order.
@@ -577,11 +621,11 @@ func ensureWacaiImportCategories(ctx context.Context, ledgerService *ledger.Serv
 		return nil, err
 	}
 	for _, row := range rows {
-		entryType, ok := importEntryType(row.Type)
-		if !ok || len(row.Errors) > 0 || entryType == ledger.EntryTypeTransfer {
+		classification, classificationErr := classifyWacaiAmount(row)
+		if classificationErr != nil || len(row.Errors) > 0 || classification.entryType == ledger.EntryTypeTransfer {
 			continue
 		}
-		categories, err = ensureWacaiImportCategory(ctx, ledgerService, actor, bookID, categories, row.Category, importCategoryDirection(entryType))
+		categories, err = ensureWacaiImportCategory(ctx, ledgerService, actor, bookID, categories, row.Category, importCategoryDirection(classification.entryType))
 		if err != nil {
 			return nil, err
 		}
@@ -590,23 +634,24 @@ func ensureWacaiImportCategories(ctx context.Context, ledgerService *ledger.Serv
 }
 
 // buildWacaiEntryRequest builds one validated candidate from explicit account mappings.
-func buildWacaiEntryRequest(actor ledger.Actor, bookID string, subjectID string, sourceIdentity string, row importsvc.PreviewRow, accounts wacaiResolvedRow, categories []ledger.Category) (ledger.CreateEntryRequest, *importSkippedRow, error) {
+func buildWacaiEntryRequest(actor ledger.Actor, bookID string, subjectID string, sourceIdentity string, row importsvc.PreviewRow, schema importsvc.DetectedSchema, accounts wacaiResolvedRow, categories []ledger.Category) (ledger.CreateEntryRequest, *importSkippedRow, error) {
 	if len(row.Errors) > 0 {
 		return ledger.CreateEntryRequest{}, &importSkippedRow{RowNumber: row.RowNumber, Reason: strings.Join(row.Errors, "; ")}, nil
 	}
 
-	accountID := accounts.source.id
-	if accountID == "" {
-		return ledger.CreateEntryRequest{}, &importSkippedRow{RowNumber: row.RowNumber, Reason: "account is not mapped"}, nil
-	}
-	entryType, ok := importEntryType(row.Type)
-	if !ok {
+	classification := accounts.classification
+	entryType := classification.entryType
+	if entryType == "" {
 		return ledger.CreateEntryRequest{}, &importSkippedRow{RowNumber: row.RowNumber, Reason: "type is not supported"}, nil
+	}
+	accountID := accounts.source.id
+	if accountID == "" && !classification.informational {
+		return ledger.CreateEntryRequest{}, &importSkippedRow{RowNumber: row.RowNumber, Reason: "account is not mapped"}, nil
 	}
 	destinationAccountID := ""
 	if entryType == ledger.EntryTypeTransfer {
 		destinationAccountID = accounts.destination.id
-		if destinationAccountID == "" {
+		if destinationAccountID == "" && !classification.informational {
 			return ledger.CreateEntryRequest{}, &importSkippedRow{RowNumber: row.RowNumber, Reason: "destination account is not mapped"}, nil
 		}
 	}
@@ -617,21 +662,28 @@ func buildWacaiEntryRequest(actor ledger.Actor, bookID string, subjectID string,
 			return ledger.CreateEntryRequest{}, &importSkippedRow{RowNumber: row.RowNumber, Reason: "category is not mapped"}, nil
 		}
 	}
-	amountCents, err := importAmountCents(row.Amount)
-	if err != nil {
-		return ledger.CreateEntryRequest{}, nil, err
-	}
+	amountCents := classification.amountCents
 	occurredAt, err := importOccurredAt(row.OccurredAt)
 	if err != nil {
 		return ledger.CreateEntryRequest{}, nil, err
 	}
 
-	sourceMeta, err := json.Marshal(struct {
-		Source       string   `json:"source"`
-		PayerPayee   string   `json:"payerPayee,omitempty"`
-		Member       string   `json:"member,omitempty"`
-		Participants []string `json:"participants,omitempty"`
-	}{"wacai", importsvc.WacaiPayerPayee(row), importsvc.ExplicitWacaiMember(row), row.Participants})
+	sourceMeta, err := json.Marshal(wacaiEntrySourceMetadata{
+		Source:                   "wacai",
+		PayerPayee:               importsvc.WacaiPayerPayee(row),
+		Member:                   importsvc.ExplicitWacaiMember(row),
+		Participants:             row.Participants,
+		SourceType:               wacaiSourceLiteral(row, schema, "type", row.Type),
+		SourceAmount:             wacaiSourceLiteral(row, schema, "amount", row.Amount),
+		SourceCurrency:           wacaiSourceLiteral(row, schema, "currency", row.Currency),
+		SourceAccount:            wacaiSourceLiteral(row, schema, "account", row.Account),
+		SourceDestinationAccount: row.DestinationAccount,
+		SourceBook:               wacaiSourceLiteral(row, schema, "book", row.Book),
+		SourceSubject:            importsvc.WacaiSubjectLabel(row),
+		AutomaticRefund:          classification.automaticRefund,
+		AutomaticTransfer:        accounts.automaticTransfer,
+		Informational:            classification.informational,
+	})
 	if err != nil {
 		return ledger.CreateEntryRequest{}, nil, errors.Wrap(err, "encode Wacai source metadata")
 	}
@@ -640,6 +692,7 @@ func buildWacaiEntryRequest(actor ledger.Actor, bookID string, subjectID string,
 		ImportIdentity:       sourceIdentity,
 		ImportRawSource:      string(sourceMeta),
 		TransferLegs:         accounts.transferLegs,
+		Informational:        classification.informational,
 		Actor:                actor,
 		BookID:               bookID,
 		SubjectID:            subjectID,
@@ -791,7 +844,7 @@ func splitWacaiCategoryPath(sourcePath string) []string {
 // importCategoryDirection receives an entry type and returns the category direction used for imported paths.
 func importCategoryDirection(entryType ledger.EntryType) ledger.CategoryDirection {
 	switch entryType {
-	case ledger.EntryTypeIncome, ledger.EntryTypeBorrow, ledger.EntryTypeRefund, ledger.EntryTypeReimbursement, ledger.EntryTypeRepayment:
+	case ledger.EntryTypeIncome, ledger.EntryTypeBorrow, ledger.EntryTypeReimbursement, ledger.EntryTypeRepayment:
 		return ledger.CategoryDirectionIncome
 	default:
 		return ledger.CategoryDirectionExpense

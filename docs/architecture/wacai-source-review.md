@@ -29,26 +29,44 @@ that is no longer visible or in scope returns to review; do not silently
 choose another account. Account mapping reads are permission checked and the
 read-only planning endpoint never writes.
 
-## Monetary review
+## Source-faithful automatic monetary handling
 
-Transfer review exposes direct source debit and credit evidence, in exact
-minor units. To apply a no-fee cross-currency transfer, the operator must
-confirm destination native currency and frozen reporting valuation. Native
-source currency and both amounts must match immutable source evidence; if
-reporting currency matches one native currency its valuation must equal that
-native amount. Otherwise an explicit historical valuation is necessary.
-Ledger and storage validate both currencies against actual target accounts.
-Bulk import writes the explicit leg record, claim, entry and balanced journal
-inside one transaction. Concurrent claim keys are sorted to stabilize lock order. No live exchange rate is used to interpret the
-explicit historical transfer.
+Wacai records refunds as the opposite sign of the original transaction type.
+A negative expense therefore becomes a positive refund with the same expense
+category and an exact credit to the source account; it reduces net expense,
+not generic income. Explicit zero-valued records remain visible informational
+entries with source identity and metadata but no monetary postings. An
+absent account on a zero record remains absent rather than creating fictitious
+movement.
 
-Unequal same-currency legs, unclassified fees, malformed direction evidence,
-and nonpositive or unrepresentable source amounts remain unresolved. Do not
-infer reversal, fee, destination currency, or fabricate a missing principal.
-The batch remains staged rather than claiming success with skipped valid
-transactions. Original rows and fingerprints survive retries. A future
-explicit partial-resume workflow requires durable per-row outcomes and must
-not mark the entire batch applied until its unresolved review is resolved.
+Wacai transfer records can contain independently entered native amounts on
+each side. A complete opposite-sign pair whose debit equals the headline is
+preserved exactly. An unambiguous explicit currency marker in the destination
+account label can establish its native currency; multiple/conflicting markers or
+inconsistent account evidence require targeted confirmation. The original
+source amount, account labels and row identity remain immutable. Unequal
+automatic native transfers are unclassified, not guessed fees or exchange
+rates. A known matching native reporting currency provides exact valuation
+where unambiguous; otherwise reporting amount is null with explicit unknown
+status, excluded from valuation totals without changing native balances.
+
+Where an ordinary source account is blank, use an explicitly named unassigned
+destination account scoped to book and currency. It is not a claim to have
+identified the original account. Legitimate named accounts are matched or
+created deterministically within visible scope; unresolved ambiguous matches
+require an explicit choice. No account/money or user identity is invented.
+
+Genuinely missing or contradictory native evidence retains actionable
+per-record context and supported next action; do not silently omit it or
+mark a batch complete while unresolved. Complete materialization, source claim,
+entry and journal postings are committed atomically at the established row
+boundary; an informational record makes no monetary postings. Concurrent
+claim keys retain deterministic ordering. No live FX rate is used to infer
+historical transfer principal.
+
+Source documentation:
+- [Wacai refund recording](https://jz.wacaijizhang.com/guide/record/record_turnback.html)
+- [Wacai multi-currency recording](https://jz.wacaijizhang.com/guide/record/bill_currency.html)
 
 ## Distinct source identity compatibility
 
@@ -67,7 +85,5 @@ a new entry. Existing v1 claims and historic entries are not rewritten.
 Synthetic red: first explicit placeholder apply followed by an overlapping
 file still required the same mapping in the previous implementation. The
 regression verifies reuse, deduplication, replay, and different-ledger
-isolation. Explicit native transfer acceptance checks source 72 CNY and
-destination 10 USD, rejects altered amounts and unresolved fees, and stores
-native leg amounts inside the same SQL claim transaction. No actual personal
+isolation. Explicit native transfer acceptance checks independent source and destination native amounts, unknown versus known reporting valuation, no-fee versus unclassified treatment, zero records, signed refunds, and atomic source claim/posting persistence. Altered immutable evidence is rejected. No actual personal
 financial data is used by these tests.

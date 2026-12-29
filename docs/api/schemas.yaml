@@ -245,13 +245,24 @@ PageInfo:
     total: { type: integer, minimum: 0 }
 LedgerSummary:
   type: object
-  required: [balanceCents, currency, entryCount]
+  required: [balanceCents, currency, entryCount, netExpenseCents, informationalCount, unknownValuationCount]
   properties:
     bookId: { type: string }
     bookName: { type: string }
     balanceCents: { type: integer }
     currency: { type: string }
     entryCount: { type: integer, minimum: 0 }
+    netExpenseCents:
+      type: integer
+      description: Gross expense less true refunds; repayments and reimbursements retain their separate semantics.
+    informationalCount:
+      type: integer
+      minimum: 0
+      description: Source-qualified zero-value records, visible in history but not posted.
+    unknownValuationCount:
+      type: integer
+      minimum: 0
+      description: Transactions with exact native amounts but no established common reporting valuation; excluded from valuation totals.
 BookListItem:
   type: object
   required:
@@ -490,16 +501,26 @@ CategoryUpdateRequest:
     rawSourceName: { type: string }
 TransferLegs:
   type: object
-  description: Explicit no-fee transfer principal and frozen reporting valuation. Fee-bearing or unresolved transfers must be reviewed separately.
-  required: [sourceAmountCents, sourceCurrency, destinationAmountCents, destinationCurrency, reportingAmountCents, reportingCurrency, feeTreatment]
+  description: Explicit immutable native transfer amounts. Unclassified means the observed difference is not asserted to be a fee or income. A reporting valuation is null when it is not established.
+  required: [sourceAmountCents, sourceCurrency, destinationAmountCents, destinationCurrency, reportingAmountCents, reportingCurrency, valuationStatus, feeTreatment]
   properties:
     sourceAmountCents: { type: integer, minimum: 1 }
     sourceCurrency: { type: string, enum: [USD, EUR, CAD, CNY] }
     destinationAmountCents: { type: integer, minimum: 1 }
     destinationCurrency: { type: string, enum: [USD, EUR, CAD, CNY] }
-    reportingAmountCents: { type: integer, minimum: 1 }
+    reportingAmountCents:
+      type: [integer, "null"]
+      minimum: 1
+      description: Exact established common valuation; null when valuationStatus is unknown, never a numeric zero.
     reportingCurrency: { type: string, enum: [USD, EUR, CAD, CNY] }
-    feeTreatment: { type: string, enum: [none] }
+    valuationStatus:
+      type: string
+      enum: [known, unknown]
+      description: Unknown means native legs are exact but no common reporting valuation is recorded.
+    feeTreatment:
+      type: string
+      enum: [none, unclassified]
+      description: Unclassified preserves the original difference without guessing fee, exchange, income, or expense.
 Entry:
   type: object
   required:
@@ -508,6 +529,7 @@ Entry:
       bookId,
       creatorUserId,
       subjectId,
+      informational,
       type,
       amountCents,
       transactionCurrency,
@@ -527,13 +549,18 @@ Entry:
     subjectId:
       type: string
       description: Stable ledger-local accounting subject used for reporting.
+    informational:
+      type: boolean
+      description: True only for a source-qualified zero-value historical record; visible in history, no monetary postings.
     type: { type: string }
     accountId: { type: string }
     destinationAccountId: { type: string }
     categoryId: { type: string }
-    amountCents: { type: integer }
+    amountCents: { type: integer, minimum: 0 }
     transactionCurrency: { type: string }
-    accountCurrency: { type: string }
+    accountCurrency:
+      type: string
+      description: Empty only for a source-qualified informational record whose original account is absent.
     bookReportingCurrency: { type: string }
     exchangeRate: { type: string }
     occurredAt: { type: string, format: date-time }
@@ -564,7 +591,7 @@ EntryCreateRequest:
     accountId: { type: string }
     destinationAccountId: { type: string }
     categoryId: { type: string }
-    amountCents: { type: integer }
+    amountCents: { type: integer, minimum: 1 }
     transactionCurrency: { type: string }
     bookReportingCurrency: { type: string }
     exchangeRate: { type: string }
@@ -714,7 +741,7 @@ ImportAccountPlanRequest:
 
 ImportAccountPlan:
   type: object
-  required: [requirements, accounts, unresolvedCount, candidateCount]
+  required: [requirements, accounts, unresolvedCount, candidateCount, automaticRefundCount, informationalZeroCount, automaticTransferCount]
   properties:
     requirements:
       type: array
@@ -747,13 +774,32 @@ ImportAccountPlan:
           groupName: { type: string }
     unresolvedCount: { type: integer, minimum: 0 }
     candidateCount: { type: integer, minimum: 0 }
+    automaticRefundCount: { type: integer, minimum: 0 }
+    informationalZeroCount: { type: integer, minimum: 0 }
+    automaticTransferCount: { type: integer, minimum: 0 }
+    monetaryIssues:
+      type: array
+      description: Genuine unresolved source evidence, with concise authorized context and a supported next action.
+      items:
+        type: object
+        required: [rowNumber, reason, occurredAt, sourceType, sourceAmount, sourceCurrency, action]
+        properties:
+          rowNumber: { type: integer, minimum: 1 }
+          reason: { type: string, enum: [invalid_amount, distinct_transfer_legs, legacy_identity_conflict, invalid_source, invalid_date, unsupported_currency, zero_conflicts_with_native_legs] }
+          occurredAt: { type: string }
+          sourceType: { type: string }
+          sourceAmount: { type: string, description: Original immutable source literal. }
+          sourceCurrency: { type: string }
+          sourceAccount: { type: string }
+          note: { type: string }
+          action: { type: string, enum: [confirm_transfer, correct_source, manual_review] }
     monetaryReviewRows:
       type: array
       description: Source rows for which account mapping cannot resolve monetary amount or leg evidence.
       items: { type: integer, minimum: 1 }
     monetaryReviewReasons:
       type: object
-      additionalProperties: { type: string, enum: [invalid_amount, distinct_transfer_legs, legacy_identity_conflict] }
+      additionalProperties: { type: string, enum: [invalid_amount, distinct_transfer_legs, legacy_identity_conflict, invalid_source, invalid_date, unsupported_currency, zero_conflicts_with_native_legs] }
     transferReviews:
       type: array
       items:
@@ -774,7 +820,7 @@ ImportApplyRequest:
     sourceHash: { type: string }
     subjectMappings:
       type: object
-      description: Map a Wacai source member label to an existing subject ID in the ledger; unmapped labels create stable unlinked subjects.
+      description: Map a Wacai canonical accounting subject label (explicit member or single participant when explicit member field is absent) to an existing ledger subject ID; unmapped labels create stable unlinked subjects.
       additionalProperties: { type: string }
     accountMappings:
       type: object
@@ -785,13 +831,16 @@ ImportApplyRequest:
 
 ImportApplyResponse:
   type: object
-  required: [batchId, bookId, status, importedCount, skippedCount, entries]
+  required: [batchId, bookId, status, importedCount, skippedCount, entries, automaticRefundCount, informationalZeroCount, automaticTransferCount]
   properties:
     batchId: { type: string }
     bookId: { type: string }
     status: { type: string }
     importedCount: { type: integer, minimum: 0 }
     skippedCount: { type: integer, minimum: 0 }
+    automaticRefundCount: { type: integer, minimum: 0 }
+    informationalZeroCount: { type: integer, minimum: 0 }
+    automaticTransferCount: { type: integer, minimum: 0 }
     entries:
       type: array
       items: { $ref: "#/Entry" }

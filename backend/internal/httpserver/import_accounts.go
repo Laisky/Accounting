@@ -49,17 +49,21 @@ type wacaiAccountRequirement struct {
 }
 
 type wacaiAccountPlan struct {
-	Requirements          []*wacaiAccountRequirement `json:"requirements"`
-	Accounts              []wacaiAccountChoice       `json:"accounts"`
-	UnresolvedCount       int                        `json:"unresolvedCount"`
-	CandidateCount        int                        `json:"candidateCount"`
-	MonetaryReviewRows    []int                      `json:"monetaryReviewRows,omitempty"`
-	MonetaryReviewReasons map[int]string             `json:"monetaryReviewReasons,omitempty"`
-	TransferReviews       []wacaiTransferReview      `json:"transferReviews,omitempty"`
-	rows                  map[int]wacaiResolvedRow
-	groups                []ledger.AccountGroup
-	allAccounts           []ledger.Account
-	saveChoices           map[string]wacaiAccountTarget
+	Requirements           []*wacaiAccountRequirement `json:"requirements"`
+	Accounts               []wacaiAccountChoice       `json:"accounts"`
+	UnresolvedCount        int                        `json:"unresolvedCount"`
+	CandidateCount         int                        `json:"candidateCount"`
+	MonetaryReviewRows     []int                      `json:"monetaryReviewRows,omitempty"`
+	MonetaryReviewReasons  map[int]string             `json:"monetaryReviewReasons,omitempty"`
+	TransferReviews        []wacaiTransferReview      `json:"transferReviews,omitempty"`
+	MonetaryIssues         []wacaiMonetaryIssue       `json:"monetaryIssues,omitempty"`
+	AutomaticRefundCount   int                        `json:"automaticRefundCount"`
+	InformationalZeroCount int                        `json:"informationalZeroCount"`
+	AutomaticTransferCount int                        `json:"automaticTransferCount"`
+	rows                   map[int]wacaiResolvedRow
+	groups                 []ledger.AccountGroup
+	allAccounts            []ledger.Account
+	saveChoices            map[string]wacaiAccountTarget
 }
 
 func (p *wacaiAccountPlan) addMonetaryReview(row int, reason string) {
@@ -83,20 +87,30 @@ type wacaiTransferReview struct {
 }
 
 func (p *wacaiAccountPlan) addTransferReview(row importsvc.PreviewRow, schema importsvc.DetectedSchema, reporting string) {
-	p.addMonetaryReview(row.RowNumber, "distinct_transfer_legs")
 	source, dest, ok := wacaiExactNativeLegAmounts(row, schema)
 	amount, err := importAmountCents(row.Amount)
 	if !ok || err != nil || source != amount {
+		p.addSourceMonetaryIssue(row, schema, "distinct_transfer_legs", "manual_review")
 		return
 	}
 	src, dst := wacaiAccountSides(row, schema, ledger.EntryTypeTransfer)
+	sourceMarker, sourceConflict := wacaiCurrencyMarker(src.name)
+	_, destinationConflict := wacaiCurrencyMarker(dst.name)
+	if src.uncertain || dst.uncertain || sourceConflict || destinationConflict ||
+		sourceMarker != "" && sourceMarker != row.Currency {
+		p.addSourceMonetaryIssue(row, schema, "distinct_transfer_legs", "manual_review")
+		return
+	}
+	p.addSourceMonetaryIssue(row, schema, "distinct_transfer_legs", "confirm_transfer")
 	p.TransferReviews = append(p.TransferReviews, wacaiTransferReview{row.RowNumber, source, dest, row.Currency, reporting, src.name, dst.name})
 }
 
 type wacaiResolvedRow struct {
-	source       wacaiAccountTarget
-	destination  wacaiAccountTarget
-	transferLegs *ledger.TransferLegs
+	source            wacaiAccountTarget
+	destination       wacaiAccountTarget
+	transferLegs      *ledger.TransferLegs
+	classification    wacaiAmountClassification
+	automaticTransfer bool
 }
 
 type wacaiAccountTarget struct {
@@ -166,6 +180,7 @@ func planWacaiAccounts(ctx context.Context, service *ledger.Service, actor ledge
 	// previously planned row became a durable duplicate before retry.
 	allowedMappings := map[string]bool{}
 	allowedTransfers := map[int]bool{}
+	automaticLegs := map[int]*ledger.TransferLegs{}
 	for _, row := range batch.Rows {
 		entryType, ok := importEntryType(row.Type)
 		if !ok {
@@ -173,6 +188,9 @@ func planWacaiAccounts(ctx context.Context, service *ledger.Service, actor ledge
 		}
 		if entryType == ledger.EntryTypeTransfer {
 			allowedTransfers[row.RowNumber] = true
+			if legs, ok := automaticWacaiTransfer(row, batch.DetectedSchema, book.ReportingCurrency, bookID, allAccounts); ok {
+				automaticLegs[row.RowNumber] = legs
+			}
 		}
 
 		src, dst := wacaiAccountSides(row, batch.DetectedSchema, entryType)
@@ -181,7 +199,12 @@ func planWacaiAccounts(ctx context.Context, service *ledger.Service, actor ledge
 				continue
 			}
 			allowedMappings[wacaiAccountMappingKey(row, side)] = true
-			if legs, ok := transfers[row.RowNumber]; ok {
+			legs, hasLegs := transfers[row.RowNumber]
+			if !hasLegs && automaticLegs[row.RowNumber] != nil {
+				legs = *automaticLegs[row.RowNumber]
+				hasLegs = true
+			}
+			if hasLegs {
 				adjusted := row
 				if side.side == "destination" {
 					adjusted.Currency = legs.DestinationCurrency
@@ -200,40 +223,86 @@ func planWacaiAccounts(ctx context.Context, service *ledger.Service, actor ledge
 	}
 
 	for _, row := range candidates {
-		entryType, ok := importEntryType(row.Type)
-		if !ok || len(row.Errors) > 0 {
-			return wacaiAccountPlan{}, errors.Wrapf(ledger.ErrInvalidInput, "row %d is not a supported transaction", row.RowNumber)
+		if _, ok := importEntryType(row.Type); !ok || len(row.Errors) > 0 {
+			plan.addSourceMonetaryIssue(row, batch.DetectedSchema, "invalid_source", "correct_source")
+			continue
 		}
 		if row.LegacyIdentityConflict {
-			plan.addMonetaryReview(row.RowNumber, "legacy_identity_conflict")
+			plan.addSourceMonetaryIssue(row, batch.DetectedSchema, "legacy_identity_conflict", "manual_review")
 			continue
 		}
-
-		if _, err := importAmountCents(row.Amount); err != nil {
-			plan.addMonetaryReview(row.RowNumber, "invalid_amount")
+		classification, err := classifyWacaiAmount(row)
+		if err != nil {
+			plan.addSourceMonetaryIssue(row, batch.DetectedSchema, "invalid_amount", "correct_source")
 			continue
 		}
+		entryType := classification.entryType
 		if _, err := importOccurredAt(row.OccurredAt); err != nil {
-			return wacaiAccountPlan{}, err
+			plan.addSourceMonetaryIssue(row, batch.DetectedSchema, "invalid_date", "correct_source")
+			continue
 		}
 		switch row.Currency {
 		case "USD", "EUR", "CAD", "CNY":
 		default:
-			return wacaiAccountPlan{}, errors.Wrapf(ledger.ErrInvalidInput, "row %d currency is unsupported", row.RowNumber)
+			plan.addSourceMonetaryIssue(row, batch.DetectedSchema, "unsupported_currency", "correct_source")
+			continue
 		}
+		src, dst := wacaiAccountSides(row, batch.DetectedSchema, entryType)
+		resolved := wacaiResolvedRow{classification: classification}
 		legs, hasLegs := transfers[row.RowNumber]
+		if classification.informational {
+			if hasLegs {
+				return wacaiAccountPlan{}, errors.Wrap(ledger.ErrInvalidInput, "informational zero must not contain native postings")
+			}
+			if entryType == ledger.EntryTypeTransfer && !wacaiZeroTransferConsistent(row, batch.DetectedSchema) {
+				plan.addSourceMonetaryIssue(row, batch.DetectedSchema, "zero_conflicts_with_native_legs", "manual_review")
+				continue
+			}
+			// Zero-valued history needs no artificial account or posting. Attach
+			// only an already-existing, unambiguous account; raw source is retained.
+			for _, side := range []wacaiAccountSide{src, dst} {
+				if side.side == "" || side.name == "" || side.uncertain {
+					continue
+				}
+				target, _ := defaultWacaiAccountTarget(side, row.Currency, bookID, allAccounts)
+				if target.id == "" {
+					continue
+				}
+				if side.side == "source" {
+					resolved.source = target
+				} else if target.id != resolved.source.id {
+					resolved.destination = target
+				}
+			}
+			plan.InformationalZeroCount++
+			plan.rows[row.RowNumber] = resolved
+			continue
+		}
 		if hasLegs {
 			if err := validateWacaiTransferReview(row, batch.DetectedSchema, book.ReportingCurrency, legs); err != nil {
 				return wacaiAccountPlan{}, err
 			}
-		} else if entryType == ledger.EntryTypeTransfer && wacaiTransferMonetaryReview(row, batch.DetectedSchema) {
-			plan.addTransferReview(row, batch.DetectedSchema, book.ReportingCurrency)
-			continue
+		} else if automatic := automaticLegs[row.RowNumber]; automatic != nil {
+			legs = *automatic
+			hasLegs = true
+			resolved.automaticTransfer = true
+		} else if entryType == ledger.EntryTypeTransfer {
+			srcMarker, srcConflict := wacaiCurrencyMarker(src.name)
+			dstMarker, dstConflict := wacaiCurrencyMarker(dst.name)
+			if wacaiTransferMonetaryReview(row, batch.DetectedSchema) || srcConflict || dstConflict ||
+				(srcMarker != "" && srcMarker != row.Currency) || (dstMarker != "" && dstMarker != row.Currency) {
+				plan.addTransferReview(row, batch.DetectedSchema, book.ReportingCurrency)
+				continue
+			}
 		}
-		src, dst := wacaiAccountSides(row, batch.DetectedSchema, entryType)
-		resolved := wacaiResolvedRow{}
 		if hasLegs {
 			resolved.transferLegs = &legs
+		}
+		if classification.automaticRefund {
+			plan.AutomaticRefundCount++
+		}
+		if resolved.automaticTransfer {
+			plan.AutomaticTransferCount++
 		}
 
 		for _, side := range []wacaiAccountSide{src, dst} {
@@ -247,6 +316,15 @@ func planWacaiAccounts(ctx context.Context, service *ledger.Service, actor ledge
 			keyedRow := row
 			keyedRow.Currency = currency
 			defaultTarget, reason := defaultWacaiAccountTarget(side, currency, bookID, allAccounts)
+			if entryType != ledger.EntryTypeTransfer && side.name == "" && !side.uncertain {
+				// A blank ordinary source is explicitly unassigned, not guessed
+				// from notes or a user's bank account. Reuse one scoped placeholder.
+				defaultTarget, err = explicitWacaiAccountTarget(wacaiPlaceholder, side, currency, bookID, choices, groups, allAccounts)
+				if err != nil {
+					defaultTarget = wacaiAccountTarget{}
+					reason = "ambiguous_account"
+				}
+			}
 			key := wacaiAccountMappingKey(keyedRow, side)
 
 			rowKey := "row:" + strconv.Itoa(row.RowNumber) + ":" + side.side
@@ -348,7 +426,7 @@ func defaultWacaiAccountTarget(side wacaiAccountSide, currency, bookID string, a
 	}
 	var matches []ledger.Account
 	for _, account := range accounts {
-		if account.Name == side.name {
+		if account.Name == side.name && account.Currency == currency && wacaiAccountInScope(account, bookID) {
 			matches = append(matches, account)
 		}
 	}
@@ -376,7 +454,7 @@ func explicitWacaiAccountTarget(choice string, side wacaiAccountSide, currency, 
 			break
 		}
 		// Each side is a distinct non-physical placeholder, scoped to the selected book and currency.
-		name := "Wacai unassigned " + side.side + " (" + currency + ")"
+		name := "Wacai Unspecified " + side.side + " (" + currency + ")"
 		var groupIDs []string
 		for _, g := range groups {
 			if g.Name == wacaiPlaceholderGroupName {
@@ -459,16 +537,43 @@ func wacaiExactNativeLegAmounts(row importsvc.PreviewRow, schema importsvc.Detec
 func validateWacaiTransferReview(row importsvc.PreviewRow, schema importsvc.DetectedSchema, reporting string, legs ledger.TransferLegs) error {
 	source, dest, ok := wacaiExactNativeLegAmounts(row, schema)
 	rowAmount, err := importAmountCents(row.Amount)
-	if !ok || err != nil || source != rowAmount || legs.SourceAmountCents != source || legs.DestinationAmountCents != dest || legs.SourceCurrency != row.Currency || legs.ReportingCurrency != reporting || legs.ReportingAmountCents <= 0 || legs.FeeTreatment != "none" {
-		return errors.Wrap(ledger.ErrInvalidInput, "transfer confirmation must match immutable native source amounts and explicit no-fee reporting treatment")
+	if !ok || err != nil || source != rowAmount || legs.SourceAmountCents != source || legs.DestinationAmountCents != dest || legs.SourceCurrency != row.Currency || legs.ReportingCurrency != reporting {
+		return errors.Wrap(ledger.ErrInvalidInput, "transfer confirmation must match immutable native source amounts")
+	}
+	src, dst := wacaiAccountSides(row, schema, ledger.EntryTypeTransfer)
+	if src.uncertain || dst.uncertain {
+		return errors.Wrap(ledger.ErrInvalidInput, "transfer source labels are unresolved")
+	}
+	srcMarker, srcConflict := wacaiCurrencyMarker(src.name)
+	dstMarker, dstConflict := wacaiCurrencyMarker(dst.name)
+	if srcConflict || dstConflict || srcMarker != "" && srcMarker != legs.SourceCurrency || dstMarker != "" && dstMarker != legs.DestinationCurrency {
+		return errors.Wrap(ledger.ErrInvalidInput, "transfer confirmation contradicts explicit currency evidence")
+	}
+	if legs.FeeTreatment != "none" && legs.FeeTreatment != "unclassified" {
+		return errors.Wrap(ledger.ErrInvalidInput, "transfer fee treatment requires review")
 	}
 	switch legs.DestinationCurrency {
 	case "USD", "CAD", "CNY", "EUR":
 	default:
 		return errors.Wrap(ledger.ErrInvalidInput, "unsupported destination currency")
 	}
-	if legs.SourceCurrency == legs.DestinationCurrency && source != dest || legs.ReportingCurrency == legs.SourceCurrency && legs.ReportingAmountCents != source || legs.ReportingCurrency == legs.DestinationCurrency && legs.ReportingAmountCents != dest {
-		return errors.Wrap(ledger.ErrInvalidInput, "transfer principal/reporting amounts require explicit fee or valuation review")
+	sameCurrencyMismatch := legs.SourceCurrency == legs.DestinationCurrency && source != dest
+	if sameCurrencyMismatch && (legs.FeeTreatment != "unclassified" || legs.ValuationStatus != "unknown") {
+		return errors.Wrap(ledger.ErrInvalidInput, "same-currency unequal legs require unclassified fee and unknown valuation")
+	}
+	switch legs.ValuationStatus {
+	case "unknown":
+		if legs.ReportingAmountCents != nil {
+			return errors.Wrap(ledger.ErrInvalidInput, "unknown valuation must be null")
+		}
+	case "known":
+		if legs.ReportingAmountCents == nil || *legs.ReportingAmountCents <= 0 ||
+			legs.ReportingCurrency == legs.SourceCurrency && *legs.ReportingAmountCents != source ||
+			legs.ReportingCurrency == legs.DestinationCurrency && *legs.ReportingAmountCents != dest {
+			return errors.Wrap(ledger.ErrInvalidInput, "transfer principal/reporting amounts require explicit fee or valuation review")
+		}
+	default:
+		return errors.Wrap(ledger.ErrInvalidInput, "invalid transfer valuation status")
 	}
 	return nil
 }

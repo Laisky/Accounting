@@ -101,7 +101,15 @@ func (s *Service) BookSummary(ctx context.Context, request SummaryRequest) (Summ
 			continue
 		}
 
+		if entry.Informational {
+			summary.EntryCount++
+			summary.InformationalCount++
+			continue
+		}
 		if entry.Type == EntryTypeTransfer && entry.TransferLegs != nil {
+			if entry.TransferLegs.ValuationStatus == ValuationUnknown {
+				summary.UnknownValuationCount++
+			}
 			summary.EntryCount++
 			summary.TransferCount++
 			continue
@@ -118,8 +126,12 @@ func (s *Service) BookSummary(ctx context.Context, request SummaryRequest) (Summ
 			summary.BalanceCents += amountCents
 		case EntryTypeExpense, EntryTypeLend:
 			summary.ExpenseCents += amountCents
+			summary.NetExpenseCents += amountCents
 			summary.BalanceCents -= amountCents
 		case EntryTypeRefund, EntryTypeReimbursement, EntryTypeRepayment:
+			if entry.Type == EntryTypeRefund {
+				summary.NetExpenseCents -= amountCents
+			}
 			summary.RefundCents += amountCents
 			summary.BalanceCents += amountCents
 		case EntryTypeTransfer:

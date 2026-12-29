@@ -1,18 +1,20 @@
 # Explicit transfer principal
 
 An explicit transfer records the source and destination account's independent
-native minor-unit principal amounts and one frozen, mutually consistent book
-reporting-currency valuation. Both amounts are authoritative; the reporting
-valuation balances the journal, not an inferred conversion from today's rate.
-The legacy amount/currency mirror the source leg for read compatibility.
+native minor-unit amounts, and an established common reporting-currency
+valuation when one is known. Both native amounts are authoritative. The source
+principal is mirrored in the ordinary entry amount and currency.
 
-The API requires positive amounts, account-native currencies, the book reporting
-currency at creation, and an explicit no-fee assertion. If the reporting currency
-equals one of the native currencies, the valuation must equal that leg. A
-same-currency principal mismatch or unresolved fee must remain in review; a
-separately identified fee is an expense, not an inferred smaller credit.
-Fee-linked atomic expense support is future work, and the v2 no-fee interface
-rejects fee-bearing/unclassified transfers rather than creating a fictional entry.
+Ordinary manual entries require positive amounts, account-native currencies, the
+book reporting currency at creation, and a known, explicitly no-fee valuation.
+Imported source evidence may instead preserve unequal exact native legs with
+`feeTreatment: unclassified`; this is not a fee, income, or expense assertion.
+A reporting valuation that cannot be established exactly is represented by a
+null amount and explicit `valuationStatus: unknown`, not zero, guessed rates,
+or a fabricated third-currency amount. Native account movements remain exact.
+Known valuation uses direct matching native currency evidence when consistent.
+A same-currency mismatch does not establish one common valuation. Unknown
+valuations are excluded from reported conversion totals and separately counted.
 
 ## Rollout and legacy
 
@@ -35,5 +37,9 @@ Entry and explicit legs and postings are committed in one transaction. A
 metadata-only update preserves the native principal and frozen reporting amount;
 monetary edits need complete explicit replacement legs. Import bulk paths must
 persist the same leg record atomically with each successful new identity claim
-and journal. Source data whose fee or native-currency mapping cannot be resolved
-remains unapplied and retained for review.
+and journal. Source-qualified unclassified or informational entries allow metadata-only
+edits; native amounts and source provenance cannot be silently rewritten or
+recreated through ordinary manual entry. Missing or contradictory native
+currency/amount evidence remains explicitly staged with actionable context.
+An exact zero source record is recorded as informational (visible history,
+durable identity, no monetary postings), distinct from unknown valuation.
