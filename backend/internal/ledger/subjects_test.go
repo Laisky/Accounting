@@ -223,7 +223,6 @@ func exerciseBookSubjects(t *testing.T, store ledger.Store, ownerID, memberID, s
 		require.NoError(t, failures[i])
 		require.Equal(t, got[0].ID, got[i].ID)
 	}
-
 }
 
 func seedSubjectUsers(t *testing.T, db *storage.DB, users ...string) {
