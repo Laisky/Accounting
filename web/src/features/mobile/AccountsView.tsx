@@ -7,15 +7,16 @@ import { useNotice } from '@/contexts/NoticeContext';
 import {
   useAccountGroupsQuery,
   useAccountsQuery,
+  useAccountBalancesQuery,
   useCreateAccountGroupMutation,
   useCreateAccountMutation,
   useUpdateAccountGroupMutation,
 } from '@/hooks/useAccounts';
-import { useBookMembersQuery } from '@/hooks/useBookMembers';
 import { useCreateBookMutation, useUpdateBookMutation } from '@/hooks/useBooks';
 import { usePrepareStarterAccount } from '@/hooks/usePrepareStarterAccount';
-import { type Account, type AccountGroup, type BookListItem, type BookMember } from '@/lib/api/ledger';
+import { type Account, type AccountGroup, type BookListItem } from '@/lib/api/ledger';
 import { convertCurrencyAmountCents, formatMoney, supportedCurrencies } from '@/lib/money';
+import { CreateBookForm, BookMembersView } from './BookManagement';
 import './accounts.css';
 
 export type AccountCreateInput = {
@@ -25,13 +26,15 @@ export type AccountCreateInput = {
   openingBalanceCents: number;
 };
 
+type BalancedAccount = Account & { balanceCents?: number };
+
 type AccountSection = {
   id: string;
   label: string;
   count: number;
-  totalCents: number;
+  totalCents: number | undefined;
   expanded: boolean;
-  accounts: Account[];
+  accounts: BalancedAccount[];
 };
 
 // AccountsView owns the account management tab, fetching book and account data through hooks
@@ -43,13 +46,25 @@ export function AccountsView() {
     useBook();
   const { notifyError, notifyStatus } = useNotice();
   const accountsQuery = useAccountsQuery();
-  const accounts = useMemo(
-    () =>
-      (accountsQuery.data ?? []).filter((account) => !selectedBook || account.sharedBookIds?.includes(selectedBook.id)),
-    [accountsQuery.data, selectedBook],
-  );
+  const balanceQuery = useAccountBalancesQuery();
+  const accounts = useMemo(() => {
+    const balances = new Map(balanceQuery.data?.map((balance) => [balance.accountId, balance]));
+    return (accountsQuery.data ?? [])
+      .filter((account) => !selectedBook || account.sharedBookIds?.includes(selectedBook.id))
+      .map((account) => {
+        const balance = balances.get(account.id);
+        return {
+          ...account,
+          balanceCents:
+            balance?.currency === account.currency &&
+            balance.unresolvedLegs === 0 &&
+            Number.isSafeInteger(balance.knownBalanceCents)
+              ? balance.knownBalanceCents
+              : undefined,
+        };
+      });
+  }, [accountsQuery.data, selectedBook, balanceQuery.data]);
   const groups = useAccountGroupsQuery().data ?? [];
-  const members = useBookMembersQuery(selectedBook?.id).data ?? [];
   const createBook = useCreateBookMutation();
   const createGroup = useCreateAccountGroupMutation();
   const createAccountMutation = useCreateAccountMutation();
@@ -146,21 +161,31 @@ export function AccountsView() {
     [accounts, displayCurrencyCode, expandedSectionIds, rateIndex, t],
   );
   const totalAssetsCents = accounts.reduce(
-    (sum, account) => sum + Math.max(0, accountDisplayBalanceCents(account, displayCurrencyCode, rateIndex)),
+    (sum, account) => sum + Math.max(0, accountDisplayBalanceCents(account, displayCurrencyCode, rateIndex) ?? 0),
     0,
   );
   const totalLiabilitiesCents = accounts.reduce(
-    (sum, account) => sum + Math.min(0, accountDisplayBalanceCents(account, displayCurrencyCode, rateIndex)),
+    (sum, account) => sum + Math.min(0, accountDisplayBalanceCents(account, displayCurrencyCode, rateIndex) ?? 0),
     0,
   );
+  const allBalancesKnown =
+    !accountsQuery.isLoading &&
+    !balanceQuery.isLoading &&
+    !accountsQuery.isError &&
+    !balanceQuery.isError &&
+    Number.isSafeInteger(totalAssetsCents) &&
+    Number.isSafeInteger(totalLiabilitiesCents) &&
+    Number.isSafeInteger(totalAssetsCents + totalLiabilitiesCents) &&
+    accounts.every((account) => accountDisplayBalanceCents(account, displayCurrencyCode, rateIndex) !== undefined);
   const netAssetsCents = totalAssetsCents + totalLiabilitiesCents;
   const normalizedName = accountName.trim();
-  const canCreateAccount = Boolean(normalizedName) && !isBusy;
+  const canWrite = selectedBook?.role !== 'viewer';
+  const canCreateAccount = Boolean(normalizedName) && !isBusy && canWrite;
 
   // handleCreateSubmit receives a form event, creates an account, and resets local fields after success.
   async function handleCreateSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!normalizedName) {
+    if (!canCreateAccount) {
       return;
     }
 
@@ -201,18 +226,23 @@ export function AccountsView() {
           <div>
             <span>{t('mobile.accounts.netAssets')}</span>
             <strong>
-              {formatMoney(netAssetsCents, displayCurrencyCode)}
+              {allBalancesKnown
+                ? formatMoney(netAssetsCents, displayCurrencyCode)
+                : t('mobile.accounts.balanceUnavailable')}
               <Eye size={20} />
             </strong>
           </div>
+          <small>{t('mobile.accounts.balanceScope')}</small>
           <footer>
             <span>
-              {t('mobile.accounts.totalAssets', { amount: formatMoney(totalAssetsCents, displayCurrencyCode) })}
+              {t('mobile.accounts.totalAssets', {
+                amount: allBalancesKnown ? formatMoney(totalAssetsCents, displayCurrencyCode) : '—',
+              })}
             </span>
             <i />
             <span>
               {t('mobile.accounts.totalLiabilities', {
-                amount: formatMoney(Math.abs(totalLiabilitiesCents), displayCurrencyCode),
+                amount: allBalancesKnown ? formatMoney(Math.abs(totalLiabilitiesCents), displayCurrencyCode) : '—',
               })}
             </span>
           </footer>
@@ -229,6 +259,8 @@ export function AccountsView() {
           selectedBookId={selectedBookId}
           setSelectedBookId={setSelectedBookId}
         />
+
+        <CreateBookForm defaultCurrency={displayCurrencyCode} isBusy={isBusy} createBook={createBook} />
 
         <AccountGroupSettingsView
           key={primaryGroup?.id ?? 'empty-account-group-settings'}
@@ -288,7 +320,7 @@ export function AccountsView() {
       </div>
 
       <div className="accountSectionList">
-        <BookMembersView members={members} />
+        <BookMembersView key={selectedBook?.id ?? 'no-book'} book={selectedBook} />
         {sections.map((section) => (
           <AccountSectionView
             key={section.id}
@@ -300,44 +332,10 @@ export function AccountsView() {
         ))}
       </div>
 
-      <button className="mobilePrimaryButton" type="button" disabled={isBusy} onClick={onPrepareAccount}>
+      <button className="mobilePrimaryButton" type="button" disabled={isBusy || !canWrite} onClick={onPrepareAccount}>
         {t('mobile.accounts.prepareAccount')}
       </button>
     </section>
-  );
-}
-
-// BookMembersView receives selected-book members and returns a read-only membership list.
-function BookMembersView({ members }: { members: BookMember[] }) {
-  const { t } = useTranslation();
-  return (
-    <article className="accountSection accountSectionOpen" aria-label={t('mobile.accounts.bookMembers')}>
-      <header className="accountSectionHeader">
-        <span>
-          {t('mobile.accounts.bookMembers')} <small>({members.length})</small>
-        </span>
-        <strong>{members.length}</strong>
-        <ChevronDown size={18} />
-      </header>
-      <ul>
-        {members.length ? (
-          members.map((member) => (
-            <li key={`${member.bookId}:${member.userId}`}>
-              <span className="accountRowIcon">
-                <Eye size={20} />
-              </span>
-              <div>
-                <strong>{member.displayName || member.userId}</strong>
-                <small>{member.userId}</small>
-              </div>
-              <b>{member.role}</b>
-            </li>
-          ))
-        ) : (
-          <li className="accountEmptyRow">{t('mobile.accounts.noMembers')}</li>
-        )}
-      </ul>
-    </article>
   );
 }
 
@@ -409,8 +407,9 @@ function BookSettingsView({
   const { t } = useTranslation();
   const [bookName, setBookName] = useState(selectedBook?.name ?? '');
   const normalizedBookName = bookName.trim();
+  const canManage = selectedBook?.role === 'owner' || selectedBook?.role === 'administrator';
   const canSaveBookName =
-    Boolean(selectedBook) && Boolean(normalizedBookName) && normalizedBookName !== selectedBook?.name && !isBusy;
+    canManage && Boolean(normalizedBookName) && normalizedBookName !== selectedBook?.name && !isBusy;
 
   // handleBookNameSubmit receives a form event, updates the selected book name, and keeps the draft in sync.
   async function handleBookNameSubmit(event: FormEvent<HTMLFormElement>) {
@@ -448,7 +447,7 @@ function BookSettingsView({
         <select
           value={currencyCode}
           onChange={(event) => onUpdateBookCurrency(event.target.value)}
-          disabled={!books.length || isBusy}
+          disabled={!canManage || isBusy}
         >
           {supportedCurrencies.map((currency) => (
             <option key={currency} value={currency}>
@@ -463,7 +462,7 @@ function BookSettingsView({
           value={bookName}
           onChange={(event) => setBookName(event.target.value)}
           maxLength={120}
-          disabled={!selectedBook || isBusy}
+          disabled={!canManage || isBusy}
         />
       </label>
       <button type="submit" disabled={!canSaveBookName}>
@@ -501,7 +500,11 @@ function AccountSectionView({
           <span>
             {section.label} <small>({section.count})</small>
           </span>
-          <strong>{formatMoney(section.totalCents, currencyCode)}</strong>
+          <strong>
+            {section.totalCents === undefined
+              ? t('mobile.accounts.balanceUnavailable')
+              : formatMoney(section.totalCents, currencyCode)}
+          </strong>
           <ChevronDown size={18} aria-hidden="true" />
         </button>
       </header>
@@ -523,7 +526,11 @@ function AccountSectionView({
                       {account.type} / {account.currency}
                     </small>
                   </div>
-                  <b>{formatMoney(account.openingBalanceCents, account.currency)}</b>
+                  <b>
+                    {account.balanceCents === undefined
+                      ? t('mobile.accounts.balanceUnavailable')
+                      : formatMoney(account.balanceCents, account.currency)}
+                  </b>
                 </button>
               </li>
             ))
@@ -557,7 +564,7 @@ function accountIcon(account: Account) {
 
 // buildAccountSections receives accounts and returns display groups matching the mobile account layout.
 function buildAccountSections(
-  accounts: Account[],
+  accounts: BalancedAccount[],
   expandedSectionIds: ReadonlySet<string>,
   t: (key: string) => string,
   displayCurrencyCode: string,
@@ -626,27 +633,32 @@ function buildAccountSections(
 function buildSection(
   id: string,
   label: string,
-  accounts: Account[],
+  accounts: BalancedAccount[],
   expanded: boolean,
   displayCurrencyCode: string,
   rates: Map<string, number>,
 ): AccountSection {
+  const amounts = accounts.map((account) => accountDisplayBalanceCents(account, displayCurrencyCode, rates));
+  const total = amounts.reduce<number>((sum, amount) => sum + (amount ?? 0), 0);
   return {
     id,
     label,
     count: accounts.length,
-    totalCents: accounts.reduce(
-      (sum, account) => sum + accountDisplayBalanceCents(account, displayCurrencyCode, rates),
-      0,
-    ),
+    totalCents: amounts.every((amount) => amount !== undefined) && Number.isSafeInteger(total) ? total : undefined,
     expanded,
     accounts,
   };
 }
 
 // accountDisplayBalanceCents receives an account and returns its balance in the profile display currency.
-function accountDisplayBalanceCents(account: Account, displayCurrencyCode: string, rates: Map<string, number>): number {
-  return convertCurrencyAmountCents(account.openingBalanceCents, account.currency, displayCurrencyCode, rates) ?? 0;
+function accountDisplayBalanceCents(
+  account: BalancedAccount,
+  displayCurrencyCode: string,
+  rates: Map<string, number>,
+): number | undefined {
+  if (account.balanceCents === undefined) return undefined;
+  const converted = convertCurrencyAmountCents(account.balanceCents, account.currency, displayCurrencyCode, rates);
+  return converted !== null && Number.isSafeInteger(converted) ? converted : undefined;
 }
 
 // parseMajorAmountToCents receives a user-entered decimal amount and returns cents for API payloads.

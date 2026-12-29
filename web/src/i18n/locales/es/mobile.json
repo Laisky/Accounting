@@ -14,7 +14,7 @@
       "back": "Volver a cuentas",
       "balance": "Saldo",
       "balanceAfter": "Saldo {{amount}}",
-      "balanceChart": "Gráfico de saldo de cuenta",
+      "balanceChart": "Gráfico de movimientos del libro",
       "chartPoint": "{{date}}: {{amount}}",
       "chartPointChange": "{{date}}: {{amount}} ({{change}})",
       "empty": "Todavía no hay transacciones en esta cuenta.",
@@ -24,13 +24,15 @@
       "loading": "Cargando transacciones de la cuenta.",
       "monthFlows": "Entradas {{income}} / Salidas {{expense}}",
       "notFound": "Cuenta no encontrada.",
-      "opening": "Saldo inicial",
+      "opening": "Inicio de movimientos del libro",
       "searchAccount": "Buscar en esta cuenta",
       "searchTitle": "Buscar {{name}}",
       "summary": "Resumen del saldo de cuenta",
       "title": "Transacciones de cuenta",
       "totalIn": "Entradas totales {{amount}}",
-      "totalOut": "Salidas totales {{amount}}"
+      "totalOut": "Salidas totales {{amount}}",
+      "ledgerMovement": "Movimiento del libro seleccionado",
+      "movementUnavailable": "Movimiento histórico no disponible"
     },
     "accounts": {
       "accountName": "Nombre de la cuenta",
@@ -74,7 +76,33 @@
         "loan": "Préstamo",
         "paymentPlatform": "Cartera en línea",
         "savings": "Ahorros"
-      }
+      },
+      "createBook": "Crear libro",
+      "newBookName": "Nombre del nuevo libro",
+      "reportingCurrency": "Moneda de referencia",
+      "bookCreated": "Libro creado.",
+      "bookCreateFailed": "No se pudo crear el libro.",
+      "addMember": "Añadir miembro",
+      "memberUid": "UID de la cuenta del miembro",
+      "memberUidHint": "Pide al miembro que copie su UID desde Yo → Perfil después de iniciar sesión.",
+      "memberDisplayName": "Nombre visible (opcional)",
+      "memberRole": "Rol del miembro",
+      "memberAdded": "Miembro añadido.",
+      "memberUpdated": "Rol del miembro actualizado.",
+      "memberRemoved": "Miembro eliminado.",
+      "memberUpdateFailed": "No se pudo modificar la membresía.",
+      "membersLoadFailed": "No se pudieron cargar los miembros.",
+      "saveMemberRole": "Guardar rol",
+      "removeMember": "Eliminar miembro",
+      "removeMemberDescription": "¿Eliminar a {{name}} de este libro? Perderá el acceso a sus registros.",
+      "roles": {
+        "owner": "Propietario",
+        "administrator": "Administrador",
+        "member": "Miembro",
+        "viewer": "Lector"
+      },
+      "balanceUnavailable": "No disponible",
+      "balanceScope": "En los libros actualmente accesibles"
     },
     "brand": "Accounting",
     "budget": {

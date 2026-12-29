@@ -6,8 +6,15 @@ type Schemas = components['schemas'];
 export type LedgerSummary = Schemas['LedgerSummary'];
 export type BookListItem = Schemas['BookListItem'];
 export type BookMember = Schemas['BookMember'];
+export type BookMemberCreateInput = Schemas['BookMemberCreateRequest'];
+export type BookMemberRole = Schemas['BookMemberRoleUpdateRequest']['role'];
 export type AccountGroup = Schemas['AccountGroup'];
 export type Account = Schemas['Account'];
+export type AccountBalance = Schemas['AccountBalance'];
+
+export async function fetchAccountBalances(signal?: AbortSignal): Promise<AccountBalance[]> {
+  return apiRequest<AccountBalance[]>('/api/v1/accounts/balances', { signal });
+}
 export type Category = Schemas['Category'];
 export type Entry = Schemas['Entry'];
 export type ExchangeRate = Schemas['ExchangeRate'];
@@ -58,6 +65,29 @@ export async function fetchBookMembers(bookId: string): Promise<BookMember[]> {
     `/api/v1/books/${encodeURIComponent(bookId)}/members?page=1&page_size=50`,
   );
   return list.items;
+}
+
+// addBookMember receives an existing user's UID and role and returns the membership.
+export async function addBookMember(bookId: string, input: BookMemberCreateInput): Promise<BookMember> {
+  return apiRequest<BookMember>(`/api/v1/books/${encodeURIComponent(bookId)}/members`, {
+    method: 'POST',
+    body: input,
+  });
+}
+
+// updateBookMemberRole changes the target member's role through the authorized API.
+export async function updateBookMemberRole(bookId: string, userId: string, role: BookMemberRole): Promise<BookMember> {
+  return apiRequest<BookMember>(`/api/v1/books/${encodeURIComponent(bookId)}/members/${encodeURIComponent(userId)}`, {
+    method: 'PATCH',
+    body: { role },
+  });
+}
+
+// removeBookMember revokes a target member's access through the authorized API.
+export async function removeBookMember(bookId: string, userId: string): Promise<void> {
+  return apiRequest<void>(`/api/v1/books/${encodeURIComponent(bookId)}/members/${encodeURIComponent(userId)}`, {
+    method: 'DELETE',
+  });
 }
 
 // fetchAccountGroups receives no parameters and returns account groups owned by the actor.

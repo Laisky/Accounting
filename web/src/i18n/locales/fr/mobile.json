@@ -14,7 +14,7 @@
       "back": "Retour aux comptes",
       "balance": "Solde",
       "balanceAfter": "Solde {{amount}}",
-      "balanceChart": "Graphique du solde du compte",
+      "balanceChart": "Graphique des mouvements du registre",
       "chartPoint": "{{date}} : {{amount}}",
       "chartPointChange": "{{date}} : {{amount}} ({{change}})",
       "empty": "Aucune transaction dans ce compte.",
@@ -24,13 +24,15 @@
       "loading": "Chargement des transactions du compte.",
       "monthFlows": "Entrées {{income}} / Sorties {{expense}}",
       "notFound": "Compte introuvable.",
-      "opening": "Solde d'ouverture",
+      "opening": "Début des mouvements du registre",
       "searchAccount": "Rechercher dans ce compte",
       "searchTitle": "Rechercher {{name}}",
       "summary": "Résumé du solde du compte",
       "title": "Transactions du compte",
       "totalIn": "Total entrées {{amount}}",
-      "totalOut": "Total sorties {{amount}}"
+      "totalOut": "Total sorties {{amount}}",
+      "ledgerMovement": "Mouvement du registre sélectionné",
+      "movementUnavailable": "Mouvement historique indisponible"
     },
     "accounts": {
       "accountName": "Nom du compte",
@@ -74,7 +76,33 @@
         "loan": "Prêt",
         "paymentPlatform": "Portefeuille en ligne",
         "savings": "Épargne"
-      }
+      },
+      "createBook": "Créer un livre",
+      "newBookName": "Nom du nouveau livre",
+      "reportingCurrency": "Devise de référence",
+      "bookCreated": "Livre créé.",
+      "bookCreateFailed": "Impossible de créer le livre.",
+      "addMember": "Ajouter un membre",
+      "memberUid": "UID du compte du membre",
+      "memberUidHint": "Demandez au membre de copier son UID dans Moi → Profil après sa connexion.",
+      "memberDisplayName": "Nom affiché (facultatif)",
+      "memberRole": "Rôle du membre",
+      "memberAdded": "Membre ajouté.",
+      "memberUpdated": "Rôle du membre mis à jour.",
+      "memberRemoved": "Membre retiré.",
+      "memberUpdateFailed": "Échec de la modification des membres.",
+      "membersLoadFailed": "Impossible de charger les membres.",
+      "saveMemberRole": "Enregistrer le rôle",
+      "removeMember": "Retirer le membre",
+      "removeMemberDescription": "Retirer {{name}} de ce livre ? Cette personne perdra l’accès à ses écritures.",
+      "roles": {
+        "owner": "Propriétaire",
+        "administrator": "Administrateur",
+        "member": "Membre",
+        "viewer": "Lecteur"
+      },
+      "balanceUnavailable": "Indisponible",
+      "balanceScope": "Dans vos registres actuellement accessibles"
     },
     "brand": "Accounting",
     "budget": {

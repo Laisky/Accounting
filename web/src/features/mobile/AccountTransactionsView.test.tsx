@@ -132,6 +132,7 @@ describe('AccountTransactionsView', () => {
     render(
       <AccountTransactionsView
         account={account}
+        balance={{ accountId: account.id, currency: 'USD', knownBalanceCents: 125800, unresolvedLegs: 0 }}
         categories={categories}
         entries={entries}
         isLoading={false}
@@ -150,10 +151,26 @@ describe('AccountTransactionsView', () => {
     expect(onOpenEntry).toHaveBeenCalledWith('entry-income');
   });
 
+  it('does not present an unresolved historical subtotal as a complete balance or chart', () => {
+    render(
+      <AccountTransactionsView
+        account={account}
+        balance={{ accountId: account.id, currency: 'USD', knownBalanceCents: 125800, unresolvedLegs: 1 }}
+        categories={categories}
+        entries={entries}
+        isLoading={false}
+        members={members}
+      />,
+    );
+    expect(screen.getByRole('region', { name: 'Account balance summary' })).toHaveTextContent('Unavailable');
+    expect(screen.queryByRole('slider')).not.toBeInTheDocument();
+    expect(screen.getByText('Salary')).toBeInTheDocument();
+  });
   it('scrubs the interactive balance chart with the keyboard', () => {
     render(
       <AccountTransactionsView
         account={account}
+        balance={{ accountId: account.id, currency: 'USD', knownBalanceCents: 125800, unresolvedLegs: 0 }}
         categories={categories}
         entries={entries}
         isLoading={false}
@@ -162,22 +179,22 @@ describe('AccountTransactionsView', () => {
       />,
     );
 
-    const slider = screen.getByRole('slider', { name: 'Account balance chart' });
-    // Opening balance plus four entries yields five data points (indices 0-4).
+    const slider = screen.getByRole('slider', { name: 'Selected-ledger movement chart' });
+    // Zero movement plus four entries yields five data points (indices 0-4).
     expect(slider).toHaveAttribute('aria-valuemax', '4');
     expect(slider).toHaveAttribute('aria-valuenow', '4');
-    expect(slider).toHaveAttribute('aria-valuetext', expect.stringContaining('$1,258.00'));
+    expect(slider).toHaveAttribute('aria-valuetext', expect.stringContaining('$258.00'));
 
     fireEvent.focus(slider);
     fireEvent.keyDown(slider, { key: 'Home' });
     expect(slider).toHaveAttribute('aria-valuenow', '0');
-    expect(screen.getByText('Opening balance')).toBeInTheDocument();
-    expect(screen.getByText('$1,000.00')).toBeInTheDocument();
+    expect(screen.getByText('Ledger movement start')).toBeInTheDocument();
+    expect(screen.getByText('$0.00')).toBeInTheDocument();
 
     fireEvent.keyDown(slider, { key: 'ArrowRight' });
     expect(slider).toHaveAttribute('aria-valuenow', '1');
     expect(screen.getByText('Jun 10, 2026')).toBeInTheDocument();
-    expect(screen.getByText('$1,070.00')).toBeInTheDocument();
+    expect(screen.getByText('$70.00')).toBeInTheDocument();
     expect(screen.getByText('+$70.00')).toBeInTheDocument();
     // aria-valuetext mirrors the visible tooltip, including the per-point change for screen readers.
     expect(slider).toHaveAttribute('aria-valuetext', expect.stringContaining('+$70.00'));
@@ -185,7 +202,7 @@ describe('AccountTransactionsView', () => {
     // Blurring returns the chart to its latest-balance resting state and hides the tooltip.
     fireEvent.blur(slider);
     expect(slider).toHaveAttribute('aria-valuenow', '4');
-    expect(screen.queryByText('Opening balance')).not.toBeInTheDocument();
+    expect(screen.queryByText('Ledger movement start')).not.toBeInTheDocument();
   });
 
   it('filters account entries through source and destination transfer accounts', () => {

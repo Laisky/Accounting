@@ -10,23 +10,8 @@
   overflow: hidden;
   padding: 24px 24px 20px;
   border-radius: 12px;
-  background:
-    radial-gradient(circle at 95% 45%, var(--tone-84-0p18-85) 0 3rem, transparent 3.1rem),
-    linear-gradient(135deg, var(--tone-69-0p21-32), var(--tone-82-0p18-74));
-  color: var(--tone-99-0p004-90);
-}
-
-.accountHero::after {
-  position: absolute;
-  right: -30px;
-  bottom: -36px;
-  width: 165px;
-  height: 135px;
-  border-radius: 28px;
-  background: linear-gradient(135deg, var(--tone-97-0p04-82-a72), var(--tone-83-0p18-82-a72)), var(--tone-88-0p16-77);
-  box-shadow: -30px -20px 0 var(--tone-99-0p025-88-a36);
-  content: '';
-  transform: rotate(-24deg);
+  background: var(--tone-42-0p13-250);
+  color: var(--tone-100-0-0);
 }
 
 .accountHero div,
@@ -41,7 +26,7 @@
 }
 
 .accountHero span {
-  color: var(--tone-98-0p01-90-a78);
+  color: var(--tone-93-0p008-250);
   font-size: 0.9rem;
   font-weight: 820;
 }
@@ -77,7 +62,7 @@
   gap: 10px;
   padding: 12px;
   border-radius: 12px;
-  background: var(--tone-100-0-0);
+  background: var(--surface-raised);
 }
 
 .accountControls label {
@@ -90,7 +75,7 @@
 }
 
 .accountControls span {
-  color: var(--tone-58-0p025-230);
+  color: var(--ink-muted);
   font-size: 0.72rem;
   font-weight: 860;
   text-transform: uppercase;
@@ -101,10 +86,10 @@
   min-width: 0;
   min-height: 36px;
   padding: 0 10px;
-  border: 1px solid var(--tone-88-0p012-185);
+  border: 1px solid var(--border-strong);
   border-radius: 8px;
-  background: var(--tone-99-0p002-180);
-  color: var(--tone-22-0p034-235);
+  background: var(--surface-sunken);
+  color: var(--ink);
   font-weight: 780;
 }
 
@@ -112,8 +97,8 @@
   grid-column: 1 / -1;
   min-height: 40px;
   border-radius: 8px;
-  background: var(--tone-24-0p035-235);
-  color: var(--tone-99-0p002-180);
+  background: var(--accent);
+  color: var(--ink-on-accent);
   cursor: pointer;
   font-weight: 900;
 }
@@ -129,7 +114,7 @@
   gap: 10px;
   padding: 12px;
   border-radius: 12px;
-  background: var(--tone-100-0-0);
+  background: var(--surface-raised);
 }
 
 .accountCreateForm label {
@@ -142,7 +127,7 @@
 }
 
 .accountCreateForm span {
-  color: var(--ink-on-light-muted);
+  color: var(--ink-muted);
   font-size: 0.72rem;
   font-weight: 860;
   text-transform: uppercase;
@@ -153,10 +138,10 @@
   min-width: 0;
   min-height: 36px;
   padding: 0 10px;
-  border: 1px solid var(--tone-88-0p012-185);
+  border: 1px solid var(--border-strong);
   border-radius: 8px;
-  background: var(--tone-99-0p002-180);
-  color: var(--tone-22-0p034-235);
+  background: var(--surface-sunken);
+  color: var(--ink);
   font-weight: 780;
 }
 
@@ -164,8 +149,8 @@
   grid-column: 1 / -1;
   min-height: 40px;
   border-radius: 8px;
-  background: var(--tone-24-0p035-235);
-  color: var(--tone-99-0p002-180);
+  background: var(--accent);
+  color: var(--ink-on-accent);
   cursor: pointer;
   font-weight: 900;
 }
@@ -183,7 +168,7 @@
 .accountSection {
   overflow: hidden;
   border-radius: 12px;
-  background: var(--tone-100-0-0);
+  background: var(--surface-raised);
 }
 
 .accountSectionHeader,
@@ -193,7 +178,7 @@
   gap: 8px;
   align-items: center;
   min-height: 58px;
-  color: var(--tone-22-0p034-235);
+  color: var(--ink);
 }
 
 .accountSectionHeader {
@@ -223,7 +208,7 @@
 }
 
 .accountSection small {
-  color: var(--ink-on-light-muted);
+  color: var(--ink-muted);
   font-size: 0.86rem;
   font-weight: 760;
 }
@@ -233,7 +218,7 @@
 }
 
 .accountSectionHeader strong {
-  color: var(--tone-28-0p028-235);
+  color: var(--ink);
   font-size: 1rem;
   font-weight: 850;
   white-space: nowrap;
@@ -296,43 +281,44 @@
 
 .accountSection li strong,
 .profileBadge strong {
-  color: var(--tone-20-0p035-235);
+  color: var(--ink);
   font-size: 1rem;
   overflow-wrap: anywhere;
 }
 
 .accountSection li span,
 .profileBadge span {
-  color: var(--tone-61-0p026-230);
+  color: var(--ink-muted);
   font-size: 0.84rem;
   font-weight: 760;
   text-transform: capitalize;
 }
 
 .accountSection li b {
-  color: var(--tone-20-0p035-235);
+  color: var(--ink);
   font-size: 1rem;
   font-weight: 860;
   white-space: nowrap;
 }
 
 .accountEmptyRow {
+  grid-column: 1 / -1;
   display: block;
   min-height: auto;
   padding: 18px 0;
-  color: var(--ink-on-light-muted);
+  color: var(--ink-muted);
   font-weight: 760;
 }
 
 .mobilePrimaryButton {
-  background: var(--tone-67-0p18-31);
-  color: var(--tone-99-0p002-180);
+  background: var(--accent);
+  color: var(--ink-on-accent);
 }
 
 .mobileSecondaryButton {
-  border: 1px solid var(--tone-86-0p015-185);
-  background: var(--tone-100-0-0);
-  color: var(--tone-23-0p034-235);
+  border: 1px solid var(--border-strong);
+  background: var(--surface-raised);
+  color: var(--ink);
 }
 
 .mobileDangerButton {
@@ -348,7 +334,7 @@
   align-items: center;
   padding: 16px;
   border-radius: 8px;
-  background: var(--tone-100-0-0);
+  background: var(--surface-raised);
 }
 
 .accountUidRow {
@@ -358,7 +344,7 @@
   gap: 12px;
   padding: 12px 16px;
   border-radius: 8px;
-  background: var(--tone-100-0-0);
+  background: var(--surface-raised);
 }
 
 .accountUidText {
@@ -368,7 +354,7 @@
 }
 
 .accountUidText span {
-  color: var(--tone-61-0p026-230);
+  color: var(--ink-muted);
   font-size: 0.74rem;
   font-weight: 820;
   text-transform: uppercase;
@@ -376,7 +362,7 @@
 }
 
 .accountUidText code {
-  color: var(--tone-20-0p035-235);
+  color: var(--ink);
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
   font-size: 0.9rem;
   font-weight: 760;
@@ -389,10 +375,10 @@
   align-items: center;
   gap: 6px;
   padding: 8px 12px;
-  border: 1px solid var(--tone-86-0p015-185);
+  border: 1px solid var(--border-strong);
   border-radius: 999px;
-  background: var(--tone-100-0-0);
-  color: var(--tone-40-0p08-235);
+  background: var(--surface-raised);
+  color: var(--ink);
   font-size: 0.8rem;
   font-weight: 820;
   cursor: pointer;
@@ -410,12 +396,12 @@
   min-height: 46px;
   align-items: center;
   border-bottom: 1px solid var(--tone-92-0p006-185);
-  color: var(--tone-25-0p035-235);
+  color: var(--ink);
   font-weight: 820;
 }
 
 .activityMiniList time {
-  color: var(--tone-60-0p025-230);
+  color: var(--ink-muted);
   font-size: 0.78rem;
   white-space: nowrap;
 }

@@ -92,6 +92,10 @@ func TestSQLRepositoryPostgresPostingsAndReconcile(t *testing.T) {
 	require.Equal(t, 2, count)
 	require.Equal(t, debit, credit)
 
+	balances, err := repo.AccountBalances(ctx, userID)
+	require.NoError(t, err)
+	require.Equal(t, []ledger.AccountBalance{{AccountID: accountID, Currency: "USD", KnownBalanceCents: -2500}}, balances)
+
 	mismatches, err := repo.ReconcileBook(ctx, bookID)
 	require.NoError(t, err)
 	require.Equal(t, 0, mismatches)

@@ -26,6 +26,7 @@ export function usePrepareStarterAccount() {
   const isPending = createBook.isPending || createGroup.isPending || createAccount.isPending;
 
   const prepare = useCallback(async () => {
+    if (selectedBook?.role === 'viewer') return;
     try {
       const accounts = accountsQuery.data ?? [];
       const groups = groupsQuery.data ?? [];

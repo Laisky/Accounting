@@ -8,13 +8,14 @@ import {
   useState,
 } from 'react';
 import { useTranslation } from 'react-i18next';
-import { type Account, type BookMember, type Category, type Entry } from '@/lib/api/ledger';
+import { type Account, type AccountBalance, type BookMember, type Category, type Entry } from '@/lib/api/ledger';
 import { formatMoney } from '@/lib/money';
 import { accountEntries } from './account-transaction-utils';
 import './account-transactions.css';
 
 type AccountTransactionsViewProps = {
   account?: Account;
+  balance?: AccountBalance;
   categories: Category[];
   entries: Entry[];
   error?: string;
@@ -43,6 +44,7 @@ type MonthGroup = {
 // AccountTransactionsView receives one account and returns its balance timeline plus monthly transactions.
 export function AccountTransactionsView({
   account,
+  balance,
   categories,
   entries,
   error,
@@ -57,7 +59,19 @@ export function AccountTransactionsView({
     () => buildMonthGroups(accountPoints, expandedMonthIds),
     [accountPoints, expandedMonthIds],
   );
-  const currentBalanceCents = accountPoints.at(-1)?.balanceCents ?? account?.openingBalanceCents ?? 0;
+  const currentBalanceCents =
+    balance?.currency === account?.currency &&
+    balance?.unresolvedLegs === 0 &&
+    Number.isSafeInteger(balance.knownBalanceCents)
+      ? balance.knownBalanceCents
+      : undefined;
+  const movementKnown =
+    currentBalanceCents !== undefined &&
+    accountPoints.every(
+      (point) =>
+        point.entry.transactionCurrency === account?.currency &&
+        (point.entry.accountId !== account?.id || point.entry.accountCurrency === account?.currency),
+    );
   const totalIncomeCents = accountPoints.reduce((sum, point) => sum + Math.max(0, point.deltaCents), 0);
   const totalExpenseCents = Math.abs(accountPoints.reduce((sum, point) => sum + Math.min(0, point.deltaCents), 0));
 
@@ -91,17 +105,29 @@ export function AccountTransactionsView({
       <section className="accountBalanceHero" aria-label={t('mobile.accountDetail.summary')}>
         <div className="accountBalanceHeroText">
           <span>{t('mobile.accountDetail.balance')}</span>
-          <strong>{formatMoney(currentBalanceCents, account.currency)}</strong>
+          <strong>
+            {currentBalanceCents === undefined
+              ? t('mobile.accounts.balanceUnavailable')
+              : formatMoney(currentBalanceCents, account.currency)}
+          </strong>
         </div>
-        <InteractiveBalanceChart
-          currency={account.currency}
-          openingBalanceCents={account.openingBalanceCents}
-          points={accountPoints}
-        />
+        <small>{t('mobile.accounts.balanceScope')}</small>
+        <p>{t('mobile.accountDetail.ledgerMovement')}</p>
+        {movementKnown && currentBalanceCents !== undefined ? (
+          <InteractiveBalanceChart currency={account.currency} openingBalanceCents={0} points={accountPoints} />
+        ) : (
+          <p>{t('mobile.accountDetail.movementUnavailable')}</p>
+        )}
         <footer>
-          <span>{t('mobile.accountDetail.totalIn', { amount: formatMoney(totalIncomeCents, account.currency) })}</span>
           <span>
-            {t('mobile.accountDetail.totalOut', { amount: formatMoney(totalExpenseCents, account.currency) })}
+            {t('mobile.accountDetail.totalIn', {
+              amount: movementKnown ? formatMoney(totalIncomeCents, account.currency) : '—',
+            })}
+          </span>
+          <span>
+            {t('mobile.accountDetail.totalOut', {
+              amount: movementKnown ? formatMoney(totalExpenseCents, account.currency) : '—',
+            })}
           </span>
         </footer>
       </section>
@@ -125,13 +151,13 @@ export function AccountTransactionsView({
                 </span>
                 <em>
                   {t('mobile.accountDetail.monthFlows', {
-                    income: formatMoney(month.incomeCents, account.currency),
-                    expense: formatMoney(month.expenseCents, account.currency),
+                    income: movementKnown ? formatMoney(month.incomeCents, account.currency) : '—',
+                    expense: movementKnown ? formatMoney(month.expenseCents, account.currency) : '—',
                   })}
                 </em>
                 <b>
-                  {formatMoney(month.endingBalanceCents, account.currency)}
-                  <small>{t('mobile.accountDetail.balance')}</small>
+                  {movementKnown ? formatMoney(month.endingBalanceCents, account.currency) : '—'}
+                  <small>{t('mobile.accountDetail.ledgerMovement')}</small>
                 </b>
                 <ChevronDown size={18} aria-hidden="true" />
               </button>
@@ -165,12 +191,13 @@ export function AccountTransactionsView({
                           </small>
                         </div>
                         <b className={point.deltaCents >= 0 ? 'accountTransactionIncome' : undefined}>
-                          {formatSignedMoney(point.deltaCents, account.currency)}
-                          <small>
-                            {t('mobile.accountDetail.balanceAfter', {
-                              amount: formatMoney(point.balanceCents, account.currency),
-                            })}
-                          </small>
+                          {formatSignedMoney(point.deltaCents, point.entry.transactionCurrency)}
+                          {movementKnown ? (
+                            <small>
+                              {t('mobile.accountDetail.ledgerMovement')}:{' '}
+                              {formatMoney(point.balanceCents, account.currency)}
+                            </small>
+                          ) : null}
                         </b>
                       </button>
                     </li>
@@ -191,7 +218,7 @@ export function AccountTransactionsView({
 
 // buildBalancePoints receives an account and entries, then returns chronological running balances.
 function buildBalancePoints(account: Account, entries: Entry[]): BalancePoint[] {
-  let balanceCents = account.openingBalanceCents;
+  let balanceCents = 0;
   return accountEntries(account.id, entries)
     .sort((left, right) => new Date(left.occurredAt).getTime() - new Date(right.occurredAt).getTime())
     .map((entry) => {
@@ -203,6 +230,7 @@ function buildBalancePoints(account: Account, entries: Entry[]): BalancePoint[] 
 
 // accountDeltaCents receives an account id and entry, then returns the account balance change.
 function accountDeltaCents(accountId: string, entry: Entry): number {
+  if (entry.type === 'transfer' && entry.accountId === accountId && entry.destinationAccountId === accountId) return 0;
   if (entry.destinationAccountId === accountId && entry.type === 'transfer') {
     return Math.abs(entry.amountCents);
   }

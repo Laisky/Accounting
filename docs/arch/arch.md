@@ -259,7 +259,7 @@ remain tied to the architecture overhaul phases.
 
 The CI floor is split across `.github/workflows/go.yml`, `.github/workflows/web.yml`,
 `.github/workflows/e2e.yml`, and `.github/workflows/contract.yml`. Web jobs use Node 24 and
-pnpm 10.33.0 so Vite, Knip, OpenAPI generation, and Playwright run on a supported runtime. The
+pnpm 10.34.10 so Vite, Knip, OpenAPI generation, and Playwright run on a supported runtime. The
 contract workflow verifies that frontend generated API types are current with `docs/api/openapi.yaml`;
 backend Go tests validate representative httptest responses against the same contract with
 `github.com/getkin/kin-openapi`.

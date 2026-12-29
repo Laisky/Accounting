@@ -12,7 +12,7 @@ type ThemeProviderProps = {
   children: ReactNode;
 };
 
-// ThemeProvider owns the persisted shell theme preference for authenticated views.
+// ThemeProvider owns the persisted shell theme preference for public and authenticated views.
 export function ThemeProvider({ children }: ThemeProviderProps) {
   const [themeMode, setThemeMode] = useState<ThemeMode>(() => readStoredThemeMode());
 

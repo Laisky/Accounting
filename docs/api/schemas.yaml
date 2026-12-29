@@ -374,6 +374,16 @@ Account:
     openingBalanceCents: { type: integer }
     createdAt: { type: string, format: date-time }
     updatedAt: { type: string, format: date-time }
+AccountBalance:
+  type: object
+  required: [accountId, currency, knownBalanceCents, unresolvedLegs]
+  properties:
+    accountId: { type: string }
+    currency: { type: string }
+    knownBalanceCents:
+      type: integer
+      description: Opening balance plus known real postings in current actor-visible ledgers; not a complete balance when unresolvedLegs is nonzero.
+    unresolvedLegs: { type: integer, minimum: 0 }
 AccountList:
   allOf:
     - $ref: "#/PageInfo"

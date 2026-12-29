@@ -2,6 +2,8 @@ import { ArrowRight, BookOpenCheck, FileCheck2, Landmark, Route, ShieldCheck, Us
 import { type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
+import { useThemeContext } from '@/contexts/ThemeContext';
+import { type ThemeMode } from '@/features/mobile/mobile-workspace-utils';
 import { LanguageSelector } from '@/components/LanguageSelector';
 import { type RuntimeConfig } from '@/lib/api/runtimeConfig';
 import './landing.css';
@@ -17,6 +19,7 @@ const trustKeys = ['auth', 'imports', 'portable'] as const;
 // LandingPage renders the public product introduction while keeping authentication behind explicit sign-in routes.
 export function LandingPage({ runtimeConfig }: LandingPageProps) {
   const { t } = useTranslation();
+  const { themeMode, setThemeMode } = useThemeContext();
   const signInHref = signInPath(runtimeConfig);
   const registerHref = runtimeConfig.auth.emailRegisterEnabled ? '/register' : signInHref;
 
@@ -34,6 +37,16 @@ export function LandingPage({ runtimeConfig }: LandingPageProps) {
         </nav>
         <div className="landingActions">
           <LanguageSelector className="landingLanguage" />
+          <select
+            className="landingTheme"
+            aria-label={t('mobile.menu.theme')}
+            value={themeMode}
+            onChange={(event) => setThemeMode(event.target.value as ThemeMode)}
+          >
+            <option value="system">{t('mobile.menu.themeSystem')}</option>
+            <option value="light">{t('mobile.menu.themeLight')}</option>
+            <option value="dark">{t('mobile.menu.themeDark')}</option>
+          </select>
           <AuthLink href={signInHref} className="landingSignIn">
             {t('landing.header.signIn')}
           </AuthLink>
