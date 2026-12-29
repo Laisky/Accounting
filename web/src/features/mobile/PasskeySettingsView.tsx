@@ -2,6 +2,8 @@ import { KeyRound, Pencil, Trash2 } from 'lucide-react';
 import { useQueryClient } from '@tanstack/react-query';
 import { type FormEvent, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { Notification } from '@/components/ui/Notification';
+import { useTransientNotice } from '@/hooks/useTransientNotice';
 import { passkeyListQueryKey, usePasskeysQuery } from '@/hooks/usePasskeys';
 import {
   beginPasskeyRegistration,
@@ -30,7 +32,7 @@ export function PasskeySettingsView({ featureEnabled }: PasskeySettingsViewProps
   const passkeys = passkeysQuery.data?.items ?? [];
   const [labelDrafts, setLabelDrafts] = useState<Record<string, string>>({});
   const [newLabel, setNewLabel] = useState(t('mobile.me.defaultPasskeyLabel'));
-  const [status, setStatus] = useState('');
+  const { value: status, show: setStatus, dismiss: clearStatus } = useTransientNotice('');
   const [error, setError] = useState('');
   const [isBusy, setIsBusy] = useState(false);
 
@@ -39,7 +41,7 @@ export function PasskeySettingsView({ featureEnabled }: PasskeySettingsViewProps
     event.preventDefault();
     setIsBusy(true);
     setError('');
-    setStatus('');
+    clearStatus();
     try {
       const unavailable = webAuthnUnavailableReason();
       if (unavailable === 'insecure') {
@@ -87,7 +89,7 @@ export function PasskeySettingsView({ featureEnabled }: PasskeySettingsViewProps
   async function handleRename(passkeyId: string) {
     setIsBusy(true);
     setError('');
-    setStatus('');
+    clearStatus();
     try {
       const existing = passkeys.find((passkey) => passkey.id === passkeyId);
       const nextLabel = (labelDrafts[passkeyId] ?? existing?.label ?? '').trim();
@@ -111,7 +113,7 @@ export function PasskeySettingsView({ featureEnabled }: PasskeySettingsViewProps
   async function handleDelete(passkeyId: string) {
     setIsBusy(true);
     setError('');
-    setStatus('');
+    clearStatus();
     try {
       await deletePasskey(passkeyId);
       queryClient.setQueryData<PasskeyList>(passkeyListQueryKey, (current) =>
@@ -213,7 +215,7 @@ export function PasskeySettingsView({ featureEnabled }: PasskeySettingsViewProps
 
       {passkeysQuery.isError ? <p className="mobileInlineError">{t('mobile.error.passkeysFailed')}</p> : null}
       {error ? <p className="mobileInlineError">{error}</p> : null}
-      {status ? <p className="mobileInlineStatus">{status}</p> : null}
+      {status ? <Notification message={status} className="mobileInlineStatus" onDismiss={clearStatus} /> : null}
     </article>
   );
 }

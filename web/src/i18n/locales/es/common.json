@@ -32,6 +32,7 @@
       "entryPosted": "Movimiento registrado."
     },
     "total": "Total",
+    "dismissNotification": "Cerrar notificación",
     "undo": "Deshacer",
     "cancel": "Cancelar"
   }

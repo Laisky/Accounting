@@ -12,6 +12,8 @@ import {
 } from 'lucide-react';
 import { type FormEvent, type ReactNode, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { Notification } from '@/components/ui/Notification';
+import { useTransientNotice } from '@/hooks/useTransientNotice';
 import { LanguageSelector } from '@/components/LanguageSelector';
 import { isNewPasswordLengthValid } from '@/lib/password-length';
 import { useAuditEventsQuery } from '@/hooks/useAudit';
@@ -278,7 +280,7 @@ function PasswordSettingsView({ email }: { email: string }) {
   const { t } = useTranslation();
   const [resetCode, setResetCode] = useState('');
   const [newPassword, setNewPassword] = useState('');
-  const [status, setStatus] = useState('');
+  const { value: status, show: setStatus, dismiss: clearStatus } = useTransientNotice('');
   const [error, setError] = useState('');
   const [isBusy, setIsBusy] = useState(false);
   const canConfirm = Boolean(resetCode.trim()) && Boolean(newPassword) && !isBusy;
@@ -286,7 +288,7 @@ function PasswordSettingsView({ email }: { email: string }) {
   // handleRequestReset receives no parameters and requests a password reset code for the signed-in account.
   async function handleRequestReset() {
     setIsBusy(true);
-    setStatus('');
+    clearStatus();
     setError('');
     try {
       await requestPasswordReset(email);
@@ -305,13 +307,13 @@ function PasswordSettingsView({ email }: { email: string }) {
       return;
     }
     if (!isNewPasswordLengthValid(newPassword)) {
-      setStatus('');
+      clearStatus();
       setError(t('auth.error.passwordLength'));
       return;
     }
 
     setIsBusy(true);
-    setStatus('');
+    clearStatus();
     setError('');
     try {
       await confirmPasswordReset(email, resetCode.trim(), newPassword);
@@ -370,7 +372,7 @@ function PasswordSettingsView({ email }: { email: string }) {
         </button>
       </form>
       {error ? <p className="mobileInlineError">{error}</p> : null}
-      {status ? <p className="mobileInlineStatus">{status}</p> : null}
+      {status ? <Notification message={status} className="mobileInlineStatus" onDismiss={clearStatus} /> : null}
     </article>
   );
 }

@@ -404,8 +404,16 @@ export function AuthWorkspace({ runtimeConfig, onAuthenticated }: AuthWorkspaceP
               />
             ) : null}
 
-            {error ? <p className="authError">{error}</p> : null}
-            {status ? <p className="authStatus">{status}</p> : null}
+            {error ? (
+              <p className="authError" role="alert">
+                {error}
+              </p>
+            ) : null}
+            {status ? (
+              <p className="authStatus" role="status">
+                {status}
+              </p>
+            ) : null}
 
             <button className="primaryButton" type="submit" disabled={!canSubmit}>
               <span>{submitLabel(t, mode, recoveryStep, loginStep, verificationStep, isBusy)}</span>

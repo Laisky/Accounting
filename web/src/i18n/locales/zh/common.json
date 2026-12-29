@@ -32,6 +32,7 @@
       "entryPosted": "账单已保存。"
     },
     "total": "合计",
+    "dismissNotification": "关闭通知",
     "undo": "撤销",
     "cancel": "取消"
   }

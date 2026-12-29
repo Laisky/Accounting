@@ -2,6 +2,8 @@ import { Check, Copy, ShieldCheck } from 'lucide-react';
 import { useQueryClient } from '@tanstack/react-query';
 import { type FormEvent, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { Notification } from '@/components/ui/Notification';
+import { useTransientNotice } from '@/hooks/useTransientNotice';
 import { totpStatusQueryKey, useTotpStatusQuery } from '@/hooks/useTotp';
 import { confirmTotp, disableTotp, setupTotp, type TotpStatus } from '@/lib/api/auth';
 import { copyToClipboard } from '@/lib/clipboard';
@@ -20,7 +22,7 @@ export function TotpSettingsView({ featureEnabled }: TotpSettingsViewProps) {
   const [setupURI, setSetupURI] = useState('');
   const [setupCode, setSetupCode] = useState('');
   const [disableCode, setDisableCode] = useState('');
-  const [status, setStatus] = useState('');
+  const { value: status, show: setStatus, dismiss: clearStatus } = useTransientNotice('');
   const [error, setError] = useState('');
   const [isBusy, setIsBusy] = useState(false);
   const [keyCopied, setKeyCopied] = useState(false);
@@ -40,7 +42,7 @@ export function TotpSettingsView({ featureEnabled }: TotpSettingsViewProps) {
   async function handleStartSetup() {
     setIsBusy(true);
     setError('');
-    setStatus('');
+    clearStatus();
     try {
       const setup = await setupTotp();
       setSetupURI(setup.otpauth);
@@ -58,7 +60,7 @@ export function TotpSettingsView({ featureEnabled }: TotpSettingsViewProps) {
     event.preventDefault();
     setIsBusy(true);
     setError('');
-    setStatus('');
+    clearStatus();
     try {
       const nextStatus = await confirmTotp(setupCode);
       queryClient.setQueryData<TotpStatus>(totpStatusQueryKey, nextStatus);
@@ -77,7 +79,7 @@ export function TotpSettingsView({ featureEnabled }: TotpSettingsViewProps) {
     event.preventDefault();
     setIsBusy(true);
     setError('');
-    setStatus('');
+    clearStatus();
     try {
       const nextStatus = await disableTotp(disableCode);
       queryClient.setQueryData<TotpStatus>(totpStatusQueryKey, nextStatus);
@@ -168,7 +170,7 @@ export function TotpSettingsView({ featureEnabled }: TotpSettingsViewProps) {
 
       {statusQuery.isError ? <p className="mobileInlineError">{t('mobile.error.totpStatusFailed')}</p> : null}
       {error ? <p className="mobileInlineError">{error}</p> : null}
-      {status ? <p className="mobileInlineStatus">{status}</p> : null}
+      {status ? <Notification message={status} className="mobileInlineStatus" onDismiss={clearStatus} /> : null}
     </article>
   );
 }

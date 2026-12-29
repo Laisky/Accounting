@@ -1,4 +1,5 @@
-import { createContext, useCallback, useContext, useMemo, useRef, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useMemo, type ReactNode } from 'react';
+import { useTransientNotice } from '@/hooks/useTransientNotice';
 
 type Notice = {
   error: string;
@@ -22,47 +23,19 @@ type NoticeProviderProps = {
 };
 
 const UNDO_WINDOW_MS = 10_000;
+const EMPTY_NOTICE: Notice = { error: '', status: '', undo: null };
 
 // NoticeProvider owns transient, translatable status/error banners and the undo window.
 export function NoticeProvider({ children }: NoticeProviderProps) {
-  const [notice, setNotice] = useState<Notice>({ error: '', status: '', undo: null });
-  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const { value: notice, show, dismiss: clearNotice } = useTransientNotice(EMPTY_NOTICE);
 
-  const clearTimer = useCallback(() => {
-    if (timerRef.current) {
-      clearTimeout(timerRef.current);
-      timerRef.current = null;
-    }
-  }, []);
+  const notifyStatus = useCallback((message: string) => show({ error: '', status: message, undo: null }), [show]);
 
-  const clearNotice = useCallback(() => {
-    clearTimer();
-    setNotice({ error: '', status: '', undo: null });
-  }, [clearTimer]);
-
-  const notifyStatus = useCallback(
-    (message: string) => {
-      clearTimer();
-      setNotice({ error: '', status: message, undo: null });
-    },
-    [clearTimer],
-  );
-
-  const notifyError = useCallback(
-    (message: string) => {
-      clearTimer();
-      setNotice({ error: message, status: '', undo: null });
-    },
-    [clearTimer],
-  );
+  const notifyError = useCallback((message: string) => show({ error: message, status: '', undo: null }), [show]);
 
   const notifyUndo = useCallback(
-    (message: string, onUndo: () => void) => {
-      clearTimer();
-      setNotice({ error: '', status: message, undo: onUndo });
-      timerRef.current = setTimeout(() => setNotice({ error: '', status: '', undo: null }), UNDO_WINDOW_MS);
-    },
-    [clearTimer],
+    (message: string, onUndo: () => void) => show({ error: '', status: message, undo: onUndo }, UNDO_WINDOW_MS),
+    [show],
   );
 
   const runUndo = useCallback(() => {

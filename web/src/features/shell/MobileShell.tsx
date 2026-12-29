@@ -4,6 +4,7 @@ import { Outlet, useLocation, useNavigate } from 'react-router';
 import { AppErrorBoundary } from '@/components/AppErrorBoundary';
 import { LoadingOverlay } from '@/components/LoadingOverlay';
 import { Sheet } from '@/components/ui';
+import { Notification } from '@/components/ui/Notification';
 import { BookProvider, useBook } from '@/contexts/BookContext';
 import { NoticeProvider, useNotice } from '@/contexts/NoticeContext';
 import { SessionProvider } from '@/contexts/SessionContext';
@@ -51,7 +52,7 @@ function ShellFrame() {
   const navigate = useNavigate();
   const { themeMode } = useThemeContext();
   const { selectedBook } = useBook();
-  const { error, status, undo, runUndo } = useNotice();
+  const { error, status, undo, runUndo, clearNotice } = useNotice();
   const chrome = useShellChrome();
   const { accountDetailId, activeTab, entryDetailId, isSearchOpen, searchQuery } = chrome;
   const { prepare: prepareAccount } = usePrepareStarterAccount();
@@ -157,16 +158,14 @@ function ShellFrame() {
           onToggleWorkspaceMenu={() => setWorkspaceMenuOpen((current) => !current)}
         />
 
-        {error ? <p className="mobileNotice mobileNoticeError">{error}</p> : null}
-        {status ? (
-          <p className="mobileNotice">
-            <span>{status}</span>
-            {undo ? (
-              <button type="button" className="mobileNoticeUndo" onClick={runUndo}>
-                {t('common.undo')}
-              </button>
-            ) : null}
-          </p>
+        {error || status ? (
+          <Notification
+            message={error || status}
+            tone={error ? 'error' : 'success'}
+            className={error ? 'mobileNotice mobileNoticeError' : 'mobileNotice'}
+            onDismiss={clearNotice}
+            onUndo={undo ? runUndo : undefined}
+          />
         ) : null}
 
         <div className={`mobileContent ${isRecordEntryMode ? 'mobileContentRecord' : ''}`} ref={contentRef}>
