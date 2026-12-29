@@ -261,7 +261,11 @@
       },
       "uncategorized": "Uncategorized",
       "useCalculatorResult": "Use calculator result",
-      "useResult": "Use"
+      "useResult": "Use",
+      "transferSourceAmount": "转出本金",
+      "transferDestinationAmount": "转入本金",
+      "transferReportingAmount": "历史记账本位币金额",
+      "transferNoFee": "我确认本金金额不包含单独的费用。"
     },
     "search": {
       "close": "Close search",

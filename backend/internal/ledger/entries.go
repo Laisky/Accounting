@@ -87,8 +87,10 @@ func (s *Service) CreateEntry(ctx context.Context, request CreateEntryRequest) (
 	if err != nil {
 		return Entry{}, err
 	}
+	var destination Account
 	if strings.TrimSpace(request.DestinationAccountID) != "" {
-		if _, err := s.visibleAccount(ctx, request.Actor, request.BookID, request.DestinationAccountID); err != nil {
+		destination, err = s.visibleAccount(ctx, request.Actor, request.BookID, request.DestinationAccountID)
+		if err != nil {
 			return Entry{}, err
 		}
 	}
@@ -96,9 +98,17 @@ func (s *Service) CreateEntry(ctx context.Context, request CreateEntryRequest) (
 	if err != nil {
 		return Entry{}, err
 	}
-	rates, err := s.exchangeRateIndex(ctx)
-	if err != nil {
-		return Entry{}, err
+	var rates map[string]*big.Rat
+	if request.TransferLegs == nil {
+		rates, err = s.exchangeRateIndex(ctx)
+		if err != nil {
+			return Entry{}, err
+		}
+	}
+	if request.TransferLegs != nil {
+		if err := validateTransferLegAccounts(request.TransferLegs, account, destination, book.ReportingCurrency); err != nil {
+			return Entry{}, err
+		}
 	}
 	if err := validateCreateEntryRequest(request, account, book, category, rates); err != nil {
 		return Entry{}, err
@@ -116,6 +126,7 @@ func (s *Service) CreateEntry(ctx context.Context, request CreateEntryRequest) (
 
 	now := time.Now().UTC()
 	entry := Entry{
+		TransferLegs:          request.TransferLegs,
 		ID:                    entryID,
 		BookID:                request.BookID,
 		CreatorUserID:         creatorUserID,
@@ -197,8 +208,10 @@ func (s *Service) UpdateEntry(ctx context.Context, request UpdateEntryRequest) (
 	if err != nil {
 		return Entry{}, err
 	}
+	var destination Account
 	if strings.TrimSpace(patched.DestinationAccountID) != "" {
-		if _, err := s.updateEntryAccount(ctx, request.Actor, request.BookID, entry.DestinationAccountID, patched.DestinationAccountID, request.DestinationAccountID != nil); err != nil {
+		destination, err = s.updateEntryAccount(ctx, request.Actor, request.BookID, entry.DestinationAccountID, patched.DestinationAccountID, request.DestinationAccountID != nil)
+		if err != nil {
 			return Entry{}, err
 		}
 	}
@@ -206,12 +219,29 @@ func (s *Service) UpdateEntry(ctx context.Context, request UpdateEntryRequest) (
 	if err != nil {
 		return Entry{}, err
 	}
-	rates, err := s.exchangeRateIndex(ctx)
-	if err != nil {
-		return Entry{}, err
+	var rates map[string]*big.Rat
+	if patched.TransferLegs == nil {
+		rates, err = s.exchangeRateIndex(ctx)
+		if err != nil {
+			return Entry{}, err
+		}
 	}
 
+	// A monetary edit to an explicit transfer requires the complete replacement valuation.
+	if entry.TransferLegs != nil && request.TransferLegs == nil && (patched.Type != entry.Type || patched.AccountID != entry.AccountID || patched.DestinationAccountID != entry.DestinationAccountID || patched.AmountCents != entry.AmountCents || patched.TransactionCurrency != entry.TransactionCurrency || patched.ExchangeRate != entry.ExchangeRate) {
+		return Entry{}, errors.Wrap(ErrInvalidInput, "explicit transfer monetary edits require complete transferLegs")
+	}
+	if patched.TransferLegs != nil && request.TransferLegs == nil {
+		// Preserve historical reporting snapshot when the book currency changed.
+		book.ReportingCurrency = entry.BookReportingCurrency
+	}
+	if patched.TransferLegs != nil {
+		if err := validateTransferLegAccounts(patched.TransferLegs, account, destination, book.ReportingCurrency); err != nil {
+			return Entry{}, err
+		}
+	}
 	validationRequest := CreateEntryRequest{
+		TransferLegs:          patched.TransferLegs,
 		Actor:                 request.Actor,
 		BookID:                request.BookID,
 		Type:                  patched.Type,
@@ -288,7 +318,7 @@ func (s *Service) updateEntryAccount(ctx context.Context, actor Actor, bookID st
 
 // updateEntryRequestHasFields receives an update request and reports whether it changes any client-owned field.
 func updateEntryRequestHasFields(request UpdateEntryRequest) bool {
-	return request.Type != nil ||
+	return request.TransferLegs != nil || request.Type != nil ||
 		request.AccountID != nil ||
 		request.DestinationAccountID != nil ||
 		request.CategoryID != nil ||
@@ -320,6 +350,10 @@ func (s *Service) DeleteEntry(ctx context.Context, actor Actor, bookID string, e
 // patchEntry receives an existing entry and update request and returns the patched entry.
 func patchEntry(entry Entry, request UpdateEntryRequest) Entry {
 	patched := cloneEntry(entry)
+	if request.TransferLegs != nil {
+		legs := *request.TransferLegs
+		patched.TransferLegs = &legs
+	}
 	if request.Type != nil {
 		patched.Type = *request.Type
 	}
@@ -423,11 +457,17 @@ func validateCreateEntryRequest(request CreateEntryRequest, account Account, boo
 	if !isSupportedCurrency(account.Currency) || !isSupportedCurrency(book.ReportingCurrency) {
 		return errors.Wrap(ErrInvalidInput, "account or book currency is invalid")
 	}
-	if _, err := convertAmountCents(request.AmountCents, transactionCurrency, book.ReportingCurrency, request.ExchangeRate, rates); err != nil {
-		return errors.Wrap(err, "cannot convert transaction currency to book currency")
-	}
-	if _, err := convertAmountCents(request.AmountCents, transactionCurrency, account.Currency, request.ExchangeRate, rates); err != nil {
-		return errors.Wrap(err, "cannot convert transaction currency to account currency")
+	if request.TransferLegs != nil {
+		if err := validateTransferLegValues(request.TransferLegs, request.Type, request.AccountID, request.DestinationAccountID, request.AmountCents, transactionCurrency, account.Currency, book.ReportingCurrency, request.ExchangeRate); err != nil {
+			return err
+		}
+	} else {
+		if _, err := convertAmountCents(request.AmountCents, transactionCurrency, book.ReportingCurrency, request.ExchangeRate, rates); err != nil {
+			return errors.Wrap(err, "cannot convert transaction currency to book currency")
+		}
+		if _, err := convertAmountCents(request.AmountCents, transactionCurrency, account.Currency, request.ExchangeRate, rates); err != nil {
+			return errors.Wrap(err, "cannot convert transaction currency to account currency")
+		}
 	}
 	if err := validateEntryCategory(request.Type, category); err != nil {
 		return err

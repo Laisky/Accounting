@@ -261,7 +261,11 @@
       },
       "uncategorized": "Uncategorized",
       "useCalculatorResult": "Use calculator result",
-      "useResult": "Use"
+      "useResult": "Use",
+      "transferSourceAmount": "Principal source",
+      "transferDestinationAmount": "Principal destination",
+      "transferReportingAmount": "Montant historique de référence",
+      "transferNoFee": "Je confirme que ces montants ne comportent pas de frais distincts."
     },
     "search": {
       "close": "Close search",

@@ -140,6 +140,7 @@ components:
     CategoryList: { $ref: "./schemas.yaml#/CategoryList" }
     CategoryCreateRequest: { $ref: "./schemas.yaml#/CategoryCreateRequest" }
     CategoryUpdateRequest: { $ref: "./schemas.yaml#/CategoryUpdateRequest" }
+    TransferLegs: { $ref: "./schemas.yaml#/TransferLegs" }
     Entry: { $ref: "./schemas.yaml#/Entry" }
     EntryList: { $ref: "./schemas.yaml#/EntryList" }
     EntryCreateRequest: { $ref: "./schemas.yaml#/EntryCreateRequest" }
