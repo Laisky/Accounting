@@ -176,7 +176,7 @@ func TestPreviewWacaiCSVRejectsInvalidInput(t *testing.T) {
 	_, err = service.PreviewWacaiCSV(context.Background(), PreviewRequest{
 		Actor:    Actor{UserID: "user-owner"},
 		Filename: "wacai.csv",
-		Data:     []byte("date,type,amount\n"),
+		Data:     []byte("date,type\n"),
 	})
 	require.Error(t, err)
 	require.True(t, errors.Is(err, ErrInvalidInput))
