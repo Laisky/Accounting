@@ -15,6 +15,7 @@ import (
 	"go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracehttp"
 	otelprom "go.opentelemetry.io/otel/exporters/prometheus"
 	"go.opentelemetry.io/otel/propagation"
+	sdklog "go.opentelemetry.io/otel/sdk/log"
 	sdkmetric "go.opentelemetry.io/otel/sdk/metric"
 	sdkresource "go.opentelemetry.io/otel/sdk/resource"
 	sdktrace "go.opentelemetry.io/otel/sdk/trace"
@@ -28,6 +29,8 @@ type ProviderBundle struct {
 	tracerProvider *sdktrace.TracerProvider
 	meterProvider  *sdkmetric.MeterProvider
 	metricsHandler http.Handler
+	logProvider    *sdklog.LoggerProvider
+	edgeClient     *http.Client
 }
 
 // Init receives runtime config, initializes OpenTelemetry tracing and metrics, and returns
@@ -35,6 +38,9 @@ type ProviderBundle struct {
 // /metrics reader is gated independently on cfg.MetricsEnabled, so a MeterProvider is built (and
 // registered as the global provider) whenever either export path is enabled.
 func Init(ctx context.Context, cfg config.TelemetryConfig) (*ProviderBundle, error) {
+	if cfg.PrivateEdge {
+		return initPrivateEdge(ctx, cfg, privateHTTPClient())
+	}
 	if !cfg.Enabled && !cfg.MetricsEnabled {
 		return nil, nil //nolint:nilnil // Disabled telemetry intentionally returns no providers and no error.
 	}
@@ -118,19 +124,28 @@ func (p *ProviderBundle) Shutdown(ctx context.Context) error {
 		return nil
 	}
 
+	if p.edgeClient != nil {
+		defer p.edgeClient.CloseIdleConnections()
+	}
+	var shutdownErrors []error
+	if p.logProvider != nil {
+		if err := p.logProvider.Shutdown(ctx); err != nil {
+			shutdownErrors = append(shutdownErrors, errors.New("OTLP log shutdown did not complete"))
+		}
+	}
 	if p.tracerProvider != nil {
 		if err := p.tracerProvider.Shutdown(ctx); err != nil {
-			return errors.Wrap(err, "shutdown tracer provider")
+			shutdownErrors = append(shutdownErrors, errors.New("OTLP trace shutdown did not complete"))
 		}
 	}
 
 	if p.meterProvider != nil {
 		if err := p.meterProvider.Shutdown(ctx); err != nil {
-			return errors.Wrap(err, "shutdown meter provider")
+			shutdownErrors = append(shutdownErrors, errors.New("OTLP metric shutdown did not complete"))
 		}
 	}
 
-	return nil
+	return errors.Join(shutdownErrors...)
 }
 
 // buildMetricExporterOptions receives telemetry config and returns OTLP metric exporter options.

@@ -170,7 +170,7 @@ func (m *Metrics) RecordClientError(ctx context.Context) {
 
 // RecordWebVital records a sampled Web Vital measurement.
 func (m *Metrics) RecordWebVital(ctx context.Context, name string, value float64, rating string) {
-	if m == nil {
+	if m == nil || !ValidWebVital(name, rating, value) {
 		return
 	}
 	m.webVitals.Record(ctx, value, metric.WithAttributes(

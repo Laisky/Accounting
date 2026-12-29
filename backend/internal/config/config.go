@@ -156,7 +156,11 @@ type ShutdownConfig struct {
 
 // TelemetryConfig contains OpenTelemetry tracing exporter settings.
 type TelemetryConfig struct {
-	Enabled bool
+	PrivateEdge                                   bool
+	EdgeTrace                                     bool
+	EdgeURL, EdgeHost, EdgeEnvironment, EdgeToken string
+	EdgeAllowHTTP                                 bool
+	Enabled                                       bool
 	// MetricsEnabled gates the Prometheus /metrics reader and endpoint independently of the
 	// OTLP push (Enabled), so metrics can be scraped even when OTLP push is off. Default true.
 	MetricsEnabled bool
@@ -277,12 +281,19 @@ func LoadFromEnv() (Config, error) {
 			Timeout: loader.readDuration("ACCOUNTING_SHUTDOWN_TIMEOUT", 10*time.Second),
 		},
 		Telemetry: TelemetryConfig{
-			Enabled:        loader.readBool("ACCOUNTING_OTEL_ENABLED", false),
-			MetricsEnabled: loader.readBool("ACCOUNTING_OTEL_METRICS_ENABLED", true),
-			Endpoint:       normalizeOTLPEndpoint(loader.readString("ACCOUNTING_OTEL_EXPORTER_OTLP_ENDPOINT", "")),
-			Environment:    loader.readString("ACCOUNTING_OTEL_ENVIRONMENT", "debug"),
-			Insecure:       loader.readBool("ACCOUNTING_OTEL_EXPORTER_OTLP_INSECURE", true),
-			ServiceName:    loader.readString("ACCOUNTING_OTEL_SERVICE_NAME", "accounting"),
+			PrivateEdge:     os.Getenv("APP_LOG_OTLP_ENDPOINT") != "",
+			EdgeTrace:       loader.readBool("APP_TRACE_OTLP_ENABLED", false),
+			EdgeURL:         os.Getenv("APP_LOG_OTLP_ENDPOINT"),
+			EdgeHost:        os.Getenv("APP_LOG_OTLP_HOST"),
+			EdgeEnvironment: os.Getenv("APP_LOG_OTLP_ENV"),
+			EdgeToken:       os.Getenv("APP_LOG_OTLP_TOKEN"),
+			EdgeAllowHTTP:   loader.readBool("APP_LOG_OTLP_ALLOW_PRIVATE_HTTP", false),
+			Enabled:         loader.readBool("ACCOUNTING_OTEL_ENABLED", false),
+			MetricsEnabled:  loader.readBool("ACCOUNTING_OTEL_METRICS_ENABLED", true),
+			Endpoint:        normalizeOTLPEndpoint(loader.readString("ACCOUNTING_OTEL_EXPORTER_OTLP_ENDPOINT", "")),
+			Environment:     loader.readString("ACCOUNTING_OTEL_ENVIRONMENT", "debug"),
+			Insecure:        loader.readBool("ACCOUNTING_OTEL_EXPORTER_OTLP_INSECURE", true),
+			ServiceName:     loader.readString("ACCOUNTING_OTEL_SERVICE_NAME", "accounting"),
 		},
 		TrustedProxies: loader.readCSV("ACCOUNTING_TRUSTED_PROXIES"),
 	}
@@ -304,6 +315,12 @@ func (cfg Config) Validate() error {
 	}
 	if (driver == "postgres" || driver == "postgresql") && strings.TrimSpace(cfg.Persistence.DatabaseURL) == "" {
 		errs = append(errs, errors.New("ACCOUNTING_DATABASE_URL is required when ACCOUNTING_PERSISTENCE_DRIVER is postgres"))
+	}
+	if cfg.Telemetry.EdgeTrace && !cfg.Telemetry.PrivateEdge {
+		errs = append(errs, errors.New("APP_TRACE_OTLP_ENABLED requires APP_LOG_OTLP_ENDPOINT"))
+	}
+	if cfg.Telemetry.Enabled && cfg.Telemetry.PrivateEdge {
+		errs = append(errs, errors.New("legacy and private edge OTLP exporters cannot both be enabled"))
 	}
 	if cfg.Telemetry.Enabled && strings.TrimSpace(cfg.Telemetry.Endpoint) == "" {
 		errs = append(errs, errors.New("ACCOUNTING_OTEL_EXPORTER_OTLP_ENDPOINT is required when ACCOUNTING_OTEL_ENABLED is true"))
