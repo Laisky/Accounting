@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { Timestamp } from '@/components/Timestamp';
 import type { ImportAccountPlan } from '@/lib/api/imports';
 
 type Issue = NonNullable<ImportAccountPlan['monetaryIssues']>[number];
@@ -47,13 +48,19 @@ export function ImportMonetaryReview({ issues, onReplace }: { issues: Issue[]; o
             <p>{t('imports.review.action.' + reason, { defaultValue: fallbackAction })}</p>
             <ul className="importIssueRows">
               {group.slice(page * 10, page * 10 + 10).map((issue) => {
-                const context = [issue.occurredAt, issue.sourceAccount, issue.sourceType].filter(Boolean).join(' · ');
+                const context = [issue.sourceAccount, issue.sourceType].filter(Boolean).join(' · ');
                 return (
                   <li key={issue.rowNumber}>
                     <div>
                       <small>{t('imports.transferReview.row', { row: issue.rowNumber })}</small>
                       {issue.note ? <strong>{issue.note}</strong> : null}
-                      {context ? <span>{context}</span> : null}
+                      {issue.occurredAt || context ? (
+                        <span>
+                          {issue.occurredAt ? <Timestamp value={issue.occurredAt} focusable /> : null}
+                          {issue.occurredAt && context ? ' · ' : null}
+                          {context}
+                        </span>
+                      ) : null}
                     </div>
                     {issue.sourceAmount != null ? (
                       <b>

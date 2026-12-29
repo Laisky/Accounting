@@ -80,6 +80,26 @@ describe('EntryDetailView subject attribution', () => {
     expect(screen.getByText('Recorded by').parentElement).toHaveTextContent('Actual recorder');
     expect(screen.getByText('Subject').parentElement).toHaveTextContent('Family shared');
   });
+  it('preserves full timestamp precision in detail and leaves the stored instant unchanged on metadata-only save', () => {
+    const occurredAt = '2026-07-01T08:45:02.123456789-04:00';
+    const createdAt = '2026-07-01T17:20:03.123456Z';
+    const { onUpdateEntry } = renderDetail({ ...entry, occurredAt, createdAt });
+    const expected = '2026-07-01T12:45:02.123456789Z';
+    expect(screen.getAllByTitle(expected)).toHaveLength(2);
+    expect(screen.getByTitle(createdAt)).toHaveAttribute('datetime', createdAt);
+    fireEvent.click(screen.getByRole('button', { name: 'Edit details' }));
+    const input = screen.getByLabelText(/Time for/);
+    expect(input).toHaveAttribute('title', expected);
+    fireEvent.click(screen.getByRole('button', { name: 'Save details' }));
+    expect(onUpdateEntry.mock.calls[0]?.[1]).not.toHaveProperty('occurredAt');
+    fireEvent.change(input, { target: { value: '2026-07-01T09:30' } });
+    expect(input).toHaveAttribute('title', new Date('2026-07-01T09:30').toISOString());
+    fireEvent.click(screen.getByRole('button', { name: 'Save details' }));
+    expect(onUpdateEntry).toHaveBeenLastCalledWith(
+      entry.id,
+      expect.objectContaining({ occurredAt: new Date('2026-07-01T09:30').toISOString() }),
+    );
+  });
   it('warns that deletion cannot be undone for an archived subject', () => {
     renderDetail();
     fireEvent.click(screen.getByRole('button', { name: 'Delete transaction' }));

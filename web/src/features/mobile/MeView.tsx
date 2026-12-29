@@ -14,6 +14,7 @@ import { type FormEvent, type ReactNode, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Notification } from '@/components/ui/Notification';
 import { useTransientNotice } from '@/hooks/useTransientNotice';
+import { Timestamp } from '@/components/Timestamp';
 import { LanguageSelector } from '@/components/LanguageSelector';
 import { isNewPasswordLengthValid } from '@/lib/password-length';
 import { useAuditEventsQuery } from '@/hooks/useAudit';
@@ -121,7 +122,9 @@ export function MeView({
                 {activityEvents.slice(0, 12).map((event) => (
                   <li key={event.id}>
                     <span className="meActivityAction">{event.action.replace('.', ' / ')}</span>
-                    <time dateTime={event.createdAt}>{formatAuditTime(event.createdAt)}</time>
+                    <Timestamp value={event.createdAt} focusable>
+                      {formatAuditTime(event.createdAt)}
+                    </Timestamp>
                   </li>
                 ))}
               </ul>

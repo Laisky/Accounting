@@ -3,6 +3,7 @@ import type { KeyboardEvent } from 'react';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router';
+import { CalendarPeriod } from '@/components/Timestamp';
 import { useAccountsQuery, useExchangeRatesQuery } from '@/hooks/useAccounts';
 import { useBookSubjectsQuery } from '@/hooks/useBookSubjects';
 import { useBooksQuery } from '@/hooks/useBooks';
@@ -274,7 +275,9 @@ export function ReportWorkspace({ activeTab, baseCurrency }: ReportWorkspaceProp
           </span>
           <span>
             <strong>{t('reports.filter.period')}</strong>
-            {formatPeriod(cursorDate, timeMode)}
+            <CalendarPeriod value={cursorDate.toISOString().slice(0, timeMode === 'year' ? 4 : 7)}>
+              {formatPeriod(cursorDate, timeMode)}
+            </CalendarPeriod>
           </span>
           <span>
             <strong>{t('reports.filter.total')}</strong>
@@ -331,7 +334,11 @@ export function ReportWorkspace({ activeTab, baseCurrency }: ReportWorkspaceProp
           <button type="button" aria-label={t('reports.a11y.prevPeriod')} onClick={() => handleTimeStep(-1)}>
             <ChevronLeft size={18} />
           </button>
-          <strong>{formatPeriod(cursorDate, timeMode)}</strong>
+          <strong>
+            <CalendarPeriod value={cursorDate.toISOString().slice(0, timeMode === 'year' ? 4 : 7)}>
+              {formatPeriod(cursorDate, timeMode)}
+            </CalendarPeriod>
+          </strong>
           <button type="button" aria-label={t('reports.a11y.nextPeriod')} onClick={() => handleTimeStep(1)}>
             <ChevronRight size={18} />
           </button>

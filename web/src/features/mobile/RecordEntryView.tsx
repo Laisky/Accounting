@@ -2,6 +2,7 @@ import { Camera, ChevronDown, List, Search, X } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router';
+import { localInputTimestamp } from '@/lib/timestamp';
 import { useBook } from '@/contexts/BookContext';
 import { useNotice } from '@/contexts/NoticeContext';
 import { useAccountsQuery } from '@/hooks/useAccounts';
@@ -380,6 +381,8 @@ export function RecordEntryView() {
             <input
               aria-label={t('mobile.record.time')}
               type="datetime-local"
+              title={localInputTimestamp(occurredAt)}
+              aria-description={localInputTimestamp(occurredAt)}
               value={occurredAt}
               onChange={(event) => setOccurredAt(event.target.value)}
             />

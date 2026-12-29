@@ -8,6 +8,8 @@ import {
   useState,
 } from 'react';
 import { useTranslation } from 'react-i18next';
+import { CalendarPeriod, Timestamp } from '@/components/Timestamp';
+import { utcTimestamp } from '@/lib/timestamp';
 import { type Account, type AccountBalance, type BookSubject, type Category, type Entry } from '@/lib/api/ledger';
 import { formatMoney } from '@/lib/money';
 import { accountEntries, explicitAccountLeg } from './account-transaction-utils';
@@ -152,7 +154,9 @@ export function AccountTransactionsView({
                 onClick={() => handleToggleMonth(month.id)}
               >
                 <span>
-                  <strong>{month.label}</strong>
+                  <strong>
+                    <CalendarPeriod value={month.id}>{month.label}</CalendarPeriod>
+                  </strong>
                   <small>{month.year}</small>
                 </span>
                 <em>
@@ -175,6 +179,7 @@ export function AccountTransactionsView({
                       <button
                         type="button"
                         className="accountTransactionButton"
+                        aria-description={utcTimestamp(point.entry.occurredAt)}
                         aria-label={t('mobile.transactions.openEntry', {
                           title: entryTitle(point.entry, categories, t('mobile.transactions.accountFallback')),
                         })}
@@ -190,9 +195,12 @@ export function AccountTransactionsView({
                             {entryTitle(point.entry, categories, t('mobile.transactions.accountFallback'))}
                           </strong>
                           <small>
+                            <Timestamp value={point.entry.occurredAt}>
+                              {formatEntryTime(point.entry.occurredAt)}
+                            </Timestamp>
+                            {' / '}
                             {t('mobile.accountDetail.entryMeta', {
                               subject: subjectName(point.entry.subjectId, subjects, t('mobile.subjects.unknown')),
-                              time: formatEntryTime(point.entry.occurredAt),
                             })}
                           </small>
                           {point.entry.informational ? <small>{t('mobile.transactions.informational')}</small> : null}
@@ -303,6 +311,7 @@ type ChartPoint = {
   cents: number;
   label: string;
   deltaCents: number | null;
+  timestamp?: string;
 };
 
 // Vertical inset (in viewBox units) that keeps the line and markers off the chart edges.
@@ -351,12 +360,12 @@ function InteractiveBalanceChart({
   const valueText =
     activePoint.deltaCents != null && activePoint.deltaCents !== 0
       ? t('mobile.accountDetail.chartPointChange', {
-          date: activePoint.label,
+          date: activePoint.timestamp ?? activePoint.label,
           amount: formatMoney(activePoint.cents, currency),
           change: formatSignedMoney(activePoint.deltaCents, currency),
         })
       : t('mobile.accountDetail.chartPoint', {
-          date: activePoint.label,
+          date: activePoint.timestamp ?? activePoint.label,
           amount: formatMoney(activePoint.cents, currency),
         });
 
@@ -461,8 +470,17 @@ function InteractiveBalanceChart({
         aria-hidden="true"
       />
       {isActive ? (
-        <div className="accountBalanceTooltip" style={{ left: `${tooltipLeft}%` }} aria-hidden="true">
+        <div
+          className="accountBalanceTooltip"
+          style={{ left: `clamp(min(50%, 130px), ${tooltipLeft}%, max(50%, calc(100% - 130px)))` }}
+          aria-hidden="true"
+        >
           <span className="accountBalanceTooltipDate">{activePoint.label}</span>
+          {activePoint.timestamp ? (
+            <Timestamp value={activePoint.timestamp} className="accountBalanceTooltipDate">
+              {activePoint.timestamp}
+            </Timestamp>
+          ) : null}
           <strong>{formatMoney(activePoint.cents, currency)}</strong>
           {activePoint.deltaCents != null && activePoint.deltaCents !== 0 ? (
             <em className={activePoint.deltaCents > 0 ? 'accountBalanceTooltipUp' : undefined}>
@@ -503,6 +521,7 @@ function buildChartSeries(openingBalanceCents: number, points: BalancePoint[], o
     ...points.map((point) => ({
       cents: point.balanceCents,
       label: formatPointDate(point.entry.occurredAt),
+      timestamp: utcTimestamp(point.entry.occurredAt),
       deltaCents: point.deltaCents,
     })),
   ];

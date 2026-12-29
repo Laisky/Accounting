@@ -4,6 +4,7 @@ import { type FormEvent, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Notification } from '@/components/ui/Notification';
 import { useTransientNotice } from '@/hooks/useTransientNotice';
+import { Timestamp } from '@/components/Timestamp';
 import { passkeyListQueryKey, usePasskeysQuery } from '@/hooks/usePasskeys';
 import {
   beginPasskeyRegistration,
@@ -184,7 +185,9 @@ export function PasskeySettingsView({ featureEnabled }: PasskeySettingsViewProps
                 <span>
                   {passkey.transports.length ? passkey.transports.join(', ') : t('mobile.me.passkeyTransportFallback')}
                 </span>
-                <time dateTime={passkey.createdAt}>{formatPasskeyTime(passkey.createdAt)}</time>
+                <Timestamp value={passkey.createdAt} focusable>
+                  {formatPasskeyTime(passkey.createdAt)}
+                </Timestamp>
               </div>
               <div className="passkeyActions">
                 <button

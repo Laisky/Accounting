@@ -93,7 +93,8 @@
   box-shadow: 0 6px 18px var(--tone-5-0p018-250-a28);
   transform: translateX(-50%);
   pointer-events: none;
-  white-space: nowrap;
+  max-width: 100%;
+  overflow-wrap: anywhere;
 }
 
 .accountBalanceTooltipDate {

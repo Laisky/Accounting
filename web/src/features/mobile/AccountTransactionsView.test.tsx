@@ -270,6 +270,8 @@ describe('AccountTransactionsView', () => {
     fireEvent.keyDown(slider, { key: 'ArrowRight' });
     expect(slider).toHaveAttribute('aria-valuenow', '1');
     expect(screen.getByText('Jun 10, 2026')).toBeInTheDocument();
+    expect(screen.getByText('2026-06-10T12:00:00Z')).toHaveAttribute('datetime', '2026-06-10T12:00:00Z');
+    expect(slider).toHaveAttribute('aria-valuetext', expect.stringContaining('2026-06-10T12:00:00Z'));
     expect(screen.getByText('$70.00')).toBeInTheDocument();
     expect(screen.getByText('+$70.00')).toBeInTheDocument();
     // aria-valuetext mirrors the visible tooltip, including the per-point change for screen readers.

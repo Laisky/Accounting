@@ -354,7 +354,7 @@ function TrendChart({ rows, currencyCode }: { rows: TrendBucket[]; currencyCode:
   const tooltipLeft = Math.min(86, Math.max(14, activeXPercent));
   const valueText = activeRow
     ? t('reports.trend.point', {
-        period: activeRow.label,
+        period: activeRow.id,
         income: formatMoney(activeRow.incomeCents, currencyCode),
         expense: formatMoney(activeRow.expenseCents, currencyCode),
         balance: formatMoney(activeRow.balanceCents, currencyCode),
@@ -501,7 +501,9 @@ function TrendChart({ rows, currencyCode }: { rows: TrendBucket[]; currencyCode:
 
         {isActive && activeRow ? (
           <div className="trendTooltip" style={{ left: `${tooltipLeft}%` }} aria-hidden="true">
-            <span className="trendTooltipPeriod">{activeRow.label}</span>
+            <span className="trendTooltipPeriod" title={activeRow.id}>
+              {activeRow.label}
+            </span>
             {visibleSeries.map((item) => (
               <span className={`trendTooltipRow trendTooltipRow-${item.id}`} key={item.id}>
                 <em>{item.label}</em>

@@ -14,6 +14,7 @@ import { useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { LanguageSelector } from '@/components/LanguageSelector';
 import { IconChoiceMenu } from '@/components/IconChoiceMenu';
+import { CalendarPeriod } from '@/components/Timestamp';
 import { useBook } from '@/contexts/BookContext';
 import { useThemeContext } from '@/contexts/ThemeContext';
 import { useShellChrome } from '@/features/shell/useShellChrome';
@@ -136,11 +137,14 @@ export function MobileWorkspaceHeader({
     );
   }
 
+  const today = new Date();
   return (
     <header className="mobileHeader">
       <div>
         <BookSwitcher books={books} onSelectBook={setSelectedBookId} selectedBook={selectedBook} />
-        <p>{formatShortDate(new Date())}</p>
+        <p>
+          <CalendarPeriod value={today.toISOString().slice(0, 10)}>{formatShortDate(today)}</CalendarPeriod>
+        </p>
       </div>
       <div className="headerActions" aria-label={t('mobile.a11y.workspaceTools')}>
         <button type="button" aria-label={t('mobile.nav.accounts')} onClick={onOpenAccounts}>

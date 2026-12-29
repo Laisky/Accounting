@@ -2,6 +2,8 @@ import { Package } from 'lucide-react';
 import { useEffect, useMemo, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button, EmptyState } from '@/components/ui';
+import { CalendarPeriod, Timestamp } from '@/components/Timestamp';
+import { utcTimestamp } from '@/lib/timestamp';
 import { type Account, type BookSubject, type Category, type Entry, type LedgerSummary } from '@/lib/api/ledger';
 import { convertEntryCashflowCents, entryCashflow, formatMoney } from '@/lib/money';
 import { EntryNativeAmount } from './EntryNativeAmount';
@@ -143,7 +145,7 @@ export function HomeView({
           groups.map((group, index) => (
             <article className="dayGroup" key={group.id}>
               <header>
-                <span>{group.label}</span>
+                <CalendarPeriod value={group.id}>{group.label}</CalendarPeriod>
                 <b>
                   {t(
                     feedHasMore && index === groups.length - 1
@@ -168,6 +170,7 @@ export function HomeView({
                         type="button"
                         className="transactionRowButton"
                         aria-label={t('mobile.transactions.openEntry', { title })}
+                        aria-description={utcTimestamp(entry.occurredAt)}
                         onClick={() => onOpenEntry?.(entry.id)}
                       >
                         <span className="transactionIcon">
@@ -176,8 +179,8 @@ export function HomeView({
                         <div>
                           <strong>{title}</strong>
                           <small>
+                            <Timestamp value={entry.occurredAt}>{formatEntryTime(entry.occurredAt)}</Timestamp>{' '}
                             {t('mobile.transactions.entryMeta', {
-                              time: formatEntryTime(entry.occurredAt),
                               account:
                                 account?.name ??
                                 t(

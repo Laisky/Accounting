@@ -1,11 +1,14 @@
 import { Pencil, Trash2 } from 'lucide-react';
 import { type FormEvent, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { Timestamp } from '@/components/Timestamp';
+import { localInputTimestamp, utcTimestamp } from '@/lib/timestamp';
 import { ConfirmDialog } from '@/components/ui';
 import { type Account, type BookSubject, type Category, type Entry, type EntryUpdateInput } from '@/lib/api/ledger';
 import { supportedCurrencies } from '@/lib/money';
 import { EntryNativeAmount } from './EntryNativeAmount';
 import { entryCanRecreate } from './entry-detail-utils';
+import { toDateTimeLocalValue, toSafeISOString } from './recordEntryUtils';
 import './entry-detail-editor.css';
 
 type EntryDetailEditorProps = {
@@ -37,6 +40,9 @@ export function EntryDetailEditor({
   const [isConfirmOpen, setIsConfirmOpen] = useState(false);
   const [draft, setDraft] = useState(() => buildDraft(entry));
   const title = entryTitle(entry, categories);
+  const originalTime = toDateTimeLocalValue(new Date(entry.occurredAt));
+  const draftTime =
+    draft.occurredAt === originalTime ? utcTimestamp(entry.occurredAt) : localInputTimestamp(draft.occurredAt);
   const monetaryFieldsLocked = Boolean(entry.transferLegs || entry.informational);
   const canSave =
     (entry.informational || (draft.amountCents > 0 && Boolean(draft.accountId))) &&
@@ -64,13 +70,13 @@ export function EntryDetailEditor({
       categoryId: draft.categoryId || undefined,
       merchant: draft.merchant.trim(),
       note: draft.note.trim(),
-      occurredAt: toSafeISOString(draft.occurredAt),
+      ...(draft.occurredAt !== originalTime ? { occurredAt: toSafeISOString(draft.occurredAt) } : {}),
       tags: parseTags(draft.tags),
     });
   }
 
   return (
-    <li aria-label={t('mobile.transactions.entryLabel', { title })}>
+    <li aria-label={t('mobile.transactions.entryLabel', { title })} aria-description={utcTimestamp(entry.occurredAt)}>
       <div className="recordRecentSummary">
         <span className="transactionIcon">
           <Pencil size={20} />
@@ -78,8 +84,8 @@ export function EntryDetailEditor({
         <div>
           <strong>{entry.note || entry.merchant || title}</strong>
           <small>
+            <Timestamp value={entry.occurredAt}>{formatEntryTime(entry.occurredAt)}</Timestamp>{' '}
             {t('mobile.transactions.entryMeta', {
-              time: formatEntryTime(entry.occurredAt),
               account:
                 account?.name ??
                 t(
@@ -154,6 +160,8 @@ export function EntryDetailEditor({
             <input
               aria-label={t('mobile.transactions.timeFor', { title })}
               type="datetime-local"
+              title={draftTime}
+              aria-description={draftTime}
               value={draft.occurredAt}
               onChange={(event) => setDraft((current) => ({ ...current, occurredAt: event.target.value }))}
             />
@@ -320,28 +328,4 @@ function parseTags(value: string): string[] {
     .map((tag) => tag.trim())
     .filter(Boolean)
     .slice(0, 20);
-}
-
-// toDateTimeLocalValue receives a date and returns a datetime-local input value.
-function toDateTimeLocalValue(value: Date): string {
-  if (Number.isNaN(value.getTime())) {
-    return toDateTimeLocalValue(new Date());
-  }
-
-  const year = value.getUTCFullYear();
-  const month = String(value.getUTCMonth() + 1).padStart(2, '0');
-  const day = String(value.getUTCDate()).padStart(2, '0');
-  const hour = String(value.getUTCHours()).padStart(2, '0');
-  const minute = String(value.getUTCMinutes()).padStart(2, '0');
-  return `${year}-${month}-${day}T${hour}:${minute}`;
-}
-
-// toSafeISOString receives a datetime-local value and returns a safe ISO timestamp.
-function toSafeISOString(value: string): string {
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) {
-    return new Date().toISOString();
-  }
-
-  return date.toISOString();
 }

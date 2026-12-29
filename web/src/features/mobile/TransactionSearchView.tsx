@@ -2,6 +2,8 @@ import { Search, X } from 'lucide-react';
 import type { TFunction } from 'i18next';
 import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
+import { Timestamp } from '@/components/Timestamp';
+import { utcTimestamp } from '@/lib/timestamp';
 import { type Account, type BookSubject, type Category, type Entry } from '@/lib/api/ledger';
 import { formatEntryNativeAmount, formatMoney } from '@/lib/money';
 import { EntryNativeAmount } from './EntryNativeAmount';
@@ -80,11 +82,14 @@ export function TransactionSearchView({
                     type="button"
                     className="transactionSearchResultButton"
                     aria-label={t('mobile.transactions.openEntry', { title })}
+                    aria-description={utcTimestamp(entry.occurredAt)}
                     onClick={() => onOpenEntry?.(entry.id)}
                   >
                     <div>
                       <strong>{title}</strong>
                       <span>
+                        <Timestamp value={entry.occurredAt}>{formatEntryTime(entry.occurredAt)}</Timestamp>
+                        {' / '}
                         {t('mobile.search.resultMeta', {
                           account:
                             account?.name ??
@@ -93,7 +98,7 @@ export function TransactionSearchView({
                                 ? 'mobile.transactions.noAccountRecorded'
                                 : 'mobile.transactions.accountFallback',
                             ),
-                          time: formatEntryTime(entry.occurredAt),
+
                           type:
                             entry.type === 'refund'
                               ? t('mobile.transactions.expenseRefund')

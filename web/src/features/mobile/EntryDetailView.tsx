@@ -1,5 +1,7 @@
 import { CalendarDays } from 'lucide-react';
+import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
+import { Timestamp } from '@/components/Timestamp';
 import {
   type Account,
   type BookListItem,
@@ -32,7 +34,7 @@ type EntryDetailViewProps = {
 
 type DetailRow = {
   label: string;
-  value: string;
+  value: ReactNode;
 };
 
 // EntryDetailView receives one ledger entry and returns the mobile bill detail page.
@@ -75,7 +77,14 @@ export function EntryDetailView({
   const book = books.find((item) => item.id === entry.bookId);
   const title = entryTitle(entry, category, parentCategory, t('mobile.transactions.category'));
   const rows: DetailRow[] = [
-    { label: t('mobile.entryDetail.time'), value: formatDetailDate(entry.occurredAt) },
+    {
+      label: t('mobile.entryDetail.time'),
+      value: (
+        <Timestamp value={entry.occurredAt} focusable>
+          {formatDetailDate(entry.occurredAt)}
+        </Timestamp>
+      ),
+    },
     {
       label: t('mobile.entryDetail.account'),
       value:
@@ -121,7 +130,14 @@ export function EntryDetailView({
   const auditRows: DetailRow[] = [
     { label: t('mobile.entryDetail.book'), value: book?.name ?? entry.bookId },
     { label: t('mobile.entryDetail.creator'), value: memberName(entry.creatorUserId, members) },
-    { label: t('mobile.entryDetail.recordedAt'), value: formatDetailDate(entry.createdAt) },
+    {
+      label: t('mobile.entryDetail.recordedAt'),
+      value: (
+        <Timestamp value={entry.createdAt} focusable>
+          {formatDetailDate(entry.createdAt)}
+        </Timestamp>
+      ),
+    },
   ];
 
   return (
