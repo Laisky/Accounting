@@ -1,0 +1,399 @@
+/*
+ * Adaptive workspace composition. Mobile is a full-window task surface with bottom
+ * navigation; medium uses a rail; expanded offers supporting panes, dense ledger
+ * rows and bounded forms. Container thresholds are based on available content.
+ */
+.mobileShell .phoneFrame {
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.mobileShell .mobileContent,
+.mobileShell .mobileHeader,
+.mobileShell .bottomNav {
+  min-width: 0;
+}
+
+/* The transaction title should be what scans first, not the metadata. */
+.homePanel .dayGroup small {
+  font-weight: var(--font-weight-medium);
+  line-height: 1.4;
+}
+
+.homePanel .dayGroup header {
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-3);
+}
+
+.homePanel .transactionRowButton {
+  padding-block: var(--space-2);
+}
+
+.mobileContent .reportTopbar h2 {
+  font-size: var(--font-size-xl);
+  line-height: 1.25;
+  font-weight: var(--font-weight-semibold);
+  max-width: 34ch;
+}
+
+.mobileContent .transactionSearchResults li {
+  min-height: 0;
+  padding-block: 0;
+}
+
+.mobileContent .transactionSearchResultButton {
+  min-height: 64px;
+  padding-block: var(--space-2);
+}
+
+@media (max-width: 767px) {
+  .mobileShell {
+    place-items: stretch;
+    padding: 0;
+  }
+
+  /* A browser viewport is not a phone-shaped desktop mock-up. */
+  :root[data-theme] .mobileShell .phoneFrame {
+    width: 100%;
+    max-width: none;
+    height: var(--app-viewport-height, 100svh);
+    min-height: 0;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+  }
+
+  .mobileShell .mobileContent:not(.mobileContentRecord) {
+    padding-inline: clamp(12px, 4vw, 24px);
+  }
+
+  /* At a narrow phone size a long group total can wrap but cannot force the
+     entire shell past the screen edge. */
+  .mobileContent .reportWorkspace,
+  .mobileContent .meScreen {
+    min-width: 0;
+  }
+}
+
+/* At wider compact widths, give forms a meaningful measure but retain
+   full-width navigation and content scroll. */
+@media (min-width: 521px) and (max-width: 767px) {
+  .mobileContent .tabPanel:not(.recordEntryPanel),
+  .mobileContent .meScreen,
+  .mobileContent .reportWorkspace {
+    max-width: 660px;
+    margin-inline: auto;
+  }
+}
+
+@media (min-width: 768px) {
+  .mobileShell .phoneFrame {
+    grid-template-columns: var(--rail-width) minmax(0, 1fr);
+  }
+
+  .mobileShell .mobileContent {
+    container: appMain / inline-size;
+    max-width: var(--content-max);
+    width: 100%;
+    margin-inline: auto;
+    padding-inline: var(--shell-gutter);
+  }
+
+  .mobileContent .reportTopbar h2 {
+    font-size: var(--font-size-2xl);
+    max-width: 40ch;
+  }
+}
+
+@media (min-width: 1024px) {
+  .mobileShell {
+    --sidebar-width: 208px;
+    --shell-gutter: clamp(16px, 1.8vw, 28px);
+    --content-max: 1440px;
+    --panel-gap: clamp(16px, 1.65vw, 24px);
+  }
+
+  .mobileShell .phoneFrame {
+    grid-template-columns: var(--sidebar-width) minmax(0, 1fr);
+  }
+}
+
+@media (min-width: 1200px) {
+  .mobileShell {
+    --sidebar-width: 232px;
+  }
+}
+
+/* More room for the time controls on larger phones without squeezing their
+   44px targets on small phones. */
+@container reportView (min-width: 350px) and (max-width: 619px) {
+  .mobileContent .reportControls {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr);
+  }
+
+  .mobileContent .reportControls select,
+  .mobileContent .reportControls .reportSegmented:not(.reportTimeMode) {
+    grid-column: 1 / -1;
+  }
+
+  .mobileContent .periodStepper {
+    gap: var(--space-1);
+  }
+
+  .mobileContent .periodStepper strong {
+    font-size: var(--font-size-sm);
+  }
+}
+
+/* Read one chronological ledger, rather than two columns of cards at wide
+   widths. This makes keyboard traversal and numerical comparison predictable. */
+@container appMain (min-width: 680px) {
+  .mobileContent .transactionSearchPanel > * {
+    width: 100%;
+    max-width: 1050px;
+    margin-inline: auto;
+  }
+
+  .mobileContent .transactionSearchPanel .transactionSearchResults {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    background: var(--surface-raised);
+    overflow: hidden;
+  }
+
+  .mobileContent .transactionSearchResults li {
+    border: 0;
+    border-bottom: 1px solid var(--border);
+    border-radius: 0;
+  }
+
+  .mobileContent .transactionSearchResults li:last-child {
+    border-bottom: 0;
+  }
+
+  .mobileContent .transactionSearchResultButton {
+    min-height: 54px;
+    padding-inline: var(--space-2);
+  }
+
+  .mobileContent .transactionSearchResultButton:hover {
+    background: var(--surface-sunken);
+  }
+
+  .mobileContent .meScreenCompact .meIndex {
+    max-width: 960px;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-3);
+  }
+
+  .mobileContent .reportTopbar h2 {
+    font-size: var(--font-size-2xl);
+    line-height: 1.2;
+  }
+}
+
+/* An expanded ledger is a workspace, not a stretched mobile feed. */
+@container appMain (min-width: 760px) {
+  .mobileContent .homePanel {
+    grid-template-columns: minmax(0, 1fr) minmax(260px, 0.43fr);
+    grid-template-rows: auto minmax(0, 1fr);
+    align-items: start;
+  }
+
+  .mobileContent .homePanel > .budgetCard {
+    grid-column: 2;
+    grid-row: 1;
+  }
+
+  .mobileContent .homePanel > .authStatus {
+    grid-column: 2;
+    grid-row: 2;
+  }
+
+  .mobileContent .homePanel > .transactionList {
+    grid-column: 1;
+    grid-row: 1 / span 2;
+  }
+
+  .mobileContent .homePanel .budgetCard > div:first-child,
+  .mobileContent .homePanel .budgetCard p {
+    display: grid;
+    gap: var(--space-2);
+  }
+
+  .mobileContent .homePanel .budgetCard strong {
+    font-size: var(--font-size-2xl);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .mobileContent .homePanel .budgetCard footer {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: var(--space-2);
+  }
+
+  .mobileContent .homePanel .budgetCard footer b {
+    grid-column: 2;
+    text-align: right;
+  }
+
+  .mobileContent .homePanel .dayGroup li {
+    min-height: 54px;
+  }
+
+  .mobileContent .homePanel .transactionRowButton {
+    grid-template-columns: 32px minmax(0, 1fr) auto;
+    min-height: 54px;
+  }
+
+  .mobileContent .homePanel .transactionIcon {
+    width: 32px;
+    height: 32px;
+  }
+
+  .mobileContent .homePanel .dayGroup strong {
+    font-size: var(--font-size-sm);
+    font-weight: var(--font-weight-semibold);
+  }
+
+  .mobileContent .homePanel .dayGroup small {
+    font-size: var(--font-size-xs);
+  }
+
+  .mobileContent .accountTransactionsPanel:has(.accountMonthList) {
+    max-width: none;
+    grid-template-columns: minmax(0, 1fr) minmax(285px, 0.6fr);
+    align-items: start;
+  }
+
+  .mobileContent .accountTransactionsPanel:has(.accountMonthList) > .accountBalanceHero {
+    grid-column: 2;
+    grid-row: 1;
+  }
+
+  .mobileContent .accountTransactionsPanel > .accountMonthList {
+    grid-column: 1;
+    grid-row: 1;
+  }
+
+  .mobileContent .accountBalanceHero .accountBalanceChart {
+    height: 180px;
+  }
+
+  /* Details keep facts and source/audit side by side while editing owns the
+     full-width form, avoiding a two-column form inside a narrow side pane. */
+  .mobileContent .entryDetailPanel:has(> .entryDetailHero) {
+    grid-template-columns: minmax(0, 1.2fr) minmax(280px, 0.8fr);
+    grid-template-rows: auto auto auto minmax(0, 1fr) auto;
+    align-items: start;
+  }
+
+  .mobileContent .entryDetailPanel > .entryDetailHero,
+  .mobileContent .entryDetailPanel > .entryDetailEditorList {
+    grid-column: 1 / -1;
+  }
+
+  .mobileContent .entryDetailPanel > .entryDetailHero {
+    grid-row: 1;
+  }
+
+  .mobileContent .entryDetailPanel > .entryDetailCard:nth-child(2) {
+    grid-column: 1;
+    grid-row: 2 / span 3;
+  }
+
+  .mobileContent .entryDetailPanel > .entryDetailCard:nth-child(3) {
+    grid-column: 2;
+    grid-row: 2;
+  }
+
+  .mobileContent .entryDetailPanel > .entryDetailNote {
+    grid-column: 2;
+    grid-row: 3;
+  }
+
+  .mobileContent .entryDetailPanel > .entryDetailAudit {
+    grid-column: 2;
+    grid-row: 4;
+  }
+
+  .mobileContent .entryDetailPanel > .entryDetailEditorList {
+    grid-row: 5;
+  }
+
+  .mobileContent .meScreen:has(> .meIdentity) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+  }
+
+  .mobileContent .meScreen > .meSubpageHeader,
+  .mobileContent .meScreen > .meIdentity {
+    grid-column: 1 / -1;
+  }
+
+  .mobileContent .meScreen .meLanguageRow,
+  .mobileContent .meScreen .meLanguageRow select {
+    max-width: none;
+  }
+
+  .mobileContent .meScreen > .meSignOut {
+    grid-column: 2;
+    justify-self: end;
+    width: min(100%, 280px);
+  }
+
+  .mobileContent .meScreen .meGroup:has(> .passwordSettings) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+  }
+
+  .mobileContent .meScreen .meGroup:has(> .passwordSettings) > .meGroupHeader {
+    grid-column: 1 / -1;
+  }
+
+  /* Keep staged checklist on top (including its primary action), then put
+     source and destination side-by-side. Review/diagnostics use full width. */
+  .mobileContent .importPanel:has(> .mobileImportDestination) {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    align-items: start;
+  }
+
+  .mobileContent .importPanel > * {
+    grid-column: 1 / -1;
+    min-width: 0;
+  }
+
+  .mobileContent .importPanel:has(> .mobileImportDestination) > .mobileImportDrop {
+    grid-column: 1;
+    grid-row: 2;
+  }
+
+  .mobileContent .importPanel:has(> .mobileImportDestination) > .mobileImportActions {
+    grid-column: 1;
+    grid-row: 3;
+    max-width: none;
+  }
+
+  .mobileContent .importPanel > .mobileImportDestination {
+    grid-column: 2;
+    grid-row: 2 / span 2;
+  }
+
+  .mobileContent .importPanel:has(> .importReviewChecklist) > .mobileImportDrop {
+    grid-row: 3;
+  }
+
+  .mobileContent .importPanel:has(> .importReviewChecklist) > .mobileImportActions {
+    grid-row: 4;
+  }
+
+  .mobileContent .importPanel:has(> .importReviewChecklist) > .mobileImportDestination {
+    grid-row: 3 / span 2;
+  }
+
+  .mobileContent .importPanel .mobileImportDestination select,
+  .mobileContent .importPanel .mobileImportCreateBook input {
+    max-width: none;
+  }
+}
