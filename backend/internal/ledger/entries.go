@@ -109,9 +109,13 @@ func (s *Service) CreateEntry(ctx context.Context, request CreateEntryRequest) (
 	if member.Role == RoleViewer {
 		return Entry{}, errors.Wrapf(ErrAccessDenied, "viewer %q cannot create entries", request.Actor.UserID)
 	}
-	creatorUserID, err := s.createEntryCreatorUserID(ctx, request, member)
+	creatorUserID, err := s.createEntryCreatorUserID(request)
 	if err != nil {
-		return Entry{}, err
+		return Entry{}, errors.Wrap(err, "validate creator")
+	}
+	request.SubjectID = strings.TrimSpace(request.SubjectID)
+	if err := s.validateEntrySubject(ctx, request.BookID, request.SubjectID); err != nil {
+		return Entry{}, errors.Wrap(err, "validate entry subject")
 	}
 
 	account, err := s.visibleAccount(ctx, request.Actor, request.BookID, request.AccountID)
@@ -181,6 +185,7 @@ func newEntryFromRequest(request CreateEntryRequest, book Book, account Account,
 		ID:                    entryID,
 		BookID:                request.BookID,
 		CreatorUserID:         creatorUserID,
+		SubjectID:             request.SubjectID,
 		Type:                  request.Type,
 		AccountID:             strings.TrimSpace(request.AccountID),
 		DestinationAccountID:  strings.TrimSpace(request.DestinationAccountID),
@@ -205,20 +210,13 @@ func newEntryFromRequest(request CreateEntryRequest, book Book, account Account,
 	return entry, nil
 }
 
-// createEntryCreatorUserID receives create intent and returns the server-approved creator user id.
-func (s *Service) createEntryCreatorUserID(ctx context.Context, request CreateEntryRequest, actorMember BookMember) (string, error) {
+// createEntryCreatorUserID verifies that the authenticated actor is the transaction creator.
+func (s *Service) createEntryCreatorUserID(request CreateEntryRequest) (string, error) {
 	creatorUserID := strings.TrimSpace(request.CreatorUserID)
-	if creatorUserID == "" || creatorUserID == request.Actor.UserID {
-		return request.Actor.UserID, nil
+	if creatorUserID != "" && creatorUserID != request.Actor.UserID {
+		return "", errors.Wrap(ErrAccessDenied, "creator must be the authenticated actor")
 	}
-	if actorMember.Role != RoleOwner && actorMember.Role != RoleAdministrator {
-		return "", errors.Wrapf(ErrAccessDenied, "role %q cannot create entries for another user", actorMember.Role)
-	}
-	if _, err := s.store.Member(ctx, request.BookID, creatorUserID); err != nil {
-		return "", errors.Wrapf(ErrAccessDenied, "creator %q is not a member of book %q", creatorUserID, request.BookID)
-	}
-
-	return creatorUserID, nil
+	return request.Actor.UserID, nil
 }
 
 // UpdateEntry receives an actor request, enforces mutation policy, validates final state, and stores the entry.
@@ -254,6 +252,11 @@ func (s *Service) UpdateEntry(ctx context.Context, request UpdateEntryRequest) (
 	}
 
 	patched := patchEntry(entry, request)
+	if request.SubjectID != nil && patched.SubjectID != entry.SubjectID {
+		if err := s.validateEntrySubject(ctx, request.BookID, patched.SubjectID); err != nil {
+			return Entry{}, errors.Wrap(err, "validate changed subject")
+		}
+	}
 	account, err := s.updateEntryAccount(ctx, request.Actor, request.BookID, entry.AccountID, patched.AccountID, request.AccountID != nil)
 	if err != nil {
 		return Entry{}, err
@@ -376,7 +379,7 @@ func (s *Service) updateEntryAccount(ctx context.Context, actor Actor, bookID st
 
 // updateEntryRequestHasFields receives an update request and reports whether it changes any client-owned field.
 func updateEntryRequestHasFields(request UpdateEntryRequest) bool {
-	return request.TransferLegs != nil || request.Type != nil ||
+	return request.SubjectID != nil || request.TransferLegs != nil || request.Type != nil ||
 		request.AccountID != nil ||
 		request.DestinationAccountID != nil ||
 		request.CategoryID != nil ||
@@ -408,6 +411,9 @@ func (s *Service) DeleteEntry(ctx context.Context, actor Actor, bookID string, e
 // patchEntry receives an existing entry and update request and returns the patched entry.
 func patchEntry(entry Entry, request UpdateEntryRequest) Entry {
 	patched := cloneEntry(entry)
+	if request.SubjectID != nil {
+		patched.SubjectID = strings.TrimSpace(*request.SubjectID)
+	}
 	if request.TransferLegs != nil {
 		legs := *request.TransferLegs
 		patched.TransferLegs = &legs

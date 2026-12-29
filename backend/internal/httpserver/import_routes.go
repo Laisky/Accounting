@@ -44,7 +44,7 @@ func lockWacaiBook(bookID string) func() {
 }
 
 // registerImportRoutes receives an API group and registers protected import endpoints.
-func registerImportRoutes(api *gin.RouterGroup, importService *importsvc.Service, ledgerService *ledger.Service, authService *auth.Service, auditService *audit.Service) {
+func registerImportRoutes(api *gin.RouterGroup, importService *importsvc.Service, ledgerService *ledger.Service, auditService *audit.Service) {
 	api.POST("/imports/wacai/preview", RequireSession(), func(c *gin.Context) {
 		log := gmw.GetLogger(c)
 
@@ -246,7 +246,7 @@ func registerImportRoutes(api *gin.RouterGroup, importService *importsvc.Service
 			return
 		}
 
-		response, err := commitWacaiBatch(c.Request.Context(), ledgerService, authService, ledger.Actor{UserID: actor.UserID}, actor.Email, c.Param("bookID"), batch, request.MemberMappings, request.AccountMappings, request.TransferLegMappings)
+		response, err := commitWacaiBatch(c.Request.Context(), ledgerService, ledger.Actor{UserID: actor.UserID}, c.Param("bookID"), batch, request.SubjectMappings, request.AccountMappings, request.TransferLegMappings)
 		if err != nil {
 			// Compensate: return the batch to preview so the failed apply can be retried.
 			revertCtx, cancelRevert := context.WithTimeout(context.WithoutCancel(c.Request.Context()), 10*time.Second)
@@ -345,7 +345,7 @@ func sampleImportPreviewRows(rows []importsvc.PreviewRow, limit int) []importsvc
 
 type importCommitRequest struct {
 	SourceHash          string                      `json:"sourceHash"`
-	MemberMappings      map[string]string           `json:"memberMappings"`
+	SubjectMappings     map[string]string           `json:"subjectMappings"`
 	AccountMappings     map[string]string           `json:"accountMappings"`
 	TransferLegMappings map[int]ledger.TransferLegs `json:"transferLegMappings"`
 }
@@ -434,8 +434,8 @@ func candidateWacaiRows(ctx context.Context, service *ledger.Service, actor ledg
 	return identities, candidates, nil
 }
 
-// commitWacaiBatch plans all account mappings before making any membership or reference writes.
-func commitWacaiBatch(ctx context.Context, ledgerService *ledger.Service, authService *auth.Service, actor ledger.Actor, actorEmail string, bookID string, batch importsvc.Batch, memberMappings map[string]string, accountMappings map[string]string, transferMappings map[int]ledger.TransferLegs) (importCommitResponse, error) {
+// commitWacaiBatch plans all account mappings before making any subject or reference writes.
+func commitWacaiBatch(ctx context.Context, ledgerService *ledger.Service, actor ledger.Actor, bookID string, batch importsvc.Batch, subjectMappings map[string]string, accountMappings map[string]string, transferMappings map[int]ledger.TransferLegs) (importCommitResponse, error) {
 	unlock := lockWacaiBook(bookID)
 	defer unlock()
 	identities, candidates, err := candidateWacaiRows(ctx, ledgerService, actor, bookID, batch)
@@ -453,7 +453,7 @@ func commitWacaiBatch(ctx context.Context, ledgerService *ledger.Service, authSe
 	if plan.UnresolvedCount > 0 {
 		return importCommitResponse{}, errors.Wrap(ledger.ErrInvalidInput, "resolve all Wacai account mappings before apply")
 	}
-	creators, err := resolveWacaiMemberMappings(ctx, authService, ledgerService, actor, actorEmail, bookID, candidates, memberMappings)
+	subjects, err := resolveWacaiSubjectMappings(ctx, ledgerService, actor, bookID, candidates, subjectMappings)
 	if err != nil {
 		return importCommitResponse{}, err
 	}
@@ -474,7 +474,7 @@ func commitWacaiBatch(ctx context.Context, ledgerService *ledger.Service, authSe
 			response.SkippedRows = append(response.SkippedRows, importSkippedRow{RowNumber: row.RowNumber, Reason: importsvc.DuplicateSourceRowReason})
 			continue
 		}
-		request, skipped, err := buildWacaiEntryRequest(actor, bookID, creators[row.RowNumber], identity, row, resolvedAccounts[row.RowNumber], categories)
+		request, skipped, err := buildWacaiEntryRequest(actor, bookID, subjects[row.RowNumber], identity, row, resolvedAccounts[row.RowNumber], categories)
 		if err != nil {
 			return importCommitResponse{}, err
 		}
@@ -590,7 +590,7 @@ func ensureWacaiImportCategories(ctx context.Context, ledgerService *ledger.Serv
 }
 
 // buildWacaiEntryRequest builds one validated candidate from explicit account mappings.
-func buildWacaiEntryRequest(actor ledger.Actor, bookID string, creatorUserID string, sourceIdentity string, row importsvc.PreviewRow, accounts wacaiResolvedRow, categories []ledger.Category) (ledger.CreateEntryRequest, *importSkippedRow, error) {
+func buildWacaiEntryRequest(actor ledger.Actor, bookID string, subjectID string, sourceIdentity string, row importsvc.PreviewRow, accounts wacaiResolvedRow, categories []ledger.Category) (ledger.CreateEntryRequest, *importSkippedRow, error) {
 	if len(row.Errors) > 0 {
 		return ledger.CreateEntryRequest{}, &importSkippedRow{RowNumber: row.RowNumber, Reason: strings.Join(row.Errors, "; ")}, nil
 	}
@@ -642,7 +642,7 @@ func buildWacaiEntryRequest(actor ledger.Actor, bookID string, creatorUserID str
 		TransferLegs:         accounts.transferLegs,
 		Actor:                actor,
 		BookID:               bookID,
-		CreatorUserID:        creatorUserID,
+		SubjectID:            subjectID,
 		Type:                 entryType,
 		AccountID:            accountID,
 		DestinationAccountID: destinationAccountID,

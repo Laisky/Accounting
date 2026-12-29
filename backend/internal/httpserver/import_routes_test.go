@@ -261,56 +261,170 @@ func TestRegisterRoutesImportApplyCreatesMissingReferences(t *testing.T) {
 	require.NotEmpty(t, categoryIDByPathDirection(categories.Items, "Travel/Food", ledger.CategoryDirectionExpense))
 }
 
-// TestRegisterRoutesImportApplyRequiresMemberMappings verifies non-self Wacai members must map to existing users.
-func TestRegisterRoutesImportApplyRequiresMemberMappings(t *testing.T) {
+// TestWacaiCollectiveSubjectImportsWithoutUserMapping reproduces a source label
+// that represents collective expenses rather than a registered account.
+func TestWacaiCollectiveSubjectImportsWithoutUserMapping(t *testing.T) {
 	service := ledger.NewService()
 	router, cfg := testEntryRouter(t, service, "user-owner", "user-roommate")
-	sessionCookie := loginSeededUser(t, router, cfg, "user-owner")
-	body, contentType := multipartImportBody(t, "wacai.csv", "date,type,amount,currency,account,category,book,member,note\n2026-07-01,expense,12.30,usd,Cash,Dining,Household,Roommate,Shared lunch\n")
-
+	cookie := loginSeededUser(t, router, cfg, "user-owner")
+	body, contentType := multipartImportBody(t, "wacai.csv", "date,type,amount,currency,account,category,book,member,note\n2026-07-01,expense,12.30,usd,Cash,Dining,Household,家庭公共,Shared lunch\n")
 	req := httptest.NewRequest(http.MethodPost, "/api/v1/imports/wacai/preview", body)
 	req.Header.Set("Content-Type", contentType)
-	req.AddCookie(sessionCookie)
+	req.AddCookie(cookie)
 	rec := httptest.NewRecorder()
 	router.ServeHTTP(rec, req)
-	require.Equal(t, http.StatusCreated, rec.Code)
-
+	require.Equal(t, http.StatusCreated, rec.Code, rec.Body.String())
 	var batch importsvc.Batch
-	err := json.Unmarshal(rec.Body.Bytes(), &batch)
-	require.NoError(t, err)
+	require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &batch))
 
 	req = httptest.NewRequest(http.MethodPost, "/api/v1/books/book-household/imports/"+batch.ID+"/apply", bytes.NewBufferString(`{"sourceHash":"`+batch.SourceHash+`"}`))
-	req.AddCookie(sessionCookie)
+	req.AddCookie(cookie)
 	rec = httptest.NewRecorder()
 	router.ServeHTTP(rec, req)
-	require.Equal(t, http.StatusBadRequest, rec.Code)
-	require.Contains(t, rec.Body.String(), "invalid ledger input")
+	require.Equal(t, http.StatusCreated, rec.Code, rec.Body.String())
 
-	applyBody := bytes.NewBufferString(`{"sourceHash":"` + batch.SourceHash + `","memberMappings":{"Roommate":"user-roommate"}}`)
-	req = httptest.NewRequest(http.MethodPost, "/api/v1/books/book-household/imports/"+batch.ID+"/apply", applyBody)
-	req.AddCookie(sessionCookie)
-	rec = httptest.NewRecorder()
-	router.ServeHTTP(rec, req)
-	require.Equal(t, http.StatusCreated, rec.Code)
-
-	var response struct {
-		ImportedCount int            `json:"importedCount"`
-		Entries       []ledger.Entry `json:"entries"`
-	}
-	err = json.Unmarshal(rec.Body.Bytes(), &response)
-	require.NoError(t, err)
+	var response importCommitResponse
+	require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &response))
 	require.Equal(t, 1, response.ImportedCount)
 	require.Len(t, response.Entries, 1)
-	require.Equal(t, "user-roommate", response.Entries[0].CreatorUserID)
-
-	members, err := service.ListBookMembers(context.Background(), ledger.ListBookMembersRequest{
-		Actor:    ledger.Actor{UserID: "user-owner"},
-		BookID:   "book-household",
-		Page:     1,
-		PageSize: 100,
+	require.Equal(t, "user-owner", response.Entries[0].CreatorUserID)
+	require.NotEmpty(t, response.Entries[0].SubjectID)
+	require.Contains(t, response.Entries[0].RawSource, "家庭公共")
+	subjects, err := service.ListBookSubjects(context.Background(), ledger.ListBookSubjectsRequest{
+		Actor: ledger.Actor{UserID: "user-owner"}, BookID: "book-household", Page: 1, PageSize: 100,
 	})
 	require.NoError(t, err)
-	require.Contains(t, memberIDs(members.Items), "user-roommate")
+	subject := findFixtureSubject(t, subjects.Items, response.Entries[0].SubjectID)
+	require.Equal(t, "家庭公共", subject.Name)
+	require.Empty(t, subject.LinkedMemberUserID)
+
+	members, err := service.ListBookMembers(context.Background(), ledger.ListBookMembersRequest{
+		Actor: ledger.Actor{UserID: "user-owner"}, BookID: "book-household", Page: 1, PageSize: 100,
+	})
+	require.NoError(t, err)
+	require.NotContains(t, memberIDs(members.Items), "user-roommate")
+}
+
+// TestWacaiSubjectIdentityAcrossOverlapsAndSourceBooks verifies source labels
+// remain independent from account membership and from each other.
+func TestWacaiSubjectIdentityAcrossOverlapsAndSourceBooks(t *testing.T) {
+	ctx := context.Background()
+	service := ledger.NewService()
+	actor := ledger.Actor{UserID: "user-owner"}
+	router, cfg := testEntryRouter(t, service, "user-owner")
+	cookie := loginSeededUser(t, router, cfg, "user-owner")
+	bookID := "book-household"
+	membersBefore, err := service.ListBookMembers(ctx, ledger.ListBookMembersRequest{Actor: actor, BookID: bookID, PageSize: 100})
+	require.NoError(t, err)
+	apply := func(csv string, mappings map[string]string, expectedCode int) importCommitResponse {
+		t.Helper()
+		body, contentType := multipartImportBody(t, "subject-fixture.csv", csv)
+		req := httptest.NewRequest(http.MethodPost, "/api/v1/imports/wacai/preview", body)
+		req.Header.Set("Content-Type", contentType)
+		req.AddCookie(cookie)
+		rec := httptest.NewRecorder()
+		router.ServeHTTP(rec, req)
+		require.Equal(t, http.StatusCreated, rec.Code, rec.Body.String())
+		var batch importsvc.Batch
+		require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &batch))
+		request, err := json.Marshal(importCommitRequest{SourceHash: batch.SourceHash, SubjectMappings: mappings})
+		require.NoError(t, err)
+		req = httptest.NewRequest(http.MethodPost, "/api/v1/books/"+bookID+"/imports/"+batch.ID+"/apply", bytes.NewReader(request))
+		req.AddCookie(cookie)
+		rec = httptest.NewRecorder()
+		router.ServeHTTP(rec, req)
+		require.Equal(t, expectedCode, rec.Code, rec.Body.String())
+		var response importCommitResponse
+		if expectedCode == http.StatusCreated || expectedCode == http.StatusOK {
+			require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &response))
+		}
+		return response
+	}
+	header := "date,type,amount,currency,account,category,book,member,note\n"
+	original := "2026-07-01,expense,12.30,usd,Cash,Dining,Household,Shared,original\n"
+	first := apply(header+original+
+		"2026-07-02,expense,12.30,usd,Cash,Dining,Household,shared,lowercase\n"+
+		"2026-07-03,expense,12.30,usd,Cash,Dining,Other,Shared,other book\n"+
+		"2026-07-04,expense,12.30,usd,Cash,Dining,Household,,blank\n"+
+		"2026-07-05,expense,12.30,usd,Cash,Dining,Household,Unspecified,literal\n"+
+		"2026-07-06,expense,12.30,usd,Cash,Dining,Household,Owner,same name as member\n", nil, http.StatusCreated)
+	require.Equal(t, 6, first.ImportedCount)
+	byNote := map[string]string{}
+	for _, entry := range first.Entries {
+		require.Equal(t, actor.UserID, entry.CreatorUserID)
+		require.NotEmpty(t, entry.SubjectID)
+		byNote[entry.Note] = entry.SubjectID
+	}
+	require.Len(t, byNote, 6)
+	require.Len(t, uniqueFixtureSubjectIDs(byNote), 6)
+	secondCSV := header + original + "2026-07-07,expense,20.00,USD,Cash,Dining,Household, Shared ,new overlap row\n"
+	second := apply(secondCSV, nil, http.StatusCreated)
+	require.Equal(t, 1, second.ImportedCount)
+	require.Equal(t, 1, second.SkippedCount)
+	require.Equal(t, byNote["original"], second.Entries[0].SubjectID)
+	replay := apply(secondCSV, nil, http.StatusOK)
+	require.Equal(t, second.ImportedCount, replay.ImportedCount)
+	require.Equal(t, second.Entries[0].SubjectID, replay.Entries[0].SubjectID)
+
+	subjects, err := service.ListBookSubjects(ctx, ledger.ListBookSubjectsRequest{Actor: actor, BookID: bookID, PageSize: 100})
+	require.NoError(t, err)
+	for _, id := range byNote {
+		require.Empty(t, findFixtureSubject(t, subjects.Items, id).LinkedMemberUserID)
+	}
+	require.Equal(t, "Unspecified", findFixtureSubject(t, subjects.Items, byNote["blank"]).Name)
+	require.Equal(t, "Unspecified", findFixtureSubject(t, subjects.Items, byNote["literal"]).Name)
+
+	// Explicitly selecting an existing subject is not a membership grant.
+	selected, err := service.CreateBookSubject(ctx, ledger.CreateBookSubjectRequest{Actor: actor, BookID: bookID, Name: "Mapped target"})
+	require.NoError(t, err)
+	mapped := apply(header+
+		"2026-07-08,expense,12.30,usd,Cash,Dining,Household,Mapped,first map\n"+
+		"2026-07-09,expense,12.30,usd,Cash,Dining,Other,Mapped,second source map\n", map[string]string{"Mapped": selected.ID}, http.StatusCreated)
+	require.Equal(t, 2, mapped.ImportedCount)
+	for _, entry := range mapped.Entries {
+		require.Equal(t, selected.ID, entry.SubjectID)
+		require.Equal(t, actor.UserID, entry.CreatorUserID)
+	}
+	later := apply(header+"2026-07-10,expense,12.30,usd,Cash,Dining,Household,Mapped,implicit reuse\n", nil, http.StatusCreated)
+	require.Equal(t, selected.ID, later.Entries[0].SubjectID)
+
+	// Repointing an existing mapping would silently alter attribution.
+	conflictingCSV := header + "2026-07-11,expense,12.30,usd,Cash,Dining,Household,Mapped,conflicting map\n"
+	apply(conflictingCSV, map[string]string{"Mapped": byNote["original"]}, http.StatusBadRequest)
+	corrected := apply(conflictingCSV, nil, http.StatusCreated)
+	require.Equal(t, selected.ID, corrected.Entries[0].SubjectID)
+
+	other, err := service.CreateBook(ctx, ledger.CreateBookRequest{Actor: actor, Name: "Other synthetic ledger", ReportingCurrency: "USD"})
+	require.NoError(t, err)
+	foreign, err := service.CreateBookSubject(ctx, ledger.CreateBookSubjectRequest{Actor: actor, BookID: other.ID, Name: "Foreign target"})
+	require.NoError(t, err)
+	foreignCSV := header + "2026-07-12,expense,12.30,usd,Cash,Dining,Household,Foreign,foreign map\n"
+	apply(foreignCSV, map[string]string{"Foreign": foreign.ID}, http.StatusNotFound)
+	foreignCorrected := apply(foreignCSV, nil, http.StatusCreated)
+	require.NotEqual(t, foreign.ID, foreignCorrected.Entries[0].SubjectID)
+
+	membersAfter, err := service.ListBookMembers(ctx, ledger.ListBookMembersRequest{Actor: actor, BookID: bookID, PageSize: 100})
+	require.NoError(t, err)
+	require.Equal(t, membersBefore, membersAfter)
+}
+
+func uniqueFixtureSubjectIDs(byNote map[string]string) map[string]bool {
+	out := make(map[string]bool, len(byNote))
+	for _, id := range byNote {
+		out[id] = true
+	}
+	return out
+}
+
+func findFixtureSubject(t *testing.T, subjects []ledger.BookSubject, id string) ledger.BookSubject {
+	t.Helper()
+	for _, subject := range subjects {
+		if subject.ID == id {
+			return subject
+		}
+	}
+	t.Fatalf("subject not found: %s", id)
+	return ledger.BookSubject{}
 }
 
 // TestRegisterRoutesImportApplyRejectsStaleHashAndUnmappedRows verifies apply fails closed for unsafe requests.

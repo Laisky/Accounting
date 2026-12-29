@@ -112,6 +112,9 @@ func (s *SQLRepository) CreateBook(ctx context.Context, book Book, owner BookMem
 		if err := s.insertBookMember(ctx, tx, owner); err != nil {
 			return err
 		}
+		if _, err := s.ensureCreatorSubject(ctx, tx, Entry{BookID: book.ID, CreatorUserID: owner.UserID, CreatedAt: owner.CreatedAt, UpdatedAt: owner.UpdatedAt}); err != nil {
+			return errors.Wrap(err, "create owner subject")
+		}
 		for _, category := range categories {
 			if category.BookID != book.ID {
 				return errors.WithStack(errors.New("default category book id differs"))
@@ -211,8 +214,8 @@ func (s *SQLRepository) Entries(ctx context.Context, bookID string) ([]Entry, er
 			e.amount_cents, e.transaction_currency, e.account_currency, e.book_reporting_currency, e.exchange_rate,
 			e.occurred_at, e.note, e.merchant, e.tags, e.raw_source, e.created_at, e.updated_at,
 			l.source_amount_cents,l.source_currency,l.destination_amount_cents,l.destination_currency,
-			l.reporting_amount_cents,l.reporting_currency,l.fee_treatment
-		FROM entries e LEFT JOIN entry_transfer_legs l ON l.entry_id=e.id WHERE e.book_id = ? ORDER BY e.occurred_at ASC, e.id ASC`), bookID)
+			l.reporting_amount_cents,l.reporting_currency,l.fee_treatment, COALESCE(es.subject_id,'')
+		FROM entries e LEFT JOIN entry_transfer_legs l ON l.entry_id=e.id LEFT JOIN entry_subjects es ON es.entry_id=e.id AND es.book_id=e.book_id WHERE e.book_id = ? ORDER BY e.occurred_at ASC, e.id ASC`), bookID)
 	if err != nil {
 		return nil, errors.Wrap(err, "list entries")
 	}
@@ -329,6 +332,8 @@ func (s *SQLRepository) CreateImportedEntries(ctx context.Context, rows []Import
 			return err
 		}
 		entryArgs := make([]any, 0, len(rows)*19)
+		subjectArgs := make([]any, 0, len(rows)*3)
+		defaultSubjects := map[[2]string]string{}
 		legArgs := make([]any, 0, len(rows)*8)
 		journalArgs := make([]any, 0, len(rows)*4)
 		postingArgs := make([]any, 0, len(rows)*20)
@@ -343,6 +348,18 @@ func (s *SQLRepository) CreateImportedEntries(ctx context.Context, rows []Import
 			if err != nil {
 				return err
 			}
+			if entry.SubjectID == "" {
+				key := [2]string{entry.BookID, entry.CreatorUserID}
+				entry.SubjectID = defaultSubjects[key]
+				if entry.SubjectID == "" {
+					entry.SubjectID, err = s.ensureCreatorSubject(ctx, tx, entry)
+					if err != nil {
+						return errors.Wrap(err, "ensure entry subject")
+					}
+					defaultSubjects[key] = entry.SubjectID
+				}
+			}
+			subjectArgs = append(subjectArgs, entry.BookID, entry.ID, entry.SubjectID)
 			tags, err := json.Marshal(entry.Tags)
 			if err != nil {
 				return errors.Wrap(err, "encode entry tags")
@@ -377,6 +394,7 @@ func (s *SQLRepository) CreateImportedEntries(ctx context.Context, rows []Import
 			args   []any
 		}{
 			{"INSERT INTO entries (id,book_id,creator_user_id,type,account_id,destination_account_id,category_id,amount_cents,transaction_currency,account_currency,book_reporting_currency,exchange_rate,occurred_at,note,merchant,tags,raw_source,created_at,updated_at) VALUES ", 19, entryArgs},
+			{"INSERT INTO entry_subjects (book_id,entry_id,subject_id) VALUES ", 3, subjectArgs},
 			{"INSERT INTO entry_transfer_legs (entry_id,source_amount_cents,source_currency,destination_amount_cents,destination_currency,reporting_amount_cents,reporting_currency,fee_treatment) VALUES ", 8, legArgs},
 			{"INSERT INTO journal_entries (id,entry_id,book_id,occurred_at) VALUES ", 4, journalArgs},
 			{"INSERT INTO postings (id,journal_id,entry_id,book_id,account_id,direction,amount_cents,currency,reporting_cents,occurred_at) VALUES ", 10, postingArgs},
@@ -431,8 +449,18 @@ func (s *SQLRepository) createEntry(ctx context.Context, entry Entry, identity s
 				return ErrImportDuplicate
 			}
 		}
+		if entry.SubjectID == "" {
+			var err error
+			entry.SubjectID, err = s.ensureCreatorSubject(ctx, tx, entry)
+			if err != nil {
+				return errors.Wrap(err, "ensure entry subject")
+			}
+		}
 		if err := s.insertEntry(ctx, tx, entry); err != nil {
 			return err
+		}
+		if err := s.writeEntrySubject(ctx, tx, entry); err != nil {
+			return errors.Wrap(err, "assign entry subject")
 		}
 		return s.writeEntryPostings(ctx, tx, entry)
 	}); err != nil {
@@ -464,6 +492,11 @@ func (s *SQLRepository) UpdateEntry(ctx context.Context, entry Entry) (Entry, er
 		}
 		if err := requireRowsAffected(result, ErrNotFound, "entry %q not found", entry.ID); err != nil {
 			return err
+		}
+		if entry.SubjectID != "" {
+			if err := s.writeEntrySubject(ctx, tx, entry); err != nil {
+				return errors.Wrap(err, "update entry subject")
+			}
 		}
 		if entry.TransferLegs == nil {
 			var count int
@@ -871,8 +904,8 @@ func (s *SQLRepository) entryByID(ctx context.Context, entryID string) (Entry, e
 			e.amount_cents, e.transaction_currency, e.account_currency, e.book_reporting_currency, e.exchange_rate,
 			e.occurred_at, e.note, e.merchant, e.tags, e.raw_source, e.created_at, e.updated_at,
 			l.source_amount_cents,l.source_currency,l.destination_amount_cents,l.destination_currency,
-			l.reporting_amount_cents,l.reporting_currency,l.fee_treatment
-		FROM entries e LEFT JOIN entry_transfer_legs l ON l.entry_id=e.id WHERE e.id = ?`), entryID)
+			l.reporting_amount_cents,l.reporting_currency,l.fee_treatment, COALESCE(es.subject_id,'')
+		FROM entries e LEFT JOIN entry_transfer_legs l ON l.entry_id=e.id LEFT JOIN entry_subjects es ON es.entry_id=e.id AND es.book_id=e.book_id WHERE e.id = ?`), entryID)
 	if err != nil {
 		return Entry{}, errors.Wrap(err, "load entry")
 	}
@@ -900,8 +933,11 @@ func (s *SQLRepository) scanEntries(rows *sql.Rows) ([]Entry, error) {
 		var sourceCurrency, destCurrency, reportingCurrency, feeTreatment sql.NullString
 		if err := rows.Scan(&entry.ID, &entry.BookID, &entry.CreatorUserID, &entry.Type, &accountID, &destinationAccountID, &categoryID,
 			&entry.AmountCents, &entry.TransactionCurrency, &entry.AccountCurrency, &entry.BookReportingCurrency, &entry.ExchangeRate,
-			(*sqlTime)(&entry.OccurredAt), &entry.Note, &entry.Merchant, &tags, &entry.RawSource, (*sqlTime)(&entry.CreatedAt), (*sqlTime)(&entry.UpdatedAt), &sourceAmount, &sourceCurrency, &destAmount, &destCurrency, &reportingAmount, &reportingCurrency, &feeTreatment); err != nil {
+			(*sqlTime)(&entry.OccurredAt), &entry.Note, &entry.Merchant, &tags, &entry.RawSource, (*sqlTime)(&entry.CreatedAt), (*sqlTime)(&entry.UpdatedAt), &sourceAmount, &sourceCurrency, &destAmount, &destCurrency, &reportingAmount, &reportingCurrency, &feeTreatment, &entry.SubjectID); err != nil {
 			return nil, errors.Wrap(err, "scan entry")
+		}
+		if entry.SubjectID == "" {
+			return nil, errors.Wrap(ErrInvalidInput, "stored entry missing subject attribution")
 		}
 		entry.AccountID = accountID.String
 		entry.DestinationAccountID = destinationAccountID.String

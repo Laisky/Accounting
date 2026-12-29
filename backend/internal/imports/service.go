@@ -426,8 +426,8 @@ func WacaiPayerPayee(row PreviewRow) string {
 	return ""
 }
 
-// ExplicitWacaiMember excludes the source payer/payee from household mapping.
-// Participant names are handled independently by the existing caller.
+// ExplicitWacaiMember excludes the source payer/payee from bookkeeping subject
+// attribution. Participant names remain informational source metadata.
 func ExplicitWacaiMember(row PreviewRow) string {
 	for _, alias := range []string{"member", "成员"} {
 		for key, val := range row.Raw {
@@ -453,9 +453,6 @@ func ProjectWacaiMemberMetadata(batch *Batch) {
 		row.PayerPayee = WacaiPayerPayee(*row)
 		row.Member = ExplicitWacaiMember(*row)
 		members.add(row.Member)
-		for _, participant := range row.Participants {
-			members.add(participant)
-		}
 	}
 	batch.Detected.Members = members.items
 }
@@ -555,9 +552,6 @@ func (d *detectedCollector) add(row PreviewRow) {
 	d.categories.add(row.Category)
 	d.currencies.add(row.Currency)
 	d.members.add(ExplicitWacaiMember(row))
-	for _, participant := range row.Participants {
-		d.members.add(participant)
-	}
 	d.merchants.add(row.Merchant)
 	for _, tag := range row.Tags {
 		d.tags.add(tag)

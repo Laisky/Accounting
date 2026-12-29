@@ -316,6 +316,46 @@ BookMemberRoleUpdateRequest:
   required: [role]
   properties:
     role: { type: string, enum: [owner, administrator, member, viewer] }
+BookSubject:
+  description: A ledger-owned attribution subject; an optional member link never grants ledger access or changes the transaction creator.
+  type: object
+  required: [id, bookId, name, archived, createdAt, updatedAt]
+  properties:
+    id: { type: string }
+    bookId: { type: string }
+    name: { type: string }
+    linkedMemberUserId:
+      type: string
+      description: Existing ledger member ID, omitted when unlinked.
+    archived: { type: boolean }
+    createdAt: { type: string, format: date-time }
+    updatedAt: { type: string, format: date-time }
+BookSubjectList:
+  allOf:
+    - $ref: "#/PageInfo"
+    - type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: { $ref: "#/BookSubject" }
+BookSubjectCreateRequest:
+  type: object
+  required: [name]
+  properties:
+    name: { type: string, minLength: 1 }
+    linkedMemberUserId:
+      type: [string, "null"]
+      description: Existing ledger member, or omit/null for an unlinked subject.
+BookSubjectUpdateRequest:
+  type: object
+  minProperties: 1
+  properties:
+    name: { type: string, minLength: 1 }
+    archived: { type: boolean }
+    linkedMemberUserId:
+      type: [string, "null"]
+      description: Omit to preserve the association, null to unlink, or specify an existing ledger member.
 AccountGroup:
   type: object
   required: [id, userId, name, sortOrder, createdAt, updatedAt]
@@ -467,6 +507,7 @@ Entry:
       id,
       bookId,
       creatorUserId,
+      subjectId,
       type,
       amountCents,
       transactionCurrency,
@@ -480,7 +521,12 @@ Entry:
     transferLegs: { $ref: "#/TransferLegs" }
     id: { type: string }
     bookId: { type: string }
-    creatorUserId: { type: string }
+    creatorUserId:
+      type: string
+      description: Authenticated creator, immutable and independent of attribution.
+    subjectId:
+      type: string
+      description: Stable ledger-local accounting subject used for reporting.
     type: { type: string }
     accountId: { type: string }
     destinationAccountId: { type: string }
@@ -509,8 +555,10 @@ EntryList:
           items: { $ref: "#/Entry" }
 EntryCreateRequest:
   type: object
-  required: [type, accountId, amountCents, transactionCurrency, occurredAt]
+  required:
+    [subjectId, type, accountId, amountCents, transactionCurrency, occurredAt]
   properties:
+    subjectId: { type: string, minLength: 1 }
     transferLegs: { $ref: "#/TransferLegs" }
     type: { type: string }
     accountId: { type: string }
@@ -530,6 +578,7 @@ EntryUpdateRequest:
   type: object
   minProperties: 1
   properties:
+    subjectId: { type: string, minLength: 1 }
     transferLegs: { $ref: "#/TransferLegs" }
     type: { type: string }
     accountId: { type: string }
@@ -723,8 +772,9 @@ ImportApplyRequest:
   required: [sourceHash]
   properties:
     sourceHash: { type: string }
-    memberMappings:
+    subjectMappings:
       type: object
+      description: Map a Wacai source member label to an existing subject ID in the ledger; unmapped labels create stable unlinked subjects.
       additionalProperties: { type: string }
     accountMappings:
       type: object

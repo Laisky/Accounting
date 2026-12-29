@@ -49,7 +49,7 @@ func TestExplicitTransferRoundTripFrozenAfterRateRefreshAndMetadataEdit(t *testi
 	}
 	service := NewServiceWithStore(repo)
 	legs := &TransferLegs{SourceAmountCents: 7200, SourceCurrency: "CNY", DestinationAmountCents: 1000, DestinationCurrency: "USD", ReportingAmountCents: 1000, ReportingCurrency: "USD", FeeTreatment: "none"}
-	request := CreateEntryRequest{Actor: Actor{UserID: "owner"}, BookID: book.ID, Type: EntryTypeTransfer, AccountID: "source", DestinationAccountID: "destination", AmountCents: 7200, TransactionCurrency: "CNY", OccurredAt: now, TransferLegs: legs}
+	request := CreateEntryRequest{Actor: Actor{UserID: "owner"}, BookID: book.ID, SubjectID: "creator:owner", Type: EntryTypeTransfer, AccountID: "source", DestinationAccountID: "destination", AmountCents: 7200, TransactionCurrency: "CNY", OccurredAt: now, TransferLegs: legs}
 	created, err := service.CreateEntry(ctx, request)
 	require.NoError(t, err)
 	read, err := repo.Entry(ctx, book.ID, created.ID)
