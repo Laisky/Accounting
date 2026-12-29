@@ -51,9 +51,10 @@ describe('App', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'More options' }));
     expect(screen.getByLabelText('Select language')).toBeInTheDocument();
-    expect(screen.getByText('Theme')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Theme' })).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Dark' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Theme' }));
+    fireEvent.click(screen.getByRole('menuitemradio', { name: 'Dark' }));
     expect(screen.getByRole('main')).toHaveClass('mobileShellThemeDark');
 
     fireEvent.click(screen.getByRole('button', { name: 'Edit book' }));
@@ -71,13 +72,13 @@ describe('App', () => {
     // A pointer press inside the open menu keeps it open.
     fireEvent.click(trigger);
     expect(trigger).toHaveAttribute('aria-expanded', 'true');
-    fireEvent.pointerDown(screen.getByText('Theme'));
+    fireEvent.pointerDown(screen.getByRole('button', { name: 'Theme' }));
     expect(trigger).toHaveAttribute('aria-expanded', 'true');
 
     // Pressing outside the menu dismisses it.
     fireEvent.pointerDown(document.body);
     await waitFor(() => expect(trigger).toHaveAttribute('aria-expanded', 'false'));
-    expect(screen.queryByText('Theme')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Theme' })).not.toBeInTheDocument();
 
     // Escape dismisses it too.
     fireEvent.click(trigger);

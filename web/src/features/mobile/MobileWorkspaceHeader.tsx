@@ -1,8 +1,7 @@
 import {
-  Check,
   ChevronDown,
   ChevronLeft,
-  Monitor,
+  Laptop,
   Moon,
   MoreHorizontal,
   Pencil,
@@ -11,9 +10,10 @@ import {
   WalletCards,
   Sun,
 } from 'lucide-react';
-import { useRef, type ReactNode } from 'react';
+import { useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { LanguageSelector } from '@/components/LanguageSelector';
+import { IconChoiceMenu } from '@/components/IconChoiceMenu';
 import { useBook } from '@/contexts/BookContext';
 import { useThemeContext } from '@/contexts/ThemeContext';
 import { useShellChrome } from '@/features/shell/useShellChrome';
@@ -239,61 +239,21 @@ function WorkspaceMenu({
             <Pencil size={17} />
             <span>{editTargetLabel}</span>
           </button>
-          <div className="workspaceMenuSection" aria-label={t('mobile.menu.language')}>
-            <LanguageSelector className="workspaceMenuLanguage" />
-          </div>
-          <div className="workspaceMenuSection" aria-label={t('mobile.menu.theme')}>
-            <span className="workspaceMenuLabel">{t('mobile.menu.theme')}</span>
-            <div className="themeChoiceGroup">
-              <ThemeChoice
-                mode="system"
-                selectedMode={themeMode}
-                icon={<Monitor size={16} />}
-                label={t('mobile.menu.themeSystem')}
-                onSelect={onThemeModeChange}
-              />
-              <ThemeChoice
-                mode="light"
-                selectedMode={themeMode}
-                icon={<Sun size={16} />}
-                label={t('mobile.menu.themeLight')}
-                onSelect={onThemeModeChange}
-              />
-              <ThemeChoice
-                mode="dark"
-                selectedMode={themeMode}
-                icon={<Moon size={16} />}
-                label={t('mobile.menu.themeDark')}
-                onSelect={onThemeModeChange}
-              />
-            </div>
-          </div>
+          <LanguageSelector className="workspaceMenuLanguage" compact />
+          <IconChoiceMenu
+            className="workspaceMenuTheme"
+            label={t('mobile.menu.theme')}
+            icon={{ system: Laptop, light: Sun, dark: Moon }[themeMode]}
+            value={themeMode}
+            choices={[
+              { value: 'system', label: t('mobile.menu.themeSystem'), icon: Laptop },
+              { value: 'light', label: t('mobile.menu.themeLight'), icon: Sun },
+              { value: 'dark', label: t('mobile.menu.themeDark'), icon: Moon },
+            ]}
+            onChange={onThemeModeChange}
+          />
         </div>
       ) : null}
     </div>
-  );
-}
-
-// ThemeChoice receives one theme option and returns a compact menu button for it.
-function ThemeChoice({
-  icon,
-  label,
-  mode,
-  onSelect,
-  selectedMode,
-}: {
-  icon: ReactNode;
-  label: string;
-  mode: ThemeMode;
-  onSelect: (mode: ThemeMode) => void;
-  selectedMode: ThemeMode;
-}) {
-  const isSelected = selectedMode === mode;
-  return (
-    <button type="button" aria-pressed={isSelected} onClick={() => onSelect(mode)}>
-      {icon}
-      <span>{label}</span>
-      {isSelected ? <Check size={15} /> : null}
-    </button>
   );
 }
