@@ -3,9 +3,10 @@ import { registerAndSignIn } from './helpers';
 
 test('workspace tools use compact actions and accessible preference dropdowns', async ({ page }) => {
   await registerAndSignIn(page, 'compact-workspace-menu');
+  await page.goto('/home');
+  await expect(page.getByLabel('Switch book')).toBeEnabled();
   for (const width of [320, 390, 1024, 1440]) {
     await page.setViewportSize({ width, height: 900 });
-    await page.goto('/home');
     const more = page.getByRole('button', { name: 'More options' });
     await more.click();
     const menu = page.locator('#workspace-menu');
