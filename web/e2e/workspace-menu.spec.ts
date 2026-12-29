@@ -44,5 +44,5 @@ test('workspace tools use compact actions and accessible preference dropdowns', 
   await menu.getByRole('menuitemradio', { name: 'Dark', exact: true }).click();
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
   await menu.getByRole('button', { name: 'Edit book' }).click();
-  await expect(page.getByLabel('Book name')).toBeVisible();
+  await expect(page.getByRole('textbox', { name: 'Book name', exact: true })).toBeVisible();
 });
