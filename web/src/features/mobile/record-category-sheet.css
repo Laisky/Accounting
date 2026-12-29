@@ -211,7 +211,7 @@
   display: none;
 }
 
-.mobileShellThemeDark .categorySheetItemActive {
+:root[data-theme='dark'] .mobileShell .categorySheetItemActive {
   background: var(--tone-29-0p035-178);
   color: var(--tone-88-0p07-178);
 }

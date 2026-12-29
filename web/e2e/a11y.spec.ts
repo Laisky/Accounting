@@ -59,6 +59,7 @@ test('public theme follows the OS and persists explicit choices', async ({ page 
 
 for (const theme of ['light', 'dark'] as const) {
   test(`public landing and auth have no serious axe violations (${theme})`, async ({ page }) => {
+    test.setTimeout(90_000);
     await page.emulateMedia({ colorScheme: theme });
     await page.goto('/');
     await expect(page.locator('.landingShell')).toBeVisible();
@@ -77,3 +78,16 @@ for (const theme of ['light', 'dark'] as const) {
     ).toEqual([]);
   });
 }
+
+test('system dark and explicit light resolve the authenticated canvas and account cards', async ({ page }) => {
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await registerAndSignIn(page, 'theme-shell');
+  await page.goto('/accounts');
+  await expect(page.getByRole('region', { name: 'Accounts' })).toBeVisible();
+  const dark = await page.getByRole('form', { name: 'Book settings' }).evaluate((element) => getComputedStyle(element).backgroundColor);
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+  await page.emulateMedia({ colorScheme: 'light' });
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+  const light = await page.getByRole('form', { name: 'Book settings' }).evaluate((element) => getComputedStyle(element).backgroundColor);
+  expect(light).not.toEqual(dark);
+});

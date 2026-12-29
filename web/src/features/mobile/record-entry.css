@@ -477,7 +477,7 @@
   }
 }
 
-.mobileShellThemeDark .recordEntryPanel {
+:root[data-theme='dark'] .mobileShell .recordEntryPanel {
   --record-bg: var(--tone-18-0p014-235);
   --record-surface: var(--tone-22-0p015-235);
   --record-ink: var(--tone-91-0p012-230);
@@ -487,25 +487,25 @@
   --record-keypad-line: var(--tone-32-0p024-258);
 }
 
-.mobileShellThemeDark .selectedCategoryCard,
-.mobileShellThemeDark .recordFieldChips label,
-.mobileShellThemeDark .recordRecentList li,
-.mobileShellThemeDark .recordRecentActions input {
+:root[data-theme='dark'] .mobileShell .selectedCategoryCard,
+:root[data-theme='dark'] .mobileShell .recordFieldChips label,
+:root[data-theme='dark'] .mobileShell .recordRecentList li,
+:root[data-theme='dark'] .mobileShell .recordRecentActions input {
   border-color: var(--record-border);
   box-shadow: none;
 }
 
-.mobileShellThemeDark .categoryShortcutGrid button span {
+:root[data-theme='dark'] .mobileShell .categoryShortcutGrid button span {
   background: var(--tone-30-0p018-235);
   color: var(--tone-78-0p018-230);
 }
 
-.mobileShellThemeDark .categoryShortcutGrid .categoryShortcutActive span {
+:root[data-theme='dark'] .mobileShell .categoryShortcutGrid .categoryShortcutActive span {
   background: var(--record-accent);
   color: var(--tone-100-0-0);
 }
 
-.mobileShellThemeDark .categoryShortcutGrid .categoryAllShortcut span {
+:root[data-theme='dark'] .mobileShell .categoryShortcutGrid .categoryAllShortcut span {
   background: var(--tone-31-0p018-235);
   color: var(--tone-82-0p018-230);
 }

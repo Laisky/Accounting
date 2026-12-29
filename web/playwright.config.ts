@@ -39,6 +39,7 @@ export default defineConfig({
       env: {
         ACCOUNTING_ADDR: `127.0.0.1:${backendPort}`,
         ACCOUNTING_AUTH_EMAIL_VERIFICATION_REQUIRED: 'false',
+        ACCOUNTING_AUTH_RATE_LIMIT_LIMIT: '200',
         ACCOUNTING_AUTH_EXTERNAL_SSO_ENABLED: 'true',
         ACCOUNTING_AUTH_EXTERNAL_SSO_LOGIN_URL: `${backendURL}/api/v1/health`,
         ACCOUNTING_AUTH_EXTERNAL_SSO_PUBLIC_KEY_PEM:

@@ -8,8 +8,7 @@
  * breakpoint numbers (768/1024/1280) still have to be written directly in @media/@container.
  *
  * Theme: ThemeProvider writes data-theme="light|dark" on <html>. Semantic color tokens
- * resolve to dark values under :root[data-theme="dark"]. (Legacy feature CSS still themes
- * through the .mobileShellThemeDark shell class; migrating it onto these tokens is ongoing.)
+ * resolve to dark values under :root[data-theme="dark"]. The root attribute drives all shell and component color modes.
  */
 @layer tokens {
   :root {
@@ -48,6 +47,11 @@
     --accent: var(--tone-42-0p13-250);
     --accent-strong: var(--tone-42-0p13-250);
     --accent-ink: var(--tone-100-0-0);
+    --selection: var(--tone-95-0p03-258);
+    --selection-ink: var(--tone-42-0p13-250);
+    --selection-border: var(--tone-88-0p05-250);
+    --flow-positive: var(--tone-46-0p11-152);
+    --flow-negative: var(--tone-45-0p17-28);
 
     /* --- Status --- */
     --positive: var(--tone-46-0p11-152);
@@ -119,6 +123,11 @@
     --accent: var(--tone-69-0p14-255);
     --accent-strong: var(--tone-57-0p13-250);
     --accent-ink: var(--tone-20-0p035-235);
+    --selection: var(--tone-31-0p018-235);
+    --selection-ink: var(--tone-80-0p05-258);
+    --selection-border: var(--tone-57-0p13-250);
+    --flow-positive: var(--tone-78-0p095-156);
+    --flow-negative: var(--tone-79-0p09-36);
 
     --focus: var(--tone-69-0p14-255);
   }
