@@ -4,7 +4,11 @@ import { registerAndSignIn } from './helpers';
 test('native account balances and same-account FX detail edits stay independent by currency', async ({ page }) => {
   test.setTimeout(90000);
   await registerAndSignIn(page, 'currency-detail');
-  const book = (await (await page.request.get('/api/v1/books')).json()).items[0];
+  const bookResponse = await page.request.post('/api/v1/books', {
+    data: { name: 'Synthetic currency ledger', reportingCurrency: 'USD' },
+  });
+  expect(bookResponse.status()).toBe(201);
+  const book = await bookResponse.json();
   const bookPath = '/api/v1/books/' + book.id;
   const subject = (await (await page.request.get(bookPath + '/subjects')).json()).items[0];
   const groupResponse = await page.request.post('/api/v1/accounts/groups', {
