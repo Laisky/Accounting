@@ -569,7 +569,7 @@ ImportPreviewRow:
     category: { type: string }
     book: { type: string }
     member: { type: string }
-    payerPayee: { type: string, description: Independent Wacai source payer/payee, not a household member identity. }
+    payerPayee: { type: string, description: "Independent Wacai source payer/payee, not a household member identity." }
     participants:
       type: array
       items: { type: string }

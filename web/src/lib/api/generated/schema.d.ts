@@ -2444,7 +2444,7 @@ export interface components {
       category?: string;
       book?: string;
       member?: string;
-      /** @description Independent Wacai source payer/payee */
+      /** @description Independent Wacai source payer/payee, not a household member identity. */
       payerPayee?: string;
       participants?: string[];
       merchant?: string;

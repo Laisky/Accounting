@@ -462,7 +462,7 @@ test('authenticated user uses the mobile accounting tabs', async ({ page }) => {
   await expect(page.getByText('wacai.csv')).toBeVisible();
   await page.getByRole('button', { name: 'Stage import' }).click();
   await expect(page.getByText('Import staged')).toBeVisible();
-  await expect(page.getByLabel('Import preview summary').getByText('Rows')).toBeVisible();
+  await expect(page.getByLabel('Import preview summary').getByText('Rows', { exact: true })).toBeVisible();
   await expect(page.getByLabel('Detected import values').getByText('Cash')).toBeVisible();
   await expect(page.getByLabel('Detected import values').getByText('Dining')).toBeVisible();
   await expect(page.getByLabel('Import row diagnostics').getByText('Import lunch')).toBeVisible();
