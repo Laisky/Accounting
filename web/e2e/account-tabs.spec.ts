@@ -48,11 +48,10 @@ test('create and edit one account with independent native currency balances', as
   await expect(page.getByText('Account created.')).toBeVisible();
   const row = page.getByRole('listitem').filter({ hasText: 'Multi-currency wallet' });
   await expect(row).toHaveCount(1);
-  await expect(row.getByText('$123.45', { exact: true })).toBeVisible();
-  await expect(row.getByText('CAD', { exact: true })).toBeVisible();
   const native = row.locator('.accountNativeBalances b');
   await expect(native).toHaveCount(2);
-  await expect(native.nth(1)).toContainText('0.00');
+  await expect(native.filter({ hasText: 'USD' })).toContainText('$123.45');
+  await expect(native.filter({ hasText: 'CAD' })).toContainText('0.00');
   await row.getByRole('button', { name: 'Edit currencies for Multi-currency wallet' }).click();
   const dialog = page.getByRole('dialog', { name: 'Edit currencies for Multi-currency wallet' });
   await expect(dialog).toBeVisible();
