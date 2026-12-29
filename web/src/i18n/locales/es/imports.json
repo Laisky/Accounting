@@ -151,7 +151,12 @@
       "description": "Elige un sujeto existente o crea automáticamente uno sin vincular con el nombre del archivo. No se necesita una cuenta de inicio de sesión.",
       "automatic": "Crear sujeto sin vincular automáticamente",
       "forSource": "Sujeto de {{name}}",
-      "unspecified": "Sujeto no especificado"
+      "unspecified": "Sujeto no especificado",
+      "memberIdentifier": "Correo electrónico o UID",
+      "memberForSource": "Correo electrónico o UID de {{name}}",
+      "linkMember": "Vincular miembro existente",
+      "noMatch": "No hay un miembro activo coincidente. Para añadir a alguien, ve a Cuentas → Miembros del libro, introduce su UID y elige un rol de acceso; después vuelve a intentarlo.",
+      "linked": "Vinculado a un miembro del libro"
     },
     "review": {
       "accountChoices": "Cuentas",

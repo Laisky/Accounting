@@ -166,3 +166,78 @@ test('Wacai singleton participant becomes the source subject only when no member
   expect(entries.find((entry) => entry.note === 'Synthetic explicit')?.subjectId).toBe(explicit?.id);
   expect(entries.find((entry) => entry.note === 'Synthetic explicit blank')?.subjectId).toBe(unspecified?.id);
 });
+
+test('Wacai source mapping accepts exact active ledger-member email or UID without granting access', async ({
+  page,
+  browser,
+  baseURL,
+}) => {
+  test.setTimeout(90000);
+  await registerAndSignIn(page, 'subject-link-owner');
+  await page.goto('/accounts');
+  await page.getByRole('button', { name: 'Set up default accounts', exact: true }).click();
+  await expect(page.getByText('Default accounts ready.')).toBeVisible();
+  const ownerId = (await (await page.request.get('/api/v1/auth/session')).json()).actor.userId;
+  const book = (await (await page.request.get('/api/v1/books')).json()).items[0];
+  const base = '/api/v1/books/' + book.id;
+  const outsider = await browser.newContext({ baseURL });
+  try {
+    const otherPage = await outsider.newPage();
+    const otherEmail = await registerAndSignIn(otherPage, 'subject-link-member');
+    const otherId = (await (await otherPage.request.get('/api/v1/auth/session')).json()).actor.userId;
+    await page.goto('/imports');
+    await page.getByLabel('Upload Wacai export file').setInputFiles({
+      name: 'subject-link.csv',
+      mimeType: 'text/csv',
+      buffer: Buffer.from(header + firstRow + thirdRow),
+    });
+    await page.getByRole('button', { name: 'Upload', exact: true }).click();
+    await expect(page.getByText('File uploaded.')).toBeVisible();
+    await page
+      .locator('summary')
+      .filter({ hasText: /^Bookkeeping subjects$/ })
+      .click();
+    const label = page.getByLabel('Email or UID for ' + sourceSubject, { exact: true });
+    const row = label.locator('xpath=ancestor::div[@class="mobileImportMappingRow"]');
+    await label.fill(otherEmail);
+    await row.getByRole('button', { name: 'Link existing member' }).click();
+    await expect(row.getByRole('alert')).toContainText('No matching active ledger member');
+    expect((await (await page.request.get(base + '/members')).json()).items).toHaveLength(1);
+    expect((await (await page.request.get(base + '/subjects')).json()).items).toHaveLength(1);
+    expect((await otherPage.request.get(base + '/subjects')).status()).toBe(403);
+    // Deliberate, separate membership action, not an implicit side effect of linking.
+    const membership = await page.request.post(base + '/members', {
+      data: { userId: otherId, role: 'viewer', displayName: 'Synthetic member' },
+    });
+    expect(membership.status()).toBe(201);
+    await row.getByRole('button', { name: 'Link existing member' }).click();
+    const mapping = page.getByRole('combobox', { name: 'Subject for ' + sourceSubject });
+    await expect(mapping).not.toHaveValue('');
+    const uid = page.getByLabel('Email or UID for Shared category', { exact: true });
+    await uid.fill(ownerId);
+    await uid
+      .locator('xpath=ancestor::div[@class="mobileImportMappingRow"]')
+      .getByRole('button', { name: 'Link existing member' })
+      .click();
+    const uidMapping = page.getByRole('combobox', { name: 'Subject for Shared category' });
+    await expect(uidMapping).not.toHaveValue('');
+    const linkedSubjects: BookSubject[] = (await (await page.request.get(base + '/subjects')).json()).items;
+    expect(linkedSubjects.find((item) => item.name === sourceSubject)?.linkedMemberUserId).toBe(otherId);
+    expect(linkedSubjects.find((item) => item.name === 'Shared category')?.linkedMemberUserId).toBe(ownerId);
+    expect((await (await page.request.get(base + '/members')).json()).items).toHaveLength(2);
+    await page.getByRole('button', { name: 'Import', exact: true }).click();
+    await expect(page.getByText('Imported: 2 · Already imported: 0')).toBeVisible();
+    const entryResponse = await (await page.request.get(base + '/entries?page=1&page_size=100')).json();
+    const entries: Entry[] = entryResponse.items ?? entryResponse.entries;
+    expect(entries).toHaveLength(2);
+    expect(entries.every((entry) => entry.creatorUserId === ownerId)).toBeTruthy();
+    expect(entries.map((entry) => entry.subjectId).sort()).toEqual(
+      linkedSubjects
+        .filter((item) => [sourceSubject, 'Shared category'].includes(item.name))
+        .map((item) => item.id)
+        .sort(),
+    );
+  } finally {
+    await outsider.close();
+  }
+});

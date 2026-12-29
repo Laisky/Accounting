@@ -151,7 +151,12 @@
       "description": "Choose an existing subject or create an unlinked subject from the source name automatically. No sign-in account is needed.",
       "automatic": "Create unlinked subject automatically",
       "forSource": "Subject for {{name}}",
-      "unspecified": "Unspecified source subject"
+      "unspecified": "Unspecified source subject",
+      "memberIdentifier": "Email or UID",
+      "memberForSource": "Email or UID for {{name}}",
+      "linkMember": "Link existing member",
+      "noMatch": "No matching active ledger member. To add someone, use Accounts → Ledger members with their UID and choose an access role, then try again.",
+      "linked": "Linked to an existing ledger member"
     },
     "review": {
       "accountChoices": "Accounts",

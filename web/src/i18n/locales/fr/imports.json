@@ -151,7 +151,12 @@
       "description": "Choisissez un sujet existant ou créez automatiquement un sujet non associé à partir du nom du fichier. Aucun compte de connexion nécessaire.",
       "automatic": "Créer automatiquement un sujet non associé",
       "forSource": "Sujet pour {{name}}",
-      "unspecified": "Sujet non spécifié"
+      "unspecified": "Sujet non spécifié",
+      "memberIdentifier": "Adresse e-mail ou UID",
+      "memberForSource": "Adresse e-mail ou UID de {{name}}",
+      "linkMember": "Associer un membre existant",
+      "noMatch": "Aucun membre actif correspondant dans ce livre. Pour ajouter quelqu’un, utilisez Comptes → Membres du livre avec son UID et choisissez un rôle d’accès, puis réessayez.",
+      "linked": "Associé à un membre du livre"
     },
     "review": {
       "accountChoices": "Comptes",

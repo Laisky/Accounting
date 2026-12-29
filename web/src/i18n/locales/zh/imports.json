@@ -151,7 +151,12 @@
       "description": "可选择已有记账对象，也可按原账单名称自动创建不关联成员的对象。无需登录账号。",
       "automatic": "自动创建不关联成员的对象",
       "forSource": "{{name}} 对应的记账对象",
-      "unspecified": "未指定记账对象"
+      "unspecified": "未指定记账对象",
+      "memberIdentifier": "邮箱或 UID",
+      "memberForSource": "{{name}} 的邮箱或 UID",
+      "linkMember": "关联已有成员",
+      "noMatch": "未匹配到当前账本的有效成员。如需新增成员，请前往账户 → 账本成员，输入其 UID 并选择访问角色后重试。",
+      "linked": "已关联当前账本成员"
     },
     "review": {
       "accountChoices": "账户",

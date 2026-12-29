@@ -12,6 +12,8 @@ import {
   type ImportTransferLegMappings,
 } from '@/lib/api/imports';
 import { type BookListItem, type BookSubject } from '@/lib/api/ledger';
+import { useBookSubjectMutations } from '@/hooks/useBookSubjects';
+import { ApiError } from '@/lib/apiClient';
 import { apiErrorMessage } from '@/lib/apiErrorMessage';
 import './import-preview.css';
 import { ImportAccountMappings } from './ImportAccountMappings';
@@ -89,6 +91,11 @@ export function ImportPreviewView({
     mappings: {},
   });
   const accountScope = selectedBookId + ':' + (previewBatch?.id ?? '');
+  const subjectMutations = useBookSubjectMutations(selectedBookId);
+  const subjectLinkPending = subjectMutations.create.isPending || subjectMutations.update.isPending;
+  const canLinkSubject = books.some(
+    (book) => book.id === selectedBookId && (book.role === 'owner' || book.role === 'administrator'),
+  );
   const subjectMappings = subjectReview.scope === accountScope ? subjectReview.mappings : {};
   const accountMappings = accountReview.scope === accountScope ? accountReview.mappings : {};
   const transferLegMappings = transferReview.scope === accountScope ? transferReview.mappings : {};
@@ -177,15 +184,17 @@ export function ImportPreviewView({
         label: t('imports.checklist.amounts', { count: sourceCorrectionIssues.length }),
       });
   }
-  const readyToImport = Boolean(
-    previewBatch &&
-    selectedBookId &&
-    previewBatch.errorCount === 0 &&
-    accountPlanReady &&
-    currentPlan &&
-    currentPlan.candidateCount > 0 &&
-    stage === 'staged',
-  );
+  const readyToImport =
+    !subjectLinkPending &&
+    Boolean(
+      previewBatch &&
+      selectedBookId &&
+      previewBatch.errorCount === 0 &&
+      accountPlanReady &&
+      currentPlan &&
+      currentPlan.candidateCount > 0 &&
+      stage === 'staged',
+    );
 
   function handleAccountMappingChange(key: string, value: string) {
     const mappings = { ...accountMappings };
@@ -499,11 +508,23 @@ export function ImportPreviewView({
             <details className="importDisclosure">
               <summary>{t('imports.subjectMapping.title')}</summary>
               <SubjectMappings
+                key={accountScope}
                 mappings={subjectMappings}
                 sourceNames={sourceSubjects}
                 subjects={subjects}
                 disabled={!selectedBookId || stage !== 'staged'}
                 onChange={handleSubjectMappingChange}
+                canLink={canLinkSubject}
+                linking={subjectLinkPending}
+                onLink={async (sourceName, identifier, subjectId) => {
+                  const subject = subjectId
+                    ? await subjectMutations.update.mutateAsync({ subjectId, input: { memberIdentifier: identifier } })
+                    : await subjectMutations.create.mutateAsync({
+                        name: sourceName || 'Unspecified',
+                        memberIdentifier: identifier,
+                      });
+                  handleSubjectMappingChange(sourceName, subject.id);
+                }}
               />
             </details>
           ) : null}
@@ -639,12 +660,18 @@ function SubjectMappings({
   sourceNames,
   subjects,
   disabled,
+  canLink,
+  linking,
+  onLink,
 }: {
   mappings: Record<string, string>;
   onChange: (sourceName: string, value: string) => void;
   sourceNames: string[];
   subjects: BookSubject[];
   disabled: boolean;
+  canLink: boolean;
+  linking: boolean;
+  onLink: (sourceName: string, identifier: string, subjectId?: string) => Promise<void>;
 }) {
   const { t } = useTranslation();
   const activeSubjects = subjects.filter((subject) => !subject.archived);
@@ -660,12 +687,19 @@ function SubjectMappings({
         {sourceNames.map((sourceName) => {
           const label = sourceName || t('imports.subjectMapping.unspecified');
           const selected = Object.hasOwn(mappings, sourceName) ? mappings[sourceName] : '';
+          const matches = activeSubjects.filter((subject) => subject.name === (sourceName || 'Unspecified'));
+          const target = selected
+            ? activeSubjects.find((subject) => subject.id === selected)
+            : matches.length === 1
+              ? matches[0]
+              : undefined;
+          const unambiguous = Boolean(target || (!selected && matches.length === 0));
           return (
-            <label key={sourceName} className="mobileImportMappingRow">
+            <div key={sourceName} className="mobileImportMappingRow">
               <span>{label}</span>
               <select
                 value={selected}
-                disabled={disabled}
+                disabled={disabled || linking}
                 aria-label={t('imports.subjectMapping.forSource', { name: label })}
                 onChange={(event) => onChange(sourceName, event.target.value)}
               >
@@ -681,11 +715,72 @@ function SubjectMappings({
                   </option>
                 ))}
               </select>
-            </label>
+              {target?.linkedMemberUserId ? (
+                <p className="importSubjectLinked">{t('imports.subjectMapping.linked')}</p>
+              ) : null}
+              {canLink && unambiguous && !target?.linkedMemberUserId ? (
+                <SubjectMemberLink
+                  label={label}
+                  disabled={disabled || linking}
+                  onLink={(identifier) => onLink(sourceName, identifier, target?.id)}
+                />
+              ) : null}
+            </div>
           );
         })}
       </div>
     </section>
+  );
+}
+
+// SubjectMemberLink deliberately creates only attribution for an already authorized ledger member.
+function SubjectMemberLink({
+  label,
+  disabled,
+  onLink,
+}: {
+  label: string;
+  disabled: boolean;
+  onLink: (identifier: string) => Promise<void>;
+}) {
+  const { t } = useTranslation();
+  const [identifier, setIdentifier] = useState('');
+  const [failure, setFailure] = useState('');
+  async function link() {
+    setFailure('');
+    try {
+      await onLink(identifier.trim());
+      setIdentifier('');
+    } catch (error) {
+      setFailure(
+        error instanceof ApiError && error.status === 400
+          ? t('imports.subjectMapping.noMatch')
+          : apiErrorMessage(t, error, 'mobile.subjects.error'),
+      );
+    }
+  }
+  return (
+    <div className="importSubjectLink">
+      <label>
+        <span>{t('imports.subjectMapping.memberIdentifier')}</span>
+        <input
+          type="text"
+          maxLength={254}
+          autoComplete="off"
+          value={identifier}
+          disabled={disabled}
+          aria-label={t('imports.subjectMapping.memberForSource', { name: label })}
+          onChange={(event) => {
+            setIdentifier(event.target.value);
+            setFailure('');
+          }}
+        />
+      </label>
+      <button type="button" disabled={disabled || !identifier.trim()} onClick={() => void link()}>
+        {t('imports.subjectMapping.linkMember')}
+      </button>
+      {failure ? <p role="alert">{failure}</p> : null}
+    </div>
   );
 }
 

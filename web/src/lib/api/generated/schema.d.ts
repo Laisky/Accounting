@@ -2455,12 +2455,16 @@ export interface components {
       name: string;
       /** @description Existing ledger member, or omit/null for an unlinked subject. */
       linkedMemberUserId?: string | null;
+      /** @description Exact registered email or UID of an existing ledger member. Mutually exclusive with linkedMemberUserId; an absent or non-member match is not disclosed. */
+      memberIdentifier?: string;
     };
     BookSubjectUpdateRequest: {
       name?: string;
       archived?: boolean;
       /** @description Omit to preserve the association, null to unlink, or specify an existing ledger member. */
       linkedMemberUserId?: string | null;
+      /** @description Exact active registered email or UID of an existing ledger member. Mutually exclusive with linkedMemberUserId. */
+      memberIdentifier?: string;
     };
     AccountGroup: {
       id: string;

@@ -151,7 +151,12 @@
       "description": "既存の対象を選ぶか、元の名称でメンバー未関連付けの対象を自動作成できます。ログインアカウントは不要です。",
       "automatic": "未関連付けの対象を自動作成",
       "forSource": "{{name}} の記帳対象",
-      "unspecified": "未指定の記帳対象"
+      "unspecified": "未指定の記帳対象",
+      "memberIdentifier": "メールアドレスまたはUID",
+      "memberForSource": "{{name}} のメールアドレスまたはUID",
+      "linkMember": "既存メンバーを関連付け",
+      "noMatch": "帳簿に一致する有効なメンバーがいません。追加するには、アカウント → 帳簿メンバーでUIDとアクセス権限を指定してから再試行してください。",
+      "linked": "帳簿の既存メンバーに関連付け済み"
     },
     "review": {
       "accountChoices": "口座",

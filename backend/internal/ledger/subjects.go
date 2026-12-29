@@ -134,6 +134,15 @@ func (s *Service) authorizeSubjectManager(ctx context.Context, actor Actor, book
 	return nil
 }
 
+// ValidateSubjectMemberLink verifies manager authority and an explicit existing ledger member
+// before returning a registered identity to the caller; it never creates membership.
+func (s *Service) ValidateSubjectMemberLink(ctx context.Context, actor Actor, bookID, userID string) error {
+	if err := s.authorizeSubjectManager(ctx, actor, bookID); err != nil {
+		return err
+	}
+	return s.validateSubjectLink(ctx, bookID, userID)
+}
+
 func (s *Service) validateSubjectLink(ctx context.Context, bookID, userID string) error {
 	if userID == "" {
 		return nil

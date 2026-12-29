@@ -358,6 +358,10 @@ BookSubjectCreateRequest:
     linkedMemberUserId:
       type: [string, "null"]
       description: Existing ledger member, or omit/null for an unlinked subject.
+    memberIdentifier:
+      type: string
+      maxLength: 254
+      description: Exact registered email or UID of an existing ledger member. Mutually exclusive with linkedMemberUserId; an absent or non-member match is not disclosed.
 BookSubjectUpdateRequest:
   type: object
   minProperties: 1
@@ -367,6 +371,10 @@ BookSubjectUpdateRequest:
     linkedMemberUserId:
       type: [string, "null"]
       description: Omit to preserve the association, null to unlink, or specify an existing ledger member.
+    memberIdentifier:
+      type: string
+      maxLength: 254
+      description: Exact active registered email or UID of an existing ledger member. Mutually exclusive with linkedMemberUserId.
 AccountGroup:
   type: object
   required: [id, userId, name, sortOrder, createdAt, updatedAt]

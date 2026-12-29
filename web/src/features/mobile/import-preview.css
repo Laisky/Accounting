@@ -711,3 +711,40 @@
 #import-amounts > button {
   justify-self: start;
 }
+
+.importSubjectLink {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  align-items: end;
+}
+
+.importSubjectLink label {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+
+.importSubjectLink input,
+.importSubjectLink button {
+  min-height: var(--tap-target);
+  min-width: 0;
+  width: 100%;
+  padding: 0 10px;
+  border: 1px solid var(--border-strong);
+  border-radius: 8px;
+  background: var(--surface-raised);
+  color: var(--ink);
+  font: inherit;
+}
+
+.importSubjectLink p {
+  margin: 0;
+  font-size: 0.86rem;
+}
+
+.importSubjectLinked {
+  margin: 0;
+  color: var(--ink);
+  font-size: 0.86rem;
+}

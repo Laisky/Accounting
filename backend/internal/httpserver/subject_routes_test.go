@@ -39,6 +39,17 @@ func TestBookSubjectsAreAttributionNotMembership(t *testing.T) {
 	call("user-stranger", http.MethodGet, subjects, "", http.StatusForbidden)
 	call("user-viewer", http.MethodPost, subjects, `{"name":"Household common"}`, http.StatusForbidden)
 	call("user-member", http.MethodPost, subjects, `{"name":"Household common"}`, http.StatusForbidden)
+	// Exact identifier must only resolve active existing ledger members, with indistinguishable failures.
+	byEmail := call("user-owner", http.MethodPost, subjects, `{"name":"Alias by email","memberIdentifier":" USER-MEMBER@EXAMPLE.TEST "}`, http.StatusCreated)
+	require.Equal(t, "user-member", byEmail["linkedMemberUserId"])
+	byUID := call("user-owner", http.MethodPost, subjects, `{"name":"Alias by UID","memberIdentifier":"user-member"}`, http.StatusCreated)
+	require.Equal(t, "user-member", byUID["linkedMemberUserId"])
+	unknown := call("user-owner", http.MethodPost, subjects, `{"name":"Alias","memberIdentifier":"unknown@example.test"}`, http.StatusBadRequest)
+	nonMember := call("user-owner", http.MethodPost, subjects, `{"name":"Alias","memberIdentifier":"user-stranger@example.test"}`, http.StatusBadRequest)
+	require.Equal(t, unknown, nonMember)
+	call("user-owner", http.MethodPost, subjects, `{"name":"Alias","memberIdentifier":"user-member","linkedMemberUserId":"user-owner"}`, http.StatusBadRequest)
+	call("user-member", http.MethodPost, subjects, `{"name":"Alias","memberIdentifier":"user-owner"}`, http.StatusForbidden)
+	call("user-stranger", http.MethodPost, subjects, `{"name":"Alias","memberIdentifier":"user-owner"}`, http.StatusForbidden)
 	created := call("user-owner", http.MethodPost, subjects, `{"name":"Household common"}`, http.StatusCreated)
 	subjectID, ok := created["id"].(string)
 	require.True(t, ok)
@@ -49,6 +60,13 @@ func TestBookSubjectsAreAttributionNotMembership(t *testing.T) {
 	require.NotEmpty(t, page["items"])
 
 	path := subjects + "/" + subjectID
+	linkedIdentifier := call("user-owner", http.MethodPatch, path, `{"memberIdentifier":"USER-MEMBER@example.test"}`, http.StatusOK)
+	require.Equal(t, subjectID, linkedIdentifier["id"])
+	require.Equal(t, "user-member", linkedIdentifier["linkedMemberUserId"])
+	unknownPatch := call("user-owner", http.MethodPatch, subjects+"/nonexistent", `{"memberIdentifier":"unknown@example.test"}`, http.StatusBadRequest)
+	foreignPatch := call("user-owner", http.MethodPatch, subjects+"/nonexistent", `{"memberIdentifier":"user-stranger"}`, http.StatusBadRequest)
+	require.Equal(t, unknownPatch, foreignPatch)
+	call("user-owner", http.MethodPatch, path, `{"memberIdentifier":"user-member","linkedMemberUserId":null}`, http.StatusBadRequest)
 	// A link may only identify an existing ledger member, and must not grant access.
 	call("user-owner", http.MethodPatch, path, `{"linkedMemberUserId":"user-stranger"}`, http.StatusBadRequest)
 	call("user-stranger", http.MethodGet, subjects, "", http.StatusForbidden)
