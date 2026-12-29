@@ -173,13 +173,16 @@ func (s *SQLRepository) ResolveImportSubject(ctx context.Context, source, source
 }
 
 func (s *SQLRepository) ensureCreatorSubject(ctx context.Context, tx storage.DBTX, entry Entry) (string, error) {
-	var displayName string
-	err := tx.QueryRowContext(ctx, storage.Rebind(s.dialect, `SELECT display_name FROM book_members WHERE book_id=? AND user_id=?`), entry.BookID, entry.CreatorUserID).Scan(&displayName)
-	if err != nil && !errors.Is(err, sql.ErrNoRows) {
+	var displayName, ownerUserID, memberUserID string
+	err := tx.QueryRowContext(ctx, storage.Rebind(s.dialect, `
+		SELECT b.owner_user_id, COALESCE(m.user_id,''), COALESCE(m.display_name,'')
+		FROM books b LEFT JOIN book_members m ON m.book_id=b.id AND m.user_id=?
+		WHERE b.id=?`), entry.CreatorUserID, entry.BookID).Scan(&ownerUserID, &memberUserID, &displayName)
+	if err != nil {
 		return "", errors.Wrap(err, "read creator membership")
 	}
-	memberPresent := err == nil
-	subject := creatorSubject(entry.BookID, entry.CreatorUserID, displayName, entry.CreatedAt, entry.UpdatedAt)
+	memberPresent := memberUserID != ""
+	subject := creatorSubject(entry.BookID, entry.CreatorUserID, displayName, ownerUserID == entry.CreatorUserID, entry.CreatedAt, entry.UpdatedAt)
 	inserted, err := s.insertSubject(ctx, tx, subject)
 	if err != nil {
 		return "", errors.Wrap(err, "ensure creator subject")
