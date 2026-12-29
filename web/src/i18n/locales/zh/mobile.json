@@ -101,6 +101,17 @@
         "member": "成员",
         "viewer": "只读成员"
       },
+      "balanceLoading": "正在读取余额…",
+      "balanceLoadFailed": "暂未能读取账户余额。",
+      "retryBalance": "重试",
+      "balancePartial": "{{count}} 个账户余额不完整，仅显示已知小计。",
+      "balanceNativeOnly": "暂无可用汇率，按原币种显示余额。",
+      "balanceEstimated": "按当前汇率估算。",
+      "balanceKnownSubtotal": "已知小计",
+      "unassignedAccount": "未分配账户（{{currency}}）",
+      "unassignedDestinationAccount": "未分配转入账户（{{currency}}）",
+      "unassignedHint": "原始记录未填写账户",
+      "unassignedGroup": "未分配账户",
       "balanceUnavailable": "无法确定",
       "balanceScope": "你有权查看的全部账本"
     },

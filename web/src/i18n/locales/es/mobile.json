@@ -101,6 +101,17 @@
         "member": "Miembro",
         "viewer": "Lector"
       },
+      "balanceLoading": "Cargando saldos…",
+      "balanceLoadFailed": "No se pudieron cargar los saldos.",
+      "retryBalance": "Reintentar",
+      "balancePartial": "{{count}} saldos incompletos; solo subtotales conocidos.",
+      "balanceNativeOnly": "Sin tipos de cambio disponibles. Totales por divisa original.",
+      "balanceEstimated": "Estimación con tipos de cambio actuales.",
+      "balanceKnownSubtotal": "Subtotal conocido",
+      "unassignedAccount": "Sin asignar ({{currency}})",
+      "unassignedDestinationAccount": "Destino sin asignar ({{currency}})",
+      "unassignedHint": "No se indicó la cuenta de origen",
+      "unassignedGroup": "Cuentas sin asignar",
       "balanceUnavailable": "No disponible",
       "balanceScope": "En los libros actualmente accesibles"
     },

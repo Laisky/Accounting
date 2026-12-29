@@ -101,6 +101,17 @@
         "member": "メンバー",
         "viewer": "閲覧者"
       },
+      "balanceLoading": "残高を読み込み中…",
+      "balanceLoadFailed": "残高を読み込めませんでした。",
+      "retryBalance": "再試行",
+      "balancePartial": "{{count}} 件の口座残高が不完全です。確定済み小計のみ表示。",
+      "balanceNativeOnly": "為替レートが未取得のため、通貨別の合計を表示しています。",
+      "balanceEstimated": "現在の為替レートによる概算。",
+      "balanceKnownSubtotal": "確定済み小計",
+      "unassignedAccount": "未割り当て（{{currency}}）",
+      "unassignedDestinationAccount": "未割り当ての振込先（{{currency}}）",
+      "unassignedHint": "元の記録に口座の記載なし",
+      "unassignedGroup": "未割り当て口座",
       "balanceUnavailable": "不明",
       "balanceScope": "現在アクセスできる帳簿全体"
     },

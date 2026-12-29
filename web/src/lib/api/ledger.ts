@@ -159,10 +159,19 @@ export async function updateAccountGroup(groupId: string, input: AccountGroupUpd
   });
 }
 
-// fetchAccounts receives no parameters and returns accounts owned by the actor.
+// fetchAccounts loads every account page; totals and account selectors must never
+// silently omit accounts beyond the first server page.
 export async function fetchAccounts(): Promise<Account[]> {
-  const list = await apiRequest<Schemas['AccountList']>('/api/v1/accounts?page=1&page_size=50');
-  return list.items;
+  const pageSize = 50;
+  const accounts = new Map<string, Account>();
+  let page = 1;
+  for (;;) {
+    const result = await apiRequest<Schemas['AccountList']>('/api/v1/accounts?page=' + page + '&page_size=' + pageSize);
+    for (const account of result.items) accounts.set(account.id, account);
+    if (result.items.length < pageSize || accounts.size >= result.total) break;
+    page++;
+  }
+  return [...accounts.values()];
 }
 
 // createAccount receives account settings and returns the created personal account.

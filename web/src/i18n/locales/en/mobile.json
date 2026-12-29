@@ -101,6 +101,17 @@
         "member": "member",
         "viewer": "viewer"
       },
+      "balanceLoading": "Loading balances…",
+      "balanceLoadFailed": "Balances could not be loaded.",
+      "retryBalance": "Retry",
+      "balancePartial": "Some account balances are incomplete ({{count}}). Known subtotals only.",
+      "balanceNativeOnly": "Exchange rates are not available yet. Showing native currency totals.",
+      "balanceEstimated": "Estimated using current exchange rates.",
+      "balanceKnownSubtotal": "Known subtotal",
+      "unassignedAccount": "Unassigned ({{currency}})",
+      "unassignedDestinationAccount": "Unassigned destination ({{currency}})",
+      "unassignedHint": "No source account recorded",
+      "unassignedGroup": "Unassigned accounts",
       "balanceUnavailable": "Unavailable",
       "balanceScope": "Across all ledgers you can access"
     },

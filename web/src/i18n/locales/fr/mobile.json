@@ -101,6 +101,17 @@
         "member": "Membre",
         "viewer": "Lecteur"
       },
+      "balanceLoading": "Chargement des soldes…",
+      "balanceLoadFailed": "Impossible de charger les soldes.",
+      "retryBalance": "Réessayer",
+      "balancePartial": "{{count}} soldes incomplets ; sous-totaux connus uniquement.",
+      "balanceNativeOnly": "Taux de change indisponibles. Totaux par devise d’origine.",
+      "balanceEstimated": "Estimation aux taux de change actuels.",
+      "balanceKnownSubtotal": "Sous-total connu",
+      "unassignedAccount": "Non attribué ({{currency}})",
+      "unassignedDestinationAccount": "Destination non attribuée ({{currency}})",
+      "unassignedHint": "Aucun compte source renseigné",
+      "unassignedGroup": "Comptes non attribués",
       "balanceUnavailable": "Indisponible",
       "balanceScope": "Dans vos registres actuellement accessibles"
     },

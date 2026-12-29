@@ -8,6 +8,7 @@ import {
   useAccountGroupsQuery,
   useAccountsQuery,
   useAccountBalancesQuery,
+  useExchangeRatesQuery,
   useCreateAccountGroupMutation,
   useCreateAccountMutation,
   useUpdateAccountGroupMutation,
@@ -15,9 +16,10 @@ import {
 import { useCreateBookMutation, useUpdateBookMutation } from '@/hooks/useBooks';
 import { usePrepareStarterAccount } from '@/hooks/usePrepareStarterAccount';
 import { type Account, type AccountGroup, type BookListItem } from '@/lib/api/ledger';
-import { convertCurrencyAmountCents, formatMoney, supportedCurrencies } from '@/lib/money';
+import { buildRateIndex, formatMoney, supportedCurrencies } from '@/lib/money';
 import { CreateBookForm, BookMembersView } from './BookManagement';
 import { BookSubjectsView } from './BookSubjectsView';
+import { summarizeAccountBalances, type BalanceSummary } from './account-balance-summary';
 import './accounts.css';
 
 export type AccountCreateInput = {
@@ -27,13 +29,18 @@ export type AccountCreateInput = {
   openingBalanceCents: number;
 };
 
-type BalancedAccount = Account & { balanceCents?: number };
+type BalancedAccount = Account & {
+  balanceCents?: number;
+  unresolvedLegs?: number;
+  displayName: string;
+  isUnassigned: boolean;
+};
 
 type AccountSection = {
   id: string;
   label: string;
   count: number;
-  totalCents: number | undefined;
+  summary: BalanceSummary;
   expanded: boolean;
   accounts: BalancedAccount[];
 };
@@ -43,29 +50,48 @@ type AccountSection = {
 export function AccountsView() {
   const { t } = useTranslation();
   const navigate = useNavigate();
-  const { books, selectedBook, selectedBookId, setSelectedBookId, bookCurrency, displayCurrency, rateIndex } =
-    useBook();
+  const { books, selectedBook, selectedBookId, setSelectedBookId, bookCurrency, displayCurrency } = useBook();
   const { notifyError, notifyStatus } = useNotice();
   const accountsQuery = useAccountsQuery();
   const balanceQuery = useAccountBalancesQuery();
+  const ratesQuery = useExchangeRatesQuery();
+  const groupsQuery = useAccountGroupsQuery();
+  const rawGroups = groupsQuery.data;
+  const rateIndex = useMemo(
+    () => buildRateIndex((ratesQuery.data ?? []).filter((rate) => rate.source !== 'bootstrap')),
+    [ratesQuery.data],
+  );
   const accounts = useMemo(() => {
     const balances = new Map(balanceQuery.data?.map((balance) => [balance.accountId, balance]));
     return (accountsQuery.data ?? [])
       .filter((account) => !selectedBook || account.sharedBookIds?.includes(selectedBook.id))
       .map((account) => {
         const balance = balances.get(account.id);
+        const placeholder = rawGroups?.some(
+          (group) => group.id === account.groupId && group.name === 'Wacai unresolved accounts',
+        )
+          ? /^Wacai Unspecified (source|destination) \([A-Z]{3}\)$/.exec(account.name)
+          : null;
         return {
           ...account,
+          isUnassigned: Boolean(placeholder),
+          displayName: placeholder
+            ? t(
+                placeholder[1] === 'destination'
+                  ? 'mobile.accounts.unassignedDestinationAccount'
+                  : 'mobile.accounts.unassignedAccount',
+                { currency: account.currency },
+              )
+            : account.name,
+          unresolvedLegs: balance?.currency === account.currency ? balance.unresolvedLegs : undefined,
           balanceCents:
-            balance?.currency === account.currency &&
-            balance.unresolvedLegs === 0 &&
-            Number.isSafeInteger(balance.knownBalanceCents)
+            balance?.currency === account.currency && Number.isSafeInteger(balance.knownBalanceCents)
               ? balance.knownBalanceCents
               : undefined,
         };
       });
-  }, [accountsQuery.data, selectedBook, balanceQuery.data]);
-  const groups = useAccountGroupsQuery().data ?? [];
+  }, [accountsQuery.data, selectedBook, balanceQuery.data, rawGroups, t]);
+  const groups = rawGroups ?? [];
   const createBook = useCreateBookMutation();
   const createGroup = useCreateAccountGroupMutation();
   const createAccountMutation = useCreateAccountMutation();
@@ -161,24 +187,12 @@ export function AccountsView() {
     () => buildAccountSections(accounts, expandedSectionIds, t, displayCurrencyCode, rateIndex),
     [accounts, displayCurrencyCode, expandedSectionIds, rateIndex, t],
   );
-  const totalAssetsCents = accounts.reduce(
-    (sum, account) => sum + Math.max(0, accountDisplayBalanceCents(account, displayCurrencyCode, rateIndex) ?? 0),
-    0,
-  );
-  const totalLiabilitiesCents = accounts.reduce(
-    (sum, account) => sum + Math.min(0, accountDisplayBalanceCents(account, displayCurrencyCode, rateIndex) ?? 0),
-    0,
-  );
-  const allBalancesKnown =
-    !accountsQuery.isLoading &&
-    !balanceQuery.isLoading &&
-    !accountsQuery.isError &&
-    !balanceQuery.isError &&
-    Number.isSafeInteger(totalAssetsCents) &&
-    Number.isSafeInteger(totalLiabilitiesCents) &&
-    Number.isSafeInteger(totalAssetsCents + totalLiabilitiesCents) &&
-    accounts.every((account) => accountDisplayBalanceCents(account, displayCurrencyCode, rateIndex) !== undefined);
-  const netAssetsCents = totalAssetsCents + totalLiabilitiesCents;
+  const net = summarizeAccountBalances(accounts, displayCurrencyCode, rateIndex);
+  const assets = summarizeAccountBalances(accounts, displayCurrencyCode, rateIndex, 'assets');
+  const liabilities = summarizeAccountBalances(accounts, displayCurrencyCode, rateIndex, 'liabilities');
+  const balanceLoading = accountsQuery.isLoading || balanceQuery.isLoading;
+  const balanceError = accountsQuery.isError || balanceQuery.isError;
+  const balancesReady = !balanceLoading && !balanceError;
   const normalizedName = accountName.trim();
   const canWrite = selectedBook?.role !== 'viewer';
   const canCreateAccount = Boolean(normalizedName) && !isBusy && canWrite;
@@ -225,21 +239,44 @@ export function AccountsView() {
         <div>
           <span>{t('mobile.accounts.netAssets')}</span>
           <strong>
-            {allBalancesKnown
-              ? formatMoney(netAssetsCents, displayCurrencyCode)
-              : t('mobile.accounts.balanceUnavailable')}
+            {balanceLoading
+              ? t('mobile.accounts.balanceLoading')
+              : balanceError && net.native.length === 0
+                ? '—'
+                : formatBalanceSummary(net, displayCurrencyCode, t)}
           </strong>
         </div>
         <small>{t('mobile.accounts.balanceScope')}</small>
+        {balanceError ? (
+          <p className="accountBalanceNote" role="alert">
+            {t('mobile.accounts.balanceLoadFailed')}{' '}
+            <button
+              type="button"
+              onClick={() => {
+                void accountsQuery.refetch();
+                void balanceQuery.refetch();
+              }}
+            >
+              {t('mobile.accounts.retryBalance')}
+            </button>
+          </p>
+        ) : balancesReady && net.incomplete > 0 ? (
+          <small className="accountBalanceNote">{t('mobile.accounts.balancePartial', { count: net.incomplete })}</small>
+        ) : balancesReady && net.converted === undefined ? (
+          <small className="accountBalanceNote">{t('mobile.accounts.balanceNativeOnly')}</small>
+        ) : balancesReady &&
+          net.native.some((amount) => amount.currency !== displayCurrencyCode && amount.cents !== 0) ? (
+          <small className="accountBalanceNote">{t('mobile.accounts.balanceEstimated')}</small>
+        ) : null}
         <footer>
           <span>
             {t('mobile.accounts.totalAssets', {
-              amount: allBalancesKnown ? formatMoney(totalAssetsCents, displayCurrencyCode) : '—',
+              amount: balancesReady ? formatBalanceSummary(assets, displayCurrencyCode, t) : '—',
             })}
           </span>
           <span>
             {t('mobile.accounts.totalLiabilities', {
-              amount: allBalancesKnown ? formatMoney(Math.abs(totalLiabilitiesCents), displayCurrencyCode) : '—',
+              amount: balancesReady ? formatBalanceSummary(liabilities, displayCurrencyCode, t) : '—',
             })}
           </span>
         </footer>
@@ -262,6 +299,8 @@ export function AccountsView() {
             <AccountSectionView
               key={section.id}
               currencyCode={displayCurrencyCode}
+              balanceLoading={balanceLoading}
+              balanceError={balanceError}
               onOpenAccount={onOpenAccount}
               onToggle={handleToggleSection}
               section={section}
@@ -486,11 +525,15 @@ function BookSettingsView({
 // AccountSectionView receives one account section and returns its summary and expanded rows.
 function AccountSectionView({
   currencyCode,
+  balanceLoading,
+  balanceError,
   onOpenAccount,
   onToggle,
   section,
 }: {
   currencyCode: string;
+  balanceLoading: boolean;
+  balanceError: boolean;
   onOpenAccount: (accountId: string) => void;
   onToggle: (sectionId: string) => void;
   section: AccountSection;
@@ -520,9 +563,11 @@ function AccountSectionView({
             {section.label} <small>({section.count})</small>
           </span>
           <strong>
-            {section.totalCents === undefined
-              ? t('mobile.accounts.balanceUnavailable')
-              : formatMoney(section.totalCents, currencyCode)}
+            {section.count && balanceLoading
+              ? t('mobile.accounts.balanceLoading')
+              : section.count && balanceError && section.summary.native.length === 0
+                ? '—'
+                : formatBalanceSummary(section.summary, currencyCode, t)}
           </strong>
           <ChevronDown size={18} aria-hidden="true" />
         </button>
@@ -535,20 +580,21 @@ function AccountSectionView({
                 <button
                   type="button"
                   className="accountRowButton"
-                  aria-label={t('mobile.accounts.openAccount', { name: account.name })}
+                  aria-label={t('mobile.accounts.openAccount', { name: account.displayName })}
                   onClick={() => onOpenAccount(account.id)}
                 >
                   <span className="accountRowIcon">{accountIcon(account)}</span>
                   <div>
-                    <strong>{account.name}</strong>
+                    <strong>{account.displayName}</strong>
                     <small>
-                      {typeLabels[account.type] ?? t('mobile.accounts.type')} / {account.currency}
+                      {account.isUnassigned
+                        ? t('mobile.accounts.unassignedHint')
+                        : (typeLabels[account.type] ?? t('mobile.accounts.type')) + ' / ' + account.currency}
                     </small>
                   </div>
                   <b>
-                    {account.balanceCents === undefined
-                      ? t('mobile.accounts.balanceUnavailable')
-                      : formatMoney(account.balanceCents, account.currency)}
+                    {account.balanceCents === undefined ? '—' : formatMoney(account.balanceCents, account.currency)}
+                    {account.unresolvedLegs ? <small>{t('mobile.accounts.balanceKnownSubtotal')}</small> : null}
                   </b>
                 </button>
               </li>
@@ -589,18 +635,34 @@ function buildAccountSections(
   displayCurrencyCode: string,
   rates: Map<string, number>,
 ): AccountSection[] {
-  const cashAccounts = accounts.filter((account) => isCashAccount(account));
-  const creditAccounts = accounts.filter((account) => isCreditAccount(account));
-  const savingsAccounts = accounts.filter((account) => isSavingsAccount(account));
-  const onlineAccounts = accounts.filter((account) => isOnlineAccount(account));
-  const investmentAccounts = accounts.filter((account) => isInvestmentAccount(account));
-  const storedAccounts = accounts.filter((account) => !isCreditAccount(account) && isStoredValueAccount(account));
+  // Exactly one group per account. Explicit placeholders are not actual cash
+  // accounts, and fallback classification keeps every physical account visible.
+  const partitions = new Map<string, BalancedAccount[]>();
+  for (const account of accounts) {
+    const id = account.isUnassigned
+      ? 'unassigned'
+      : account.type === 'credit_card'
+        ? 'credit'
+        : isStoredValueAccount(account)
+          ? 'stored'
+          : account.type === 'investment'
+            ? 'investment'
+            : account.type === 'payment_platform'
+              ? 'online'
+              : account.type === 'savings' || account.type === 'loan'
+                ? 'savings'
+                : 'cash';
+    const rows = partitions.get(id) ?? [];
+    rows.push(account);
+    partitions.set(id, rows);
+  }
+  const rows = (id: string) => partitions.get(id) ?? [];
 
   return [
     buildSection(
       'cash',
       t('mobile.accounts.sections.cash'),
-      cashAccounts.length ? cashAccounts : accounts,
+      rows('cash'),
       expandedSectionIds.has('cash'),
       displayCurrencyCode,
       rates,
@@ -608,7 +670,7 @@ function buildAccountSections(
     buildSection(
       'credit',
       t('mobile.accounts.sections.credit'),
-      creditAccounts,
+      rows('credit'),
       expandedSectionIds.has('credit'),
       displayCurrencyCode,
       rates,
@@ -616,7 +678,7 @@ function buildAccountSections(
     buildSection(
       'savings',
       t('mobile.accounts.sections.savings'),
-      savingsAccounts,
+      rows('savings'),
       expandedSectionIds.has('savings'),
       displayCurrencyCode,
       rates,
@@ -624,7 +686,7 @@ function buildAccountSections(
     buildSection(
       'online',
       t('mobile.accounts.sections.online'),
-      onlineAccounts,
+      rows('online'),
       expandedSectionIds.has('online'),
       displayCurrencyCode,
       rates,
@@ -632,7 +694,7 @@ function buildAccountSections(
     buildSection(
       'investment',
       t('mobile.accounts.sections.investment'),
-      investmentAccounts,
+      rows('investment'),
       expandedSectionIds.has('investment'),
       displayCurrencyCode,
       rates,
@@ -640,11 +702,23 @@ function buildAccountSections(
     buildSection(
       'stored',
       t('mobile.accounts.sections.stored'),
-      storedAccounts,
+      rows('stored'),
       expandedSectionIds.has('stored'),
       displayCurrencyCode,
       rates,
     ),
+    ...(rows('unassigned').length
+      ? [
+          buildSection(
+            'unassigned',
+            t('mobile.accounts.unassignedGroup'),
+            rows('unassigned'),
+            expandedSectionIds.has('unassigned'),
+            displayCurrencyCode,
+            rates,
+          ),
+        ]
+      : []),
   ];
 }
 
@@ -657,27 +731,21 @@ function buildSection(
   displayCurrencyCode: string,
   rates: Map<string, number>,
 ): AccountSection {
-  const amounts = accounts.map((account) => accountDisplayBalanceCents(account, displayCurrencyCode, rates));
-  const total = amounts.reduce<number>((sum, amount) => sum + (amount ?? 0), 0);
   return {
     id,
     label,
     count: accounts.length,
-    totalCents: amounts.every((amount) => amount !== undefined) && Number.isSafeInteger(total) ? total : undefined,
+    summary: summarizeAccountBalances(accounts, displayCurrencyCode, rates),
     expanded,
     accounts,
   };
 }
 
-// accountDisplayBalanceCents receives an account and returns its balance in the profile display currency.
-function accountDisplayBalanceCents(
-  account: BalancedAccount,
-  displayCurrencyCode: string,
-  rates: Map<string, number>,
-): number | undefined {
-  if (account.balanceCents === undefined) return undefined;
-  const converted = convertCurrencyAmountCents(account.balanceCents, account.currency, displayCurrencyCode, rates);
-  return converted !== null && Number.isSafeInteger(converted) ? converted : undefined;
+function formatBalanceSummary(summary: BalanceSummary, currency: string, t: (key: string) => string): string {
+  if (summary.converted !== undefined) return formatMoney(summary.converted, currency);
+  if (!summary.native.length) return '—';
+  const native = summary.native.map((item) => item.currency + ' ' + formatMoney(item.cents, item.currency)).join(' · ');
+  return summary.incomplete ? t('mobile.accounts.balanceKnownSubtotal') + ': ' + native : native;
 }
 
 // parseMajorAmountToCents receives a user-entered decimal amount and returns cents for API payloads.
@@ -693,41 +761,6 @@ function parseMajorAmountToCents(value: string): number {
   }
 
   return Math.round(parsed * 100);
-}
-
-// isCashAccount receives an account and reports whether it belongs to the cash group.
-function isCashAccount(account: Account): boolean {
-  const text = `${account.type} ${account.name}`.toLowerCase();
-  return text.includes('cash') || text.includes('checking') || text.includes('bank');
-}
-
-// isCreditAccount receives an account and reports whether it belongs to credit cards.
-function isCreditAccount(account: Account): boolean {
-  return `${account.type} ${account.name}`.toLowerCase().includes('credit');
-}
-
-// isSavingsAccount receives an account and reports whether it belongs to savings and IOUs.
-function isSavingsAccount(account: Account): boolean {
-  const text = `${account.type} ${account.name}`.toLowerCase();
-  return text.includes('saving') || text.includes('debit') || text.includes('loan') || text.includes('iou');
-}
-
-// isOnlineAccount receives an account and reports whether it belongs to online accounts.
-function isOnlineAccount(account: Account): boolean {
-  const text = `${account.type} ${account.name}`.toLowerCase();
-  return (
-    text.includes('online') ||
-    text.includes('wallet') ||
-    text.includes('paypal') ||
-    text.includes('payment') ||
-    text.includes('platform')
-  );
-}
-
-// isInvestmentAccount receives an account and reports whether it belongs to investment accounts.
-function isInvestmentAccount(account: Account): boolean {
-  const text = `${account.type} ${account.name}`.toLowerCase();
-  return text.includes('invest') || text.includes('broker') || text.includes('stock');
 }
 
 // isStoredValueAccount receives an account and reports whether it belongs to stored-value cards.

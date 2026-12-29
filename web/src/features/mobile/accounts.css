@@ -144,3 +144,26 @@
     gap: var(--space-1);
   }
 }
+
+.accountBalanceNote {
+  grid-column: 1 / -1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  margin: 0;
+}
+
+.accountBalanceNote button {
+  min-height: var(--tap-target);
+  color: var(--ink);
+}
+
+.accountSectionToggle strong,
+.accountRowButton b {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  text-align: end;
+}
+
+.accountRowButton b small {
+  display: block;
+}
