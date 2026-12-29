@@ -31,6 +31,18 @@ func normalizeWacaiType(raw string) string {
 	}
 }
 
+// WacaiKnownCurrency returns a supported currency code for a qualified source
+// label. Bare or ambiguous currency symbols and unknown currencies do not match.
+func WacaiKnownCurrency(raw string) string {
+	code := normalizeWacaiCurrency(raw)
+	switch code {
+	case "CNY", "CAD", "USD", "EUR":
+		return code
+	default:
+		return ""
+	}
+}
+
 // normalizeWacaiCurrency receives a source currency name and returns an ISO currency code.
 func normalizeWacaiCurrency(raw string) string {
 	switch strings.ToLower(strings.TrimSpace(raw)) {
