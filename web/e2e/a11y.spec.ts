@@ -40,19 +40,30 @@ test('public theme follows the OS and persists explicit choices', async ({ page 
   await page.emulateMedia({ colorScheme: 'dark' });
   await page.goto('/');
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
-  const theme = page.getByRole('combobox', { name: 'Theme', exact: true });
-  await expect(theme).toHaveValue('system');
+  const theme = page.getByRole('button', { name: 'Theme', exact: true });
+  const choose = async (name: string) => {
+    await theme.click();
+    await page.getByRole('menuitemradio', { name, exact: true }).click();
+  };
+  await theme.click();
+  await expect(page.getByRole('menuitemradio', { name: 'System', exact: true })).toHaveAttribute(
+    'aria-checked',
+    'true',
+  );
+  await page.keyboard.press('Escape');
   const dark = await page.locator('.landingShell').evaluate((element) => getComputedStyle(element).backgroundColor);
-  await theme.selectOption('light');
+  await choose('Light');
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
   const light = await page.locator('.landingShell').evaluate((element) => getComputedStyle(element).backgroundColor);
   expect(light).not.toEqual(dark);
   await page.reload();
-  await expect(theme).toHaveValue('light');
+  await theme.click();
+  await expect(page.getByRole('menuitemradio', { name: 'Light', exact: true })).toHaveAttribute('aria-checked', 'true');
+  await page.keyboard.press('Escape');
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
-  await theme.selectOption('dark');
+  await choose('Dark');
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
-  await theme.selectOption('system');
+  await choose('System');
   await page.emulateMedia({ colorScheme: 'light' });
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
 });

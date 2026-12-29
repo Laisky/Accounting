@@ -41,7 +41,11 @@ test('public branding keeps a real icon track at narrow widths and persists loca
     ['ja', 'Accounting'],
   ] as const) {
     await page.setViewportSize({ width: 1440, height: 900 });
-    await page.locator('.landingLanguage select').selectOption(locale);
+    await page.locator('.landingLanguage .iconChoiceTrigger').click();
+    await page
+      .locator('.landingLanguage [role=menuitemradio]')
+      .filter({ has: page.locator('span[lang=' + locale + ']') })
+      .click();
     await expect(page.locator('html')).toHaveAttribute('lang', locale);
     await expect(page).toHaveTitle(name);
     for (const width of [320, 390, 720, 1024, 1440]) {
@@ -50,7 +54,11 @@ test('public branding keeps a real icon track at narrow widths and persists loca
     }
   }
 
-  await page.locator('.landingLanguage select').selectOption('zh');
+  await page.locator('.landingLanguage .iconChoiceTrigger').click();
+  await page
+    .locator('.landingLanguage [role=menuitemradio]')
+    .filter({ has: page.locator('span[lang=zh]') })
+    .click();
   await expect(page.locator('html')).toHaveAttribute('lang', 'zh');
   await page.setViewportSize({ width: 320, height: 844 });
   for (const path of ['/login', '/register']) {

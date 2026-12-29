@@ -77,29 +77,6 @@
   justify-content: flex-end;
 }
 
-.landingLanguage.languageSelector {
-  display: none;
-}
-
-.landingLanguage .languageSelectorLabel {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip: rect(0 0 0 0);
-}
-
-.landingLanguage select {
-  min-height: 42px;
-  max-width: 148px;
-  padding: 0 32px 0 10px;
-  border: 1px solid var(--landing-line);
-  border-radius: 8px;
-  background: var(--landing-panel);
-  color: var(--landing-ink);
-  font-weight: var(--font-weight-semibold);
-}
-
 .landingSignIn,
 .landingPrimaryAction,
 .landingSecondaryAction {
@@ -386,10 +363,6 @@
 }
 
 @media (min-width: 720px) {
-  .landingLanguage.languageSelector {
-    display: grid;
-  }
-
   .landingHero {
     grid-template-columns: minmax(0, 1fr) minmax(320px, 0.78fr);
   }
@@ -466,19 +439,4 @@
   .landingTrustGrid article:hover {
     transform: translateY(-1px);
   }
-}
-
-.landingTheme {
-  min-height: 44px;
-  max-width: 100px;
-  border: 1px solid var(--landing-line);
-  border-radius: 8px;
-  background: var(--landing-panel);
-  color: var(--landing-ink);
-  font-weight: 650;
-}
-
-.landingTheme:focus-visible {
-  outline: 2px solid var(--focus);
-  outline-offset: 2px;
 }
