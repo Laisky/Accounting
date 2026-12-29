@@ -126,6 +126,9 @@
     },
     "defaultBookName": "家庭",
     "entryDetail": {
+      "history": "记录类型",
+      "reportingValue": "折算金额",
+      "transferDifference": "转账差额",
       "account": "账户",
       "back": "返回首页",
       "book": "账本",
@@ -326,6 +329,12 @@
       "entryRestored": "记录已恢复。"
     },
     "transactions": {
+      "informational": "历史记录 · 无资金变动",
+      "noAccountRecorded": "未记录账户",
+      "expenseRefund": "支出退款",
+      "unvalued": "折算金额未知",
+      "unclassifiedDifference": "未分类",
+      "deleteHistoricalNoUndo": "“{{title}}”将被删除。此导入的历史记录无法通过撤销恢复。",
       "accountFallback": "账户",
       "accountFor": "{{title}} 的账户",
       "amountFor": "{{title}} 的金额",

@@ -81,12 +81,12 @@
     },
     "spreadsheet": "Spreadsheet",
     "stage": {
-      "applied": "Imported: {{imported}} · Skipped: {{skipped}}",
+      "applied": "Imported: {{imported}} · Already imported: {{skipped}}",
       "apply": "Import",
       "applyComplete": "Import complete.",
       "applying": "Importing transactions…",
       "stage": "Upload",
-      "staged": "File uploaded. Review before importing.",
+      "staged": "File uploaded.",
       "staging": "Uploading file…"
     },
     "totalEvents": "{{value}} total events",
@@ -123,7 +123,7 @@
     },
     "transferReview": {
       "title": "Review transfer amounts",
-      "explanation": "Confirm the receiving currency and historical converted amount. Transfers with unclear fees still need review.",
+      "explanation": "Confirm the actual receiving currency. A historical converted amount or fee is optional when known.",
       "row": "Row {{row}}",
       "destinationCurrency": "Destination currency",
       "reportingAmount": "Historical converted amount ({{currency}})",
@@ -133,8 +133,8 @@
       "confirmed": "Confirmed"
     },
     "checklist": {
-      "title": "Import checklist",
-      "blocked": "Complete the items below before importing.",
+      "title": "Import summary",
+      "blocked": "Resolve the issues below before importing.",
       "checking": "Checking the file and accounts…",
       "ready": "Ready to import.",
       "destination": "Choose or create a destination ledger",
@@ -154,10 +154,10 @@
       "unspecified": "Unspecified source subject"
     },
     "review": {
-      "accountChoices": "Account choices to review",
-      "amountIssues": "Amount issues",
+      "accountChoices": "Accounts",
+      "amountIssues": "Amounts",
       "imported": "Imported",
-      "skipped": "Skipped",
+      "skipped": "Already imported",
       "fileDetails": "File preview and details",
       "sourceIssues": "Transactions needing source correction",
       "sourceExplanation": "These transactions cannot be imported safely as written. Check the original records and upload a corrected file. No money or transactions have been changed.",
@@ -170,14 +170,43 @@
         "invalid_amount": "Missing or invalid amount",
         "distinct_transfer_legs": "Transfer amounts need correction",
         "legacy_identity_conflict": "Conflicting transaction already exists",
-        "unknown": "Transaction needs correction"
+        "unknown": "Transaction needs correction",
+        "invalid_source": "Missing or incomplete source record",
+        "invalid_date": "Missing or invalid date",
+        "unsupported_currency": "Unsupported currency",
+        "zero_conflicts_with_native_legs": "Zero amount conflicts with transfer amounts"
       },
       "action": {
         "invalid_amount": "Check the original transaction amount and direction. Correct the file using the actual amount, then upload it again.",
         "distinct_transfer_legs": "Check both original transfer amounts, their currencies and any fee. Correct the original file; do not assume the difference is a fee.",
         "legacy_identity_conflict": "Compare the original record with your existing ledger. Resolve the difference before uploading again.",
-        "unknown": "Check the listed original transactions before uploading a corrected file."
-      }
+        "unknown": "Check the listed original transactions before uploading a corrected file.",
+        "invalid_source": "Check the original record for missing or incomplete details and upload an accurate corrected file.",
+        "invalid_date": "Check the original transaction date. Use the actual date in a corrected export.",
+        "unsupported_currency": "Check the original currency. If it is genuinely unsupported, retain the record for review; do not substitute a different currency or invent a converted amount.",
+        "zero_conflicts_with_native_legs": "The zero amount and the recorded transfer legs disagree. Check the original amounts and transaction type, then upload a corrected file."
+      },
+      "automaticRefunds": "Refunds",
+      "automaticTransfers": "Transfers",
+      "informationalZeros": "Zero-amount records",
+      "automaticallyHandled": "Automatically handled",
+      "automaticTransferExplanation": "Both recorded transfer amounts are retained. Fees or missing converted values are not guessed.",
+      "informationalExplanation": "Zero-amount records remain visible without affecting account balances.",
+      "optionalValuation": "Historical converted amount ({{currency}}, optional)",
+      "unvaluedTransfer": "No exact converted amount is known. The two recorded amounts will be kept without an estimated reporting value.",
+      "optionalNoFee": "I know there was no separate fee or adjustment (optional)",
+      "unequalSameCurrency": "The outgoing and incoming amounts differ in the same currency. Both amounts are retained without assuming a fee or common value.",
+      "nextAction": {
+        "confirm_transfer": "Confirm the actual destination currency and recorded amounts.",
+        "correct_source": "Check the original record, correct the file and upload it again.",
+        "manual_review": "Compare this entry with the ledger and resolve the difference before importing."
+      },
+      "sourceRows": "Rows",
+      "replaceSelectedFile": "Replace file",
+      "createLedger": "Create a new ledger",
+      "suggestedLedger": "Suggested ledger: {{name}}",
+      "interpretationDetails": "How these were interpreted",
+      "completedTitle": "Import complete"
     }
   }
 }

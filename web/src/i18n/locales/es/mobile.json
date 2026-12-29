@@ -126,6 +126,9 @@
     },
     "defaultBookName": "Hogar",
     "entryDetail": {
+      "history": "Tipo de registro",
+      "reportingValue": "Valor de informe",
+      "transferDifference": "Diferencia de transferencia",
       "account": "Cuenta de pago",
       "back": "Volver al inicio",
       "book": "Libro",
@@ -326,6 +329,12 @@
       "entryRestored": "Registro restaurado."
     },
     "transactions": {
+      "informational": "Registro histórico · sin movimiento de dinero",
+      "noAccountRecorded": "Sin cuenta registrada",
+      "expenseRefund": "Reembolso de gasto",
+      "unvalued": "Valor de informe no disponible",
+      "unclassifiedDifference": "Sin clasificar",
+      "deleteHistoricalNoUndo": "«{{title}}» se eliminará. No se puede restaurar este registro histórico importado.",
       "accountFallback": "Cuenta",
       "accountFor": "Account for {{title}}",
       "amountFor": "Amount for {{title}}",

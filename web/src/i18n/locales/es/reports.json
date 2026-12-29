@@ -14,6 +14,8 @@
     },
     "cashflow": "flujo de caja",
     "conversionIssue": "{{value}} movimientos necesitan tipos de cambio para aparecer en los totales en moneda base.",
+    "informationalExcluded": "{{value}} registros históricos sin movimiento de dinero se excluyen de los totales.",
+    "unvaluedTransfers": "{{value}} transferencias no tienen valor de informe. Sus movimientos originales se registran fuera de los totales de ingresos y gastos.",
     "donut": {
       "desc": "{{value}} secciones ordenadas que suman {{amount}}.",
       "empty": "No hay movimientos en este periodo del informe.",

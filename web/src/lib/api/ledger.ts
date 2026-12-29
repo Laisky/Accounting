@@ -29,6 +29,9 @@ export type CategoryUpdateInput = Schemas['CategoryUpdateRequest'];
 export type AccountGroupUpdateInput = Schemas['AccountGroupUpdateRequest'];
 
 export const emptyLedgerSummary: LedgerSummary = {
+  netExpenseCents: 0,
+  informationalCount: 0,
+  unknownValuationCount: 0,
   balanceCents: 0,
   currency: 'USD',
   entryCount: 0,

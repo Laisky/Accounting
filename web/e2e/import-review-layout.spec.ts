@@ -23,6 +23,20 @@ test('import review groups unresolved source issues, keeps optional details clos
         candidateCount: 57,
         monetaryReviewRows,
         monetaryReviewReasons: Object.fromEntries(monetaryReviewRows.map((row) => [row, 'invalid_amount'])),
+        monetaryIssues: monetaryReviewRows.map((row) => ({
+          rowNumber: row,
+          reason: 'invalid_amount',
+          action: 'correct_source',
+          occurredAt: '2026-07-01',
+          sourceType: 'expense',
+          sourceAmount: '12.30',
+          sourceCurrency: 'USD',
+          sourceAccount: 'Cash',
+          note: 'Synthetic record ' + row,
+        })),
+        automaticRefundCount: 0,
+        informationalZeroCount: 0,
+        automaticTransferCount: 0,
       },
     }),
   );
@@ -40,13 +54,19 @@ test('import review groups unresolved source issues, keeps optional details clos
     ),
   });
   await page.getByRole('button', { name: 'Upload', exact: true }).click();
-  const checklist = page.getByRole('region', { name: 'Import checklist' });
+  const checklist = page.getByRole('region', { name: 'Import summary' });
   const summary = checklist.getByRole('button', { name: 'Amount or history issues: 57' });
   await expect(summary).toBeVisible();
   await expect(checklist.getByRole('button', { name: 'Import', exact: true })).toBeDisabled();
+  await expect(page.getByRole('button', { name: 'Upload', exact: true })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Replace file', exact: true })).toBeVisible();
+  await expect(page.locator('.mobileImportDropCompact')).toBeVisible();
+  await expect(page.locator('.importNewBookDisclosure')).not.toHaveAttribute('open', '');
   const source = page.getByRole('region', { name: 'Transactions needing source correction' });
   await summary.click();
   await expect(source).toBeInViewport();
+  await expect(source.getByRole('heading', { name: 'Transactions needing source correction' })).toBeInViewport();
+  await expect(source.getByRole('button', { name: 'Choose corrected file' })).toBeInViewport();
   const group = source.locator('summary').filter({ hasText: 'Missing or invalid amount' });
   await expect(group).toBeVisible();
   await expect(group).toBeFocused();
@@ -73,6 +93,18 @@ test('import review groups unresolved source issues, keeps optional details clos
     expect(geometry.documentOverflow).toBeLessThanOrEqual(1);
     expect(geometry.sectionOverflow).toBeLessThanOrEqual(1);
     expect(geometry.childOverflow).toBe(false);
+    const counts = await checklist.locator('.importReviewCounts').evaluate((element) => {
+      const labelLines = [...element.querySelectorAll('dt')].map((label) => {
+        const range = document.createRange();
+        range.selectNodeContents(label);
+        return range.getClientRects().length;
+      });
+      const valueTops = [...element.querySelectorAll('dd')].map((value) => value.getBoundingClientRect().top);
+      return { labelLines, valueAlignment: Math.max(...valueTops) - Math.min(...valueTops) };
+    });
+    expect(counts.labelLines).toEqual([1, 1, 1]);
+    expect(counts.valueAlignment).toBeLessThanOrEqual(1);
+    expect((await page.locator('.mobileImportDropCompact').boundingBox())?.height).toBeLessThan(100);
   }
   await source.getByRole('button', { name: 'Next page' }).click();
   await expect(source.locator('li:visible')).toHaveCount(10);
@@ -102,5 +134,5 @@ test('import review groups unresolved source issues, keeps optional details clos
   const confirm = checklist.getByRole('button', { name: 'Import', exact: true });
   await expect(confirm).toBeEnabled();
   await confirm.click();
-  await expect(page.getByText('Imported: 1 · Skipped: 0')).toBeVisible();
+  await expect(page.getByText('Imported: 1 · Already imported: 0')).toBeVisible();
 });

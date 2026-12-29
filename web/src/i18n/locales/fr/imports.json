@@ -81,12 +81,12 @@
     },
     "spreadsheet": "Feuille de calcul",
     "stage": {
-      "applied": "Importées : {{imported}} · Ignorées : {{skipped}}",
+      "applied": "Importées : {{imported}} · Déjà importées : {{skipped}}",
       "apply": "Importer",
       "applyComplete": "Importation terminée.",
       "applying": "Importation des opérations…",
       "stage": "Téléverser",
-      "staged": "Fichier téléversé. Vérifiez les opérations avant de les importer.",
+      "staged": "Fichier téléversé.",
       "staging": "Téléversement du fichier…"
     },
     "totalEvents": "{{value}} événements au total",
@@ -123,7 +123,7 @@
     },
     "transferReview": {
       "title": "Vérifier les virements",
-      "explanation": "Confirmez la devise et la valorisation historique ; les frais ou virements ambigus restent en attente.",
+      "explanation": "Confirmez la devise d’arrivée réelle. La valeur historique convertie et les frais sont facultatifs s’ils sont connus.",
       "row": "Ligne {{row}}",
       "destinationCurrency": "Devise de destination",
       "reportingAmount": "Montant historique ({{currency}})",
@@ -133,8 +133,8 @@
       "confirmed": "Confirmé"
     },
     "checklist": {
-      "title": "Vérifications avant importation",
-      "blocked": "Terminez les étapes ci-dessous avant d’importer.",
+      "title": "Résumé de l’importation",
+      "blocked": "Résolvez les problèmes ci-dessous avant l’importation.",
       "checking": "Vérification du fichier et des comptes…",
       "ready": "Prêt à importer.",
       "destination": "Choisir ou créer un livre de destination",
@@ -154,10 +154,10 @@
       "unspecified": "Sujet non spécifié"
     },
     "review": {
-      "accountChoices": "Comptes à vérifier",
-      "amountIssues": "Montants à vérifier",
+      "accountChoices": "Comptes",
+      "amountIssues": "Montants",
       "imported": "Importées",
-      "skipped": "Ignorées",
+      "skipped": "Déjà importées",
       "fileDetails": "Aperçu et détails du fichier",
       "sourceIssues": "Transactions à corriger à la source",
       "sourceExplanation": "Ces transactions ne peuvent pas être importées en l’état. Vérifiez les données d’origine et téléversez un fichier corrigé. Aucun montant ni aucune transaction n’a été modifié.",
@@ -170,14 +170,43 @@
         "invalid_amount": "Montant manquant ou invalide",
         "distinct_transfer_legs": "Montants du virement à corriger",
         "legacy_identity_conflict": "Transaction existante contradictoire",
-        "unknown": "Transaction à corriger"
+        "unknown": "Transaction à corriger",
+        "invalid_source": "Données d’origine manquantes ou incomplètes",
+        "invalid_date": "Date manquante ou invalide",
+        "unsupported_currency": "Devise non prise en charge",
+        "zero_conflicts_with_native_legs": "Montant nul incompatible avec le virement"
       },
       "action": {
         "invalid_amount": "Vérifiez le montant réel et le sens de la transaction, puis corrigez et téléversez à nouveau le fichier.",
         "distinct_transfer_legs": "Vérifiez les montants, devises et frais des deux côtés du virement. Ne supposez pas que l’écart représente des frais.",
         "legacy_identity_conflict": "Comparez la transaction d’origine au registre existant et résolvez la différence avant un nouveau téléversement.",
-        "unknown": "Vérifiez les transactions d’origine indiquées avant de téléverser un fichier corrigé."
-      }
+        "unknown": "Vérifiez les transactions d’origine indiquées avant de téléverser un fichier corrigé.",
+        "invalid_source": "Vérifiez les données manquantes ou incomplètes dans le relevé d’origine et téléversez un fichier corrigé.",
+        "invalid_date": "Vérifiez la date réelle dans le relevé d’origine et utilisez-la dans le fichier corrigé.",
+        "unsupported_currency": "Vérifiez la devise d’origine. Si elle n’est pas prise en charge, conservez le relevé pour vérification ; ne substituez pas une devise et n’estimez pas un montant converti.",
+        "zero_conflicts_with_native_legs": "Le montant nul ne correspond pas aux montants du virement. Vérifiez les montants et le type réel de transaction avant de téléverser un fichier corrigé."
+      },
+      "automaticRefunds": "Remboursements",
+      "automaticTransfers": "Virements",
+      "informationalZeros": "Transactions à montant nul",
+      "automaticallyHandled": "Traitement automatique",
+      "automaticTransferExplanation": "Les deux montants du virement sont conservés. Les frais et valeurs de conversion manquants ne sont pas estimés.",
+      "informationalExplanation": "Les transactions à montant nul restent visibles sans modifier les soldes.",
+      "optionalValuation": "Valeur historique convertie ({{currency}}, facultative)",
+      "unvaluedTransfer": "Aucune valeur de conversion exacte connue. Les deux montants d’origine seront conservés sans estimation.",
+      "optionalNoFee": "Je confirme l’absence de frais ou ajustements séparés (facultatif)",
+      "unequalSameCurrency": "Les montants de sortie et d’entrée diffèrent dans la même devise. Les deux montants sont conservés sans supposer de frais ni de valeur commune.",
+      "nextAction": {
+        "confirm_transfer": "Confirmez la devise d’arrivée et les montants enregistrés.",
+        "correct_source": "Vérifiez la transaction d’origine, corrigez le fichier et téléversez-le à nouveau.",
+        "manual_review": "Comparez cette transaction au registre et résolvez la différence avant l’importation."
+      },
+      "sourceRows": "Lignes",
+      "replaceSelectedFile": "Remplacer le fichier",
+      "createLedger": "Créer un registre",
+      "suggestedLedger": "Registre suggéré : {{name}}",
+      "interpretationDetails": "Détails de l’interprétation",
+      "completedTitle": "Importation terminée"
     }
   }
 }

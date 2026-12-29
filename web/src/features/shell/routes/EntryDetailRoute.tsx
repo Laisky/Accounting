@@ -2,6 +2,7 @@ import { useNavigate, useParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { useBook } from '@/contexts/BookContext';
 import { useNotice } from '@/contexts/NoticeContext';
+import { entryCanRecreate } from '@/features/mobile/entry-detail-utils';
 import { EntryDetailView } from '@/features/mobile/EntryDetailView';
 import { useShellOutlet } from '@/features/shell/shellOutlet';
 import { useAccountsQuery } from '@/hooks/useAccounts';
@@ -97,7 +98,11 @@ function EntryDetailRoute() {
     try {
       await deleteEntry.mutateAsync({ bookId, entryId: id });
       navigate('/home');
-      if (removed && subjects.some((subject) => subject.id === removed.subjectId && !subject.archived)) {
+      if (
+        removed &&
+        entryCanRecreate(removed) &&
+        subjects.some((subject) => subject.id === removed.subjectId && !subject.archived)
+      ) {
         notifyUndo(t('mobile.status.entryDeleted'), () => void recreateEntry(bookId, removed));
       } else {
         notifyStatus(t('mobile.status.entryDeleted'));

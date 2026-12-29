@@ -102,6 +102,7 @@ const fixtureEntry = {
   id: 'entry-1',
   bookId: 'book-1',
   creatorUserId: 'user-1',
+  informational: false,
   subjectId: 'subject-1',
   type: 'expense',
   accountId: 'account-1',
@@ -295,7 +296,15 @@ export function ledgerResponse(url: string, init?: RequestInit): Response | null
     return response(category);
   }
   if (url === '/api/v1/books/book-1/imports/import-batch-1/account-plan' && init?.method === 'POST') {
-    return response({ requirements: [], accounts: [], unresolvedCount: 0, candidateCount: 1 });
+    return response({
+      requirements: [],
+      accounts: [],
+      unresolvedCount: 0,
+      candidateCount: 1,
+      automaticRefundCount: 0,
+      informationalZeroCount: 0,
+      automaticTransferCount: 0,
+    });
   }
   if (url === '/api/v1/books/book-1/imports/import-batch-1/apply' && init?.method === 'POST') {
     const importedEntry = {
@@ -312,6 +321,9 @@ export function ledgerResponse(url: string, init?: RequestInit): Response | null
       status: 'applied',
       importedCount: 1,
       skippedCount: 0,
+      automaticRefundCount: 0,
+      informationalZeroCount: 0,
+      automaticTransferCount: 0,
       entries: [importedEntry],
     });
   }
@@ -503,7 +515,15 @@ export function installAppTestFetchMock() {
 
       return Promise.resolve({
         ok: true,
-        json: () => Promise.resolve({ balanceCents: 12500, currency: 'USD', entryCount: 3 }),
+        json: () =>
+          Promise.resolve({
+            balanceCents: 12500,
+            currency: 'USD',
+            entryCount: 3,
+            netExpenseCents: 0,
+            informationalCount: 0,
+            unknownValuationCount: 0,
+          }),
       });
     }),
   );

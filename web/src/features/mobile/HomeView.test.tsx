@@ -13,7 +13,14 @@ describe('HomeView', () => {
         entries={[]}
         subjects={[]}
         rateIndex={new Map()}
-        summary={{ balanceCents: 0, currency: 'USD', entryCount: 0 }}
+        summary={{
+          balanceCents: 0,
+          currency: 'USD',
+          entryCount: 0,
+          netExpenseCents: 0,
+          informationalCount: 0,
+          unknownValuationCount: 0,
+        }}
       />,
     );
 
@@ -36,6 +43,7 @@ describe('HomeView', () => {
             id: 'entry-1',
             bookId: 'book-1',
             creatorUserId: 'user-1',
+            informational: false,
             subjectId: 'subject-1',
             type: 'expense',
             accountId: 'account-1',
@@ -64,7 +72,14 @@ describe('HomeView', () => {
             ['EUR', 0.9],
           ])
         }
-        summary={{ balanceCents: 20000, currency: 'USD', entryCount: 1 }}
+        summary={{
+          balanceCents: 20000,
+          currency: 'USD',
+          entryCount: 1,
+          netExpenseCents: 0,
+          informationalCount: 0,
+          unknownValuationCount: 0,
+        }}
       />,
     );
 

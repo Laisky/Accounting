@@ -466,9 +466,9 @@ test('authenticated user uses the mobile accounting tabs', async ({ page }) => {
   });
   await expect(page.getByText('wacai.csv')).toBeVisible();
   await page.getByRole('button', { name: 'Upload', exact: true }).click();
-  await expect(page.getByText('File uploaded. Review before importing.')).toBeVisible();
-  await expect(page.getByLabel('Import preview summary').getByText('Transactions', { exact: true })).toBeVisible();
+  await expect(page.getByText('File uploaded.')).toBeVisible();
   await page.getByText('File preview and details', { exact: true }).click();
+  await expect(page.getByLabel('Import preview summary').getByText('Transactions', { exact: true })).toBeVisible();
   await expect(page.getByLabel('Detected import values').getByText('Cash')).toBeVisible();
   await expect(page.getByLabel('Detected import values').getByText('Dining')).toBeVisible();
   await expect(page.getByLabel('Import row diagnostics').getByText('Import lunch')).toBeVisible();
@@ -480,7 +480,7 @@ test('authenticated user uses the mobile accounting tabs', async ({ page }) => {
   await importAccountReview.getByLabel('Household · CNY · Source · Cash').selectOption('$new');
   await expect(page.getByRole('button', { name: 'Import', exact: true })).toBeEnabled();
   await page.getByRole('button', { name: 'Import', exact: true }).click();
-  await expect(page.getByText('Imported: 1 · Skipped: 0')).toBeVisible();
+  await expect(page.getByText('Imported: 1 · Already imported: 0')).toBeVisible();
   await expect(page.getByText('Import complete.')).toBeVisible();
 
   await nav.getByRole('button', { name: 'Home' }).click();

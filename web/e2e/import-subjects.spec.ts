@@ -49,7 +49,7 @@ test('Wacai source subjects import without users, remain stable across overlappi
       buffer: Buffer.from(header + contents),
     });
     await page.getByRole('button', { name: 'Upload', exact: true }).click();
-    await expect(page.getByText('File uploaded. Review before importing.')).toBeVisible();
+    await expect(page.getByText('File uploaded.')).toBeVisible();
     await page
       .locator('summary')
       .filter({ hasText: /^Bookkeeping subjects$/ })
@@ -64,7 +64,7 @@ test('Wacai source subjects import without users, remain stable across overlappi
   expect(await entries()).toHaveLength(0);
   expect(await subjects()).toHaveLength(1);
   await page.getByRole('button', { name: 'Import', exact: true }).click();
-  await expect(page.getByText('Imported: 1 · Skipped: 0')).toBeVisible();
+  await expect(page.getByText('Imported: 1 · Already imported: 0')).toBeVisible();
   const sharedSubject = (await subjects()).find((subject) => subject.name === sourceSubject);
   expect(sharedSubject).toBeDefined();
   expect(sharedSubject?.linkedMemberUserId).toBeFalsy();
@@ -72,7 +72,7 @@ test('Wacai source subjects import without users, remain stable across overlappi
   await upload('shared-overlap.csv', firstRow + secondRow);
   await expect(sourceMapping).toHaveValue('');
   await page.getByRole('button', { name: 'Import', exact: true }).click();
-  await expect(page.getByText('Imported: 1 · Skipped: 1')).toBeVisible();
+  await expect(page.getByText('Imported: 1 · Already imported: 1')).toBeVisible();
   expect((await subjects()).filter((subject) => subject.name === sourceSubject)).toHaveLength(1);
   expect((await entries()).filter((entry) => entry.subjectId === sharedSubject?.id)).toHaveLength(2);
 
@@ -87,7 +87,7 @@ test('Wacai source subjects import without users, remain stable across overlappi
   expect((await responsePromise).postDataJSON()).toMatchObject({
     subjectMappings: { 'Shared category': sharedSubject!.id },
   });
-  await expect(page.getByText('Imported: 1 · Skipped: 0')).toBeVisible();
+  await expect(page.getByText('Imported: 1 · Already imported: 0')).toBeVisible();
 
   const imported = await entries();
   expect(imported).toHaveLength(3);
@@ -98,4 +98,71 @@ test('Wacai source subjects import without users, remain stable across overlappi
   expect(await subjects()).toHaveLength(2);
   const membersAfter = await (await page.request.get(bookPath + '/members')).json();
   expect(membersAfter.items).toEqual(membersBefore.items);
+});
+
+test('Wacai singleton participant becomes the source subject only when no member column exists', async ({ page }) => {
+  test.setTimeout(90000);
+  await registerAndSignIn(page, 'participant-subjects');
+  await page.goto('/accounts');
+  await page.getByRole('button', { name: 'Set up default accounts', exact: true }).click();
+  await expect(page.getByText('Default accounts ready.')).toBeVisible();
+  const book = (await (await page.request.get('/api/v1/books')).json()).items[0];
+  const bookPath = '/api/v1/books/' + book.id;
+  async function subjectList(): Promise<BookSubject[]> {
+    return (await (await page.request.get(bookPath + '/subjects?page=1&page_size=100')).json()).items;
+  }
+  async function upload(name: string, content: string, primary: string) {
+    await page.goto('/imports');
+    await page.getByLabel('Upload Wacai export file').setInputFiles({
+      name,
+      mimeType: 'text/csv',
+      buffer: Buffer.from(content),
+    });
+    await page.getByRole('button', { name: 'Upload', exact: true }).click();
+    await expect(page.getByText('File uploaded.')).toBeVisible();
+    await page
+      .locator('summary')
+      .filter({ hasText: /^Bookkeeping subjects$/ })
+      .click();
+    const mappings = page.getByRole('region', { name: 'Bookkeeping subjects' });
+    await expect(mappings.getByRole('combobox')).toHaveCount(1);
+    await expect(mappings.getByRole('combobox', { name: 'Subject for ' + primary })).toHaveValue('');
+    await page.getByRole('button', { name: 'Import', exact: true }).click();
+    await expect(page.getByText('Imported: 2 · Already imported: 0')).toBeVisible();
+  }
+
+  await upload(
+    'synthetic-participants.csv',
+    'date,type,amount,currency,account,category,book,participants,note\n' +
+      '2026-07-01,expense,1.00,USD,Cash,Dining,Household,Family common,Synthetic singleton\n' +
+      '2026-07-02,expense,2.00,USD,Cash,Dining,Household,Person A|Person B,Synthetic multi\n',
+    'Family common',
+  );
+  const first = await subjectList();
+  const singleton = first.find((subject) => subject.name === 'Family common');
+  const unspecified = first.find((subject) => subject.name === 'Unspecified');
+  expect(singleton?.linkedMemberUserId).toBeFalsy();
+  expect(unspecified?.linkedMemberUserId).toBeFalsy();
+  expect(singleton?.id).toBeTruthy();
+  expect(unspecified?.id).toBeTruthy();
+
+  await upload(
+    'synthetic-explicit-members.csv',
+    'date,type,amount,currency,account,category,book,member,participants,note\n' +
+      '2026-07-03,expense,3.00,USD,Cash,Dining,Household,Family,Person A,Synthetic explicit\n' +
+      '2026-07-04,expense,4.00,USD,Cash,Dining,Household,,Person B,Synthetic explicit blank\n',
+    'Family',
+  );
+  const finalSubjects = await subjectList();
+  const explicit = finalSubjects.find((subject) => subject.name === 'Family');
+  expect(explicit?.id).toBeTruthy();
+  expect(explicit?.linkedMemberUserId).toBeFalsy();
+  expect(finalSubjects.some((subject) => ['Person A', 'Person B'].includes(subject.name))).toBe(false);
+  expect(finalSubjects.filter((subject) => subject.name === 'Unspecified')).toHaveLength(1);
+  const data = await (await page.request.get(bookPath + '/entries?page=1&page_size=100')).json();
+  const entries: Entry[] = data.items ?? data.entries;
+  expect(entries.find((entry) => entry.note === 'Synthetic singleton')?.subjectId).toBe(singleton?.id);
+  expect(entries.find((entry) => entry.note === 'Synthetic multi')?.subjectId).toBe(unspecified?.id);
+  expect(entries.find((entry) => entry.note === 'Synthetic explicit')?.subjectId).toBe(explicit?.id);
+  expect(entries.find((entry) => entry.note === 'Synthetic explicit blank')?.subjectId).toBe(unspecified?.id);
 });

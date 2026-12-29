@@ -14,6 +14,8 @@
     },
     "cashflow": "trésorerie",
     "conversionIssue": "{{value}} écritures nécessitent des taux de change pour apparaître dans les totaux en devise de base.",
+    "informationalExcluded": "{{value}} écritures historiques sans mouvement d’argent sont exclues des totaux.",
+    "unvaluedTransfers": "{{value}} virements ont une valeur de référence inconnue. Les mouvements d’origine sont enregistrés hors totaux de revenus et de dépenses.",
     "donut": {
       "desc": "{{value}} tranches classées pour un total de {{amount}}.",
       "empty": "Aucune écriture pour cette période de rapport.",

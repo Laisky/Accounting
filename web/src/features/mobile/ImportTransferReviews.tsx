@@ -33,6 +33,14 @@ export function ImportTransferReviews({ reviews, mappings, onChange, unresolvedR
       onChange={(legs) => onChange(review.rowNumber, legs)}
     />
   );
+  if (!unresolved.length) {
+    return (
+      <details className="importDisclosure">
+        <summary>{t('imports.review.reviewedTransfers', { count: reviewed.length })}</summary>
+        {reviewed.map(renderRow)}
+      </details>
+    );
+  }
   return (
     <section
       id="import-transfers"
@@ -91,23 +99,29 @@ function ReviewRow({
   const [destinationCurrency, setDestinationCurrency] = useState<Legs['destinationCurrency'] | ''>(
     value?.destinationCurrency ?? '',
   );
-  const [valuation, setValuation] = useState(value ? (value.reportingAmountCents / 100).toFixed(2) : '');
-  const [confirmed, setConfirmed] = useState(Boolean(value));
-  const reportingCents =
-    review.reportingCurrency === review.sourceCurrency
+  const [valuation, setValuation] = useState(
+    value?.reportingAmountCents == null ? '' : (value.reportingAmountCents / 100).toFixed(2),
+  );
+  const [confirmedNoFee, setConfirmedNoFee] = useState(value?.feeTreatment === 'none');
+  const sameCurrencyUnequal =
+    review.sourceCurrency === destinationCurrency && review.sourceAmountCents !== review.destinationAmountCents;
+  const needsOptionalValuation =
+    !sameCurrencyUnequal &&
+    Boolean(destinationCurrency) &&
+    review.reportingCurrency !== review.sourceCurrency &&
+    review.reportingCurrency !== destinationCurrency;
+  const reportingCents = sameCurrencyUnequal
+    ? null
+    : review.reportingCurrency === review.sourceCurrency
       ? review.sourceAmountCents
       : review.reportingCurrency === destinationCurrency
         ? review.destinationAmountCents
         : exactCents(valuation);
   const valid = Boolean(
-    destinationCurrency &&
-    confirmed &&
-    reportingCents &&
-    (review.sourceCurrency !== destinationCurrency || review.sourceAmountCents === review.destinationAmountCents),
+    destinationCurrency && (!needsOptionalValuation || !valuation.trim() || reportingCents !== null),
   );
   function invalidate() {
-    setConfirmed(false);
-    onChange(null);
+    if (value) onChange(null);
   }
   const number = (v: number) => (v / 100).toFixed(2);
   return (
@@ -136,6 +150,7 @@ function ReviewRow({
           data-import-required={!destinationCurrency}
           onChange={(e) => {
             setDestinationCurrency(e.target.value as Legs['destinationCurrency'] | '');
+            setConfirmedNoFee(false);
             invalidate();
           }}
         >
@@ -147,12 +162,11 @@ function ReviewRow({
           ))}
         </select>
       </label>
-      {review.reportingCurrency !== review.sourceCurrency && review.reportingCurrency !== destinationCurrency ? (
+      {needsOptionalValuation ? (
         <label>
-          {t('imports.transferReview.reportingAmount', { currency: review.reportingCurrency })}
+          {t('imports.review.optionalValuation', { currency: review.reportingCurrency })}
           <input
             value={valuation}
-            data-import-required={!reportingCents}
             inputMode="decimal"
             onChange={(e) => {
               setValuation(e.target.value);
@@ -161,21 +175,21 @@ function ReviewRow({
           />
         </label>
       ) : null}
-      <label className="importReviewCheckbox">
-        <input
-          type="checkbox"
-          data-import-required={!confirmed}
-          checked={confirmed}
-          onChange={(e) => {
-            setConfirmed(e.target.checked);
-            if (!e.target.checked) onChange(null);
-          }}
-        />{' '}
-        {t('imports.transferReview.noFee')}
-      </label>
-      {review.sourceCurrency === destinationCurrency && review.sourceAmountCents !== review.destinationAmountCents ? (
-        <p>{t('imports.transferReview.feeRequired')}</p>
+      {destinationCurrency && reportingCents === null ? <p>{t('imports.review.unvaluedTransfer')}</p> : null}
+      {destinationCurrency && !sameCurrencyUnequal ? (
+        <label className="importReviewCheckbox">
+          <input
+            type="checkbox"
+            checked={confirmedNoFee}
+            onChange={(e) => {
+              setConfirmedNoFee(e.target.checked);
+              invalidate();
+            }}
+          />
+          {t('imports.review.optionalNoFee')}
+        </label>
       ) : null}
+      {sameCurrencyUnequal ? <p>{t('imports.review.unequalSameCurrency')}</p> : null}
       <button
         type="button"
         className="mobileSecondaryButton"
@@ -186,9 +200,10 @@ function ReviewRow({
             sourceCurrency: review.sourceCurrency,
             destinationAmountCents: review.destinationAmountCents,
             destinationCurrency: destinationCurrency as Legs['destinationCurrency'],
-            reportingAmountCents: reportingCents!,
+            reportingAmountCents: reportingCents,
+            valuationStatus: reportingCents === null ? 'unknown' : 'known',
             reportingCurrency: review.reportingCurrency,
-            feeTreatment: 'none',
+            feeTreatment: confirmedNoFee && !sameCurrencyUnequal ? 'none' : 'unclassified',
           })
         }
       >

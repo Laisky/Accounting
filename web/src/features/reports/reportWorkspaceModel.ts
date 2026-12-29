@@ -1,6 +1,6 @@
 import type { TFunction } from 'i18next';
 import type { Account, BookSubject, Category, Entry } from '@/lib/api/ledger';
-import { convertEntryAmountCents } from '@/lib/money';
+import { convertEntryCashflowCents, entryCashflow } from '@/lib/money';
 import type { DonutSegment, RankedItem, TrendBucket, TrendData } from './ReportVisuals';
 import { reportColors } from './reportColors';
 
@@ -26,17 +26,17 @@ export const reportTabs: Array<{ id: ReportTab }> = [
 ];
 
 export function filterEntries(entries: Entry[], flowFilter: FlowFilter, timeMode: TimeMode, cursorDate: Date): Entry[] {
+  return entriesInPeriod(entries, timeMode, cursorDate).filter((entry) => {
+    const flow = entryCashflow(entry);
+    return flowFilter === 'all' ? flow !== null : flow === flowFilter;
+  });
+}
+
+export function entriesInPeriod(entries: Entry[], timeMode: TimeMode, cursorDate: Date): Entry[] {
   const [start, end] = periodBounds(cursorDate, timeMode);
   return entries.filter((entry) => {
     const occurredAt = new Date(entry.occurredAt);
-    if (Number.isNaN(occurredAt.getTime()) || occurredAt < start || occurredAt >= end) {
-      return false;
-    }
-    if (flowFilter === 'all') {
-      return entry.type === 'expense' || entry.type === 'income';
-    }
-
-    return entry.type === flowFilter;
+    return !Number.isNaN(occurredAt.getTime()) && occurredAt >= start && occurredAt < end;
   });
 }
 
@@ -52,7 +52,7 @@ export function buildRankedItems(
   const totals = new Map<string, RankedItem>();
   const categoryIndex = new Map(categories.map((item) => [item.id, item]));
   for (const entry of entries) {
-    const amountCents = convertEntryAmountCents(entry, currencyCode, rates);
+    const amountCents = convertEntryCashflowCents(entry, currencyCode, rates);
     if (amountCents === null) {
       continue;
     }
@@ -64,10 +64,10 @@ export function buildRankedItems(
     }
   }
 
-  const total = Array.from(totals.values()).reduce((sum, item) => sum + item.amountCents, 0);
+  const total = Array.from(totals.values()).reduce((sum, item) => sum + Math.abs(item.amountCents), 0);
   return Array.from(totals.values())
-    .map((item) => ({ ...item, percent: total > 0 ? (item.amountCents / total) * 100 : 0 }))
-    .sort((first, second) => second.amountCents - first.amountCents);
+    .map((item) => ({ ...item, percent: total > 0 ? (Math.abs(item.amountCents) / total) * 100 : 0 }))
+    .sort((first, second) => Math.abs(second.amountCents) - Math.abs(first.amountCents));
 }
 
 export function buildDonutSegments(items: RankedItem[]): DonutSegment[] {
@@ -135,13 +135,13 @@ function buildDimensionFlowItems(
       : filterEntries(entries, flow, timeMode, cursorDate);
 
   for (const entry of filtered) {
-    const converted = convertEntryAmountCents(entry, currencyCode, rates);
+    const converted = convertEntryCashflowCents(entry, currencyCode, rates);
     if (converted === null) {
       continue;
     }
     for (const key of dimensionKeys(t, entry, tab, categoryIndex, accounts)) {
       const current = rows.get(key.id) ?? { ...key, amountCents: 0, count: 0, percent: 0 };
-      current.amountCents += flow === 'balance' && entry.type === 'expense' ? -converted : converted;
+      current.amountCents += flow === 'balance' && entryCashflow(entry) === 'expense' ? -converted : converted;
       current.count += 1;
       rows.set(key.id, current);
     }
@@ -150,10 +150,7 @@ function buildDimensionFlowItems(
   const ranked = Array.from(rows.values()).sort(
     (first, second) => Math.abs(second.amountCents) - Math.abs(first.amountCents),
   );
-  const denominator =
-    flow === 'balance'
-      ? ranked.reduce((sum, item) => sum + Math.abs(item.amountCents), 0)
-      : Math.abs(ranked.reduce((sum, item) => sum + item.amountCents, 0));
+  const denominator = ranked.reduce((sum, item) => sum + Math.abs(item.amountCents), 0);
   return ranked.map((item) => ({
     ...item,
     percent: denominator > 0 ? (Math.abs(item.amountCents) / denominator) * 100 : 0,
@@ -193,7 +190,7 @@ function buildSubjectItems(
       : filterEntries(entries, flow, timeMode, cursorDate);
 
   for (const entry of filtered) {
-    const converted = convertEntryAmountCents(entry, currencyCode, rates);
+    const converted = convertEntryCashflowCents(entry, currencyCode, rates);
     if (converted === null) {
       continue;
     }
@@ -205,7 +202,7 @@ function buildSubjectItems(
       count: 0,
       percent: 0,
     };
-    current.amountCents += flow === 'balance' && entry.type === 'expense' ? -converted : converted;
+    current.amountCents += flow === 'balance' && entryCashflow(entry) === 'expense' ? -converted : converted;
     current.count += 1;
     rows.set(key, current);
   }
@@ -219,8 +216,7 @@ function buildSubjectItems(
     return [];
   }
 
-  const denominator =
-    flow === 'balance' ? ranked.reduce((sum, row) => sum + Math.abs(row.amountCents), 0) : Math.abs(totalCents);
+  const denominator = ranked.reduce((sum, row) => sum + Math.abs(row.amountCents), 0);
   return [
     {
       id: 'subject-total',
@@ -254,7 +250,7 @@ export function buildTrendData(
   }));
   const index = new Map(rows.map((row) => [row.id, row]));
   for (const entry of filterEntries(entries, 'all', timeMode, cursorDate)) {
-    const amountCents = convertEntryAmountCents(entry, currencyCode, rates);
+    const amountCents = convertEntryCashflowCents(entry, currencyCode, rates);
     if (amountCents === null) {
       continue;
     }
@@ -267,7 +263,7 @@ export function buildTrendData(
     if (!current) {
       continue;
     }
-    if (entry.type === 'income') {
+    if (entryCashflow(entry) === 'income') {
       current.incomeCents += amountCents;
       current.balanceCents += amountCents;
     } else {

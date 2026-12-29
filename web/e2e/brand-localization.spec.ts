@@ -117,14 +117,14 @@ test('Chinese import uses plain labels and preserves the explicit confirmation b
     ),
   });
   await page.getByRole('button', { name: '上传', exact: true }).click();
-  await expect(page.getByText('文件已上传，请核对后导入。')).toBeVisible();
+  await expect(page.getByText('文件已上传。')).toBeVisible();
   expect(await entryCount()).toBe(before);
   const confirm = page.getByRole('button', { name: '导入', exact: true });
   await expect(confirm).toBeEnabled();
   await confirm.click();
-  await expect(page.getByText('已导入 1 笔账单，跳过 0 笔。')).toBeVisible();
+  await expect(page.getByText('已导入 1 笔账单，已导入过 0 笔。')).toBeVisible();
   expect(await entryCount()).toBe(before + 1);
-  await expect(page.getByText('文件已上传，请核对后导入。')).toHaveCount(0);
+  await expect(page.getByText('文件已上传。')).toHaveCount(0);
 });
 
 for (const locale of ['en', 'zh'] as const) {
@@ -150,11 +150,11 @@ for (const locale of ['en', 'zh'] as const) {
         name: 'synthetic-missing.csv',
         mimeType: 'text/csv',
         buffer: Buffer.from(
-          'date,type,amount,currency,account,category,book,member,merchant,note,tags\n2026-12-21,expense,12.30,USD,,Dining,Household,Synthetic member,Market,Checklist test,food\n',
+          'date,type,amount,currency,account,category,book,member,merchant,note,tags\n2026-12-21,transfer,12.30,USD,Bank:-12.30,,Household,Synthetic member,Market,Checklist test,food\n',
         ),
       });
       await page.getByRole('button', { name: locale === 'zh' ? '上传' : 'Upload', exact: true }).click();
-      const checklist = page.getByRole('region', { name: locale === 'zh' ? '导入前核对' : 'Import checklist' });
+      const checklist = page.getByRole('region', { name: locale === 'zh' ? '导入概览' : 'Import summary' });
       await expect(checklist).toBeInViewport();
       const account = checklist.getByRole('button', {
         name: locale === 'zh' ? '1 项账户待核对' : 'Account choices to review: 1',

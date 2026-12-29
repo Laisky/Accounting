@@ -14,6 +14,8 @@
     },
     "cashflow": "キャッシュフロー",
     "conversionIssue": "{{value}} 件の記帳は、基準通貨の合計に表示するために為替レートが必要です。",
+    "informationalExcluded": "資金移動のない履歴記録 {{value}} 件は集計対象外です。",
+    "unvaluedTransfers": "換算額不明の振替が {{value}} 件あります。元の通貨の資金移動は記録され、収支集計には含まれません。",
     "donut": {
       "desc": "{{value}} 個のランク付けされたスライス、合計 {{amount}}。",
       "empty": "このレポート期間に記帳はありません。",

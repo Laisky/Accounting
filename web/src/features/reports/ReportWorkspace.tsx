@@ -18,6 +18,7 @@ import {
   buildRankedItems,
   buildTrendData,
   filterEntries,
+  entriesInPeriod,
   flowSectionHeading,
   flowSectionTitle,
   formatPeriod,
@@ -88,6 +89,11 @@ export function ReportWorkspace({ activeTab, baseCurrency }: ReportWorkspaceProp
   const entryCount = filteredEntries.length;
   const conversionIssueCount = filteredEntries.filter(
     (entry) => convertEntryAmountCents(entry, reportCurrency, rateIndex) === null,
+  ).length;
+  const historyInPeriod = entriesInPeriod(entries, timeMode, cursorDate);
+  const informationalCount = historyInPeriod.filter((entry) => entry.informational).length;
+  const unknownValuationCount = historyInPeriod.filter(
+    (entry) => entry.transferLegs?.valuationStatus === 'unknown',
   ).length;
   const segments = useMemo(() => buildDonutSegments(rankedItems), [rankedItems]);
   const categorySections = useMemo(
@@ -356,6 +362,12 @@ export function ReportWorkspace({ activeTab, baseCurrency }: ReportWorkspaceProp
 
       {error ? <p className="authError">{error}</p> : null}
       {isLoading ? <p className="authStatus">{t('reports.loading')}</p> : null}
+      {informationalCount > 0 ? (
+        <p className="authStatus">{t('reports.informationalExcluded', { value: informationalCount })}</p>
+      ) : null}
+      {unknownValuationCount > 0 ? (
+        <p className="authStatus">{t('reports.unvaluedTransfers', { value: unknownValuationCount })}</p>
+      ) : null}
       {conversionIssueCount > 0 ? (
         <p className="authStatus">{t('reports.conversionIssue', { value: conversionIssueCount })}</p>
       ) : null}

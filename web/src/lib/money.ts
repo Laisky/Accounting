@@ -18,7 +18,7 @@ export function buildRateIndex(rates: ExchangeRate[]): Map<string, number> {
 
 // compactMoney receives cents and returns a dense center-label amount.
 export function compactMoney(cents: number): string {
-  return Math.abs(cents / 100).toLocaleString('en-US', { maximumFractionDigits: 0 });
+  return (cents / 100).toLocaleString('en-US', { maximumFractionDigits: 0 });
 }
 
 // convertEntryAmountCents receives an entry, target currency, and rates and returns converted cents or null when FX is missing.
@@ -29,6 +29,7 @@ export function convertEntryAmountCents(
 ): number | null {
   if (entry.transferLegs) {
     const legs = entry.transferLegs;
+    if (legs.valuationStatus === 'unknown' || legs.reportingAmountCents === null) return null;
     const target = normalizeCurrencyCode(targetCurrency);
     if (target === legs.reportingCurrency) return legs.reportingAmountCents;
     if (target === legs.sourceCurrency) return legs.sourceAmountCents;
@@ -39,6 +40,39 @@ export function convertEntryAmountCents(
     entry.transactionCurrency || entry.bookReportingCurrency || targetCurrency,
   );
   return convertCurrencyAmountCents(entry.amountCents, sourceCurrency, targetCurrency, rates, entry.exchangeRate);
+}
+
+// Bookkeeping refunds reverse an expense rather than creating income. Informational history has no postings.
+export function entryCashflow(entry: Entry): 'income' | 'expense' | null {
+  if (entry.informational) return null;
+  if (entry.type === 'income') return 'income';
+  if (entry.type === 'expense' || entry.type === 'refund') return 'expense';
+  return null;
+}
+
+export function convertEntryCashflowCents(
+  entry: Entry,
+  targetCurrency: string,
+  rates: Map<string, number>,
+): number | null {
+  const amount = convertEntryAmountCents(entry, targetCurrency, rates);
+  return amount === null ? null : entry.type === 'refund' ? -amount : amount;
+}
+
+// Always render observed native amounts for history rather than a fabricated reporting valuation.
+export function formatEntryNativeAmount(entry: Entry): string {
+  if (entry.transferLegs) {
+    const legs = entry.transferLegs;
+    return (
+      formatMoney(legs.sourceAmountCents, legs.sourceCurrency) +
+      ' → ' +
+      formatMoney(legs.destinationAmountCents, legs.destinationCurrency)
+    );
+  }
+  if (entry.informational && !entry.transactionCurrency) return '0';
+  const positive = ['income', 'refund', 'reimbursement', 'borrow', 'repayment', 'transfer'].includes(entry.type);
+  const signed = entry.amountCents === 0 ? 0 : positive ? Math.abs(entry.amountCents) : -Math.abs(entry.amountCents);
+  return formatMoney(signed, entry.transactionCurrency || entry.bookReportingCurrency);
 }
 
 // convertCurrencyAmountCents receives cents and source/target currencies and returns converted cents or null when FX is missing.

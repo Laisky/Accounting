@@ -1,7 +1,13 @@
 import type { TFunction } from 'i18next';
 import { describe, expect, it } from 'vitest';
 import type { BookSubject, Category, Entry } from '@/lib/api/ledger';
-import { buildDimensionFlowSections, buildRankedItems, buildSubjectFlowSections } from './reportWorkspaceModel';
+import {
+  buildDimensionFlowSections,
+  buildRankedItems,
+  buildSubjectFlowSections,
+  buildTrendData,
+  filterEntries,
+} from './reportWorkspaceModel';
 
 const t = ((key: string) => key) as TFunction;
 const date = '2026-07-01T00:00:00Z';
@@ -22,6 +28,7 @@ const entry = (id: string, categoryId: string, amountCents: number): Entry => ({
   id,
   bookId: 'household',
   creatorUserId: 'user',
+  informational: false,
   subjectId: 'subject-1',
   type: 'expense',
   accountId: 'wallet',
@@ -105,5 +112,36 @@ describe('subject dimensions', () => {
     ]);
     expect(expense.segments.map((s) => s.id)).toEqual([subject.id, historical.id]);
     expect(sections.find((s) => s.flow === 'balance')?.items[0]?.amountCents).toBe(500);
+  });
+});
+
+describe('expense reversals and historical amount handling', () => {
+  it('nets refunds against spending and excludes zero historical records without distorting breakdown geometry', () => {
+    const fixtures: Entry[] = [
+      entry('expense', root.id, 1000),
+      { ...entry('refund', root.id, 250), type: 'refund' },
+      { ...entry('refund-other', child.id, 1200), type: 'refund' },
+      { ...entry('history', child.id, 0), informational: true },
+      { ...entry('income', root.id, 3000), type: 'income' },
+    ];
+    const filtered = filterEntries(fixtures, 'expense', 'month', new Date(date));
+    expect(filtered.map((item) => item.id)).toEqual(['expense', 'refund', 'refund-other']);
+    const sections = buildDimensionFlowSections(
+      t,
+      fixtures,
+      'subcategory',
+      [root, child],
+      [],
+      'month',
+      new Date(date),
+      'USD',
+      rates,
+    );
+    const expense = sections.find((section) => section.flow === 'expense')!;
+    expect(expense.items.reduce((sum, item) => sum + item.amountCents, 0)).toBe(-450);
+    expect(expense.items.reduce((sum, item) => sum + item.percent, 0)).toBeCloseTo(100);
+    expect(expense.items.every((item) => item.percent >= 0 && item.percent <= 100)).toBe(true);
+    const trend = buildTrendData(fixtures, 'month', new Date(date), 'USD', rates);
+    expect(trend).toMatchObject({ incomeCents: 3000, expenseCents: -450, balanceCents: 3450, entryCount: 4 });
   });
 });

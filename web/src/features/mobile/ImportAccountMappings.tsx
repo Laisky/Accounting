@@ -17,6 +17,14 @@ export function ImportAccountMappings({ plan, mappings, onChange }: Props) {
   const renderGroup = (requirement: Requirement) => (
     <MappingGroup key={requirement.key} requirement={requirement} plan={plan} mappings={mappings} onChange={onChange} />
   );
+  if (!unresolved.length) {
+    return (
+      <details className="importDisclosure">
+        <summary>{t('imports.review.reviewedAccounts', { count: reviewed.length })}</summary>
+        {reviewed.map(renderGroup)}
+      </details>
+    );
+  }
   return (
     <section
       id="import-accounts"

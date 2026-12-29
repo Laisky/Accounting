@@ -3,7 +3,8 @@ import type { TFunction } from 'i18next';
 import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { type Account, type BookSubject, type Category, type Entry } from '@/lib/api/ledger';
-import { formatMoney } from '@/lib/money';
+import { formatEntryNativeAmount, formatMoney } from '@/lib/money';
+import { EntryNativeAmount } from './EntryNativeAmount';
 import { subjectName } from './subject-label';
 import './transaction-search.css';
 
@@ -85,14 +86,27 @@ export function TransactionSearchView({
                       <strong>{title}</strong>
                       <span>
                         {t('mobile.search.resultMeta', {
-                          account: account?.name ?? t('mobile.transactions.accountFallback'),
+                          account:
+                            account?.name ??
+                            t(
+                              entry.informational && !entry.accountId
+                                ? 'mobile.transactions.noAccountRecorded'
+                                : 'mobile.transactions.accountFallback',
+                            ),
                           time: formatEntryTime(entry.occurredAt),
-                          type: transactionTypeLabel(entry.type, t),
+                          type:
+                            entry.type === 'refund'
+                              ? t('mobile.transactions.expenseRefund')
+                              : transactionTypeLabel(entry.type, t),
                         })}{' '}
                         / {subjectName(entry.subjectId, subjects, t('mobile.subjects.unknown'))}
                       </span>
+                      {entry.informational ? <span>{t('mobile.transactions.informational')}</span> : null}
+                      {entry.transferLegs?.valuationStatus === 'unknown' ? (
+                        <span>{t('mobile.transactions.unvalued')}</span>
+                      ) : null}
                     </div>
-                    <b>{formatMoney(entry.amountCents, entry.transactionCurrency)}</b>
+                    <EntryNativeAmount entry={entry} />
                   </button>
                 </li>
               );
@@ -133,6 +147,7 @@ function filterEntries(
         entry.transactionCurrency,
         String(entry.amountCents / 100),
         formatMoney(entry.amountCents, entry.transactionCurrency),
+        formatEntryNativeAmount(entry),
         account?.name,
         destinationAccount?.name,
         parentCategory?.name,

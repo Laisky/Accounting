@@ -464,7 +464,7 @@
 
 .importReviewCounts > div {
   display: grid;
-  align-content: start;
+  grid-template-rows: 1fr auto;
   gap: 4px;
   min-width: 0;
   padding: 8px;
@@ -473,9 +473,11 @@
 }
 
 .importReviewCounts dt {
-  font-size: 0.76rem;
+  font-size: 0.75rem;
   color: var(--ink-muted);
-  overflow-wrap: anywhere;
+  text-transform: none;
+  overflow-wrap: normal;
+  word-break: normal;
 }
 
 .importReviewCounts dd {
@@ -633,4 +635,79 @@
   .mobileImportMappingGroup > button {
     justify-self: start;
   }
+}
+
+.importAutomaticSummary {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+  padding: 8px 0;
+  color: var(--ink-muted);
+  border-top: 1px solid var(--border);
+  font-size: 0.82rem;
+}
+
+.importAutomaticSummary > span {
+  font-weight: var(--font-weight-semibold);
+  color: var(--ink);
+}
+
+.importAutomaticSummary ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+}
+
+.importAutomaticSummary li strong {
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.mobileImportDropCompact {
+  grid-template-columns: 20px minmax(0, 1fr);
+  place-items: center start;
+  gap: 4px 10px;
+  min-height: 0;
+  padding: 10px 12px;
+  border-style: solid;
+  text-align: start;
+}
+
+.mobileImportDropCompact svg {
+  grid-row: 1 / 3;
+}
+
+.mobileImportDropCompact strong {
+  font-size: 0.9rem;
+}
+
+.mobileImportDropCompact span {
+  grid-column: 2;
+}
+
+.importNewBookDisclosure {
+  max-width: 520px;
+  min-width: 0;
+}
+
+.importNewBookDisclosure summary {
+  cursor: pointer;
+  min-height: var(--tap-target);
+  padding-block: 8px;
+  font-weight: var(--font-weight-semibold);
+  color: var(--ink);
+}
+
+.importNewBookDisclosure p {
+  margin: 0 0 10px;
+  color: var(--ink-muted);
+  overflow-wrap: anywhere;
+}
+
+.importNewBookDisclosure .mobileImportCreateBook {
+  max-width: 520px;
+}
+
+#import-amounts > button {
+  justify-self: start;
 }

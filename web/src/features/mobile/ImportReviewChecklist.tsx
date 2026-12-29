@@ -12,7 +12,9 @@ export function jumpToImportSection(id: string) {
   const field =
     target.querySelector<HTMLElement>('[data-import-required="true"]') ??
     target.querySelector<HTMLElement>('input:not([disabled]), select:not([disabled]), summary, button:not([disabled])');
-  field?.scrollIntoView?.({ block: 'nearest', behavior: 'instant' });
+  const bounds = field?.getBoundingClientRect();
+  if (bounds && (bounds.bottom < 0 || bounds.top > window.innerHeight))
+    field?.scrollIntoView?.({ block: 'nearest', behavior: 'instant' });
   (field ?? target).focus({ preventScroll: true });
 }
 
@@ -76,7 +78,7 @@ export function ImportReviewChecklist({
           <AlertCircle size={20} aria-hidden="true" />
         )}
         <div>
-          <h2>{t('imports.checklist.title')}</h2>
+          <h2>{completed ? t('imports.review.completedTitle') : t('imports.checklist.title')}</h2>
           {!completed ? <p>{t('imports.stage.staged')}</p> : null}
         </div>
       </div>

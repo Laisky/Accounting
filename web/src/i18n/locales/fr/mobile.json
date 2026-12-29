@@ -126,6 +126,9 @@
     },
     "defaultBookName": "Foyer",
     "entryDetail": {
+      "history": "Type d’écriture",
+      "reportingValue": "Valeur de référence",
+      "transferDifference": "Écart de virement",
       "account": "Compte de paiement",
       "back": "Retour à l'accueil",
       "book": "Livre",
@@ -326,6 +329,12 @@
       "entryRestored": "Écriture restaurée."
     },
     "transactions": {
+      "informational": "Écriture historique · aucun mouvement d’argent",
+      "noAccountRecorded": "Aucun compte renseigné",
+      "expenseRefund": "Remboursement de dépense",
+      "unvalued": "Valeur de référence indisponible",
+      "unclassifiedDifference": "Non classé",
+      "deleteHistoricalNoUndo": "« {{title}} » sera supprimé. Cette écriture historique importée ne peut pas être restaurée.",
       "accountFallback": "Compte",
       "accountFor": "Account for {{title}}",
       "amountFor": "Amount for {{title}}",

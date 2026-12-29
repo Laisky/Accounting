@@ -81,12 +81,12 @@
     },
     "spreadsheet": "スプレッドシート",
     "stage": {
-      "applied": "インポート：{{imported}} 件・スキップ：{{skipped}} 件",
+      "applied": "取込済み：{{imported}} · 既に取込済み：{{skipped}}",
       "apply": "インポート",
       "applyComplete": "インポートが完了しました。",
       "applying": "取引をインポート中…",
       "stage": "アップロード",
-      "staged": "アップロード完了。内容を確認してインポートしてください。",
+      "staged": "ファイルをアップロードしました。",
       "staging": "ファイルをアップロード中…"
     },
     "totalEvents": "合計 {{value}} 件のイベント",
@@ -123,7 +123,7 @@
     },
     "transferReview": {
       "title": "振替金額を確認",
-      "explanation": "入金通貨と履歴換算額を確認してください。手数料や不明な振替は未解決のままです。",
+      "explanation": "実際の入金通貨を確認してください。過去の換算額と手数料は判明している場合のみ任意で入力します。",
       "row": "行 {{row}}",
       "destinationCurrency": "入金通貨",
       "reportingAmount": "履歴換算額（{{currency}}）",
@@ -133,8 +133,8 @@
       "confirmed": "確認済み"
     },
     "checklist": {
-      "title": "インポート前の確認",
-      "blocked": "以下の項目を確認してからインポートしてください。",
+      "title": "取込概要",
+      "blocked": "次の問題を解決してから取り込んでください。",
       "checking": "ファイルと口座を確認中…",
       "ready": "インポートできます。",
       "destination": "インポート先の帳簿を選択または作成",
@@ -154,10 +154,10 @@
       "unspecified": "未指定の記帳対象"
     },
     "review": {
-      "accountChoices": "確認が必要な口座",
-      "amountIssues": "金額の問題",
+      "accountChoices": "口座",
+      "amountIssues": "金額",
       "imported": "取込済み",
-      "skipped": "スキップ",
+      "skipped": "既に取込済み",
       "fileDetails": "ファイルのプレビューと詳細",
       "sourceIssues": "元の取引の修正が必要",
       "sourceExplanation": "これらの取引はそのまま安全に取り込めません。元の明細を確認し、修正したファイルをアップロードしてください。金額や取引はまだ変更されていません。",
@@ -170,14 +170,43 @@
         "invalid_amount": "金額が未入力または無効",
         "distinct_transfer_legs": "振替金額の修正が必要",
         "legacy_identity_conflict": "既存の取引と競合",
-        "unknown": "取引の修正が必要"
+        "unknown": "取引の修正が必要",
+        "invalid_source": "元の明細が不足または不完全",
+        "invalid_date": "日付が未入力または無効",
+        "unsupported_currency": "未対応の通貨",
+        "zero_conflicts_with_native_legs": "ゼロ金額が振替金額と不一致"
       },
       "action": {
         "invalid_amount": "元の取引の実際の金額と収支区分を確認し、修正したファイルを再度アップロードしてください。",
         "distinct_transfer_legs": "振替元・先の金額と通貨、手数料を確認してください。差額を手数料と決めつけないでください。",
         "legacy_identity_conflict": "元の明細と既存の帳簿を照合し、相違を解消してから再度アップロードしてください。",
-        "unknown": "下記の元の取引を確認してから修正したファイルをアップロードしてください。"
-      }
+        "unknown": "下記の元の取引を確認してから修正したファイルをアップロードしてください。",
+        "invalid_source": "元の明細の不足項目を確認し、正確に修正したファイルをアップロードしてください。",
+        "invalid_date": "元の取引の実際の日付を確認し、修正ファイルに正しい日付を記入してください。",
+        "unsupported_currency": "元の通貨を確認してください。未対応の通貨の場合は明細を保持し、別の通貨に置き換えたり換算額を推定したりしないでください。",
+        "zero_conflicts_with_native_legs": "ゼロ金額と振替元・先の記録金額が一致しません。実際の金額と取引区分を確認し、修正ファイルをアップロードしてください。"
+      },
+      "automaticRefunds": "返金",
+      "automaticTransfers": "振替",
+      "informationalZeros": "金額ゼロの明細",
+      "automaticallyHandled": "自動処理",
+      "automaticTransferExplanation": "振替元・先の記録金額を保持します。手数料や不明な換算額は推測しません。",
+      "informationalExplanation": "金額ゼロの明細は表示されますが、残高には影響しません。",
+      "optionalValuation": "過去の換算額（{{currency}}、任意）",
+      "unvaluedTransfer": "正確な換算額は不明です。元の2つの金額を保持し、換算額を推定しません。",
+      "optionalNoFee": "別途手数料や調整がなかったことを確認済み（任意）",
+      "unequalSameCurrency": "同一通貨の出金額と入金額が異なります。元の2つの金額を保持し、手数料や共通の換算額は推定しません。",
+      "nextAction": {
+        "confirm_transfer": "実際の入金通貨と記録金額を確認してください。",
+        "correct_source": "元の明細を確認し、修正したファイルを再度アップロードしてください。",
+        "manual_review": "取引と帳簿を照合して、差異を解消してから取り込んでください。"
+      },
+      "sourceRows": "行数",
+      "replaceSelectedFile": "ファイルを変更",
+      "createLedger": "帳簿を新規作成",
+      "suggestedLedger": "推奨帳簿名：{{name}}",
+      "interpretationDetails": "自動処理の詳細",
+      "completedTitle": "取込完了"
     }
   }
 }

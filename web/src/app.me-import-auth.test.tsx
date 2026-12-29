@@ -24,6 +24,7 @@ describe('App', () => {
 
     expect(await openImportFromMe()).toBeInTheDocument();
     expect(screen.getByLabelText('Destination book')).toHaveTextContent('Household');
+    fireEvent.click(screen.getByText('Create a new ledger', { exact: true }));
     fireEvent.change(screen.getByLabelText('New book'), { target: { value: 'Fish pond' } });
     fireEvent.click(screen.getByRole('button', { name: 'Create' }));
     await waitFor(() =>
@@ -40,7 +41,7 @@ describe('App', () => {
     fireEvent.change(screen.getByLabelText('Upload Wacai export file'), { target: { files: [file] } });
     fireEvent.click(screen.getByRole('button', { name: /^Upload$/ }));
 
-    expect(await screen.findByText('File uploaded. Review before importing.')).toBeInTheDocument();
+    expect(await screen.findByText('File uploaded.')).toBeInTheDocument();
     expect(screen.getByLabelText('Import preview summary')).toHaveTextContent('Transactions');
     expect(screen.getByLabelText('Detected import values')).toHaveTextContent('Dining');
     expect(screen.getByLabelText('Import row diagnostics')).toHaveTextContent('Self');
@@ -52,7 +53,7 @@ describe('App', () => {
     await waitFor(() => expect(screen.getByRole('button', { name: /^Import$/ })).toBeEnabled());
     fireEvent.click(screen.getByRole('button', { name: /^Import$/ }));
 
-    expect(await screen.findByText('Imported: 1 · Skipped: 0')).toBeInTheDocument();
+    expect(await screen.findByText('Imported: 1 · Already imported: 0')).toBeInTheDocument();
     expect(await screen.findByText('Import complete.')).toBeInTheDocument();
     expect(fetch).toHaveBeenCalledWith('/api/v1/books/book-1/imports/import-batch-1/apply', {
       method: 'POST',

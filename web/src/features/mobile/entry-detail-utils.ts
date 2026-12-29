@@ -21,3 +21,12 @@ export function entryDetailTitle(entry: Entry | undefined, fallback: string, t: 
 
   return t('mobile.entryDetail.expenseTitle');
 }
+
+// Source-qualified historical records cannot be recreated through ordinary manual entry creation.
+export function entryCanRecreate(entry: Entry): boolean {
+  return (
+    !entry.informational &&
+    entry.transferLegs?.valuationStatus !== 'unknown' &&
+    entry.transferLegs?.feeTreatment !== 'unclassified'
+  );
+}

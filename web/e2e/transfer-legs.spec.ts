@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { registerAndSignIn } from './helpers';
+import { defaultSubjectId, registerAndSignIn } from './helpers';
 
 test('explicit cross-currency transfer requires both amounts and fee review and preserves both legs', async ({
   page,
@@ -62,6 +62,7 @@ test('explicit cross-currency transfer requires both amounts and fee review and 
     reportingAmountCents: 1000,
     reportingCurrency: 'USD',
     feeTreatment: 'none',
+    valuationStatus: 'known',
   });
   expect(
     (
@@ -74,4 +75,112 @@ test('explicit cross-currency transfer requires both amounts and fee review and 
   expect((await refetched.json()).entries.find((item: { id: string }) => item.id === entry.id).transferLegs).toEqual(
     entry.transferLegs,
   );
+});
+
+test('two native transfer amounts remain intact on 320px and 390px history, search, and detail', async ({ page }) => {
+  test.setTimeout(90000);
+  await registerAndSignIn(page, 'native-leg-layout');
+  const createdBook = await page.request.post('/api/v1/books', {
+    data: { name: 'Native transfer layout book', reportingCurrency: 'USD' },
+  });
+  expect(createdBook.status()).toBe(201);
+  const book = await createdBook.json();
+  const groupResponse = await page.request.post('/api/v1/accounts/groups', {
+    data: { name: 'Native layout wallets', sortOrder: 0 },
+  });
+  expect(groupResponse.status()).toBe(201);
+  const group = await groupResponse.json();
+  const accounts: string[] = [];
+  for (const currency of ['CNY', 'USD']) {
+    const account = await page.request.post('/api/v1/accounts', {
+      data: {
+        name: 'Layout ' + currency,
+        groupId: group.id,
+        type: 'cash',
+        currency,
+        openingBalanceCents: 0,
+        sharedBookIds: [book.id],
+      },
+    });
+    expect(account.status()).toBe(201);
+    accounts.push((await account.json()).id);
+  }
+  const note = 'Native amount spacing fixture';
+  const transfer = await page.request.post('/api/v1/books/' + book.id + '/entries', {
+    data: {
+      type: 'transfer',
+      subjectId: await defaultSubjectId(page, book.id),
+      accountId: accounts[0],
+      destinationAccountId: accounts[1],
+      amountCents: 765432,
+      transactionCurrency: 'CNY',
+      bookReportingCurrency: 'USD',
+      occurredAt: new Date().toISOString(),
+      note,
+      transferLegs: {
+        sourceAmountCents: 765432,
+        sourceCurrency: 'CNY',
+        destinationAmountCents: 100099,
+        destinationCurrency: 'USD',
+        reportingAmountCents: 100099,
+        reportingCurrency: 'USD',
+        valuationStatus: 'known',
+        feeTreatment: 'none',
+      },
+    },
+  });
+  expect(transfer.status()).toBe(201);
+  const entry = await transfer.json();
+
+  async function checkLayout(width: number, route: string, scope: string) {
+    await page.setViewportSize({ width, height: 844 });
+    await page.goto('/home');
+    const bookSwitcher = page.locator('.bookSwitcher select');
+    await expect(bookSwitcher.locator('option[value="' + book.id + '"]')).toHaveCount(1);
+    await bookSwitcher.selectOption(book.id);
+    const transaction = page.getByRole('button', { name: 'Open ' + note + ' detail' });
+    await expect(transaction).toBeVisible();
+    if (route.startsWith('/entries/')) {
+      await transaction.click();
+      await expect(page).toHaveURL(new RegExp('/entries/' + entry.id + '$'));
+    } else if (route.startsWith('/search')) {
+      await page.locator('.mobileHeader').getByRole('button', { name: 'Search transactions' }).click();
+      await page.getByRole('textbox', { name: 'Search transactions' }).fill(note);
+      await expect(page).toHaveURL(/\/search\?query=/);
+    }
+    const amount = page.locator(scope + ' .nativeTransferAmount').first();
+    await expect(amount).toBeVisible();
+    await expect(amount.locator(':scope > span')).toHaveCount(2);
+    await expect(amount.locator(':scope > span').nth(0)).toHaveText('CN¥7,654.32');
+    await expect(amount.locator(':scope > span').nth(1)).toHaveText('→ $1,000.99');
+    const geometry = await amount.evaluate((element) => {
+      const box = element.getBoundingClientRect();
+      const [first, second] = Array.from(element.querySelectorAll(':scope > span'));
+      const firstBox = first!.getBoundingClientRect();
+      const secondBox = second!.getBoundingClientRect();
+      const content = document.querySelector('.mobileContent')!;
+      return {
+        stacked: secondBox.top >= firstBox.bottom,
+        intact: [first!, second!].every((span) => {
+          const rect = span.getBoundingClientRect();
+          return (
+            getComputedStyle(span).whiteSpace === 'nowrap' && rect.left >= box.left - 1 && rect.right <= box.right + 1
+          );
+        }),
+        horizontalOverflow: element.scrollWidth - element.clientWidth,
+        documentWidth: document.documentElement.scrollWidth,
+        contentOverflow: content.scrollWidth - content.clientWidth,
+      };
+    });
+    expect(geometry.stacked, route + ' legs must remain on separate lines').toBe(true);
+    expect(geometry.intact, route + ' currency values must not wrap or clip').toBe(true);
+    expect(geometry.horizontalOverflow).toBeLessThanOrEqual(1);
+    expect(geometry.documentWidth).toBeLessThanOrEqual(width);
+    expect(geometry.contentOverflow).toBeLessThanOrEqual(1);
+  }
+  for (const width of [320, 390]) {
+    await checkLayout(width, '/home', '.transactionList');
+    await checkLayout(width, '/search?query=' + encodeURIComponent(note), '.transactionSearchResults');
+    await checkLayout(width, '/entries/' + entry.id, '.entryDetailPanel');
+  }
 });

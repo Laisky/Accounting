@@ -14,6 +14,8 @@
     },
     "cashflow": "现金流",
     "conversionIssue": "{{value}} 笔账单缺少汇率，暂未计入汇总。",
+    "informationalExcluded": "{{value}} 条历史记录无资金变动，不计入合计。",
+    "unvaluedTransfers": "{{value}} 笔转账的折算金额未知。原币种资金变动已记录，不计入收支合计。",
     "donut": {
       "desc": "共 {{value}} 项，合计 {{amount}}。",
       "empty": "所选期间暂无账单。",

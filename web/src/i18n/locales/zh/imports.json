@@ -81,12 +81,12 @@
     },
     "spreadsheet": "电子表格",
     "stage": {
-      "applied": "已导入 {{imported}} 笔账单，跳过 {{skipped}} 笔。",
+      "applied": "已导入 {{imported}} 笔账单，已导入过 {{skipped}} 笔。",
       "apply": "导入",
       "applyComplete": "导入完成。",
       "applying": "正在导入账单…",
       "stage": "上传",
-      "staged": "文件已上传，请核对后导入。",
+      "staged": "文件已上传。",
       "staging": "正在上传文件…"
     },
     "totalEvents": "共 {{value}} 个事件",
@@ -123,7 +123,7 @@
     },
     "transferReview": {
       "title": "核对转账金额",
-      "explanation": "请确认转入币种和历史折算金额。含手续费或不清楚的转账仍需核对。",
+      "explanation": "确认实际转入币种。仅在确切知道时填写历史折算金额或手续费信息。",
       "row": "行 {{row}}",
       "destinationCurrency": "收款币种",
       "reportingAmount": "历史折算金额（{{currency}}）",
@@ -133,8 +133,8 @@
       "confirmed": "已确认"
     },
     "checklist": {
-      "title": "导入前核对",
-      "blocked": "请完成以下事项后导入。",
+      "title": "导入概览",
+      "blocked": "请先处理以下问题，再导入。",
       "checking": "正在核对文件和账户…",
       "ready": "可以导入。",
       "destination": "选择或新建要导入的账本",
@@ -154,10 +154,10 @@
       "unspecified": "未指定记账对象"
     },
     "review": {
-      "accountChoices": "待核对账户",
-      "amountIssues": "金额问题",
+      "accountChoices": "账户",
+      "amountIssues": "金额",
       "imported": "已导入",
-      "skipped": "已跳过",
+      "skipped": "已导入过",
       "fileDetails": "文件预览和详情",
       "sourceIssues": "需要核对原始账单",
       "sourceExplanation": "这些账单暂时无法安全导入。请核对原始账单，修正后重新上传。目前尚未修改金额或账单。",
@@ -170,14 +170,43 @@
         "invalid_amount": "金额缺失或无效",
         "distinct_transfer_legs": "转账金额需要核对",
         "legacy_identity_conflict": "与已有账单冲突",
-        "unknown": "账单需要核对"
+        "unknown": "账单需要核对",
+        "invalid_source": "原始账单缺失或不完整",
+        "invalid_date": "日期缺失或无效",
+        "unsupported_currency": "暂不支持该币种",
+        "zero_conflicts_with_native_legs": "零金额与转账金额冲突"
       },
       "action": {
         "invalid_amount": "请核对原始账单的实际金额和收支方向，修正文件后重新上传。",
         "distinct_transfer_legs": "请核对原始转账双方的金额、币种和手续费，修正原文件。不要把差额直接当成手续费。",
         "legacy_identity_conflict": "请对照原始记录与现有账本，核对差异后重新上传。",
-        "unknown": "请核对下列原始账单，修正文件后重新上传。"
-      }
+        "unknown": "请核对下列原始账单，修正文件后重新上传。",
+        "invalid_source": "请核对原始账单中缺失或不完整的内容，使用准确修正后的文件重新上传。",
+        "invalid_date": "请核对原始账单的实际日期，在修正的文件中填写真实日期。",
+        "unsupported_currency": "请核对原始币种。如果确实不支持，请保留原始记录待核对，不要改成其他币种或估算折算金额。",
+        "zero_conflicts_with_native_legs": "账单的零金额与转账双方原始金额不一致。请核对实际金额和账单类型，修正文件后重新上传。"
+      },
+      "automaticRefunds": "退款",
+      "automaticTransfers": "转账",
+      "informationalZeros": "零金额账单",
+      "automaticallyHandled": "已自动识别",
+      "automaticTransferExplanation": "保留转出和转入的原始金额，不推测手续费或缺失的折算金额。",
+      "informationalExplanation": "零金额账单仍然可见，但不会影响账户余额。",
+      "optionalValuation": "历史折算金额（{{currency}}，选填）",
+      "unvaluedTransfer": "没有确切的历史折算金额。保留双方原始金额，不估算账本币种金额。",
+      "optionalNoFee": "我确认没有额外手续费或调整（选填）",
+      "unequalSameCurrency": "同币种转账的转出和转入金额不同。保留原始金额，不推测手续费或共同折算金额。",
+      "nextAction": {
+        "confirm_transfer": "请确认实际转入币种和原始金额。",
+        "correct_source": "请核对原始账单，修正文件后重新上传。",
+        "manual_review": "请对照该笔账单和已有账本，核对差异后再导入。"
+      },
+      "sourceRows": "账单行数",
+      "replaceSelectedFile": "更换文件",
+      "createLedger": "新建账本",
+      "suggestedLedger": "建议账本名称：{{name}}",
+      "interpretationDetails": "查看自动识别说明",
+      "completedTitle": "导入完成"
     }
   }
 }

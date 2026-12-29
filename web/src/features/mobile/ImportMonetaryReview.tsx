@@ -1,28 +1,16 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import type { ImportAccountPlan, ImportPreviewBatch } from '@/lib/api/imports';
+import type { ImportAccountPlan } from '@/lib/api/imports';
 
-type Reason = NonNullable<ImportAccountPlan['monetaryReviewReasons']>[string] | 'unknown';
-type Row = ImportPreviewBatch['rows'][number];
+type Issue = NonNullable<ImportAccountPlan['monetaryIssues']>[number];
 
-export function ImportMonetaryReview({
-  plan,
-  rows,
-  sample,
-  onReplace,
-}: {
-  plan: ImportAccountPlan;
-  rows: number[];
-  sample: Row[];
-  onReplace: () => void;
-}) {
+export function ImportMonetaryReview({ issues, onReplace }: { issues: Issue[]; onReplace: () => void }) {
   const { t } = useTranslation();
   const [pages, setPages] = useState<Record<string, number>>({});
-  const byRow = new Map(sample.map((row) => [row.rowNumber, row]));
-  const groups = new Map<Reason, number[]>();
-  for (const row of rows) {
-    const reason = plan.monetaryReviewReasons?.[String(row)] ?? 'unknown';
-    groups.set(reason, [...(groups.get(reason) ?? []), row]);
+  const groups = new Map<string, Issue[]>();
+  for (const issue of issues) {
+    const key = issue.reason + ':' + issue.action;
+    groups.set(key, [...(groups.get(key) ?? []), issue]);
   }
   return (
     <section
@@ -33,32 +21,47 @@ export function ImportMonetaryReview({
     >
       <div className="importReviewSectionHeader">
         <h3>{t('imports.review.sourceIssues')}</h3>
-        <strong>{rows.length}</strong>
+        <strong>{issues.length}</strong>
       </div>
       <p>{t('imports.review.sourceExplanation')}</p>
-      {[...groups].map(([reason, group]) => {
+      <button type="button" className="mobileSecondaryButton" onClick={onReplace}>
+        {t('imports.review.replaceFile')}
+      </button>
+
+      {[...groups].map(([key, group]) => {
+        const first = group[0];
+        if (!first) return null;
+        const { reason, action } = first;
         const pageCount = Math.ceil(group.length / 10);
-        const page = Math.min(pages[reason] ?? 0, pageCount - 1);
+        const page = Math.min(pages[key] ?? 0, pageCount - 1);
+        const fallbackReason = t('imports.review.reason.unknown');
+        const fallbackAction = t('imports.review.nextAction.' + action, {
+          defaultValue: t('imports.review.action.unknown'),
+        });
         return (
-          <details className="importIssueGroup" key={reason}>
-            <summary>
-              <strong>{t('imports.review.reason.' + reason)}</strong>
+          <details className="importIssueGroup" key={key}>
+            <summary data-import-required="true">
+              <strong>{t('imports.review.reason.' + reason, { defaultValue: fallbackReason })}</strong>
               <span>{group.length}</span>
             </summary>
-            <p>{t('imports.review.action.' + reason)}</p>
+            <p>{t('imports.review.action.' + reason, { defaultValue: fallbackAction })}</p>
             <ul className="importIssueRows">
-              {group.slice(page * 10, page * 10 + 10).map((number) => {
-                const row = byRow.get(number);
-                const title = row?.note || row?.merchant || row?.category;
-                const context = [row?.occurredAt, row?.account, row?.destinationAccount].filter(Boolean).join(' · ');
+              {group.slice(page * 10, page * 10 + 10).map((issue) => {
+                const context = [issue.occurredAt, issue.sourceAccount, issue.sourceType].filter(Boolean).join(' · ');
                 return (
-                  <li key={number}>
+                  <li key={issue.rowNumber}>
                     <div>
-                      <small>{t('imports.transferReview.row', { row: number })}</small>
-                      {title ? <strong>{title}</strong> : null}
+                      <small>{t('imports.transferReview.row', { row: issue.rowNumber })}</small>
+                      {issue.note ? <strong>{issue.note}</strong> : null}
                       {context ? <span>{context}</span> : null}
                     </div>
-                    {row?.amount ? <b>{[row.currency, row.amount].filter(Boolean).join(' ')}</b> : null}
+                    {issue.sourceAmount != null ? (
+                      <b>
+                        {[issue.sourceCurrency, issue.sourceAmount]
+                          .filter((part) => part != null && part !== '')
+                          .join(' ')}
+                      </b>
+                    ) : null}
                   </li>
                 );
               })}
@@ -69,7 +72,7 @@ export function ImportMonetaryReview({
                   type="button"
                   className="mobileSecondaryButton"
                   disabled={page === 0}
-                  onClick={() => setPages((current) => ({ ...current, [reason]: page - 1 }))}
+                  onClick={() => setPages((current) => ({ ...current, [key]: page - 1 }))}
                 >
                   {t('imports.preview.previousRows')}
                 </button>
@@ -80,7 +83,7 @@ export function ImportMonetaryReview({
                   type="button"
                   className="mobileSecondaryButton"
                   disabled={page + 1 >= pageCount}
-                  onClick={() => setPages((current) => ({ ...current, [reason]: page + 1 }))}
+                  onClick={() => setPages((current) => ({ ...current, [key]: page + 1 }))}
                 >
                   {t('imports.preview.nextRows')}
                 </button>
@@ -89,9 +92,6 @@ export function ImportMonetaryReview({
           </details>
         );
       })}
-      <button type="button" className="mobileSecondaryButton" onClick={onReplace}>
-        {t('imports.review.replaceFile')}
-      </button>
     </section>
   );
 }

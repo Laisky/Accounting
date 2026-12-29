@@ -296,6 +296,7 @@ export function RecordEntryView() {
             reportingAmountCents: parsedReportingAmount,
             reportingCurrency: selectedBookCurrency as TransferLegs['reportingCurrency'],
             feeTreatment: 'none',
+            valuationStatus: 'known',
           }
         : undefined;
     await onCreateEntry({

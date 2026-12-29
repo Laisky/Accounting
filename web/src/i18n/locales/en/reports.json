@@ -14,6 +14,8 @@
     },
     "cashflow": "cash flow",
     "conversionIssue": "{{value}} entries need exchange rates to appear in base-currency totals.",
+    "informationalExcluded": "{{value}} historical records have no money movement and are excluded from totals.",
+    "unvaluedTransfers": "{{value}} transfers have no reporting value. Their native movements are recorded, outside income and expense totals.",
     "donut": {
       "desc": "{{value}} groups totaling {{amount}}.",
       "empty": "No entries in this report period.",

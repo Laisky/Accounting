@@ -3,7 +3,8 @@ import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { EmptyState } from '@/components/ui';
 import { type Account, type BookSubject, type Category, type Entry, type LedgerSummary } from '@/lib/api/ledger';
-import { convertEntryAmountCents, formatMoney } from '@/lib/money';
+import { convertEntryCashflowCents, entryCashflow, formatMoney } from '@/lib/money';
+import { EntryNativeAmount } from './EntryNativeAmount';
 import { subjectName } from './subject-label';
 
 type HomeViewProps = {
@@ -49,7 +50,8 @@ export function HomeView({
   const summaryBalanceCents = convertSummaryBalanceCents(summary, currencyCode, rateIndex);
   const budgetTotalCents = Math.max(monthlyExpenseCents, summaryBalanceCents, 0);
   const remainingCents = Math.max(0, budgetTotalCents - monthlyExpenseCents);
-  const progress = budgetTotalCents > 0 ? Math.min(100, Math.round((monthlyExpenseCents / budgetTotalCents) * 100)) : 0;
+  const progress =
+    budgetTotalCents > 0 ? Math.max(0, Math.min(100, Math.round((monthlyExpenseCents / budgetTotalCents) * 100))) : 0;
 
   return (
     <section className="tabPanel homePanel" aria-label={t('mobile.home.title')}>
@@ -81,6 +83,9 @@ export function HomeView({
           <b>{progress}%</b>
         </footer>
       </section>
+      {summary.unknownValuationCount > 0 ? (
+        <p className="authStatus">{t('reports.unvaluedTransfers', { value: summary.unknownValuationCount })}</p>
+      ) : null}
 
       <section className="transactionList" aria-label={t('mobile.transactions.title')}>
         {groups.length ? (
@@ -100,7 +105,6 @@ export function HomeView({
                   const category = categories.find((item) => item.id === entry.categoryId);
                   const account = accounts.find((item) => item.id === entry.accountId);
                   const title = entry.note || entry.merchant || category?.name || t('mobile.transactions.category');
-                  const signedAmount = entry.type === 'expense' ? -entry.amountCents : entry.amountCents;
 
                   return (
                     <li key={entry.id}>
@@ -118,13 +122,24 @@ export function HomeView({
                           <small>
                             {t('mobile.transactions.entryMeta', {
                               time: formatEntryTime(entry.occurredAt),
-                              account: account?.name ?? t('mobile.transactions.accountFallback'),
+                              account:
+                                account?.name ??
+                                t(
+                                  entry.informational && !entry.accountId
+                                    ? 'mobile.transactions.noAccountRecorded'
+                                    : 'mobile.transactions.accountFallback',
+                                ),
                               book: bookName,
                             })}{' '}
                             / {subjectName(entry.subjectId, subjects, t('mobile.subjects.unknown'))}
                           </small>
+                          {entry.informational ? <small>{t('mobile.transactions.informational')}</small> : null}
+                          {entry.type === 'refund' ? <small>{t('mobile.transactions.expenseRefund')}</small> : null}
+                          {entry.transferLegs?.valuationStatus === 'unknown' ? (
+                            <small>{t('mobile.transactions.unvalued')}</small>
+                          ) : null}
                         </div>
-                        <b>{formatMoney(signedAmount, entry.transactionCurrency || currencyCode)}</b>
+                        <EntryNativeAmount entry={entry} />
                       </button>
                     </li>
                   );
@@ -154,11 +169,15 @@ function currentMonthExpenseCents(entries: Entry[], currencyCode: string, rates:
 
   return entries.reduce((sum, entry) => {
     const occurredAt = new Date(entry.occurredAt);
-    if (entry.type !== 'expense' || occurredAt.getUTCFullYear() !== year || occurredAt.getUTCMonth() !== month) {
+    if (
+      entryCashflow(entry) !== 'expense' ||
+      occurredAt.getUTCFullYear() !== year ||
+      occurredAt.getUTCMonth() !== month
+    ) {
       return sum;
     }
 
-    return sum + (convertEntryAmountCents(entry, currencyCode, rates) ?? 0);
+    return sum + (convertEntryCashflowCents(entry, currencyCode, rates) ?? 0);
   }, 0);
 }
 
@@ -198,11 +217,11 @@ function groupEntriesByDay(entries: Entry[], currencyCode: string, rates: Map<st
       expenseCents: 0,
       entries: [],
     };
-    const amountCents = convertEntryAmountCents(entry, currencyCode, rates) ?? 0;
-    if (entry.type === 'income') {
-      group.incomeCents += amountCents;
-    } else if (entry.type === 'expense') {
-      group.expenseCents += amountCents;
+    const flow = entryCashflow(entry);
+    if (flow) {
+      const amountCents = convertEntryCashflowCents(entry, currencyCode, rates) ?? 0;
+      if (flow === 'income') group.incomeCents += amountCents;
+      else group.expenseCents += amountCents;
     }
     group.entries.push(entry);
     groups.set(id, group);

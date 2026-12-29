@@ -81,12 +81,12 @@
     },
     "spreadsheet": "Hoja de cálculo",
     "stage": {
-      "applied": "Importadas: {{imported}} · Omitidas: {{skipped}}",
+      "applied": "Importadas: {{imported}} · Ya importadas: {{skipped}}",
       "apply": "Importar",
       "applyComplete": "Importación completada.",
       "applying": "Importando transacciones…",
       "stage": "Subir",
-      "staged": "Archivo subido. Revisa las transacciones antes de importarlas.",
+      "staged": "Archivo subido.",
       "staging": "Subiendo archivo…"
     },
     "totalEvents": "{{value}} eventos en total",
@@ -123,7 +123,7 @@
     },
     "transferReview": {
       "title": "Revisar transferencias",
-      "explanation": "Confirme moneda de destino y valoración histórica; las comisiones o transferencias ambiguas siguen pendientes.",
+      "explanation": "Confirma la divisa de destino real. El importe histórico convertido o las comisiones son opcionales si se conocen.",
       "row": "Fila {{row}}",
       "destinationCurrency": "Moneda de destino",
       "reportingAmount": "Importe histórico ({{currency}})",
@@ -133,8 +133,8 @@
       "confirmed": "Confirmado"
     },
     "checklist": {
-      "title": "Revisión antes de importar",
-      "blocked": "Completa los puntos siguientes antes de importar.",
+      "title": "Resumen de importación",
+      "blocked": "Resuelve los problemas siguientes antes de importar.",
       "checking": "Comprobando archivo y cuentas…",
       "ready": "Listo para importar.",
       "destination": "Elegir o crear un libro de destino",
@@ -154,10 +154,10 @@
       "unspecified": "Sujeto no especificado"
     },
     "review": {
-      "accountChoices": "Cuentas por revisar",
-      "amountIssues": "Importes por revisar",
+      "accountChoices": "Cuentas",
+      "amountIssues": "Importes",
       "imported": "Importadas",
-      "skipped": "Omitidas",
+      "skipped": "Ya importadas",
       "fileDetails": "Vista previa y detalles del archivo",
       "sourceIssues": "Transacciones que requieren corregir el origen",
       "sourceExplanation": "Estas transacciones no se pueden importar tal como están. Comprueba los registros originales y sube un archivo corregido. No se han modificado importes ni transacciones.",
@@ -170,14 +170,43 @@
         "invalid_amount": "Importe ausente o no válido",
         "distinct_transfer_legs": "Importes de transferencia por corregir",
         "legacy_identity_conflict": "Conflicto con una transacción existente",
-        "unknown": "Transacción por corregir"
+        "unknown": "Transacción por corregir",
+        "invalid_source": "Registro de origen ausente o incompleto",
+        "invalid_date": "Fecha ausente o no válida",
+        "unsupported_currency": "Divisa no admitida",
+        "zero_conflicts_with_native_legs": "Importe cero incompatible con la transferencia"
       },
       "action": {
         "invalid_amount": "Comprueba el importe real y el sentido de la transacción, corrige el archivo y vuelve a subirlo.",
         "distinct_transfer_legs": "Comprueba ambos importes, divisas y comisiones de la transferencia. No supongas que la diferencia es una comisión.",
         "legacy_identity_conflict": "Compara el registro original con el libro existente y resuelve la diferencia antes de volver a subir el archivo.",
-        "unknown": "Comprueba las transacciones originales indicadas antes de subir el archivo corregido."
-      }
+        "unknown": "Comprueba las transacciones originales indicadas antes de subir el archivo corregido.",
+        "invalid_source": "Comprueba los datos de origen que faltan o están incompletos y sube un archivo corregido y preciso.",
+        "invalid_date": "Comprueba la fecha real de la transacción y úsala en el archivo corregido.",
+        "unsupported_currency": "Comprueba la divisa original. Si realmente no es compatible, conserva el registro para revisarlo; no sustituyas la divisa ni inventes un importe convertido.",
+        "zero_conflicts_with_native_legs": "El importe cero no coincide con los importes de la transferencia. Comprueba los importes originales y el tipo de transacción antes de subir el archivo corregido."
+      },
+      "automaticRefunds": "Reembolsos",
+      "automaticTransfers": "Transferencias",
+      "informationalZeros": "Registros de importe cero",
+      "automaticallyHandled": "Procesamiento automático",
+      "automaticTransferExplanation": "Se conservan ambos importes de transferencia. No se estiman comisiones ni valores de conversión ausentes.",
+      "informationalExplanation": "Los registros de importe cero permanecen visibles sin afectar al saldo.",
+      "optionalValuation": "Importe histórico convertido ({{currency}}, opcional)",
+      "unvaluedTransfer": "No se conoce el importe convertido exacto. Se conservan los dos importes originales sin estimar un valor.",
+      "optionalNoFee": "Confirmo que no hubo comisiones ni ajustes separados (opcional)",
+      "unequalSameCurrency": "Los importes de salida y entrada difieren en la misma divisa. Se conservan ambos sin suponer comisiones ni un valor común.",
+      "nextAction": {
+        "confirm_transfer": "Confirma la divisa de destino real y los importes registrados.",
+        "correct_source": "Comprueba el registro original, corrige el archivo y vuelve a subirlo.",
+        "manual_review": "Compara la transacción con el libro y resuelve la diferencia antes de importar."
+      },
+      "sourceRows": "Filas",
+      "replaceSelectedFile": "Reemplazar archivo",
+      "createLedger": "Crear un libro",
+      "suggestedLedger": "Libro sugerido: {{name}}",
+      "interpretationDetails": "Detalles de la interpretación",
+      "completedTitle": "Importación completada"
     }
   }
 }

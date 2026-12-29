@@ -3,7 +3,9 @@ import { type FormEvent, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ConfirmDialog } from '@/components/ui';
 import { type Account, type BookSubject, type Category, type Entry, type EntryUpdateInput } from '@/lib/api/ledger';
-import { formatMoney, supportedCurrencies } from '@/lib/money';
+import { supportedCurrencies } from '@/lib/money';
+import { EntryNativeAmount } from './EntryNativeAmount';
+import { entryCanRecreate } from './entry-detail-utils';
 import './entry-detail-editor.css';
 
 type EntryDetailEditorProps = {
@@ -35,9 +37,9 @@ export function EntryDetailEditor({
   const [isConfirmOpen, setIsConfirmOpen] = useState(false);
   const [draft, setDraft] = useState(() => buildDraft(entry));
   const title = entryTitle(entry, categories);
+  const monetaryFieldsLocked = Boolean(entry.transferLegs || entry.informational);
   const canSave =
-    draft.amountCents > 0 &&
-    Boolean(draft.accountId) &&
+    (entry.informational || (draft.amountCents > 0 && Boolean(draft.accountId))) &&
     (draft.subjectId === entry.subjectId ||
       subjects.some((subject) => subject.id === draft.subjectId && !subject.archived));
 
@@ -55,7 +57,7 @@ export function EntryDetailEditor({
     }
 
     await onUpdateEntry(entry.id, {
-      ...(entry.transferLegs
+      ...(monetaryFieldsLocked
         ? {}
         : { accountId: draft.accountId, amountCents: draft.amountCents, transactionCurrency: draft.currency }),
       ...(draft.subjectId !== entry.subjectId ? { subjectId: draft.subjectId } : {}),
@@ -78,17 +80,18 @@ export function EntryDetailEditor({
           <small>
             {t('mobile.transactions.entryMeta', {
               time: formatEntryTime(entry.occurredAt),
-              account: account?.name ?? t('mobile.transactions.accountFallback'),
+              account:
+                account?.name ??
+                t(
+                  entry.informational && !entry.accountId
+                    ? 'mobile.transactions.noAccountRecorded'
+                    : 'mobile.transactions.accountFallback',
+                ),
               book: entry.bookId.slice(0, 8),
             })}
           </small>
         </div>
-        <b>
-          {formatMoney(entry.amountCents, entry.transactionCurrency)}
-          {entry.transferLegs
-            ? ' → ' + formatMoney(entry.transferLegs.destinationAmountCents, entry.transferLegs.destinationCurrency)
-            : ''}
-        </b>
+        <EntryNativeAmount entry={entry} />
       </div>
       <div className="recordRecentActions">
         <button
@@ -108,9 +111,11 @@ export function EntryDetailEditor({
         open={isConfirmOpen}
         title={t('mobile.transactions.deleteConfirmTitle')}
         description={t(
-          subjects.some((subject) => subject.id === entry.subjectId && !subject.archived)
-            ? 'mobile.transactions.deleteConfirmBody'
-            : 'mobile.transactions.deleteNoUndo',
+          !entryCanRecreate(entry)
+            ? 'mobile.transactions.deleteHistoricalNoUndo'
+            : subjects.some((subject) => subject.id === entry.subjectId && !subject.archived)
+              ? 'mobile.transactions.deleteConfirmBody'
+              : 'mobile.transactions.deleteNoUndo',
           { title },
         )}
         confirmLabel={t('mobile.transactions.deleteEntry')}
@@ -134,7 +139,7 @@ export function EntryDetailEditor({
               aria-label={t('mobile.transactions.amountFor', { title })}
               inputMode="decimal"
               value={draft.amount}
-              disabled={Boolean(entry.transferLegs)}
+              disabled={monetaryFieldsLocked}
               onChange={(event) =>
                 setDraft((current) => ({
                   ...current,
@@ -158,9 +163,12 @@ export function EntryDetailEditor({
             <select
               aria-label={t('mobile.transactions.accountFor', { title })}
               value={draft.accountId}
-              disabled={Boolean(entry.transferLegs)}
+              disabled={monetaryFieldsLocked}
               onChange={(event) => setDraft((current) => ({ ...current, accountId: event.target.value }))}
             >
+              {entry.informational && !entry.accountId ? (
+                <option value="">{t('mobile.transactions.noAccountRecorded')}</option>
+              ) : null}
               {accounts.map((item) => (
                 <option key={item.id} value={item.id}>
                   {item.name}
@@ -208,7 +216,7 @@ export function EntryDetailEditor({
             <select
               aria-label={t('mobile.transactions.currencyFor', { title })}
               value={draft.currency}
-              disabled={Boolean(entry.transferLegs)}
+              disabled={monetaryFieldsLocked}
               onChange={(event) => setDraft((current) => ({ ...current, currency: event.target.value }))}
             >
               {supportedCurrencies.map((currency) => (

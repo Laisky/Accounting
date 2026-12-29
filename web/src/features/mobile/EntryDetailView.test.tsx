@@ -39,6 +39,7 @@ const entry: Entry = {
   bookId: 'ledger',
   subjectId: subject.id,
   creatorUserId: actor.userId,
+  informational: false,
   accountId: account.id,
   type: 'expense',
   amountCents: 1234,
@@ -51,7 +52,7 @@ const entry: Entry = {
   updatedAt: timestamp,
 };
 
-function renderDetail() {
+function renderDetail(detailEntry = entry) {
   const onUpdateEntry = vi.fn<(entryId: string, input: EntryUpdateInput) => Promise<void>>(async () => undefined);
   const onDeleteEntry = vi.fn(async () => undefined);
   render(
@@ -59,7 +60,7 @@ function renderDetail() {
       accounts={[account]}
       books={[]}
       categories={[]}
-      entry={entry}
+      entry={detailEntry}
       isLoading={false}
       isSaving={false}
       members={[actor]}
@@ -99,5 +100,51 @@ describe('EntryDetailView subject attribution', () => {
     fireEvent.change(select, { target: { value: active.id } });
     fireEvent.click(screen.getByRole('button', { name: 'Save details' }));
     expect(onUpdateEntry).toHaveBeenLastCalledWith(entry.id, expect.objectContaining({ subjectId: active.id }));
+  });
+  it('displays native legs and unavailable reporting value without inventing a fee, and refuses undo', () => {
+    renderDetail({
+      ...entry,
+      subjectId: active.id,
+      type: 'transfer',
+      amountCents: 2200,
+      transferLegs: {
+        sourceAmountCents: 2200,
+        sourceCurrency: 'USD',
+        destinationAmountCents: 1000,
+        destinationCurrency: 'USD',
+        reportingCurrency: 'USD',
+        reportingAmountCents: null,
+        valuationStatus: 'unknown',
+        feeTreatment: 'unclassified',
+      },
+    });
+    expect(screen.getAllByText('$22.00')).not.toHaveLength(0);
+    expect(screen.getAllByText('→ $10.00')).not.toHaveLength(0);
+    expect(screen.getByText('Reporting value unavailable')).toBeVisible();
+    expect(screen.getByText('Not classified: $12.00')).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'Delete transaction' }));
+    expect(screen.getByRole('dialog')).toHaveTextContent('cannot be restored by undo');
+  });
+  it('permits metadata-only editing and no undo on source-qualified zero history without an account', () => {
+    const { onUpdateEntry } = renderDetail({
+      ...entry,
+      subjectId: active.id,
+      amountCents: 0,
+      informational: true,
+      accountId: undefined,
+    });
+    expect(screen.getByText('Historical record · no money movement')).toBeVisible();
+    expect(screen.getAllByText(/No account recorded/)).not.toHaveLength(0);
+    fireEvent.click(screen.getByRole('button', { name: 'Edit details' }));
+    expect(screen.getByRole('textbox', { name: /Amount for/ })).toBeDisabled();
+    const save = screen.getByRole('button', { name: 'Save details' });
+    expect(save).toBeEnabled();
+    fireEvent.click(save);
+    const payload = onUpdateEntry.mock.calls[0]?.[1];
+    expect(payload).not.toHaveProperty('amountCents');
+    expect(payload).not.toHaveProperty('transactionCurrency');
+    expect(payload).not.toHaveProperty('accountId');
+    fireEvent.click(screen.getByRole('button', { name: 'Delete transaction' }));
+    expect(screen.getByRole('dialog')).toHaveTextContent('cannot be restored by undo');
   });
 });

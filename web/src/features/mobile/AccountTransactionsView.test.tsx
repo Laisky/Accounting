@@ -65,6 +65,7 @@ const entries: Entry[] = [
     id: 'entry-income',
     bookId: 'book-1',
     creatorUserId: 'user-1',
+    informational: false,
     subjectId: 'subject-1',
     type: 'income',
     accountId: 'account-checking',
@@ -81,6 +82,7 @@ const entries: Entry[] = [
     id: 'entry-rent',
     bookId: 'book-1',
     creatorUserId: 'user-1',
+    informational: false,
     subjectId: 'subject-1',
     type: 'expense',
     accountId: 'account-checking',
@@ -98,6 +100,7 @@ const entries: Entry[] = [
     id: 'entry-transfer-out',
     bookId: 'book-1',
     creatorUserId: 'user-1',
+    informational: false,
     subjectId: 'subject-1',
     type: 'transfer',
     accountId: 'account-checking',
@@ -115,6 +118,7 @@ const entries: Entry[] = [
     id: 'entry-transfer-in',
     bookId: 'book-1',
     creatorUserId: 'user-1',
+    informational: false,
     subjectId: 'subject-1',
     type: 'transfer',
     accountId: 'account-savings',
@@ -175,6 +179,7 @@ describe('AccountTransactionsView', () => {
         reportingAmountCents: 1000,
         reportingCurrency: 'USD',
         feeTreatment: 'none',
+        valuationStatus: 'known',
       },
     };
     render(
@@ -274,6 +279,30 @@ describe('AccountTransactionsView', () => {
     fireEvent.blur(slider);
     expect(slider).toHaveAttribute('aria-valuenow', '4');
     expect(screen.queryByText('Opening balance')).not.toBeInTheDocument();
+  });
+
+  it('shows historical zero without adding it as a posting or chart point', () => {
+    const zero: Entry = {
+      ...entries[0]!,
+      id: 'historical-zero',
+      informational: true,
+      amountCents: 0,
+      note: 'Historical zero',
+    };
+    render(
+      <AccountTransactionsView
+        account={account}
+        balance={{ accountId: account.id, currency: 'USD', knownBalanceCents: 125000, unresolvedLegs: 0 }}
+        categories={categories}
+        entries={[entries[0]!, zero]}
+        isLoading={false}
+        subjects={subjects}
+      />,
+    );
+    expect(screen.getByRole('slider')).toHaveAttribute('aria-valuemax', '1');
+    expect(screen.getByRole('button', { name: /Historical zero/ })).toHaveTextContent(
+      'Historical record · no money movement',
+    );
   });
 
   it('filters account entries through source and destination transfer accounts', () => {

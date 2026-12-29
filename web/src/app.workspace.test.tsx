@@ -139,7 +139,9 @@ describe('App', () => {
     renderApp('/entries/entry-cny');
 
     expect(await screen.findByRole('region', { name: 'Transaction details for Converted lunch' })).toBeInTheDocument();
-    expect(screen.getByText('-CN¥100.00')).toBeInTheDocument();
+    expect(
+      within(screen.getByRole('region', { name: 'Transaction summary' })).getByText('-CN¥100.00'),
+    ).toBeInTheDocument();
     expect(screen.getByRole('region', { name: 'Source' })).toHaveTextContent('Manual entry');
     expect(fetch).toHaveBeenCalledWith('/api/v1/books/book-1/entries?page=1&page_size=100');
   });

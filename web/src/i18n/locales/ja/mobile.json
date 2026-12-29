@@ -126,6 +126,9 @@
     },
     "defaultBookName": "家計",
     "entryDetail": {
+      "history": "記録種別",
+      "reportingValue": "換算額",
+      "transferDifference": "振替差額",
       "account": "支払い口座",
       "back": "ホームに戻る",
       "book": "帳簿",
@@ -326,6 +329,12 @@
       "entryRestored": "記録を復元しました。"
     },
     "transactions": {
+      "informational": "履歴記録 · 資金移動なし",
+      "noAccountRecorded": "口座の記録なし",
+      "expenseRefund": "支出の返金",
+      "unvalued": "換算額不明",
+      "unclassifiedDifference": "未分類",
+      "deleteHistoricalNoUndo": "「{{title}}」を削除します。インポートした履歴記録は元に戻せません。",
       "accountFallback": "口座",
       "accountFor": "Account for {{title}}",
       "amountFor": "Amount for {{title}}",

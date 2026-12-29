@@ -126,6 +126,9 @@
     },
     "defaultBookName": "Household",
     "entryDetail": {
+      "history": "Record type",
+      "reportingValue": "Reporting value",
+      "transferDifference": "Transfer difference",
       "account": "Account",
       "back": "Back to home",
       "book": "Book",
@@ -326,6 +329,12 @@
       "entryRestored": "Entry restored."
     },
     "transactions": {
+      "informational": "Historical record · no money movement",
+      "noAccountRecorded": "No account recorded",
+      "expenseRefund": "Expense refund",
+      "unvalued": "Reporting value unavailable",
+      "unclassifiedDifference": "Not classified",
+      "deleteHistoricalNoUndo": "\"{{title}}\" will be removed. This imported historical record cannot be restored by undo.",
       "accountFallback": "Account",
       "accountFor": "Account for {{title}}",
       "amountFor": "Amount for {{title}}",

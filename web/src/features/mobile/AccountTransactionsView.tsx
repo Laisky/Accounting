@@ -56,6 +56,7 @@ export function AccountTransactionsView({
   const { t } = useTranslation();
   const [expandedMonthIds, setExpandedMonthIds] = useState<ReadonlySet<string>>(() => new Set());
   const accountPoints = useMemo(() => (account ? buildBalancePoints(account, entries) : []), [account, entries]);
+  const postingPoints = useMemo(() => accountPoints.filter((point) => !point.entry.informational), [accountPoints]);
   const monthGroups = useMemo(
     () => buildMonthGroups(accountPoints, expandedMonthIds),
     [accountPoints, expandedMonthIds],
@@ -68,7 +69,7 @@ export function AccountTransactionsView({
       : undefined;
   const movementKnown =
     currentBalanceCents !== undefined &&
-    accountPoints.every((point) => {
+    postingPoints.every((point) => {
       if (!account) return false;
       const explicit = explicitAccountLeg(account.id, point.entry);
       if (explicit) return explicit.currency === account.currency && Number.isSafeInteger(explicit.cents);
@@ -119,7 +120,7 @@ export function AccountTransactionsView({
         <small>{t('mobile.accounts.balanceScope')}</small>
         <p>{t('mobile.accountDetail.ledgerMovement')}</p>
         {movementKnown && currentBalanceCents !== undefined ? (
-          <InteractiveBalanceChart currency={account.currency} openingBalanceCents={0} points={accountPoints} />
+          <InteractiveBalanceChart currency={account.currency} openingBalanceCents={0} points={postingPoints} />
         ) : (
           <p>{t('mobile.accountDetail.movementUnavailable')}</p>
         )}
@@ -194,6 +195,13 @@ export function AccountTransactionsView({
                               time: formatEntryTime(point.entry.occurredAt),
                             })}
                           </small>
+                          {point.entry.informational ? <small>{t('mobile.transactions.informational')}</small> : null}
+                          {point.entry.type === 'refund' ? (
+                            <small>{t('mobile.transactions.expenseRefund')}</small>
+                          ) : null}
+                          {point.entry.transferLegs?.valuationStatus === 'unknown' ? (
+                            <small>{t('mobile.transactions.unvalued')}</small>
+                          ) : null}
                         </div>
                         <b className={point.deltaCents >= 0 ? 'accountTransactionIncome' : undefined}>
                           {point.entry.type === 'transfer' &&
@@ -244,6 +252,7 @@ function buildBalancePoints(account: Account, entries: Entry[]): BalancePoint[] 
 
 // accountDeltaCents receives an account id and entry, then returns the account balance change.
 function accountDeltaCents(accountId: string, entry: Entry): number {
+  if (entry.informational) return 0;
   if (entry.type === 'transfer' && entry.accountId === accountId && entry.destinationAccountId === accountId) return 0;
   const explicit = explicitAccountLeg(accountId, entry);
   if (explicit) return explicit.cents;

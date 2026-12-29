@@ -10,6 +10,7 @@ import {
   type EntryUpdateInput,
 } from '@/lib/api/ledger';
 import { formatMoney } from '@/lib/money';
+import { EntryNativeAmount } from './EntryNativeAmount';
 import { EntryDetailEditor } from './EntryDetailEditor';
 import { subjectName } from './subject-label';
 import './entry-detail.css';
@@ -73,10 +74,18 @@ export function EntryDetailView({
   const parentCategory = categories.find((item) => item.id === category?.parentId);
   const book = books.find((item) => item.id === entry.bookId);
   const title = entryTitle(entry, category, parentCategory, t('mobile.transactions.category'));
-  const signedAmount = signedEntryAmount(entry);
   const rows: DetailRow[] = [
     { label: t('mobile.entryDetail.time'), value: formatDetailDate(entry.occurredAt) },
-    { label: t('mobile.entryDetail.account'), value: account?.name ?? t('mobile.transactions.accountFallback') },
+    {
+      label: t('mobile.entryDetail.account'),
+      value:
+        account?.name ??
+        t(
+          entry.informational && !entry.accountId
+            ? 'mobile.transactions.noAccountRecorded'
+            : 'mobile.transactions.accountFallback',
+        ),
+    },
     {
       label: t('mobile.entryDetail.subject'),
       value: subjectName(entry.subjectId, subjects, t('mobile.subjects.unknown')),
@@ -84,6 +93,31 @@ export function EntryDetailView({
     { label: t('mobile.entryDetail.merchant'), value: entry.merchant || t('mobile.entryDetail.noMerchant') },
     { label: t('mobile.entryDetail.reimbursement'), value: t('mobile.entryDetail.notReimbursed') },
   ];
+  if (entry.informational) {
+    rows.push({ label: t('mobile.entryDetail.history'), value: t('mobile.transactions.informational') });
+  } else if (entry.type === 'refund') {
+    rows.push({ label: t('mobile.entryDetail.history'), value: t('mobile.transactions.expenseRefund') });
+  }
+  const legs = entry.transferLegs;
+  if (legs) {
+    rows.push({
+      label: t('mobile.entryDetail.reportingValue'),
+      value:
+        legs.valuationStatus === 'unknown' || legs.reportingAmountCents === null
+          ? t('mobile.transactions.unvalued')
+          : formatMoney(legs.reportingAmountCents, legs.reportingCurrency),
+    });
+    if (legs.feeTreatment === 'unclassified') {
+      rows.push({
+        label: t('mobile.entryDetail.transferDifference'),
+        value:
+          t('mobile.transactions.unclassifiedDifference') +
+          (legs.sourceCurrency === legs.destinationCurrency
+            ? ': ' + formatMoney(Math.abs(legs.sourceAmountCents - legs.destinationAmountCents), legs.sourceCurrency)
+            : ''),
+      });
+    }
+  }
   const auditRows: DetailRow[] = [
     { label: t('mobile.entryDetail.book'), value: book?.name ?? entry.bookId },
     { label: t('mobile.entryDetail.creator'), value: memberName(entry.creatorUserId, members) },
@@ -100,12 +134,7 @@ export function EntryDetailView({
           <strong>{title}</strong>
           <small>{categoryPath(category, parentCategory) || t('mobile.transactions.category')}</small>
         </div>
-        <b>
-          {formatMoney(signedAmount, entry.transactionCurrency || entry.bookReportingCurrency)}
-          {entry.transferLegs
-            ? ' → ' + formatMoney(entry.transferLegs.destinationAmountCents, entry.transferLegs.destinationCurrency)
-            : ''}
-        </b>
+        <EntryNativeAmount entry={entry} />
       </section>
 
       <section className="entryDetailCard" aria-label={t('mobile.entryDetail.facts')}>
@@ -175,24 +204,6 @@ function categoryPath(category: Category | undefined, parentCategory: Category |
 function memberName(userId: string, members: BookMember[]): string {
   const member = members.find((item) => item.userId === userId);
   return member?.displayName || userId;
-}
-
-// signedEntryAmount receives an entry and returns the signed amount shown on detail pages.
-function signedEntryAmount(entry: Entry): number {
-  if (
-    entry.type === 'income' ||
-    entry.type === 'refund' ||
-    entry.type === 'reimbursement' ||
-    entry.type === 'borrow' ||
-    entry.type === 'repayment'
-  ) {
-    return Math.abs(entry.amountCents);
-  }
-  if (entry.type === 'transfer') {
-    return entry.amountCents;
-  }
-
-  return -Math.abs(entry.amountCents);
 }
 
 // formatDetailDate receives an ISO timestamp and returns a stable UTC detail timestamp.
