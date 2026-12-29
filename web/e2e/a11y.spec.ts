@@ -34,3 +34,46 @@ for (const theme of ['light', 'dark'] as const) {
     expect(failures).toEqual([]);
   });
 }
+
+// The public page uses the same persisted System/Light/Dark mode as the signed-in shell.
+test('public theme follows the OS and persists explicit choices', async ({ page }) => {
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await page.goto('/');
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+  const theme = page.getByRole('combobox', { name: 'Theme', exact: true });
+  await expect(theme).toHaveValue('system');
+  const dark = await page.locator('.landingShell').evaluate((element) => getComputedStyle(element).backgroundColor);
+  await theme.selectOption('light');
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+  const light = await page.locator('.landingShell').evaluate((element) => getComputedStyle(element).backgroundColor);
+  expect(light).not.toEqual(dark);
+  await page.reload();
+  await expect(theme).toHaveValue('light');
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+  await theme.selectOption('dark');
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+  await theme.selectOption('system');
+  await page.emulateMedia({ colorScheme: 'light' });
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+});
+
+for (const theme of ['light', 'dark'] as const) {
+  test(`public landing and auth have no serious axe violations (${theme})`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme: theme });
+    await page.goto('/');
+    await expect(page.locator('.landingShell')).toBeVisible();
+    const results = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
+    const serious = results.violations.filter((v) => v.impact === 'serious' || v.impact === 'critical');
+    expect(
+      serious.flatMap((v) => v.nodes.map((node) => v.id + ': ' + node.target.join(' ') + ' ' + node.failureSummary)),
+    ).toEqual([]);
+    await page.goto('/login');
+    await expect(page.locator('.authShell')).toBeVisible();
+    const auth = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
+    expect(
+      auth.violations
+        .filter((v) => v.impact === 'serious' || v.impact === 'critical')
+        .flatMap((v) => v.nodes.map((node) => v.id + ': ' + node.target.join(' ') + ' ' + node.failureSummary)),
+    ).toEqual([]);
+  });
+}

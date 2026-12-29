@@ -4,7 +4,7 @@
   --record-ink: var(--tone-20-0p035-235);
   --record-muted: var(--ink-muted);
   --record-border: var(--tone-90-0p01-190);
-  --record-accent: var(--tone-75-0p14-178);
+  --record-accent: var(--tone-42-0p13-250);
   --record-keypad: var(--tone-34-0p03-258);
   --record-keypad-line: var(--tone-42-0p027-260);
 
@@ -27,9 +27,7 @@
 
 .recordHero {
   min-height: 58px;
-  background:
-    linear-gradient(180deg, var(--tone-20-0p05-240-a20), var(--tone-20-0p04-240-a55)),
-    linear-gradient(135deg, var(--tone-63-0p11-37), var(--tone-43-0p08-215) 62%, var(--tone-78-0p13-80));
+  background: var(--tone-42-0p13-250);
 }
 
 .recordTypeTabs {

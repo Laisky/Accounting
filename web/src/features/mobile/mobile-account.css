@@ -10,23 +10,8 @@
   overflow: hidden;
   padding: 24px 24px 20px;
   border-radius: 12px;
-  background:
-    radial-gradient(circle at 95% 45%, var(--tone-84-0p18-85) 0 3rem, transparent 3.1rem),
-    linear-gradient(135deg, var(--tone-69-0p21-32), var(--tone-82-0p18-74));
-  color: var(--tone-99-0p004-90);
-}
-
-.accountHero::after {
-  position: absolute;
-  right: -30px;
-  bottom: -36px;
-  width: 165px;
-  height: 135px;
-  border-radius: 28px;
-  background: linear-gradient(135deg, var(--tone-97-0p04-82-a72), var(--tone-83-0p18-82-a72)), var(--tone-88-0p16-77);
-  box-shadow: -30px -20px 0 var(--tone-99-0p025-88-a36);
-  content: '';
-  transform: rotate(-24deg);
+  background: var(--tone-42-0p13-250);
+  color: var(--tone-100-0-0);
 }
 
 .accountHero div,
@@ -41,7 +26,7 @@
 }
 
 .accountHero span {
-  color: var(--tone-98-0p01-90-a78);
+  color: var(--tone-93-0p008-250);
   font-size: 0.9rem;
   font-weight: 820;
 }

@@ -35,9 +35,9 @@
 .reportControls select {
   min-height: 44px;
   padding: 0 12px;
-  border: 1px solid var(--tone-76-0p055-104);
+  border: 1px solid var(--tone-82-0p018-230);
   border-radius: 8px;
-  background: var(--tone-99-0p01-108);
+  background: var(--tone-99-0p005-250);
   color: var(--tone-20-0p04-242);
   font-weight: 820;
 }
@@ -48,9 +48,9 @@
   gap: 10px;
   align-items: center;
   padding: 8px;
-  border: 1px solid var(--tone-82-0p035-104);
+  border: 1px solid var(--tone-88-0p012-235);
   border-radius: 8px;
-  background: var(--tone-94-0p018-112);
+  background: var(--tone-94-0p012-238);
 }
 
 .reportFilterPanel {
@@ -58,9 +58,9 @@
   grid-template-columns: 1fr;
   gap: 8px;
   padding: 10px;
-  border: 1px solid var(--tone-82-0p035-104);
+  border: 1px solid var(--tone-88-0p012-235);
   border-radius: 8px;
-  background: var(--tone-97-0p012-110);
+  background: var(--tone-96-0p012-235);
 }
 
 .reportFilterPanel span {
@@ -69,7 +69,7 @@
   min-width: 0;
   padding: 8px 10px;
   border-radius: 6px;
-  background: var(--tone-99-0p01-108);
+  background: var(--tone-99-0p005-250);
   color: var(--tone-23-0p04-242);
   font-size: 0.86rem;
   font-weight: 830;
@@ -109,7 +109,7 @@
 }
 
 .reportSegmented .reportSegmentActive {
-  background: var(--tone-99-0p01-108);
+  background: var(--tone-99-0p005-250);
   color: var(--tone-28-0p115-164);
 }
 
@@ -126,7 +126,7 @@
   justify-content: center;
   min-height: 36px;
   border-radius: 8px;
-  background: var(--tone-99-0p01-108);
+  background: var(--tone-99-0p005-250);
   color: var(--tone-31-0p1-164);
 }
 
@@ -141,7 +141,7 @@
   gap: 18px;
   min-height: 52px;
   overflow-x: auto;
-  border-bottom: 1px solid var(--tone-82-0p035-104);
+  border-bottom: 1px solid var(--tone-88-0p012-235);
   scrollbar-width: thin;
 }
 
@@ -175,9 +175,9 @@
   display: grid;
   gap: 20px;
   padding: clamp(18px, 3vw, 30px);
-  border: 1px solid var(--tone-80-0p045-104);
+  border: 1px solid var(--tone-87-0p014-235);
   border-radius: 8px;
-  background: var(--tone-98-0p014-110);
+  background: var(--tone-98-0p004-220);
 }
 
 .categorySplitPanel {
@@ -339,7 +339,7 @@
   width: 44px;
   height: 44px;
   border-radius: 50%;
-  color: var(--tone-99-0p01-108);
+  color: var(--tone-99-0p005-250);
   font-weight: 930;
 }
 
@@ -371,7 +371,7 @@
   height: 4px;
   overflow: hidden;
   border-radius: 999px;
-  background: var(--tone-90-0p018-112);
+  background: var(--tone-90-0p014-238);
 }
 
 .rankBar span {
@@ -438,9 +438,9 @@
   gap: 7px;
   min-width: 0;
   padding: 14px;
-  border: 1px solid var(--tone-83-0p034-108);
+  border: 1px solid var(--tone-87-0p014-235);
   border-radius: 8px;
-  background: var(--tone-99-0p008-110);
+  background: var(--tone-99-0p005-250);
 }
 
 .trendMetric span {
@@ -597,7 +597,7 @@
 }
 
 .trendGridLine {
-  stroke: var(--tone-88-0p018-112);
+  stroke: var(--tone-88-0p012-235);
   stroke-dasharray: 4 8;
   stroke-width: 1;
 }
