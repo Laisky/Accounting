@@ -10,6 +10,7 @@ export type AccountGroup = Schemas['AccountGroup'];
 export type Account = Schemas['Account'];
 export type Category = Schemas['Category'];
 export type Entry = Schemas['Entry'];
+export type TransferLegs = Schemas['TransferLegs'];
 export type ExchangeRate = Schemas['ExchangeRate'];
 export type EntryList = Schemas['EntryList'];
 export type EntryUpdateInput = Schemas['EntryUpdateRequest'];

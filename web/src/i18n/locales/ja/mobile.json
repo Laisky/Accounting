@@ -261,7 +261,11 @@
       },
       "uncategorized": "Uncategorized",
       "useCalculatorResult": "Use calculator result",
-      "useResult": "Use"
+      "useResult": "Use",
+      "transferSourceAmount": "出金元本",
+      "transferDestinationAmount": "入金元本",
+      "transferReportingAmount": "履歴上の基準通貨額",
+      "transferNoFee": "元本額に別途手数料がないことを確認します。"
     },
     "search": {
       "close": "Close search",

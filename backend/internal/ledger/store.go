@@ -610,6 +610,10 @@ func cloneBookMember(member BookMember) BookMember {
 // cloneEntry receives an entry and returns a detached copy.
 func cloneEntry(entry Entry) Entry {
 	entry.Tags = slices.Clone(entry.Tags)
+	if entry.TransferLegs != nil {
+		legs := *entry.TransferLegs
+		entry.TransferLegs = &legs
+	}
 	return entry
 }
 

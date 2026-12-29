@@ -2306,7 +2306,22 @@ export interface components {
       archived?: boolean;
       rawSourceName?: string;
     };
+    /** @description Explicit no-fee transfer principal and frozen reporting valuation. Fee-bearing or unresolved transfers must be reviewed separately. */
+    TransferLegs: {
+      sourceAmountCents: number;
+      /** @enum {string} */
+      sourceCurrency: 'USD' | 'EUR' | 'CAD' | 'CNY';
+      destinationAmountCents: number;
+      /** @enum {string} */
+      destinationCurrency: 'USD' | 'EUR' | 'CAD' | 'CNY';
+      reportingAmountCents: number;
+      /** @enum {string} */
+      reportingCurrency: 'USD' | 'EUR' | 'CAD' | 'CNY';
+      /** @enum {string} */
+      feeTreatment: 'none';
+    };
     Entry: {
+      transferLegs?: components['schemas']['TransferLegs'];
       id: string;
       bookId: string;
       creatorUserId: string;
@@ -2333,6 +2348,7 @@ export interface components {
       entries: components['schemas']['Entry'][];
     };
     EntryCreateRequest: {
+      transferLegs?: components['schemas']['TransferLegs'];
       type: string;
       accountId: string;
       destinationAccountId?: string;
@@ -2348,6 +2364,7 @@ export interface components {
       tags?: string[];
     };
     EntryUpdateRequest: {
+      transferLegs?: components['schemas']['TransferLegs'];
       type?: string;
       accountId?: string;
       destinationAccountId?: string;

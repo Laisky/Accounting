@@ -93,7 +93,12 @@ export function EntryDetailView({
           <strong>{title}</strong>
           <small>{categoryPath(category, parentCategory) || t('mobile.transactions.category')}</small>
         </div>
-        <b>{formatMoney(signedAmount, entry.transactionCurrency || entry.bookReportingCurrency)}</b>
+        <b>
+          {formatMoney(signedAmount, entry.transactionCurrency || entry.bookReportingCurrency)}
+          {entry.transferLegs
+            ? ' → ' + formatMoney(entry.transferLegs.destinationAmountCents, entry.transferLegs.destinationCurrency)
+            : ''}
+        </b>
       </section>
 
       <section className="entryDetailCard" aria-label={t('mobile.entryDetail.facts')}>

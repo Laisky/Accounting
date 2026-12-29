@@ -438,6 +438,18 @@ CategoryUpdateRequest:
     sortOrder: { type: integer }
     archived: { type: boolean }
     rawSourceName: { type: string }
+TransferLegs:
+  type: object
+  description: Explicit no-fee transfer principal and frozen reporting valuation. Fee-bearing or unresolved transfers must be reviewed separately.
+  required: [sourceAmountCents, sourceCurrency, destinationAmountCents, destinationCurrency, reportingAmountCents, reportingCurrency, feeTreatment]
+  properties:
+    sourceAmountCents: { type: integer, minimum: 1 }
+    sourceCurrency: { type: string, enum: [USD, EUR, CAD, CNY] }
+    destinationAmountCents: { type: integer, minimum: 1 }
+    destinationCurrency: { type: string, enum: [USD, EUR, CAD, CNY] }
+    reportingAmountCents: { type: integer, minimum: 1 }
+    reportingCurrency: { type: string, enum: [USD, EUR, CAD, CNY] }
+    feeTreatment: { type: string, enum: [none] }
 Entry:
   type: object
   required:
@@ -455,6 +467,7 @@ Entry:
       updatedAt,
     ]
   properties:
+    transferLegs: { $ref: "#/TransferLegs" }
     id: { type: string }
     bookId: { type: string }
     creatorUserId: { type: string }
@@ -488,6 +501,7 @@ EntryCreateRequest:
   type: object
   required: [type, accountId, amountCents, transactionCurrency, occurredAt]
   properties:
+    transferLegs: { $ref: "#/TransferLegs" }
     type: { type: string }
     accountId: { type: string }
     destinationAccountId: { type: string }
@@ -506,6 +520,7 @@ EntryUpdateRequest:
   type: object
   minProperties: 1
   properties:
+    transferLegs: { $ref: "#/TransferLegs" }
     type: { type: string }
     accountId: { type: string }
     destinationAccountId: { type: string }

@@ -10,7 +10,7 @@ import {
 import { useTranslation } from 'react-i18next';
 import { type Account, type BookMember, type Category, type Entry } from '@/lib/api/ledger';
 import { formatMoney } from '@/lib/money';
-import { accountEntries } from './account-transaction-utils';
+import { accountEntries, explicitAccountLeg } from './account-transaction-utils';
 import './account-transactions.css';
 
 type AccountTransactionsViewProps = {
@@ -203,6 +203,8 @@ function buildBalancePoints(account: Account, entries: Entry[]): BalancePoint[] 
 
 // accountDeltaCents receives an account id and entry, then returns the account balance change.
 function accountDeltaCents(accountId: string, entry: Entry): number {
+  const explicit = explicitAccountLeg(accountId, entry);
+  if (explicit) return explicit.cents;
   if (entry.destinationAccountId === accountId && entry.type === 'transfer') {
     return Math.abs(entry.amountCents);
   }

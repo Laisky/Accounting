@@ -271,6 +271,7 @@ func registerRoutes(router *gin.Engine, cfg config.Config, ledgerService *ledger
 			TransactionCurrency:   request.TransactionCurrency,
 			BookReportingCurrency: request.BookReportingCurrency,
 			ExchangeRate:          request.ExchangeRate,
+			TransferLegs:          request.TransferLegs,
 			OccurredAt:            occurredAt,
 			Note:                  request.Note,
 			Merchant:              request.Merchant,
@@ -327,6 +328,7 @@ func registerRoutes(router *gin.Engine, cfg config.Config, ledgerService *ledger
 			AmountCents:          request.AmountCents,
 			TransactionCurrency:  request.TransactionCurrency,
 			ExchangeRate:         request.ExchangeRate,
+			TransferLegs:         request.TransferLegs,
 			OccurredAt:           occurredAt,
 			Note:                 request.Note,
 			Merchant:             request.Merchant,
@@ -396,32 +398,34 @@ type entryPagination struct {
 }
 
 type entryCreateRequest struct {
-	Type                  string   `json:"type"`
-	AccountID             string   `json:"accountId"`
-	DestinationAccountID  string   `json:"destinationAccountId"`
-	CategoryID            string   `json:"categoryId"`
-	AmountCents           int64    `json:"amountCents"`
-	TransactionCurrency   string   `json:"transactionCurrency"`
-	BookReportingCurrency string   `json:"bookReportingCurrency"`
-	ExchangeRate          string   `json:"exchangeRate"`
-	OccurredAt            string   `json:"occurredAt"`
-	Note                  string   `json:"note"`
-	Merchant              string   `json:"merchant"`
-	Tags                  []string `json:"tags"`
+	TransferLegs          *ledger.TransferLegs `json:"transferLegs"`
+	Type                  string               `json:"type"`
+	AccountID             string               `json:"accountId"`
+	DestinationAccountID  string               `json:"destinationAccountId"`
+	CategoryID            string               `json:"categoryId"`
+	AmountCents           int64                `json:"amountCents"`
+	TransactionCurrency   string               `json:"transactionCurrency"`
+	BookReportingCurrency string               `json:"bookReportingCurrency"`
+	ExchangeRate          string               `json:"exchangeRate"`
+	OccurredAt            string               `json:"occurredAt"`
+	Note                  string               `json:"note"`
+	Merchant              string               `json:"merchant"`
+	Tags                  []string             `json:"tags"`
 }
 
 type entryUpdateRequest struct {
-	Type                 *string   `json:"type"`
-	AccountID            *string   `json:"accountId"`
-	DestinationAccountID *string   `json:"destinationAccountId"`
-	CategoryID           *string   `json:"categoryId"`
-	AmountCents          *int64    `json:"amountCents"`
-	TransactionCurrency  *string   `json:"transactionCurrency"`
-	ExchangeRate         *string   `json:"exchangeRate"`
-	OccurredAt           *string   `json:"occurredAt"`
-	Note                 *string   `json:"note"`
-	Merchant             *string   `json:"merchant"`
-	Tags                 *[]string `json:"tags"`
+	TransferLegs         *ledger.TransferLegs `json:"transferLegs"`
+	Type                 *string              `json:"type"`
+	AccountID            *string              `json:"accountId"`
+	DestinationAccountID *string              `json:"destinationAccountId"`
+	CategoryID           *string              `json:"categoryId"`
+	AmountCents          *int64               `json:"amountCents"`
+	TransactionCurrency  *string              `json:"transactionCurrency"`
+	ExchangeRate         *string              `json:"exchangeRate"`
+	OccurredAt           *string              `json:"occurredAt"`
+	Note                 *string              `json:"note"`
+	Merchant             *string              `json:"merchant"`
+	Tags                 *[]string            `json:"tags"`
 }
 
 // buildRuntimeConfigResponse receives backend config and returns public frontend settings only.

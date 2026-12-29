@@ -27,6 +27,14 @@ export function convertEntryAmountCents(
   targetCurrency: string,
   rates: Map<string, number>,
 ): number | null {
+  if (entry.transferLegs) {
+    const legs = entry.transferLegs;
+    const target = normalizeCurrencyCode(targetCurrency);
+    if (target === legs.reportingCurrency) return legs.reportingAmountCents;
+    if (target === legs.sourceCurrency) return legs.sourceAmountCents;
+    if (target === legs.destinationCurrency) return legs.destinationAmountCents;
+    return null;
+  }
   const sourceCurrency = normalizeCurrencyCode(
     entry.transactionCurrency || entry.bookReportingCurrency || targetCurrency,
   );
