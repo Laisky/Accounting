@@ -1726,6 +1726,89 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/accounts/{accountID}/currencies': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    /** @description Extend the owned account native currency set without removing historic currencies. */
+    patch: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          accountID: string;
+        };
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          'application/json': components['schemas']['AccountCurrenciesUpdateRequest'];
+        };
+      };
+      responses: {
+        /** @description Updated account */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': components['schemas']['Account'];
+          };
+        };
+        default: components['responses']['Error'];
+      };
+    };
+    trace?: never;
+  };
+  '/books/{bookID}/categories/{categoryID}/account-usage': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** @description Ten most used visible source accounts for the exact active category, newest-independent deterministic count. */
+    get: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          bookID: string;
+          categoryID: string;
+        };
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Account use counts descending, account ID ascending for equal counts */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': components['schemas']['AccountUsage'][];
+          };
+        };
+        default: components['responses']['Error'];
+      };
+    };
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/accounts/{accountID}/shares/{bookID}': {
     parameters: {
       query?: never;
@@ -2556,7 +2639,9 @@ export interface components {
       groupId: string;
       name: string;
       type: string;
+      /** @description Default currency; opening balance is denominated in it. */
       currency: string;
+      currencies: string[];
       sharedBookIds?: string[];
       openingBalanceCents: number;
       /** Format: date-time */
@@ -2579,8 +2664,18 @@ export interface components {
       name: string;
       type: string;
       currency: string;
+      /** @description Additional enabled native currencies; the default currency is always enabled. */
+      currencies?: string[];
       sharedBookIds: string[];
       openingBalanceCents?: number;
+    };
+    AccountCurrenciesUpdateRequest: {
+      /** @description Complete enabled currency set, preserving existing currencies. */
+      currencies: string[];
+    };
+    AccountUsage: {
+      accountId: string;
+      count: number;
     };
     Category: {
       id: string;
@@ -2687,6 +2782,8 @@ export interface components {
       categoryId?: string;
       amountCents: number;
       transactionCurrency: string;
+      /** @description Selected enabled native account currency; defaults to account currency. */
+      accountCurrency?: string;
       bookReportingCurrency?: string;
       exchangeRate?: string;
       /** Format: date-time */
@@ -2704,6 +2801,8 @@ export interface components {
       categoryId?: string;
       amountCents?: number;
       transactionCurrency?: string;
+      /** @description Selected enabled native account currency; defaults to account currency. */
+      accountCurrency?: string;
       exchangeRate?: string;
       /** Format: date-time */
       occurredAt?: string;

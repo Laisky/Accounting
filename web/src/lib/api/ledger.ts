@@ -295,3 +295,25 @@ export async function deleteEntry(bookId: string, entryId: string): Promise<void
     method: 'DELETE',
   });
 }
+
+// updateAccountCurrencies extends a personal account's enabled native currencies.
+export async function updateAccountCurrencies(accountId: string, currencies: string[]): Promise<Account> {
+  return apiRequest<Account>(`/api/v1/accounts/${encodeURIComponent(accountId)}/currencies`, {
+    method: 'PATCH',
+    body: { currencies },
+  });
+}
+
+export type AccountUsage = Schemas['AccountUsage'];
+
+// fetchCategoryAccountUsage returns the ten most used visible accounts for the exact selected category.
+export async function fetchCategoryAccountUsage(
+  bookId: string,
+  categoryId: string,
+  signal?: AbortSignal,
+): Promise<AccountUsage[]> {
+  return apiRequest<AccountUsage[]>(
+    `/api/v1/books/${encodeURIComponent(bookId)}/categories/${encodeURIComponent(categoryId)}/account-usage`,
+    { signal },
+  );
+}

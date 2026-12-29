@@ -807,3 +807,42 @@
           application/json:
             schema: { $ref: "../openapi.yaml#/components/schemas/ImportApplyResponse" }
       default: { $ref: "../openapi.yaml#/components/responses/Error" }
+
+/accounts/{accountID}/currencies:
+  patch:
+    tags: [ledger]
+    description: Extend the owned account native currency set without removing historic currencies.
+    parameters:
+      - { name: accountID, in: path, required: true, schema: { type: string } }
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            {
+              $ref: "../openapi.yaml#/components/schemas/AccountCurrenciesUpdateRequest",
+            }
+    responses:
+      "200":
+        description: Updated account
+        content:
+          application/json:
+            schema: { $ref: "../openapi.yaml#/components/schemas/Account" }
+      default: { $ref: "../openapi.yaml#/components/responses/Error" }
+/books/{bookID}/categories/{categoryID}/account-usage:
+  get:
+    tags: [ledger]
+    description: Ten most used visible source accounts for the exact active category, newest-independent deterministic count.
+    parameters:
+      - { name: bookID, in: path, required: true, schema: { type: string } }
+      - { name: categoryID, in: path, required: true, schema: { type: string } }
+    responses:
+      "200":
+        description: Account use counts descending, account ID ascending for equal counts
+        content:
+          application/json:
+            schema:
+              type: array
+              items:
+                { $ref: "../openapi.yaml#/components/schemas/AccountUsage" }
+      default: { $ref: "../openapi.yaml#/components/responses/Error" }
