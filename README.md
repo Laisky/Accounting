@@ -29,7 +29,7 @@ Most personal finance tools are either polished but closed, powerful but account
 
 | Layer | Choice |
 | --- | --- |
-| Backend | Go 1.26.11, Gin, Zap-style structured logging, OpenTelemetry hooks |
+| Backend | Go 1.26.12, Gin, Zap-style structured logging, OpenTelemetry hooks |
 | Frontend | React 19, TypeScript 6, Vite 8, i18next, lucide-react |
 | Auth | HttpOnly sessions, Argon2id (legacy PBKDF2-SHA256 verified and rehashed), TOTP, WebAuthn passkeys, optional SSO |
 | Storage | In-memory store for local development; relational SQLite/PostgreSQL repositories on `backend/internal/storage` with embedded goose migrations |
@@ -39,7 +39,7 @@ Most personal finance tools are either polished but closed, powerful but account
 
 Prerequisites:
 
-- Go 1.26.11 or a newer patched toolchain (Go 1.27 requires 1.27.4 or later)
+- Go 1.26.12 or a newer patched toolchain (Go 1.27 requires a currently supported patched release)
 - Node.js and pnpm compatible with the `web/package.json` toolchain
 - `make`
 
@@ -135,6 +135,7 @@ The backend is environment-configured. Important local and deployment settings i
 | `ACCOUNTING_PERSISTENCE_DRIVER` | Storage driver: `memory`, `sqlite`, `postgres`, or `postgresql`. Defaults to `memory`. The former `file` driver was removed. |
 | `ACCOUNTING_PERSISTENCE_DIR` | Default SQLite database directory. |
 | `ACCOUNTING_DATABASE_URL` | PostgreSQL URL or optional SQLite path/`sqlite://` URL. Falls back to `DATABASE_URL`. |
+| `ACCOUNTING_SECRET_KEY` | Persistent encryption key for SQL-backed TOTP; preserve it across releases and backups. |
 | `ACCOUNTING_AUTH_SESSION_COOKIE_SECURE` | Must be `true` behind HTTPS in production. |
 | `ACCOUNTING_AUTH_EMAIL_VERIFICATION_REQUIRED` | Require verified email before active use. |
 | `ACCOUNTING_AUTH_EXTERNAL_SSO_ENABLED` | Enable configured external SSO login. |
@@ -143,6 +144,33 @@ The backend is environment-configured. Important local and deployment settings i
 | `ACCOUNTING_AUTH_EXTERNAL_SSO_CALLBACK_URL` | Backend SSO callback URL. Required for non-loopback hosts. |
 
 For the full login-method matrix and SSO setup guide, see [docs/manual/authentication.md](docs/manual/authentication.md).
+
+## Production container
+
+The root Dockerfile builds the frontend and CGO-enabled Go server into one
+non-root runtime. It defaults to PostgreSQL and requires an explicit
+`ACCOUNTING_DATABASE_URL`; startup fails if the required storage or encryption
+configuration is absent. The standalone image has no frontend development server.
+
+```sh
+docker build --tag accounting:fixture .
+./scripts/test-container.sh accounting:fixture
+```
+
+The acceptance script creates only disposable synthetic PostgreSQL and application
+containers on an isolated network. It checks actual SPA delivery, auth rejection,
+durable book data across restarts and a dedicated isolated database restore. The
+Container workflow builds and qualifies the image on pull requests; a successful
+main push publishes the exact tested image to `ghcr.io/laisky/accounting:<commit>`.
+Deploy using its verified immutable digest.
+
+For the hosted service, use HTTPS with secure cookies, a dedicated database role,
+a stable application encryption key and registered external SSO authorization
+code + S256 PKCE. The versioned callback is
+`https://accounting.laisky.com/api/v1/auth/sso/callback`. Restrict private diagnostic
+paths at the gateway, and prove encrypted operator backup and restore before
+accepting actual financial data. The Docker image does not provision production
+credentials, databases, DNS or issuer registrations.
 
 ## Quality Bar
 
@@ -156,7 +184,7 @@ The repo is designed to keep changes shippable:
 
 ## Roadmap
 
-- Expand the SQL schema from JSON-backed records into relational accounting tables as reporting and double-entry invariants mature.
+- Continue validating the relational schema and double-entry reporting invariants against native PostgreSQL and restore fixtures.
 - Add invite flows and richer member management.
 - Complete Wacai spreadsheet import mapping and import commit workflows.
 - Add budget, recurring entry, refund, reimbursement, borrowing, and transfer workflows.

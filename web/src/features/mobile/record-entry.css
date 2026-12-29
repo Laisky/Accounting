@@ -2,7 +2,7 @@
   --record-bg: var(--tone-98p5-0p004-180);
   --record-surface: var(--tone-100-0-0);
   --record-ink: var(--tone-20-0p035-235);
-  --record-muted: var(--tone-58-0p025-230);
+  --record-muted: var(--ink-muted);
   --record-border: var(--tone-90-0p01-190);
   --record-accent: var(--tone-75-0p14-178);
   --record-keypad: var(--tone-34-0p03-258);
@@ -161,6 +161,7 @@
 }
 
 .categoryShortcutGrid button b {
+  color: var(--record-ink);
   max-width: 100%;
   overflow: hidden;
   font-size: 0.72rem;
@@ -411,7 +412,7 @@
 }
 
 .recordRecentActions span {
-  color: var(--tone-58-0p025-230);
+  color: var(--ink-on-light-muted);
   font-size: 0.72rem;
   font-weight: 860;
   text-transform: uppercase;
@@ -539,7 +540,7 @@
     flex-direction: column;
     overflow: hidden;
     border-radius: 16px;
-    background: var(--tone-98p5-0p004-180);
+    background: var(--record-bg);
     box-shadow: 0 12px 30px var(--tone-60-0p03-220-a12);
   }
 

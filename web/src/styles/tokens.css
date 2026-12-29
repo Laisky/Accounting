@@ -31,8 +31,10 @@
 
     /* --- Semantic ink --- */
     --ink: var(--tone-20-0p035-235);
-    --ink-muted: var(--tone-58-0p025-230);
-    --ink-subtle: var(--tone-64-0p024-230);
+    --ink-muted: var(--tone-54-0p03-230);
+    /* Fixed role for legacy light cards that do not yet switch with the shell. */
+    --ink-on-light-muted: var(--tone-54-0p03-230);
+    --ink-subtle: var(--tone-54-0p03-230);
     --ink-on-accent: var(--tone-100-0-0);
 
     /* --- Borders --- */
@@ -41,7 +43,7 @@
     --border-subtle: var(--tone-91-0p006-185);
 
     /* --- Accent --- */
-    --accent: var(--tone-57-0p13-250);
+    --accent: var(--tone-42-0p13-250);
     --accent-strong: var(--tone-43-0p04-238);
     --accent-ink: var(--tone-100-0-0);
 
@@ -96,6 +98,7 @@
 
   /* Dark theme swaps the semantic color roles; the primitive scale and non-color scales stay. */
   :root[data-theme='dark'] {
+    color-scheme: dark;
     --surface: var(--tone-18-0p014-235);
     --surface-raised: var(--tone-20-0p034-235);
     --surface-sunken: var(--tone-16-0p035-235);
@@ -104,7 +107,7 @@
 
     --ink: var(--tone-93-0p006-185);
     --ink-muted: var(--tone-72-0p018-230);
-    --ink-subtle: var(--tone-64-0p024-230);
+    --ink-subtle: var(--tone-72-0p018-230);
     --ink-on-accent: var(--tone-100-0-0);
 
     --border: var(--tone-31-0p018-235);
@@ -113,6 +116,7 @@
 
     --accent: var(--tone-69-0p14-255);
     --accent-strong: var(--tone-57-0p13-250);
+    --accent-ink: var(--tone-20-0p035-235);
 
     --focus: var(--tone-69-0p14-255);
   }

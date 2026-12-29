@@ -5,6 +5,10 @@
   background: var(--tone-98p5-0p004-180);
 }
 
+.categoryManager .emptyState {
+  color: var(--ink-on-light-muted);
+}
+
 .categoryCreateForm,
 .categoryEditList li {
   display: grid;
@@ -24,7 +28,7 @@
 
 .categoryCreateForm span,
 .categoryEditList span {
-  color: var(--tone-58-0p025-230);
+  color: var(--ink-on-light-muted);
   font-size: 0.68rem;
   font-weight: 860;
   text-transform: uppercase;

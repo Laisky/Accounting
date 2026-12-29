@@ -13,7 +13,7 @@ cli-build:
 	cd cli && go build ./...
 
 frontend-build: ensure-web-deps
-	pnpm --dir web run build
+	$(PNPM) --dir web run build
 
 clean:
 	rm -rf web/dist backend/accounting-server cli/accounting
