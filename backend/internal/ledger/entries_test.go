@@ -41,6 +41,7 @@ func TestCreateEntryEnforcesRolesAndServerControlledFields(t *testing.T) {
 	entry, err := service.CreateEntry(context.Background(), CreateEntryRequest{
 		Actor:               Actor{UserID: "member"},
 		BookID:              "book",
+		SubjectID:           "creator:owner",
 		Type:                EntryTypeExpense,
 		AccountID:           "account-member",
 		AmountCents:         1200,
@@ -75,6 +76,7 @@ func TestCreateEntryAssignsUniqueUUIDs(t *testing.T) {
 	first, err := service.CreateEntry(context.Background(), CreateEntryRequest{
 		Actor:               Actor{UserID: "member"},
 		BookID:              "book",
+		SubjectID:           "creator:owner",
 		Type:                EntryTypeExpense,
 		AccountID:           "account-member",
 		AmountCents:         1200,
@@ -87,6 +89,7 @@ func TestCreateEntryAssignsUniqueUUIDs(t *testing.T) {
 	second, err := service.CreateEntry(context.Background(), CreateEntryRequest{
 		Actor:               Actor{UserID: "member"},
 		BookID:              "book",
+		SubjectID:           "creator:owner",
 		Type:                EntryTypeExpense,
 		AccountID:           "account-member",
 		AmountCents:         3400,
@@ -107,13 +110,14 @@ func TestCreateEntryRejectsNonUUIDStoreID(t *testing.T) {
 	require.True(t, errors.Is(err, ErrInvalidInput))
 }
 
-// TestCreateEntryAllowsManagerCreatorOverride verifies managers can attribute imports to book members.
-func TestCreateEntryAllowsManagerCreatorOverride(t *testing.T) {
+// TestCreateEntryRejectsCreatorOverride verifies that even managers cannot change the authenticated creator.
+func TestCreateEntryRejectsCreatorOverride(t *testing.T) {
 	service := NewServiceWithStore(NewMemoryStore(testSeedData()))
 
-	entry, err := service.CreateEntry(context.Background(), CreateEntryRequest{
+	_, err := service.CreateEntry(context.Background(), CreateEntryRequest{
 		Actor:               Actor{UserID: "owner"},
 		BookID:              "book",
+		SubjectID:           "creator:owner",
 		CreatorUserID:       "member",
 		Type:                EntryTypeExpense,
 		AccountID:           "account-shared",
@@ -121,12 +125,12 @@ func TestCreateEntryAllowsManagerCreatorOverride(t *testing.T) {
 		TransactionCurrency: "USD",
 		OccurredAt:          time.Date(2026, 7, 1, 20, 0, 0, 0, time.UTC),
 	})
-	require.NoError(t, err)
-	require.Equal(t, "member", entry.CreatorUserID)
+	require.ErrorIs(t, err, ErrAccessDenied)
 
 	_, err = service.CreateEntry(context.Background(), CreateEntryRequest{
 		Actor:               Actor{UserID: "member"},
 		BookID:              "book",
+		SubjectID:           "creator:owner",
 		CreatorUserID:       "owner",
 		Type:                EntryTypeExpense,
 		AccountID:           "account-shared",
@@ -140,6 +144,7 @@ func TestCreateEntryAllowsManagerCreatorOverride(t *testing.T) {
 	_, err = service.CreateEntry(context.Background(), CreateEntryRequest{
 		Actor:               Actor{UserID: "owner"},
 		BookID:              "book",
+		SubjectID:           "creator:owner",
 		CreatorUserID:       "stranger",
 		Type:                EntryTypeExpense,
 		AccountID:           "account-shared",
@@ -167,6 +172,7 @@ func TestCreateEntryRejectsViewerAndInaccessibleAccount(t *testing.T) {
 	_, err := service.CreateEntry(context.Background(), CreateEntryRequest{
 		Actor:               Actor{UserID: "viewer"},
 		BookID:              "book",
+		SubjectID:           "creator:owner",
 		Type:                EntryTypeExpense,
 		AccountID:           "account-shared",
 		AmountCents:         1200,
@@ -179,6 +185,7 @@ func TestCreateEntryRejectsViewerAndInaccessibleAccount(t *testing.T) {
 	_, err = service.CreateEntry(context.Background(), CreateEntryRequest{
 		Actor:               Actor{UserID: "member"},
 		BookID:              "book",
+		SubjectID:           "creator:owner",
 		Type:                EntryTypeExpense,
 		AccountID:           "account-owner",
 		AmountCents:         1200,
@@ -196,6 +203,7 @@ func TestCreateEntryValidatesInput(t *testing.T) {
 	_, err := service.CreateEntry(context.Background(), CreateEntryRequest{
 		Actor:       Actor{UserID: "member"},
 		BookID:      "book",
+		SubjectID:   "creator:owner",
 		Type:        EntryTypeExpense,
 		AccountID:   "account-member",
 		AmountCents: 0,
@@ -207,6 +215,7 @@ func TestCreateEntryValidatesInput(t *testing.T) {
 	_, err = service.CreateEntry(context.Background(), CreateEntryRequest{
 		Actor:       Actor{UserID: "member"},
 		BookID:      "book",
+		SubjectID:   "creator:owner",
 		Type:        EntryType("unknown"),
 		AccountID:   "account-member",
 		AmountCents: 1200,
@@ -235,6 +244,7 @@ func TestCreateEntryValidatesCategoryAndCurrency(t *testing.T) {
 	entry, err := service.CreateEntry(context.Background(), CreateEntryRequest{
 		Actor:               Actor{UserID: "member"},
 		BookID:              "book",
+		SubjectID:           "creator:owner",
 		Type:                EntryTypeExpense,
 		AccountID:           "account-member",
 		CategoryID:          "cat-food",
@@ -248,6 +258,7 @@ func TestCreateEntryValidatesCategoryAndCurrency(t *testing.T) {
 	_, err = service.CreateEntry(context.Background(), CreateEntryRequest{
 		Actor:               Actor{UserID: "member"},
 		BookID:              "book",
+		SubjectID:           "creator:owner",
 		Type:                EntryTypeExpense,
 		AccountID:           "account-member",
 		CategoryID:          "missing-category",
@@ -261,6 +272,7 @@ func TestCreateEntryValidatesCategoryAndCurrency(t *testing.T) {
 	_, err = service.CreateEntry(context.Background(), CreateEntryRequest{
 		Actor:               Actor{UserID: "member"},
 		BookID:              "book",
+		SubjectID:           "creator:owner",
 		Type:                EntryTypeExpense,
 		AccountID:           "account-member",
 		CategoryID:          "cat-salary",
@@ -274,6 +286,7 @@ func TestCreateEntryValidatesCategoryAndCurrency(t *testing.T) {
 	_, err = service.CreateEntry(context.Background(), CreateEntryRequest{
 		Actor:               Actor{UserID: "member"},
 		BookID:              "book",
+		SubjectID:           "creator:owner",
 		Type:                EntryTypeExpense,
 		AccountID:           "account-member",
 		CategoryID:          "cat-archived",
@@ -287,6 +300,7 @@ func TestCreateEntryValidatesCategoryAndCurrency(t *testing.T) {
 	_, err = service.CreateEntry(context.Background(), CreateEntryRequest{
 		Actor:               Actor{UserID: "member"},
 		BookID:              "book",
+		SubjectID:           "creator:owner",
 		Type:                EntryTypeExpense,
 		AccountID:           "account-member",
 		AmountCents:         1200,
@@ -299,6 +313,7 @@ func TestCreateEntryValidatesCategoryAndCurrency(t *testing.T) {
 	entry, err = service.CreateEntry(context.Background(), CreateEntryRequest{
 		Actor:               Actor{UserID: "member"},
 		BookID:              "book",
+		SubjectID:           "creator:owner",
 		Type:                EntryTypeExpense,
 		AccountID:           "account-member",
 		AmountCents:         1200,
@@ -312,6 +327,7 @@ func TestCreateEntryValidatesCategoryAndCurrency(t *testing.T) {
 	_, err = service.CreateEntry(context.Background(), CreateEntryRequest{
 		Actor:               Actor{UserID: "member"},
 		BookID:              "book",
+		SubjectID:           "creator:owner",
 		Type:                EntryTypeExpense,
 		AccountID:           "account-member",
 		AmountCents:         1200,

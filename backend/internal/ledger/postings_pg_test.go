@@ -107,7 +107,7 @@ func TestSQLRepositoryPostgresPostingsAndReconcile(t *testing.T) {
 	require.NoError(t, err)
 	service := ledger.NewServiceWithStore(repo)
 	legs := &ledger.TransferLegs{SourceAmountCents: 1000, SourceCurrency: "USD", DestinationAmountCents: 900, DestinationCurrency: "EUR", ReportingAmountCents: 1000, ReportingCurrency: "USD", FeeTreatment: "none"}
-	explicit, err := service.CreateEntry(ctx, ledger.CreateEntryRequest{Actor: ledger.Actor{UserID: userID}, BookID: bookID, Type: ledger.EntryTypeTransfer, AccountID: accountID, DestinationAccountID: destinationID, AmountCents: 1000, TransactionCurrency: "USD", OccurredAt: now, TransferLegs: legs})
+	explicit, err := service.CreateEntry(ctx, ledger.CreateEntryRequest{Actor: ledger.Actor{UserID: userID}, BookID: bookID, SubjectID: "creator:" + userID, Type: ledger.EntryTypeTransfer, AccountID: accountID, DestinationAccountID: destinationID, AmountCents: 1000, TransactionCurrency: "USD", OccurredAt: now, TransferLegs: legs})
 	require.NoError(t, err)
 	roundtrip, err := repo.Entry(ctx, bookID, explicit.ID)
 	require.NoError(t, err)

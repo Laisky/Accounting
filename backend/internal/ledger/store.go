@@ -20,6 +20,11 @@ type Store interface {
 	UpdateBookMember(ctx context.Context, member BookMember) (BookMember, error)
 	DeleteBookMember(ctx context.Context, bookID string, userID string) error
 	Member(ctx context.Context, bookID string, userID string) (BookMember, error)
+	BookSubjects(ctx context.Context, bookID string) ([]BookSubject, error)
+	BookSubject(ctx context.Context, bookID, subjectID string) (BookSubject, error)
+	CreateBookSubject(ctx context.Context, subject BookSubject) (BookSubject, error)
+	UpdateBookSubject(ctx context.Context, subject BookSubject) (BookSubject, error)
+	ResolveImportSubject(ctx context.Context, source, sourceKey, subjectID string, candidate BookSubject) (BookSubject, error)
 	Entry(ctx context.Context, bookID string, entryID string) (Entry, error)
 	Entries(ctx context.Context, bookID string) ([]Entry, error)
 	CreateEntry(ctx context.Context, entry Entry) (Entry, error)
@@ -57,6 +62,8 @@ type MemoryStore struct {
 	rates                 []ExchangeRate
 	importKeys            map[string]map[string]bool
 	importAccountMappings map[string]map[string]string
+	subjects              map[string]map[string]BookSubject
+	importSubjectMappings map[string]map[[2]string]string
 }
 
 // NewMemoryStore receives seed data and returns an in-memory Store implementation.
@@ -74,7 +81,7 @@ func NewMemoryStore(data SeedData) *MemoryStore {
 		members[member.BookID][member.UserID] = member
 	}
 
-	return &MemoryStore{
+	store := &MemoryStore{
 		books:                 books,
 		members:               members,
 		entries:               cloneEntries(data.Entries),
@@ -84,7 +91,23 @@ func NewMemoryStore(data SeedData) *MemoryStore {
 		rates:                 cloneExchangeRates(data.Rates),
 		importKeys:            make(map[string]map[string]bool),
 		importAccountMappings: make(map[string]map[string]string),
+		subjects:              make(map[string]map[string]BookSubject),
+		importSubjectMappings: make(map[string]map[[2]string]string),
 	}
+	for _, subject := range data.Subjects {
+		store.putSubject(subject)
+	}
+	for _, book := range data.Books {
+		member := members[book.ID][book.OwnerUserID]
+		store.ensureCreatorSubject(book.ID, book.OwnerUserID, member.CreatedAt, member.UpdatedAt)
+	}
+	for i := range store.entries {
+		if store.entries[i].SubjectID == "" {
+			e := &store.entries[i]
+			e.SubjectID = store.ensureCreatorSubject(e.BookID, e.CreatorUserID, e.CreatedAt, e.UpdatedAt).ID
+		}
+	}
+	return store
 }
 
 // Snapshot returns a detached durable representation of the store.
@@ -113,7 +136,20 @@ func (s *MemoryStore) Snapshot() SeedData {
 		return cmpString(left.UserID, right.UserID)
 	})
 
+	subjects := []BookSubject{}
+	for _, byID := range s.subjects {
+		for _, subject := range byID {
+			subjects = append(subjects, subject)
+		}
+	}
+	slices.SortFunc(subjects, func(a, b BookSubject) int {
+		if c := cmpString(a.BookID, b.BookID); c != 0 {
+			return c
+		}
+		return cmpString(a.ID, b.ID)
+	})
 	return SeedData{
+		Subjects:   subjects,
 		Books:      books,
 		Members:    members,
 		Entries:    cloneEntries(s.entries),
@@ -234,6 +270,7 @@ func (s *MemoryStore) CreateBook(_ context.Context, book Book, owner BookMember,
 		s.members[book.ID] = map[string]BookMember{}
 	}
 	s.members[book.ID][owner.UserID] = owner
+	s.ensureCreatorSubject(book.ID, owner.UserID, owner.CreatedAt, owner.UpdatedAt)
 	s.categories = append(s.categories, categories...)
 
 	return cloneBook(book), cloneBookMember(owner), nil
@@ -295,6 +332,12 @@ func (s *MemoryStore) DeleteBookMember(_ context.Context, bookID string, userID 
 	}
 
 	delete(bookMembers, userID)
+	for id, subject := range s.subjects[bookID] {
+		if subject.LinkedMemberUserID == userID {
+			subject.LinkedMemberUserID = ""
+			s.subjects[bookID][id] = subject
+		}
+	}
 	return nil
 }
 
@@ -391,7 +434,11 @@ func (s *MemoryStore) CreateImportedEntries(_ context.Context, entries []ImportE
 		return nil, errors.Wrap(ErrInvalidInput, "import batch too large")
 	}
 	results := make([]ImportEntryResult, len(entries))
-	pending := make([]ImportEntry, 0, len(entries))
+	type pendingImport struct {
+		index int
+		ImportEntry
+	}
+	pending := make([]pendingImport, 0, len(entries))
 	ids := make(map[string]bool, len(s.entries)+len(entries))
 	for _, entry := range s.entries {
 		ids[entry.ID] = true
@@ -419,12 +466,21 @@ func (s *MemoryStore) CreateImportedEntries(_ context.Context, entries []ImportE
 		entry.ID = id
 		ids[id] = true
 		entry = cloneEntry(entry)
-		pending = append(pending, ImportEntry{Entry: entry, Identity: input.Identity})
+		if entry.SubjectID != "" {
+			if _, ok := s.subjects[entry.BookID][entry.SubjectID]; !ok {
+				return nil, errors.Wrap(ErrNotFound, "entry subject not found")
+			}
+		}
+		pending = append(pending, pendingImport{index: i, ImportEntry: ImportEntry{Entry: entry, Identity: input.Identity}})
 		claims[entry.BookID][input.Identity] = true
 		results[i].Entry = cloneEntry(entry)
 	}
 	for _, input := range pending {
 		entry := input.Entry
+		if entry.SubjectID == "" {
+			entry.SubjectID = s.ensureCreatorSubject(entry.BookID, entry.CreatorUserID, entry.CreatedAt, entry.UpdatedAt).ID
+			results[input.index].Entry.SubjectID = entry.SubjectID
+		}
 		if s.importKeys[entry.BookID] == nil {
 			s.importKeys[entry.BookID] = make(map[string]bool)
 		}
@@ -465,6 +521,12 @@ func (s *MemoryStore) createEntry(entry Entry) (Entry, error) {
 	}
 
 	entry = cloneEntry(entry)
+	if entry.SubjectID == "" {
+		entry.SubjectID = s.ensureCreatorSubject(entry.BookID, entry.CreatorUserID, entry.CreatedAt, entry.UpdatedAt).ID
+	}
+	if _, ok := s.subjects[entry.BookID][entry.SubjectID]; !ok {
+		return Entry{}, errors.Wrap(ErrNotFound, "entry subject not found")
+	}
 	s.entries = append(s.entries, entry)
 
 	return cloneEntry(entry), nil
@@ -483,6 +545,12 @@ func (s *MemoryStore) UpdateEntry(_ context.Context, entry Entry) (Entry, error)
 	}
 
 	entry = cloneEntry(entry)
+	if entry.SubjectID == "" {
+		entry.SubjectID = s.entries[entryIndex].SubjectID
+	}
+	if _, ok := s.subjects[entry.BookID][entry.SubjectID]; !ok {
+		return Entry{}, errors.Wrap(ErrNotFound, "entry subject not found")
+	}
 	s.entries[entryIndex] = entry
 
 	return cloneEntry(entry), nil

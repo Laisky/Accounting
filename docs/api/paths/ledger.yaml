@@ -223,6 +223,64 @@
     responses:
       "204": { $ref: "../openapi.yaml#/components/responses/Empty" }
       default: { $ref: "../openapi.yaml#/components/responses/Error" }
+/books/{bookID}/subjects:
+  get:
+    tags: [ledger]
+    description: List attribution subjects, including archived subjects, visible to a ledger member.
+    parameters:
+      - { $ref: "../openapi.yaml#/components/parameters/BookID" }
+      - { $ref: "../openapi.yaml#/components/parameters/Page" }
+      - { $ref: "../openapi.yaml#/components/parameters/PageSize" }
+    responses:
+      "200":
+        description: Paginated ledger subjects.
+        content:
+          application/json:
+            schema:
+              { $ref: "../openapi.yaml#/components/schemas/BookSubjectList" }
+      default: { $ref: "../openapi.yaml#/components/responses/Error" }
+  post:
+    tags: [ledger]
+    description: Create a subject as a ledger owner or administrator without granting membership.
+    parameters:
+      - { $ref: "../openapi.yaml#/components/parameters/BookID" }
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            {
+              $ref: "../openapi.yaml#/components/schemas/BookSubjectCreateRequest",
+            }
+    responses:
+      "201":
+        description: Created subject.
+        content:
+          application/json:
+            schema: { $ref: "../openapi.yaml#/components/schemas/BookSubject" }
+      default: { $ref: "../openapi.yaml#/components/responses/Error" }
+/books/{bookID}/subjects/{subjectID}:
+  patch:
+    tags: [ledger]
+    description: Change attribution settings as a ledger owner or administrator. Unlinking or archiving preserves historical entries.
+    parameters:
+      - { $ref: "../openapi.yaml#/components/parameters/BookID" }
+      - { $ref: "../openapi.yaml#/components/parameters/SubjectID" }
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            {
+              $ref: "../openapi.yaml#/components/schemas/BookSubjectUpdateRequest",
+            }
+    responses:
+      "200":
+        description: Updated subject.
+        content:
+          application/json:
+            schema: { $ref: "../openapi.yaml#/components/schemas/BookSubject" }
+      default: { $ref: "../openapi.yaml#/components/responses/Error" }
 /books/{bookID}/ledger/summary:
   get:
     tags: [ledger]

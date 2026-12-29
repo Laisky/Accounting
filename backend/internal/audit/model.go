@@ -67,6 +67,10 @@ const (
 	ActionBookMemberRoleUpdated Action = "book_member.role_updated"
 	// ActionBookMemberRemoved records a book member removal.
 	ActionBookMemberRemoved Action = "book_member.removed"
+	// ActionBookSubjectCreated records a subject without granting membership.
+	ActionBookSubjectCreated Action = "book_subject.created"
+	// ActionBookSubjectUpdated records attribution settings changes.
+	ActionBookSubjectUpdated Action = "book_subject.updated"
 	// ActionAccountGroupCreated records a personal account group creation.
 	ActionAccountGroupCreated Action = "account_group.created"
 	// ActionAccountGroupUpdated records a personal account group update.

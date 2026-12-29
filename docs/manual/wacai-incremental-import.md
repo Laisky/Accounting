@@ -31,6 +31,19 @@ returns its stored summary without another write.
   deleted transactions. Source claims and entry/postings are written in a
   single database transaction.
 
+## Accounting subjects
+
+A source member label describes the primary bookkeeping subject, not the
+authenticated creator and not a login account. A household common fund can be
+an unlinked subject. The selected destination book owns subject identities and
+reuses a durable source mapping keyed by the original source book namespace and exact trimmed label across overlapping uploads. Case and punctuation are preserved; the blank source identity is distinct from a literal Unspecified label. Explicit
+`subjectMappings` can select an existing subject in that same book; otherwise
+a new label creates a distinct unlinked subject. A missing primary label has a
+deterministic Unspecified subject. A matching member name does not infer an
+association, and an import never adds a book member. Other participants and
+payer/payee labels remain source metadata. Associations can be managed
+separately after import, without changing ledger access or historical totals.
+
 ## Older imported data
 
 The additive migration reconstructs source identities from durable successful

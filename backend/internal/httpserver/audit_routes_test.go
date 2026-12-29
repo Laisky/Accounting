@@ -287,7 +287,7 @@ func TestRegisterRoutesAuditListIncludesLedgerAndImportMutations(t *testing.T) {
 	router.ServeHTTP(updateCategoryRec, updateCategoryReq)
 	require.Equal(t, http.StatusOK, updateCategoryRec.Code)
 
-	entryReq := httptest.NewRequest(http.MethodPost, "/api/v1/books/"+book.ID+"/entries", bytes.NewBufferString(`{"type":"expense","accountId":"`+account.ID+`","categoryId":"`+category.ID+`","amountCents":1230,"transactionCurrency":"usd","occurredAt":"2026-07-01T12:00:00Z","note":"Lunch","tags":["food"]}`))
+	entryReq := httptest.NewRequest(http.MethodPost, "/api/v1/books/"+book.ID+"/entries", bytes.NewBufferString(`{"subjectId":"creator:`+book.OwnerUserID+`","type":"expense","accountId":"`+account.ID+`","categoryId":"`+category.ID+`","amountCents":1230,"transactionCurrency":"usd","occurredAt":"2026-07-01T12:00:00Z","note":"Lunch","tags":["food"]}`))
 	entryReq.Header.Set("Content-Type", "application/json")
 	entryReq.AddCookie(sessionCookie)
 	entryRec := httptest.NewRecorder()

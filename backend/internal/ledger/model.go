@@ -290,6 +290,7 @@ type Entry struct {
 	ID                    string        `json:"id"`
 	BookID                string        `json:"bookId"`
 	CreatorUserID         string        `json:"creatorUserId"`
+	SubjectID             string        `json:"subjectId"`
 	Type                  EntryType     `json:"type"`
 	AccountID             string        `json:"accountId,omitempty"`
 	DestinationAccountID  string        `json:"destinationAccountId,omitempty"`
@@ -316,7 +317,8 @@ type CreateEntryRequest struct {
 	TransferLegs          *TransferLegs
 	Actor                 Actor
 	BookID                string
-	CreatorUserID         string
+	CreatorUserID         string // Deprecated internal input; must equal the actor if supplied.
+	SubjectID             string
 	Type                  EntryType
 	AccountID             string
 	DestinationAccountID  string
@@ -352,6 +354,7 @@ type UpdateEntryRequest struct {
 	Actor                Actor
 	BookID               string
 	EntryID              string
+	SubjectID            *string
 	Type                 *EntryType
 	AccountID            *string
 	DestinationAccountID *string

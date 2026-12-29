@@ -51,6 +51,11 @@ components:
       in: path
       required: true
       schema: { type: string }
+    SubjectID:
+      name: subjectID
+      in: path
+      required: true
+      schema: { type: string }
     EntryID:
       name: entryID
       in: path
@@ -127,6 +132,12 @@ components:
     BookMemberCreateRequest: { $ref: "./schemas.yaml#/BookMemberCreateRequest" }
     BookMemberRoleUpdateRequest:
       { $ref: "./schemas.yaml#/BookMemberRoleUpdateRequest" }
+    BookSubject: { $ref: "./schemas.yaml#/BookSubject" }
+    BookSubjectList: { $ref: "./schemas.yaml#/BookSubjectList" }
+    BookSubjectCreateRequest:
+      { $ref: "./schemas.yaml#/BookSubjectCreateRequest" }
+    BookSubjectUpdateRequest:
+      { $ref: "./schemas.yaml#/BookSubjectUpdateRequest" }
     AccountGroup: { $ref: "./schemas.yaml#/AccountGroup" }
     AccountGroupList: { $ref: "./schemas.yaml#/AccountGroupList" }
     AccountGroupCreateRequest:
@@ -196,6 +207,10 @@ paths:
     { $ref: "./paths/ledger.yaml#/~1books~1{bookID}~1members" }
   /books/{bookID}/members/{userID}:
     { $ref: "./paths/ledger.yaml#/~1books~1{bookID}~1members~1{userID}" }
+  /books/{bookID}/subjects:
+    { $ref: "./paths/ledger.yaml#/~1books~1{bookID}~1subjects" }
+  /books/{bookID}/subjects/{subjectID}:
+    { $ref: "./paths/ledger.yaml#/~1books~1{bookID}~1subjects~1{subjectID}" }
   /books/{bookID}/ledger/summary:
     { $ref: "./paths/ledger.yaml#/~1books~1{bookID}~1ledger~1summary" }
   /accounts/groups: { $ref: "./paths/ledger.yaml#/~1accounts~1groups" }

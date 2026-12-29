@@ -41,23 +41,22 @@ func (s *Service) CreateImportedEntries(ctx context.Context, requests []CreateEn
 	if err != nil {
 		return nil, err
 	}
-	creators := map[string]bool{actor.UserID: true}
+	subjects := map[string]bool{}
 	pending := make([]ImportEntry, 0, len(requests))
 	for _, request := range requests {
 		if request.Actor.UserID != actor.UserID || request.BookID != bookID || request.ImportIdentity == "" {
 			return nil, errors.Wrap(ErrInvalidInput, "import rows must share actor and book and have source identity")
 		}
-		creator := strings.TrimSpace(request.CreatorUserID)
-		if creator == "" {
-			creator = actor.UserID
+		creator, err := s.createEntryCreatorUserID(request)
+		if err != nil {
+			return nil, errors.Wrap(err, "validate import creator")
 		}
-		if !creators[creator] {
-			// Reuse the exact manager-only creator override policy.
-			creator, err = s.createEntryCreatorUserID(ctx, request, member)
-			if err != nil {
-				return nil, err
+		request.SubjectID = strings.TrimSpace(request.SubjectID)
+		if !subjects[request.SubjectID] {
+			if err := s.validateEntrySubject(ctx, bookID, request.SubjectID); err != nil {
+				return nil, errors.Wrap(err, "validate import subject")
 			}
-			creators[creator] = true
+			subjects[request.SubjectID] = true
 		}
 		account, err := visibleAccountFromList(accounts, actor, bookID, request.AccountID)
 		if err != nil {

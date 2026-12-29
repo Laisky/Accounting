@@ -168,8 +168,9 @@ func registerRoutes(router *gin.Engine, cfg config.Config, ledgerService *ledger
 	})
 
 	registerBookRoutes(api, ledgerService, auditService)
+	registerBookSubjectRoutes(api, ledgerService, auditService)
 	registerAccountCategoryRoutes(api, ledgerService, auditService)
-	registerImportRoutes(api, importService, ledgerService, authService, auditService)
+	registerImportRoutes(api, importService, ledgerService, auditService)
 	registerAuditRoutes(api, cfg, auditService)
 	registerUserRoutes(api, authService, auditService)
 
@@ -263,6 +264,7 @@ func registerRoutes(router *gin.Engine, cfg config.Config, ledgerService *ledger
 		entry, err := ledgerService.CreateEntry(c.Request.Context(), ledger.CreateEntryRequest{
 			Actor:                 ledger.Actor{UserID: actor.UserID},
 			BookID:                c.Param("bookID"),
+			SubjectID:             request.SubjectID,
 			Type:                  ledger.EntryType(request.Type),
 			AccountID:             request.AccountID,
 			DestinationAccountID:  request.DestinationAccountID,
@@ -321,6 +323,7 @@ func registerRoutes(router *gin.Engine, cfg config.Config, ledgerService *ledger
 			Actor:                ledger.Actor{UserID: actor.UserID},
 			BookID:               c.Param("bookID"),
 			EntryID:              c.Param("entryID"),
+			SubjectID:            request.SubjectID,
 			Type:                 entryTypePointer(request.Type),
 			AccountID:            request.AccountID,
 			DestinationAccountID: request.DestinationAccountID,
@@ -398,6 +401,7 @@ type entryPagination struct {
 }
 
 type entryCreateRequest struct {
+	SubjectID             string               `json:"subjectId"`
 	TransferLegs          *ledger.TransferLegs `json:"transferLegs"`
 	Type                  string               `json:"type"`
 	AccountID             string               `json:"accountId"`
@@ -414,6 +418,7 @@ type entryCreateRequest struct {
 }
 
 type entryUpdateRequest struct {
+	SubjectID            *string              `json:"subjectId"`
 	TransferLegs         *ledger.TransferLegs `json:"transferLegs"`
 	Type                 *string              `json:"type"`
 	AccountID            *string              `json:"accountId"`

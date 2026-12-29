@@ -10,6 +10,7 @@ const (
 // SeedData contains data used to initialize an in-memory ledger store.
 type SeedData struct {
 	Books      []Book
+	Subjects   []BookSubject
 	Members    []BookMember
 	Categories []Category
 	Groups     []AccountGroup
