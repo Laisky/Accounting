@@ -426,6 +426,22 @@
   font-weight: 760;
 }
 
+@media (max-width: 767px) {
+  .recordTypeTabs {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    overflow-x: hidden;
+  }
+
+  .recordTypeTabs button {
+    padding: 0 4px 4px;
+    font-size: 0.82rem;
+    line-height: 1.2;
+    overflow-wrap: anywhere;
+    white-space: normal;
+  }
+}
+
 @media (max-width: 380px) {
   .categoryShortcutGrid {
     gap: 12px 4px;

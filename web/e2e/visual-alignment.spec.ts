@@ -75,3 +75,31 @@ test('desktop record calculator remains in the viewport even with a long categor
   await page.getByRole('button', { name: 'Open calculator' }).click();
   await expect(page.locator('.calculatorPad')).toBeInViewport();
 });
+
+test('narrow record type tabs are all visible and selectable without horizontal scrolling', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 844 });
+  await registerAndSignIn(page, 'layout-record-types');
+  await page.goto('/record');
+  const typeTabs = page.locator('.recordTypeTabs');
+  await expect(typeTabs.getByRole('tab')).toHaveCount(4);
+  for (const width of [320, 390]) {
+    await page.setViewportSize({ width, height: 844 });
+    const geometry = await typeTabs.evaluate((el) => {
+      const parent = el.getBoundingClientRect();
+      return {
+        overflow: el.scrollWidth - el.clientWidth,
+        allVisible: Array.from(el.querySelectorAll('button')).every((tab) => {
+          const rect = tab.getBoundingClientRect();
+          return rect.left >= parent.left && rect.right <= parent.right + 1 && rect.height >= 44;
+        }),
+      };
+    });
+    expect(geometry.overflow).toBeLessThanOrEqual(1);
+    expect(geometry.allVisible).toBe(true);
+  }
+  for (const name of ['Income', 'Expense', 'Transfer', 'Borrow/Lend']) {
+    const tab = typeTabs.getByRole('tab', { name, exact: true });
+    await tab.click();
+    await expect(tab).toHaveAttribute('aria-selected', 'true');
+  }
+});
