@@ -84,10 +84,14 @@ test('system dark and explicit light resolve the authenticated canvas and accoun
   await registerAndSignIn(page, 'theme-shell');
   await page.goto('/accounts');
   await expect(page.getByRole('region', { name: 'Accounts' })).toBeVisible();
-  const dark = await page.getByRole('form', { name: 'Book settings' }).evaluate((element) => getComputedStyle(element).backgroundColor);
+  const dark = await page
+    .getByRole('form', { name: 'Book settings' })
+    .evaluate((element) => getComputedStyle(element).backgroundColor);
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
   await page.emulateMedia({ colorScheme: 'light' });
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
-  const light = await page.getByRole('form', { name: 'Book settings' }).evaluate((element) => getComputedStyle(element).backgroundColor);
+  const light = await page
+    .getByRole('form', { name: 'Book settings' })
+    .evaluate((element) => getComputedStyle(element).backgroundColor);
   expect(light).not.toEqual(dark);
 });
