@@ -11,11 +11,11 @@ import {
   useCreateAccountMutation,
   useUpdateAccountGroupMutation,
 } from '@/hooks/useAccounts';
-import { useBookMembersQuery } from '@/hooks/useBookMembers';
 import { useCreateBookMutation, useUpdateBookMutation } from '@/hooks/useBooks';
 import { usePrepareStarterAccount } from '@/hooks/usePrepareStarterAccount';
-import { type Account, type AccountGroup, type BookListItem, type BookMember } from '@/lib/api/ledger';
+import { type Account, type AccountGroup, type BookListItem } from '@/lib/api/ledger';
 import { convertCurrencyAmountCents, formatMoney, supportedCurrencies } from '@/lib/money';
+import { CreateBookForm, BookMembersView } from './BookManagement';
 import './accounts.css';
 
 export type AccountCreateInput = {
@@ -49,7 +49,6 @@ export function AccountsView() {
     [accountsQuery.data, selectedBook],
   );
   const groups = useAccountGroupsQuery().data ?? [];
-  const members = useBookMembersQuery(selectedBook?.id).data ?? [];
   const createBook = useCreateBookMutation();
   const createGroup = useCreateAccountGroupMutation();
   const createAccountMutation = useCreateAccountMutation();
@@ -155,12 +154,13 @@ export function AccountsView() {
   );
   const netAssetsCents = totalAssetsCents + totalLiabilitiesCents;
   const normalizedName = accountName.trim();
-  const canCreateAccount = Boolean(normalizedName) && !isBusy;
+  const canWrite = selectedBook?.role !== 'viewer';
+  const canCreateAccount = Boolean(normalizedName) && !isBusy && canWrite;
 
   // handleCreateSubmit receives a form event, creates an account, and resets local fields after success.
   async function handleCreateSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!normalizedName) {
+    if (!canCreateAccount) {
       return;
     }
 
@@ -230,6 +230,8 @@ export function AccountsView() {
           setSelectedBookId={setSelectedBookId}
         />
 
+        <CreateBookForm defaultCurrency={displayCurrencyCode} isBusy={isBusy} createBook={createBook} />
+
         <AccountGroupSettingsView
           key={primaryGroup?.id ?? 'empty-account-group-settings'}
           group={primaryGroup}
@@ -288,7 +290,7 @@ export function AccountsView() {
       </div>
 
       <div className="accountSectionList">
-        <BookMembersView members={members} />
+        <BookMembersView key={selectedBook?.id ?? 'no-book'} book={selectedBook} />
         {sections.map((section) => (
           <AccountSectionView
             key={section.id}
@@ -300,44 +302,10 @@ export function AccountsView() {
         ))}
       </div>
 
-      <button className="mobilePrimaryButton" type="button" disabled={isBusy} onClick={onPrepareAccount}>
+      <button className="mobilePrimaryButton" type="button" disabled={isBusy || !canWrite} onClick={onPrepareAccount}>
         {t('mobile.accounts.prepareAccount')}
       </button>
     </section>
-  );
-}
-
-// BookMembersView receives selected-book members and returns a read-only membership list.
-function BookMembersView({ members }: { members: BookMember[] }) {
-  const { t } = useTranslation();
-  return (
-    <article className="accountSection accountSectionOpen" aria-label={t('mobile.accounts.bookMembers')}>
-      <header className="accountSectionHeader">
-        <span>
-          {t('mobile.accounts.bookMembers')} <small>({members.length})</small>
-        </span>
-        <strong>{members.length}</strong>
-        <ChevronDown size={18} />
-      </header>
-      <ul>
-        {members.length ? (
-          members.map((member) => (
-            <li key={`${member.bookId}:${member.userId}`}>
-              <span className="accountRowIcon">
-                <Eye size={20} />
-              </span>
-              <div>
-                <strong>{member.displayName || member.userId}</strong>
-                <small>{member.userId}</small>
-              </div>
-              <b>{member.role}</b>
-            </li>
-          ))
-        ) : (
-          <li className="accountEmptyRow">{t('mobile.accounts.noMembers')}</li>
-        )}
-      </ul>
-    </article>
   );
 }
 
@@ -409,8 +377,9 @@ function BookSettingsView({
   const { t } = useTranslation();
   const [bookName, setBookName] = useState(selectedBook?.name ?? '');
   const normalizedBookName = bookName.trim();
+  const canManage = selectedBook?.role === 'owner' || selectedBook?.role === 'administrator';
   const canSaveBookName =
-    Boolean(selectedBook) && Boolean(normalizedBookName) && normalizedBookName !== selectedBook?.name && !isBusy;
+    canManage && Boolean(normalizedBookName) && normalizedBookName !== selectedBook?.name && !isBusy;
 
   // handleBookNameSubmit receives a form event, updates the selected book name, and keeps the draft in sync.
   async function handleBookNameSubmit(event: FormEvent<HTMLFormElement>) {
@@ -448,7 +417,7 @@ function BookSettingsView({
         <select
           value={currencyCode}
           onChange={(event) => onUpdateBookCurrency(event.target.value)}
-          disabled={!books.length || isBusy}
+          disabled={!canManage || isBusy}
         >
           {supportedCurrencies.map((currency) => (
             <option key={currency} value={currency}>
@@ -463,7 +432,7 @@ function BookSettingsView({
           value={bookName}
           onChange={(event) => setBookName(event.target.value)}
           maxLength={120}
-          disabled={!selectedBook || isBusy}
+          disabled={!canManage || isBusy}
         />
       </label>
       <button type="submit" disabled={!canSaveBookName}>

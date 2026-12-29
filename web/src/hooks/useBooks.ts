@@ -17,7 +17,12 @@ export function useCreateBookMutation() {
   return useMutation({
     mutationFn: ({ name, reportingCurrency }: { name: string; reportingCurrency: string }): Promise<BookListItem> =>
       createBook(name, reportingCurrency),
-    onSuccess: () => {
+    onSuccess: (book) => {
+      // Make the newly created book selectable before the caller changes the selection.
+      queryClient.setQueryData<BookListItem[]>(queryKeys.books.list(), (books = []) => [
+        ...books.filter((existing) => existing.id !== book.id),
+        book,
+      ]);
       void queryClient.invalidateQueries({ queryKey: ['books', 'list'] });
       void queryClient.invalidateQueries({ queryKey: queryKeys.ledger.summary() });
     },
