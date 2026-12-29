@@ -181,10 +181,15 @@ func (s *Service) ResolveImportSubject(ctx context.Context, req ResolveImportSub
 	return result, nil
 }
 
-func creatorSubject(bookID, userID, displayName string, createdAt, updatedAt time.Time) BookSubject {
+func creatorSubject(bookID, userID, displayName string, owner bool, createdAt, updatedAt time.Time) BookSubject {
 	name := strings.TrimSpace(displayName)
-	if name == "" {
-		name = userID
+	// Membership defaults may contain an identity rather than a chosen display name.
+	// Keep the subject identifier stable but never use an internal UID or email as its automatic label.
+	if name == "" || name == userID || strings.Contains(name, "@") {
+		name = "Member"
+		if owner {
+			name = "Me"
+		}
 	}
 	return BookSubject{ID: "creator:" + userID, BookID: bookID, Name: name, CreatedAt: createdAt, UpdatedAt: updatedAt}
 }

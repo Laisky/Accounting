@@ -40,16 +40,16 @@ CREATE INDEX entry_subjects_subject_idx ON entry_subjects(book_id,subject_id);
 -- Preserve any previously recorded creator attribution, including departed members.
 INSERT INTO book_subjects(book_id,id,name,archived,created_at,updated_at)
 SELECT b.id, 'creator:' || b.owner_user_id,
-       COALESCE(NULLIF(trim(m.display_name),''), b.owner_user_id),
+       CASE WHEN trim(m.display_name) <> '' AND trim(m.display_name) <> b.owner_user_id AND position('@' in trim(m.display_name))=0 THEN trim(m.display_name) ELSE 'Me' END,
        false, b.created_at,b.updated_at
 FROM books b LEFT JOIN book_members m ON m.book_id=b.id AND m.user_id=b.owner_user_id
 WHERE 1=1 ON CONFLICT (book_id,id) DO NOTHING;
 INSERT INTO book_subjects(book_id,id,name,archived,created_at,updated_at)
 SELECT e.book_id, 'creator:' || e.creator_user_id,
-       COALESCE(NULLIF(trim(m.display_name),''), e.creator_user_id),
+       CASE WHEN trim(m.display_name) <> '' AND trim(m.display_name) <> e.creator_user_id AND position('@' in trim(m.display_name))=0 THEN trim(m.display_name) WHEN e.creator_user_id=b.owner_user_id THEN 'Me' ELSE 'Member' END,
        false, MIN(e.created_at),MAX(e.updated_at)
-FROM entries e LEFT JOIN book_members m ON m.book_id=e.book_id AND m.user_id=e.creator_user_id
-GROUP BY e.book_id,e.creator_user_id,m.display_name
+FROM entries e JOIN books b ON b.id=e.book_id LEFT JOIN book_members m ON m.book_id=e.book_id AND m.user_id=e.creator_user_id
+GROUP BY e.book_id,e.creator_user_id,b.owner_user_id,m.display_name
 ON CONFLICT (book_id,id) DO NOTHING;
 INSERT INTO book_subject_links(book_id,subject_id,member_user_id)
 SELECT s.book_id,s.id,m.user_id FROM book_subjects s

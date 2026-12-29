@@ -69,6 +69,22 @@ func exerciseBookSubjects(t *testing.T, store ledger.Store, ownerID, memberID, s
 	require.NoError(t, err)
 	require.Len(t, initial.Items, 1)
 	require.Equal(t, ownerID, initial.Items[0].LinkedMemberUserID)
+	require.Equal(t, "Me", initial.Items[0].Name)
+	require.Equal(t, "creator:"+ownerID, initial.Items[0].ID)
+	// Existing explicit member display names are meaningful subject labels, but account IDs/emails are not.
+	seedTime := time.Now().UTC()
+	for label, expected := range map[string]string{"Chosen owner": "Chosen owner", ownerID: "Me", "owner@example.test": "Me"} {
+		id := uuid.NewString()
+		b := ledger.Book{ID: id, OwnerUserID: ownerID, Name: "Seed name", ReportingCurrency: "USD", CreatedAt: seedTime, UpdatedAt: seedTime}
+		m := ledger.BookMember{BookID: id, UserID: ownerID, Role: ledger.RoleOwner, DisplayName: label, CreatedAt: seedTime, UpdatedAt: seedTime}
+		_, _, err := store.CreateBook(ctx, b, m, nil)
+		require.NoError(t, err)
+		got, err := store.BookSubjects(ctx, id)
+		require.NoError(t, err)
+		require.Len(t, got, 1)
+		require.Equal(t, expected, got[0].Name)
+		require.Equal(t, "creator:"+ownerID, got[0].ID)
+	}
 	subject, err := svc.CreateBookSubject(ctx, ledger.CreateBookSubjectRequest{Actor: owner, BookID: book.ID, Name: "Household common"})
 	require.NoError(t, err)
 	require.Empty(t, subject.LinkedMemberUserID)

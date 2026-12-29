@@ -21,7 +21,7 @@ func (s *MemoryStore) ensureCreatorSubject(bookID, userID string, created, updat
 		return subject
 	}
 	member, linked := s.members[bookID][userID]
-	subject := creatorSubject(bookID, userID, member.DisplayName, created, updated)
+	subject := creatorSubject(bookID, userID, member.DisplayName, s.books[bookID].OwnerUserID == userID, created, updated)
 	if linked {
 		subject.LinkedMemberUserID = userID
 	}
