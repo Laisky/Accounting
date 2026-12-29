@@ -253,6 +253,42 @@ test('first import suggests a ledger without creating one until explicitly reque
   await expect(page.getByText('Imported: 1 · Already imported: 0')).toBeVisible();
 });
 
+async function verifyIndependentLedgerEntries(page: Page, firstId: string, secondId: string) {
+  async function entries(bookId: string) {
+    const response = await page.request.get('/api/v1/books/' + bookId + '/entries?page=1&page_size=100');
+    expect(response.ok()).toBeTruthy();
+    const data = await response.json();
+    return data.items ?? data.entries;
+  }
+  const first = await entries(firstId);
+  const second = await entries(secondId);
+  expect(first).toHaveLength(1);
+  expect(second).toHaveLength(1);
+  expect(first[0]).toMatchObject({
+    bookId: firstId,
+    amountCents: 1230,
+    accountCurrency: 'USD',
+    transactionCurrency: 'USD',
+  });
+  expect(second[0]).toMatchObject({
+    bookId: secondId,
+    amountCents: 1230,
+    accountCurrency: 'USD',
+    transactionCurrency: 'USD',
+  });
+  expect(first[0].id).not.toBe(second[0].id);
+  expect(first[0].accountId).not.toBe(second[0].accountId);
+  const data = await (await page.request.get('/api/v1/accounts?page=1&page_size=100')).json();
+  const firstAccount = data.items.find((account: { id: string }) => account.id === first[0].accountId);
+  const secondAccount = data.items.find((account: { id: string }) => account.id === second[0].accountId);
+  expect(firstAccount?.currency).toBe('USD');
+  expect(secondAccount?.currency).toBe('USD');
+  expect(firstAccount?.sharedBookIds).toContain(firstId);
+  expect(firstAccount?.sharedBookIds).not.toContain(secondId);
+  expect(secondAccount?.sharedBookIds).toContain(secondId);
+  expect(secondAccount?.sharedBookIds).not.toContain(firstId);
+}
+
 test('exact full replay has no Import action; changing destination replans and completed state stays scoped', async ({
   page,
 }) => {
@@ -352,6 +388,79 @@ test('exact full replay has no Import action; changing destination replans and c
   await expect(summary.getByRole('button', { name: 'Import', exact: true })).toHaveCount(0);
   await expect(page.getByText('Imported: 1 · Already imported: 0')).toHaveCount(0);
   expect(applyRequests).toHaveLength(1);
+
+  const secondReplay = page.waitForResponse(
+    (response) =>
+      response.url().includes('/books/' + secondBook.id + '/') &&
+      response.url().endsWith('/account-plan') &&
+      response.ok(),
+  );
+  await destination.selectOption(secondBook.id);
+  expect(await (await secondReplay).json()).toMatchObject({ candidateCount: 0, alreadyImportedCount: 1 });
+  await expect(summary.getByText('Already imported. No new records.')).toBeVisible();
+  await expect(summary.getByRole('button', { name: 'Import', exact: true })).toHaveCount(0);
+  expect(applyRequests).toHaveLength(1);
+  await verifyIndependentLedgerEntries(page, firstBook.id, secondBook.id);
+});
+
+test('same source applies independently to fresh ledgers in reverse order and both replays are no-action', async ({
+  page,
+}) => {
+  test.setTimeout(90000);
+  await signIn(page);
+  const firstBook = (await (await page.request.get('/api/v1/books')).json()).items[0];
+  const create = await page.request.post('/api/v1/books', {
+    data: { name: 'Synthetic reverse ledger', reportingCurrency: 'USD' },
+  });
+  expect(create.status()).toBe(201);
+  const secondBook = await create.json();
+  await page.goto('/imports');
+  const destination = page.getByLabel('Import into');
+  await destination.selectOption(secondBook.id);
+  const planFor = (bookId: string) =>
+    page.waitForResponse(
+      (response) =>
+        response.url().includes('/books/' + bookId + '/') && response.url().endsWith('/account-plan') && response.ok(),
+    );
+  const summary = page.getByRole('region', { name: 'Import summary' });
+  const confirm = summary.getByRole('button', { name: 'Import', exact: true });
+  async function applyNew(plan: { candidateCount: number; alreadyImportedCount: number; unresolvedCount: number }) {
+    expect(plan).toMatchObject({ candidateCount: 1, alreadyImportedCount: 0 });
+    if (plan.unresolvedCount) {
+      await page
+        .getByRole('region', { name: 'Account review' })
+        .getByLabel('Household · USD · Source · Cash')
+        .selectOption('$new');
+    }
+    await expect(confirm).toBeEnabled();
+    await confirm.click();
+    await expect(summary.getByText('Imported: 1 · Already imported: 0')).toBeVisible();
+  }
+  await page.getByLabel('Upload Wacai export file').setInputFiles({
+    name: 'synthetic-reverse.csv',
+    mimeType: 'text/csv',
+    buffer: Buffer.from(header + row),
+  });
+  const secondPlan = planFor(secondBook.id);
+  await page.getByRole('button', { name: 'Upload', exact: true }).click();
+  await applyNew(await (await secondPlan).json());
+
+  const firstPlan = planFor(firstBook.id);
+  await destination.selectOption(firstBook.id);
+  await applyNew(await (await firstPlan).json());
+
+  for (const bookId of [secondBook.id, firstBook.id]) {
+    const replay = planFor(bookId);
+    await destination.selectOption(bookId);
+    expect(await (await replay).json()).toMatchObject({
+      candidateCount: 0,
+      alreadyImportedCount: 1,
+      unresolvedCount: 0,
+    });
+    await expect(summary.getByText('Already imported. No new records.')).toBeVisible();
+    await expect(confirm).toHaveCount(0);
+  }
+  await verifyIndependentLedgerEntries(page, firstBook.id, secondBook.id);
 });
 
 test('valid header-only source is empty, not already imported, and has no Import action', async ({ page }) => {
