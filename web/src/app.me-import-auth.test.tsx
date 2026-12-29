@@ -151,6 +151,15 @@ describe('App', () => {
     expect(await screen.findByRole('tabpanel', { name: 'Category' })).toBeInTheDocument();
     expect(await screen.findByRole('heading', { name: 'Category expense' })).toBeInTheDocument();
     expect((await screen.findAllByText('Dining')).length).toBeGreaterThan(0);
+    const params = new URLSearchParams({
+      occurred_from: '2026-07-01T00:00:00.000Z',
+      occurred_before: '2026-08-01T00:00:00.000Z',
+      page: '1',
+      page_size: '100',
+    });
+    expect(fetch).toHaveBeenCalledWith('/api/v1/books/book-1/entries?' + params.toString(), {
+      signal: expect.any(AbortSignal),
+    });
   });
 
   it('opens the profile tab and loads audit activity', async () => {
@@ -346,6 +355,9 @@ describe('App', () => {
         return Promise.resolve(
           response([{ currency: 'CNY', unitsPerUsd: '7.1', source: 'test', updatedAt: '2026-07-01T00:00:00Z' }]),
         );
+      }
+      if (url === '/api/v1/users/me') {
+        return Promise.resolve(response({ user: fixtureUser }));
       }
       if (url === '/api/v1/auth/login' && init?.method === 'POST') {
         return Promise.resolve({

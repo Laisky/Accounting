@@ -186,8 +186,34 @@ const fixtureImportBatch = {
   updatedAt: '2026-07-01T00:00:00Z',
 };
 
+// A list fixture uses the caller's requested page and returns the filtered total, just like the API.
+function paginate<Item>(items: Item[], params: URLSearchParams, defaultSize: number) {
+  const page = Number(params.get('page') ?? '1');
+  const pageSize = Number(params.get('page_size') ?? defaultSize);
+  if (!Number.isInteger(page) || page < 1 || !Number.isInteger(pageSize) || pageSize < 1 || pageSize > 100) {
+    throw new Error('Invalid test fixture pagination');
+  }
+  return { items: items.slice((page - 1) * pageSize, page * pageSize), page, pageSize, total: items.length };
+}
+
+function entryPeriod(entries: (typeof fixtureEntry)[], params: URLSearchParams) {
+  const from = params.get('occurred_from');
+  const before = params.get('occurred_before');
+  const min = from ? Date.parse(from) : -Infinity;
+  const max = before ? Date.parse(before) : Infinity;
+  if (Number.isNaN(min) || Number.isNaN(max) || max <= min) throw new Error('Invalid test fixture entry period');
+  return entries.filter((entry) => {
+    const occurred = Date.parse(entry.occurredAt);
+    return occurred >= min && occurred < max;
+  });
+}
+
 // ledgerResponse receives a URL and request init and returns a mocked ledger API response when matched.
 export function ledgerResponse(url: string, init?: RequestInit): Response | null {
+  const { pathname, searchParams } = new URL(url, 'https://accounting.example.test');
+  // React Query now forwards cancellation to the entry fetches. A cancelled request must not
+  // return a successful fixture response; a new request will use its own signal.
+  init?.signal?.throwIfAborted();
   if (url === '/api/v1/books' || url === '/api/v1/books?page=1&page_size=50') {
     return response(init?.method === 'POST' ? currentBook : { items: [currentBook], page: 1, pageSize: 50, total: 1 });
   }
@@ -201,8 +227,8 @@ export function ledgerResponse(url: string, init?: RequestInit): Response | null
     };
     return response(currentBook);
   }
-  if (url === '/api/v1/books/book-1/subjects?page=1&page_size=100') {
-    return response({ items: currentSubjects, page: 1, pageSize: 100, total: currentSubjects.length });
+  if (pathname === '/api/v1/books/book-1/subjects' && !init?.method) {
+    return response(paginate(currentSubjects, searchParams, 100));
   }
   if (url === '/api/v1/books/book-1/subjects' && init?.method === 'POST') {
     const body = JSON.parse(String(init.body ?? '{}'));
@@ -250,7 +276,7 @@ export function ledgerResponse(url: string, init?: RequestInit): Response | null
       })),
     );
   }
-  if (url === '/api/v1/accounts' || url === '/api/v1/accounts?page=1&page_size=50') {
+  if (pathname === '/api/v1/accounts') {
     if (init?.method === 'POST') {
       const body = JSON.parse(String(init.body ?? '{}')) as Partial<typeof fixtureAccount>;
       const account = {
@@ -266,9 +292,9 @@ export function ledgerResponse(url: string, init?: RequestInit): Response | null
     }
 
     const accounts = [fixtureAccount, ...fixtureCreditAccounts, ...createdAccounts];
-    return response({ items: accounts, page: 1, pageSize: 50, total: accounts.length });
+    return response(paginate(accounts, searchParams, 50));
   }
-  if (url === '/api/v1/books/book-1/categories' || url === '/api/v1/books/book-1/categories?page=1&page_size=50') {
+  if (pathname === '/api/v1/books/book-1/categories') {
     if (init?.method === 'POST') {
       const body = JSON.parse(String(init.body ?? '{}')) as Partial<typeof fixtureCategory>;
       const category = {
@@ -282,7 +308,7 @@ export function ledgerResponse(url: string, init?: RequestInit): Response | null
       return response(category);
     }
 
-    return response({ items: currentCategories, page: 1, pageSize: 50, total: currentCategories.length });
+    return response(paginate(currentCategories, searchParams, 100));
   }
   if (url.startsWith('/api/v1/books/book-1/categories/') && init?.method === 'PATCH') {
     const categoryId = url.split('/').pop();
@@ -358,10 +384,15 @@ export function ledgerResponse(url: string, init?: RequestInit): Response | null
     if (init?.method === 'DELETE') {
       return response({ status: 'ok' });
     }
-    if (url.includes('page_size=100')) {
-      return response({ entries: [currentEntry, fixtureCNYEntry], page: 1, pageSize: 100, total: 2 });
+    if (pathname === '/api/v1/books/book-1/entries' && !init?.method) {
+      const { items: entries, ...page } = paginate(
+        entryPeriod([currentEntry, fixtureCNYEntry], searchParams),
+        searchParams,
+        100,
+      );
+      return response({ entries, ...page });
     }
-    return response({ entries: [currentEntry], page: 1, pageSize: 20, total: 1 });
+    return null;
   }
 
   return null;
@@ -493,6 +524,9 @@ export function installAppTestFetchMock() {
       }
       if (url === '/api/v1/users/me') {
         return Promise.resolve(response({ user: fixtureUser }));
+      }
+      if (url === '/api/v1/auth/passkeys?page=1&page_size=20') {
+        return Promise.resolve(response({ items: [], page: 1, pageSize: 20, total: 0 }));
       }
       if (url === '/api/v1/auth/totp/status') {
         return Promise.resolve(response({ enabled: currentTotpEnabled }));

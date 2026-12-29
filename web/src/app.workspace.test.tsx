@@ -35,6 +35,7 @@ describe('App', () => {
     expect(screen.getByRole('tab', { name: 'Transfer' })).toBeInTheDocument();
     expect(screen.getByRole('tab', { name: 'Borrow/Lend' })).toBeInTheDocument();
     await waitFor(() => expect(screen.getByRole('region', { name: 'Selected category' })).toHaveTextContent('Dining'));
+    expect(fetch).toHaveBeenCalledWith('/api/v1/books/book-1/categories?page=1&page_size=100');
     expect(screen.getByRole('group', { name: 'Transaction details' })).toBeInTheDocument();
 
     fireEvent.click(within(nav).getByRole('button', { name: 'Home' }));
@@ -144,7 +145,9 @@ describe('App', () => {
       within(screen.getByRole('region', { name: 'Transaction summary' })).getByText('-CN¥100.00'),
     ).toBeInTheDocument();
     expect(screen.getByRole('region', { name: 'Source' })).toHaveTextContent('Manual entry');
-    expect(fetch).toHaveBeenCalledWith('/api/v1/books/book-1/entries?page=1&page_size=100');
+    expect(fetch).toHaveBeenCalledWith('/api/v1/books/book-1/entries?page=1&page_size=100', {
+      signal: expect.any(AbortSignal),
+    });
   });
 
   it.each([
@@ -432,7 +435,11 @@ describe('App', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Search transactions' }));
 
     expect(await screen.findByRole('region', { name: 'Search transactions' })).toBeInTheDocument();
-    await waitFor(() => expect(fetch).toHaveBeenCalledWith('/api/v1/books/book-1/entries?page=1&page_size=100'));
+    await waitFor(() =>
+      expect(fetch).toHaveBeenCalledWith('/api/v1/books/book-1/entries?page=1&page_size=100', {
+        signal: expect.any(AbortSignal),
+      }),
+    );
     fireEvent.change(screen.getByRole('textbox', { name: 'Search transactions' }), { target: { value: 'Converted' } });
 
     expect(await screen.findByRole('list', { name: 'Search results' })).toHaveTextContent('Converted lunch');
