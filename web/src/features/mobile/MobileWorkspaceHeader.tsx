@@ -121,7 +121,12 @@ export function MobileWorkspaceHeader({
               <Search size={22} />
             </button>
           ) : (
-            <button type="button" aria-label={t('mobile.accounts.prepareAccount')} onClick={onPrepareAccount}>
+            <button
+              type="button"
+              aria-label={t('mobile.accounts.prepareAccount')}
+              onClick={onPrepareAccount}
+              disabled={selectedBook?.role === 'viewer'}
+            >
               <Plus size={25} />
             </button>
           )}

@@ -50,12 +50,13 @@ export function buildRankedItems(
   rates: Map<string, number>,
 ): RankedItem[] {
   const totals = new Map<string, RankedItem>();
+  const categoryIndex = new Map(categories.map((item) => [item.id, item]));
   for (const entry of entries) {
     const amountCents = convertEntryAmountCents(entry, currencyCode, rates);
     if (amountCents === null) {
       continue;
     }
-    for (const key of dimensionKeys(t, entry, tab, categories, accounts)) {
+    for (const key of dimensionKeys(t, entry, tab, categoryIndex, accounts)) {
       const current = totals.get(key.id) ?? { ...key, amountCents: 0, count: 0, percent: 0 };
       current.amountCents += amountCents;
       current.count += 1;
@@ -127,6 +128,7 @@ function buildDimensionFlowItems(
   rates: Map<string, number>,
 ): RankedItem[] {
   const rows = new Map<string, RankedItem>();
+  const categoryIndex = new Map(categories.map((item) => [item.id, item]));
   const filtered =
     flow === 'balance'
       ? filterEntries(entries, 'all', timeMode, cursorDate)
@@ -137,7 +139,7 @@ function buildDimensionFlowItems(
     if (converted === null) {
       continue;
     }
-    for (const key of dimensionKeys(t, entry, tab, categories, accounts)) {
+    for (const key of dimensionKeys(t, entry, tab, categoryIndex, accounts)) {
       const current = rows.get(key.id) ?? { ...key, amountCents: 0, count: 0, percent: 0 };
       current.amountCents += flow === 'balance' && entry.type === 'expense' ? -converted : converted;
       current.count += 1;
@@ -292,14 +294,31 @@ function memberLabel(t: TFunction, entry: Entry, members: BookMember[]): string 
   return member?.displayName || entry.creatorUserId || t('reports.labels.noMember');
 }
 
+// rootCategory follows the existing category hierarchy for the high-level report.
+// A missing parent or unexpected legacy cycle retains the original category.
+function rootCategory(category: Category | undefined, categories: ReadonlyMap<string, Category>): Category | undefined {
+  if (!category) return undefined;
+  let current = category;
+  const seen = new Set<string>();
+  while (current.parentId) {
+    if (seen.has(current.id)) return category;
+    seen.add(current.id);
+    const parent = categories.get(current.parentId);
+    if (!parent || parent.bookId !== category.bookId || parent.direction !== category.direction) return category;
+    current = parent;
+  }
+  return current;
+}
+
 function dimensionKeys(
   t: TFunction,
   entry: Entry,
   tab: ReportTab,
-  categories: Category[],
+  categories: ReadonlyMap<string, Category>,
   accounts: Account[],
 ): Array<Pick<RankedItem, 'id' | 'label'>> {
-  const category = categories.find((item) => item.id === entry.categoryId);
+  const leafCategory = categories.get(entry.categoryId ?? '');
+  const category = tab === 'category' ? rootCategory(leafCategory, categories) : leafCategory;
   const account = accounts.find((item) => item.id === entry.accountId);
   switch (tab) {
     case 'category':

@@ -1,6 +1,7 @@
 import { lazy, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Navigate, Route, Routes, useLocation } from 'react-router';
+import { ThemeProvider } from './contexts/ThemeContext';
 import { AuthWorkspace } from './features/auth/AuthWorkspace';
 import { LandingPage } from './features/landing/LandingPage';
 import { reportTabPath } from './features/reports/reportWorkspaceModel';
@@ -30,6 +31,14 @@ const ReportsRoute = lazy(() => import('./features/shell/routes/ReportsRoute'));
 
 // App resolves the session then gates between the auth and authenticated route trees.
 export function App() {
+  return (
+    <ThemeProvider>
+      <AppRoutes />
+    </ThemeProvider>
+  );
+}
+
+function AppRoutes() {
   const { t } = useTranslation();
   const location = useLocation();
   const runtimeConfigQuery = useRuntimeConfigQuery();

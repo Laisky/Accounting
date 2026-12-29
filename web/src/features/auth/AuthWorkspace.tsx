@@ -249,10 +249,11 @@ export function AuthWorkspace({ runtimeConfig, onAuthenticated }: AuthWorkspaceP
         </div>
 
         <div className="authPanel">
-          <div className="authTabs" role="tablist" aria-label={t('auth.a11y.authenticationMode')}>
+          <div className="authTabs" role="group" aria-label={t('auth.a11y.authenticationMode')}>
             <button
               type="button"
               className={mode === 'login' ? 'authTabActive' : ''}
+              aria-pressed={mode === 'login'}
               onClick={() => changeMode('login')}
             >
               <LogIn size={16} />
@@ -261,6 +262,7 @@ export function AuthWorkspace({ runtimeConfig, onAuthenticated }: AuthWorkspaceP
             <button
               type="button"
               className={mode === 'register' ? 'authTabActive' : ''}
+              aria-pressed={mode === 'register'}
               onClick={() => changeMode('register')}
               disabled={!config.auth.emailRegisterEnabled}
             >
@@ -270,6 +272,7 @@ export function AuthWorkspace({ runtimeConfig, onAuthenticated }: AuthWorkspaceP
             <button
               type="button"
               className={mode === 'recover' ? 'authTabActive' : ''}
+              aria-pressed={mode === 'recover'}
               onClick={() => changeMode('recover')}
             >
               <Mail size={16} />

@@ -8,11 +8,12 @@
  * breakpoint numbers (768/1024/1280) still have to be written directly in @media/@container.
  *
  * Theme: ThemeProvider writes data-theme="light|dark" on <html>. Semantic color tokens
- * resolve to dark values under :root[data-theme="dark"]. (Legacy feature CSS still themes
- * through the .mobileShellThemeDark shell class; migrating it onto these tokens is ongoing.)
+ * resolve to dark values under :root[data-theme="dark"]. The root attribute drives all shell and component color modes.
  */
 @layer tokens {
   :root {
+    color-scheme: light;
+
     /* --- Layout --- */
     --content-max: 1280px;
     --sidebar-width: 248px;
@@ -23,29 +24,34 @@
     --app-viewport-width: 100svw;
 
     /* --- Semantic surfaces --- */
-    --surface: var(--tone-99-0p01-108);
+    --surface: var(--tone-94-0p012-238);
     --surface-raised: var(--tone-100-0-0);
-    --surface-sunken: var(--tone-98-0p014-110);
+    --surface-sunken: var(--tone-90-0p014-238);
     --surface-overlay: var(--tone-100-0-0-a76);
     --surface-inverse: var(--tone-20-0p035-235);
 
     /* --- Semantic ink --- */
     --ink: var(--tone-20-0p035-235);
-    --ink-muted: var(--tone-54-0p03-230);
+    --ink-muted: var(--tone-48-0p03-230);
     /* Fixed role for legacy light cards that do not yet switch with the shell. */
     --ink-on-light-muted: var(--tone-54-0p03-230);
-    --ink-subtle: var(--tone-54-0p03-230);
+    --ink-subtle: var(--tone-48-0p03-230);
     --ink-on-accent: var(--tone-100-0-0);
 
     /* --- Borders --- */
-    --border: var(--tone-88-0p012-185);
-    --border-strong: var(--tone-86-0p015-185);
-    --border-subtle: var(--tone-91-0p006-185);
+    --border: var(--tone-88-0p012-250);
+    --border-strong: var(--tone-82-0p018-230);
+    --border-subtle: var(--tone-91-0p012-250);
 
     /* --- Accent --- */
     --accent: var(--tone-42-0p13-250);
-    --accent-strong: var(--tone-43-0p04-238);
+    --accent-strong: var(--tone-42-0p13-250);
     --accent-ink: var(--tone-100-0-0);
+    --selection: var(--tone-95-0p03-258);
+    --selection-ink: var(--tone-42-0p13-250);
+    --selection-border: var(--tone-88-0p05-250);
+    --flow-positive: var(--tone-46-0p11-152);
+    --flow-negative: var(--tone-45-0p17-28);
 
     /* --- Status --- */
     --positive: var(--tone-46-0p11-152);
@@ -103,12 +109,12 @@
     --surface-raised: var(--tone-20-0p034-235);
     --surface-sunken: var(--tone-16-0p035-235);
     --surface-overlay: var(--tone-20-0p04-240-a55);
-    --surface-inverse: var(--tone-99-0p01-108);
+    --surface-inverse: var(--tone-99-0p005-250);
 
     --ink: var(--tone-93-0p006-185);
     --ink-muted: var(--tone-72-0p018-230);
     --ink-subtle: var(--tone-72-0p018-230);
-    --ink-on-accent: var(--tone-100-0-0);
+    --ink-on-accent: var(--tone-20-0p035-235);
 
     --border: var(--tone-31-0p018-235);
     --border-strong: var(--tone-35-0p018-235);
@@ -117,6 +123,11 @@
     --accent: var(--tone-69-0p14-255);
     --accent-strong: var(--tone-57-0p13-250);
     --accent-ink: var(--tone-20-0p035-235);
+    --selection: var(--tone-31-0p018-235);
+    --selection-ink: var(--tone-80-0p05-258);
+    --selection-border: var(--tone-57-0p13-250);
+    --flow-positive: var(--tone-78-0p095-156);
+    --flow-negative: var(--tone-79-0p09-36);
 
     --focus: var(--tone-69-0p14-255);
   }

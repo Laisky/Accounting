@@ -4,6 +4,7 @@ import {
   createAccountGroup,
   fetchAccountGroups,
   fetchAccounts,
+  fetchAccountBalances,
   fetchExchangeRates,
   fetchLedgerSummary,
   updateAccountGroup,
@@ -22,6 +23,11 @@ export function useAccountsQuery() {
     queryFn: fetchAccounts,
     queryKey: queryKeys.accounts.list(),
   });
+}
+
+// useAccountBalancesQuery loads the owner-only authoritative native balance projection.
+export function useAccountBalancesQuery() {
+  return useQuery({ queryFn: ({ signal }) => fetchAccountBalances(signal), queryKey: ['accounts', 'balances'] });
 }
 
 // useAccountGroupsQuery loads the actor-owned account groups through the shared Query cache.
@@ -56,7 +62,7 @@ export function useCreateAccountMutation() {
   return useMutation({
     mutationFn: (input: AccountCreateRequest): Promise<Account> => createAccount(input),
     onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ['accounts', 'list'] });
+      void queryClient.invalidateQueries({ queryKey: ['accounts'] });
       void queryClient.invalidateQueries({ queryKey: queryKeys.ledger.summary() });
       void queryClient.invalidateQueries({ queryKey: ['reports'] });
     },

@@ -30,6 +30,7 @@ func TestUtilsLoggingCompatibility(t *testing.T) {
 		}
 		require.Equal(t, want, log.Level())
 		require.Same(t, log, FromContext(nil)) //nolint:staticcheck // Exercise the supported nil-context fallback explicitly.
+		require.NotNil(t, FromContext(context.Background()))
 		request := log.Named("request")
 		require.Same(t, request, FromContext(gmw.SetLogger(context.Background(), request)))
 	}

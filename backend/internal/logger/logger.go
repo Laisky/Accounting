@@ -89,13 +89,10 @@ func SetupEnhanced(ctx context.Context, cfg config.Config) glog.Logger {
 	return Logger
 }
 
-// FromContext returns a request-scoped logger when present, otherwise the global logger.
+// FromContext returns the middleware logger for non-nil contexts, or the process logger for nil.
 func FromContext(ctx context.Context) glog.Logger {
 	if ctx != nil {
-		if log := gmw.GetLogger(ctx); log != nil {
-			return log
-		}
+		return gmw.GetLogger(ctx)
 	}
-
 	return Logger
 }

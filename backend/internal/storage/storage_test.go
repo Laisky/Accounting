@@ -3,6 +3,7 @@ package storage
 import (
 	"context"
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -25,6 +26,20 @@ func TestSQLiteStorageMigrateAppliesCoreSchema(t *testing.T) {
 	requireGooseVersion(t, db)
 	requireStorageConformance(t, db)
 	requireSQLiteEntryPlanUsesKeysetIndex(t, db)
+}
+
+// TestSQLiteOperatorConfiguredPath verifies an explicit operator startup path remains supported.
+func TestSQLiteOperatorConfiguredPath(t *testing.T) {
+	ctx := context.Background()
+	root := t.TempDir()
+	defaultDir := filepath.Join(root, "default")
+	explicitPath := filepath.Join(root, "explicit", "accounting.sqlite3")
+	db, err := Open(ctx, "sqlite", explicitPath, defaultDir)
+	require.NoError(t, err)
+	defer func() { require.NoError(t, db.Close()) }()
+	require.NoError(t, db.Migrate(ctx))
+	require.FileExists(t, explicitPath)
+	require.NoDirExists(t, defaultDir)
 }
 
 // TestPostgresStorageMigrateAppliesCoreSchema verifies embedded migrations build the PostgreSQL schema when available.

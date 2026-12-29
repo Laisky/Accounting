@@ -7,7 +7,7 @@ import { Sheet } from '@/components/ui';
 import { BookProvider, useBook } from '@/contexts/BookContext';
 import { NoticeProvider, useNotice } from '@/contexts/NoticeContext';
 import { SessionProvider } from '@/contexts/SessionContext';
-import { ThemeProvider, useThemeContext } from '@/contexts/ThemeContext';
+import { useThemeContext } from '@/contexts/ThemeContext';
 import { entryDetailTitle } from '@/features/mobile/entry-detail-utils';
 import { MobileBottomNav } from '@/features/mobile/MobileBottomNav';
 import { MobileWorkspaceHeader } from '@/features/mobile/MobileWorkspaceHeader';
@@ -34,15 +34,13 @@ type MobileShellProps = {
 // MobileShell composes the authenticated providers and renders the mobile workspace frame.
 export function MobileShell({ actor, onLogout, runtimeConfig }: MobileShellProps) {
   return (
-    <ThemeProvider>
-      <SessionProvider actor={actor} runtimeConfig={runtimeConfig} onLogout={onLogout}>
-        <BookProvider>
-          <NoticeProvider>
-            <ShellFrame />
-          </NoticeProvider>
-        </BookProvider>
-      </SessionProvider>
-    </ThemeProvider>
+    <SessionProvider actor={actor} runtimeConfig={runtimeConfig} onLogout={onLogout}>
+      <BookProvider>
+        <NoticeProvider>
+          <ShellFrame />
+        </NoticeProvider>
+      </BookProvider>
+    </SessionProvider>
   );
 }
 

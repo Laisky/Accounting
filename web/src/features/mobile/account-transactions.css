@@ -8,10 +8,8 @@
   overflow: hidden;
   padding: 20px;
   border-radius: 12px;
-  background:
-    radial-gradient(circle at 86% 0%, var(--tone-90-0p13-78-a64), transparent 9rem),
-    linear-gradient(135deg, var(--tone-66-0p2-31), var(--tone-79-0p17-74));
-  color: var(--tone-99-0p004-90);
+  background: var(--tone-42-0p13-250);
+  color: var(--tone-100-0-0);
 }
 
 .accountBalanceHeroText {
@@ -21,7 +19,7 @@
 
 .accountBalanceHeroText span,
 .accountBalanceHero footer span {
-  color: var(--tone-98-0p012-90-a78);
+  color: var(--tone-93-0p008-250);
   font-size: 0.86rem;
   font-weight: 820;
 }
@@ -50,7 +48,7 @@
 
 .accountBalanceLine {
   fill: none;
-  stroke: var(--tone-99-0p008-90-a92);
+  stroke: var(--tone-100-0-0);
   stroke-linecap: round;
   stroke-linejoin: round;
   stroke-width: 2.4;
@@ -70,10 +68,10 @@
   position: absolute;
   width: 13px;
   height: 13px;
-  border: 2.5px solid var(--tone-66-0p2-31);
+  border: 2.5px solid var(--tone-42-0p13-250);
   border-radius: 999px;
   background: var(--tone-100-0-0);
-  box-shadow: 0 2px 8px var(--tone-30-0p08-40-a45);
+  box-shadow: 0 2px 8px var(--tone-5-0p018-250-a45);
   transform: translate(-50%, -50%);
   pointer-events: none;
   transition:
@@ -91,7 +89,7 @@
   padding: 6px 12px;
   border-radius: 10px;
   background: var(--tone-100-0-0-a96);
-  box-shadow: 0 6px 18px var(--tone-30-0p08-40-a32);
+  box-shadow: 0 6px 18px var(--tone-5-0p018-250-a28);
   transform: translateX(-50%);
   pointer-events: none;
   white-space: nowrap;
@@ -159,7 +157,7 @@
 .accountMonth {
   overflow: hidden;
   border-radius: 12px;
-  background: var(--tone-100-0-0);
+  background: var(--surface-raised);
 }
 
 .accountMonthHeader {
@@ -171,7 +169,7 @@
   min-height: 74px;
   padding: 12px 14px;
   background: transparent;
-  color: var(--tone-22-0p034-235);
+  color: var(--ink);
   cursor: pointer;
   text-align: left;
 }
@@ -194,14 +192,14 @@
 
 .accountMonthHeader small,
 .accountMonthHeader em {
-  color: var(--tone-61-0p026-230);
+  color: var(--ink-muted);
   font-size: 0.8rem;
   font-style: normal;
   font-weight: 760;
 }
 
 .accountMonthHeader b {
-  color: var(--tone-20-0p035-235);
+  color: var(--ink);
   font-size: 1.02rem;
   font-weight: 900;
   text-align: right;
@@ -209,7 +207,7 @@
 }
 
 .accountMonthHeader svg {
-  color: var(--tone-62-0p024-230);
+  color: var(--ink-muted);
 }
 
 .accountMonthOpen .accountMonthHeader svg {
@@ -273,13 +271,13 @@
 }
 
 .accountTransactionList strong {
-  color: var(--tone-20-0p035-235);
+  color: var(--ink);
   font-size: 0.98rem;
   overflow-wrap: anywhere;
 }
 
 .accountTransactionList small {
-  color: var(--tone-62-0p024-230);
+  color: var(--ink-muted);
   font-size: 0.8rem;
   font-weight: 760;
 }
@@ -287,7 +285,7 @@
 .accountTransactionList b {
   display: grid;
   gap: 2px;
-  color: var(--tone-49-0p17-31);
+  color: var(--flow-negative);
   font-size: 0.96rem;
   font-weight: 900;
   text-align: right;
@@ -299,7 +297,7 @@
 }
 
 .accountTransactionIncome {
-  color: var(--tone-38-0p12-158);
+  color: var(--flow-positive);
 }
 
 @media (min-width: 1024px) {

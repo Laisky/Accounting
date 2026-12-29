@@ -14,7 +14,7 @@
       "back": "返回账户",
       "balance": "余额",
       "balanceAfter": "余额 {{amount}}",
-      "balanceChart": "账户余额图",
+      "balanceChart": "当前账本资金变动图",
       "chartPoint": "{{date}}：{{amount}}",
       "chartPointChange": "{{date}}：{{amount}}（{{change}}）",
       "empty": "此账户暂无交易。",
@@ -24,13 +24,15 @@
       "loading": "正在加载账户交易。",
       "monthFlows": "流入 {{income}} / 流出 {{expense}}",
       "notFound": "未找到账户。",
-      "opening": "初始余额",
+      "opening": "账本变动起点",
       "searchAccount": "搜索此账户",
       "searchTitle": "搜索 {{name}}",
       "summary": "账户余额概览",
       "title": "账户交易",
       "totalIn": "总流入 {{amount}}",
-      "totalOut": "总流出 {{amount}}"
+      "totalOut": "总流出 {{amount}}",
+      "ledgerMovement": "当前账本资金变动",
+      "movementUnavailable": "无法确定历史币种变动"
     },
     "accounts": {
       "accountName": "账户名称",
@@ -74,7 +76,33 @@
         "loan": "借款",
         "paymentPlatform": "线上钱包",
         "savings": "储蓄"
-      }
+      },
+      "createBook": "创建账本",
+      "newBookName": "新账本名称",
+      "reportingCurrency": "记账本位币",
+      "bookCreated": "账本已创建。",
+      "bookCreateFailed": "无法创建账本。",
+      "addMember": "添加成员",
+      "memberUid": "成员账户 UID",
+      "memberUidHint": "请成员登录后，在“我的 → 个人资料”中复制账户 UID。",
+      "memberDisplayName": "显示名称（可选）",
+      "memberRole": "成员角色",
+      "memberAdded": "成员已添加。",
+      "memberUpdated": "成员角色已更新。",
+      "memberRemoved": "成员已移除。",
+      "memberUpdateFailed": "成员变更失败。",
+      "membersLoadFailed": "无法加载成员。",
+      "saveMemberRole": "保存角色",
+      "removeMember": "移除成员",
+      "removeMemberDescription": "从此账本中移除 {{name}}？他们将无法继续访问此账本的记录。",
+      "roles": {
+        "owner": "所有者",
+        "administrator": "管理员",
+        "member": "成员",
+        "viewer": "查看者"
+      },
+      "balanceUnavailable": "无法确定",
+      "balanceScope": "涵盖当前可访问的账本"
     },
     "brand": "Accounting",
     "budget": {

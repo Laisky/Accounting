@@ -364,10 +364,15 @@ test('authenticated user uses the mobile accounting tabs', async ({ page }) => {
   await expect(page.getByText('Base currency updated.')).toBeVisible();
   await page.getByLabel('Base currency').selectOption('USD');
   await expect(page.getByText('Base currency updated.')).toBeVisible();
-  await page.getByLabel('Book name').fill('Household 2026');
+  await page
+    .getByRole('form', { name: 'Book settings' })
+    .getByRole('textbox', { name: 'Book name', exact: true })
+    .fill('Household 2026');
   await page.getByRole('button', { name: 'Save book' }).click();
   await expect(page.getByText('Book updated.')).toBeVisible();
-  await expect(page.getByLabel('Book name')).toHaveValue('Household 2026');
+  await expect(
+    page.getByRole('form', { name: 'Book settings' }).getByRole('textbox', { name: 'Book name', exact: true }),
+  ).toHaveValue('Household 2026');
   await page.getByLabel('Account group name').fill('Daily Wallets');
   await page.getByRole('button', { name: 'Save group' }).click();
   await expect(page.getByText('Account group updated.')).toBeVisible();

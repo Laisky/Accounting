@@ -134,6 +134,7 @@ components:
     AccountGroupUpdateRequest:
       { $ref: "./schemas.yaml#/AccountGroupUpdateRequest" }
     Account: { $ref: "./schemas.yaml#/Account" }
+    AccountBalance: { $ref: "./schemas.yaml#/AccountBalance" }
     AccountList: { $ref: "./schemas.yaml#/AccountList" }
     AccountCreateRequest: { $ref: "./schemas.yaml#/AccountCreateRequest" }
     Category: { $ref: "./schemas.yaml#/Category" }
@@ -197,6 +198,7 @@ paths:
   /accounts/groups: { $ref: "./paths/ledger.yaml#/~1accounts~1groups" }
   /accounts/groups/{groupID}:
     { $ref: "./paths/ledger.yaml#/~1accounts~1groups~1{groupID}" }
+  /accounts/balances: { $ref: "./paths/ledger.yaml#/~1accounts~1balances" }
   /accounts: { $ref: "./paths/ledger.yaml#/~1accounts" }
   /accounts/{accountID}/shares/{bookID}:
     {

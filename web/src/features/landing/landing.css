@@ -1,18 +1,17 @@
 .landingShell {
-  --landing-ink: var(--tone-18-0p036-238);
-  --landing-muted: var(--tone-39-0p045-238);
-  --landing-paper: var(--tone-97-0p019-95);
-  --landing-panel: var(--tone-99-0p013-96);
-  --landing-line: var(--tone-79-0p045-94);
-  --landing-teal: var(--tone-34-0p11-166);
-  --landing-clay: var(--tone-48-0p13-35);
-  --landing-gold: var(--tone-75-0p135-78);
+  --landing-ink: var(--ink);
+  --landing-muted: var(--ink-muted);
+  --landing-paper: var(--surface);
+  --landing-panel: var(--surface-raised);
+  --landing-line: var(--border-strong);
+  --landing-accent: var(--accent);
+  --landing-preview-ink: var(--tone-20-0p035-235);
+  --landing-preview-muted: var(--tone-46-0p03-230);
+  --landing-preview-paper: var(--tone-96-0p012-235);
 
   min-height: 100vh;
   color: var(--landing-ink);
-  background:
-    linear-gradient(180deg, var(--tone-99-0p012-100), var(--landing-paper) 42%, var(--tone-94-0p024-105)),
-    var(--landing-paper);
+  background: var(--landing-paper);
 }
 
 .landingHeader {
@@ -50,8 +49,10 @@
   font-weight: 950;
 }
 
+.landingShell .eyebrow,
+.landingShell h3,
 .landingBrand svg {
-  color: var(--landing-teal);
+  color: var(--landing-accent);
 }
 
 .landingNav {
@@ -114,9 +115,9 @@
 .landingSignIn {
   min-width: 76px;
   padding: 0 14px;
-  border: 1px solid var(--landing-ink);
-  background: var(--landing-ink);
-  color: var(--tone-98-0p012-100);
+  border: 1px solid var(--landing-accent);
+  background: var(--landing-accent);
+  color: var(--ink-on-accent);
   white-space: nowrap;
 }
 
@@ -162,28 +163,18 @@
 .landingPrimaryAction {
   gap: 9px;
   padding: 0 18px;
-  background: var(--landing-teal);
-  color: var(--tone-98-0p012-100);
+  background: var(--landing-accent);
+  color: var(--ink-on-accent);
 }
 
 .landingSecondaryAction {
   padding: 0 4px;
-  color: var(--landing-teal);
+  color: var(--landing-accent);
 }
 
 .landingProductShot {
   position: relative;
   min-width: 0;
-}
-
-.landingProductShot::before {
-  position: absolute;
-  inset: -18px 12% auto auto;
-  width: min(44vw, 360px);
-  height: min(44vw, 360px);
-  border-radius: 999px;
-  background: color-mix(in oklch, var(--landing-gold), transparent 45%);
-  content: '';
 }
 
 .ledgerWindow {
@@ -203,7 +194,7 @@
   min-height: 52px;
   padding: 0 16px;
   border-bottom: 1px solid var(--tone-33-0p045-238);
-  color: var(--tone-91-0p018-96);
+  color: var(--tone-93-0p008-250);
   font-size: 0.82rem;
   font-weight: 850;
 }
@@ -224,7 +215,8 @@
 .ledgerEntryPreview,
 .ledgerAuditPreview {
   border-radius: 8px;
-  background: var(--tone-96-0p018-102);
+  background: var(--landing-preview-paper);
+  color: var(--landing-preview-ink);
 }
 
 .ledgerBalancePreview {
@@ -235,14 +227,14 @@
 
 .ledgerBalancePreview span,
 .ledgerEntryPreview span {
-  color: var(--landing-muted);
+  color: var(--landing-preview-muted);
   font-size: 0.76rem;
   font-weight: 850;
   text-transform: uppercase;
 }
 
 .ledgerBalancePreview strong {
-  color: var(--landing-teal);
+  color: var(--tone-42-0p13-250);
   font-size: clamp(2rem, 8vw, 4.5rem);
   line-height: 0.95;
 }
@@ -252,11 +244,11 @@
   gap: 5px;
   min-height: 92px;
   padding: 14px;
-  border-left: 6px solid var(--landing-clay);
+  border-left: 6px solid var(--negative);
 }
 
 .ledgerEntryIncome {
-  border-left-color: var(--landing-teal);
+  border-left-color: var(--positive);
 }
 
 .ledgerEntryPreview strong {
@@ -264,7 +256,7 @@
 }
 
 .ledgerEntryPreview small {
-  color: var(--landing-muted);
+  color: var(--landing-preview-muted);
   font-size: 0.86rem;
   font-weight: 720;
 }
@@ -275,7 +267,7 @@
   align-items: center;
   min-height: 54px;
   padding: 12px 14px;
-  color: var(--landing-teal);
+  color: var(--tone-42-0p13-250);
   font-weight: 900;
 }
 
@@ -312,7 +304,7 @@
 }
 
 .landingProof span {
-  color: var(--landing-clay);
+  color: var(--landing-accent);
   font-size: 0.74rem;
   font-weight: 900;
   text-transform: uppercase;
@@ -370,7 +362,7 @@
 
 .landingWorkflowItem svg,
 .landingTrustGrid svg {
-  color: var(--landing-teal);
+  color: var(--landing-accent);
 }
 
 .landingTrust {
@@ -379,7 +371,7 @@
 }
 
 .landingTrustGrid article:nth-child(2) svg {
-  color: var(--landing-clay);
+  color: var(--landing-accent);
 }
 
 .landingModel {
@@ -470,4 +462,19 @@
   .landingTrustGrid article:hover {
     transform: translateY(-1px);
   }
+}
+
+.landingTheme {
+  min-height: 44px;
+  max-width: 100px;
+  border: 1px solid var(--landing-line);
+  border-radius: 8px;
+  background: var(--landing-panel);
+  color: var(--landing-ink);
+  font-weight: 650;
+}
+
+.landingTheme:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
 }
