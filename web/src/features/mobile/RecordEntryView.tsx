@@ -1,5 +1,5 @@
-import { Camera, ChevronDown, List, Search, X } from 'lucide-react';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { Camera, ChevronDown, List, Search, Settings2 } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router';
 import { localInputTimestamp } from '@/lib/timestamp';
@@ -11,6 +11,7 @@ import { useCategoriesQuery, useCreateCategoryMutation, useUpdateCategoryMutatio
 import { useCreateEntryMutation, useRecentEntriesQuery } from '@/hooks/useEntries';
 import { type Category, type CategoryCreateInput, type CategoryUpdateInput, type TransferLegs } from '@/lib/api/ledger';
 import { formatMoney, supportedCurrencies } from '@/lib/money';
+import { Sheet } from '@/components/ui/Sheet';
 import { CategoryManager } from './CategoryManager';
 import { categoryDirection } from './mobile-workspace-utils';
 import './record-entry.css';
@@ -162,7 +163,12 @@ export function RecordEntryView() {
   const [amountExpression, setAmountExpression] = useState('0');
   const [note, setNote] = useState('');
   const [occurredAt, setOccurredAt] = useState(() => toDateTimeLocalValue(new Date()));
-  const [isCategorySheetOpen, setIsCategorySheetOpen] = useState(false);
+  const [categorySheetMode, setCategorySheetMode] = useState<'select' | 'manage' | null>(null);
+  const managerRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (categorySheetMode === 'manage') managerRef.current?.querySelector<HTMLInputElement>('input')?.focus();
+  }, [categorySheetMode]);
+  const closeCategorySheet = useCallback(() => setCategorySheetMode(null), []);
   const hasUserSelectedCategory = useRef(false);
 
   const visibleCategories = useMemo(() => filterCategories(categories, recordType), [categories, recordType]);
@@ -261,7 +267,7 @@ export function RecordEntryView() {
   // handleSheetCategorySelect receives a category from the expanded sheet and returns to the compact composer.
   function handleSheetCategorySelect(category: Category) {
     applyCategoryPreference(category);
-    setIsCategorySheetOpen(false);
+    closeCategorySheet();
   }
 
   // handleKeyPress receives one calculator key and updates the amount expression safely.
@@ -346,7 +352,7 @@ export function RecordEntryView() {
         </section>
 
         <div className="categoryShortcutGrid" role="group" aria-label={t('mobile.record.categoryShortcuts')}>
-          {shortcuts.map((shortcut) => (
+          {shortcuts.slice(0, canManageCategories ? 6 : 7).map((shortcut) => (
             <button
               key={shortcut.category.id}
               type="button"
@@ -357,12 +363,25 @@ export function RecordEntryView() {
               <b>{shortcut.category.name}</b>
             </button>
           ))}
-          <button type="button" className="categoryAllShortcut" onClick={() => setIsCategorySheetOpen(true)}>
+          <button type="button" className="categoryAllShortcut" onClick={() => setCategorySheetMode('select')}>
             <span>
               <List size={20} />
             </span>
             <b>{t('mobile.record.allCategories')}</b>
           </button>
+          {canManageCategories ? (
+            <button
+              type="button"
+              className="categoryAllShortcut categoryManageShortcut"
+              onClick={() => setCategorySheetMode('manage')}
+              title={t('mobile.record.manageCategories')}
+            >
+              <span>
+                <Settings2 size={20} aria-hidden="true" />
+              </span>
+              <b>{t('mobile.record.manageCategories')}</b>
+            </button>
+          ) : null}
         </div>
 
         <label className="noteLine">
@@ -538,57 +557,54 @@ export function RecordEntryView() {
         />
       </div>
 
-      {isCategorySheetOpen ? (
-        <CategorySheet
-          canManageCategories={canManageCategories}
-          categories={selectableCategories}
-          defaultDirection={categoryCreateDirection}
-          isBusy={isBusy}
-          selectedCategoryId={selectedCategory?.id ?? ''}
-          sourceCategories={categories}
-          onClose={() => setIsCategorySheetOpen(false)}
-          onCreateCategory={onCreateCategory}
-          onSelectCategory={handleSheetCategorySelect}
-          onUpdateCategory={onUpdateCategory}
-        />
-      ) : null}
-
-      <div className="recordAside">
-        <CategoryManager
-          key={`aside-${categoryCreateDirection}`}
-          canManageCategories={canManageCategories}
-          categories={categories}
-          defaultDirection={categoryCreateDirection}
-          isBusy={isBusy}
-          onCreateCategory={onCreateCategory}
-          onUpdateCategory={onUpdateCategory}
-        />
-      </div>
+      <Sheet
+        open={categorySheetMode !== null}
+        title={t(
+          categorySheetMode === 'manage' ? 'mobile.record.manageCategories' : 'mobile.record.categorySheetTitle',
+        )}
+        closeLabel={t('mobile.record.closeCategories')}
+        onClose={closeCategorySheet}
+      >
+        {categorySheetMode === 'manage' ? (
+          <div className="recordCategoryManager" ref={managerRef}>
+            <CategoryManager
+              key={categoryCreateDirection}
+              canManageCategories={canManageCategories}
+              categories={categories}
+              defaultDirection={categoryCreateDirection}
+              isBusy={isBusy}
+              onCreateCategory={onCreateCategory}
+              onUpdateCategory={onUpdateCategory}
+            />
+          </div>
+        ) : categorySheetMode === 'select' ? (
+          <CategorySheet
+            canManageCategories={canManageCategories}
+            categories={selectableCategories}
+            selectedCategoryId={selectedCategory?.id ?? ''}
+            sourceCategories={categories}
+            onManage={() => setCategorySheetMode('manage')}
+            onSelectCategory={handleSheetCategorySelect}
+          />
+        ) : null}
+      </Sheet>
     </section>
   );
 }
 
-// CategorySheet receives category state and returns a grouped full picker with management controls.
+// CategorySheet shows selectable categories; administration is a separate dialog mode.
 function CategorySheet({
   canManageCategories,
   categories,
-  defaultDirection,
-  isBusy,
-  onClose,
-  onCreateCategory,
+  onManage,
   onSelectCategory,
-  onUpdateCategory,
   selectedCategoryId,
   sourceCategories,
 }: {
   canManageCategories: boolean;
   categories: Category[];
-  defaultDirection: CategoryDirection;
-  isBusy: boolean;
-  onClose: () => void;
-  onCreateCategory: (input: CategoryCreateInput) => Promise<void>;
+  onManage: () => void;
   onSelectCategory: (category: Category) => void;
-  onUpdateCategory: (categoryId: string, input: CategoryUpdateInput) => Promise<void>;
   selectedCategoryId: string;
   sourceCategories: Category[];
 }) {
@@ -600,94 +616,56 @@ function CategorySheet({
     : categories;
   const groups = buildCategoryGroups(visibleCategories, sourceCategories, t);
 
-  // Dismiss on Escape so the sheet obeys the same close affordances as the shared Sheet primitive.
-  useEffect(() => {
-    function onKeyDown(event: KeyboardEvent) {
-      if (event.key === 'Escape') {
-        event.preventDefault();
-        onClose();
-      }
-    }
-    document.addEventListener('keydown', onKeyDown);
-    return () => document.removeEventListener('keydown', onKeyDown);
-  }, [onClose]);
-
   return (
-    <div
-      className="categorySheetOverlay"
-      role="presentation"
-      // Clicking the dimmed backdrop (never the sheet itself) closes, matching common bottom-sheet UX.
-      onMouseDown={(event) => {
-        if (event.target === event.currentTarget) {
-          onClose();
-        }
-      }}
-    >
-      <section className="categorySheet" aria-label={t('mobile.record.categorySheetTitle')}>
-        <header className="categorySheetHeader">
-          <button type="button" aria-label={t('mobile.record.closeCategories')} onClick={onClose}>
-            <X size={22} aria-hidden="true" />
-          </button>
-          <h2>{t('mobile.record.categorySheetTitle')}</h2>
-          <span aria-hidden="true" />
-        </header>
+    <div className="categorySheet">
+      {canManageCategories ? (
+        <button type="button" className="mobileSecondaryButton categorySheetManageAction" onClick={onManage}>
+          <Settings2 size={18} aria-hidden="true" />
+          {t('mobile.record.manageCategories')}
+        </button>
+      ) : null}
+      <label className="categorySheetSearch">
+        <Search size={18} aria-hidden="true" />
+        <input
+          aria-label={t('mobile.record.searchCategories')}
+          placeholder={t('mobile.record.searchCategoriesPlaceholder')}
+          value={query}
+          onChange={(event) => setQuery(event.target.value)}
+        />
+      </label>
 
-        <label className="categorySheetSearch">
-          <Search size={18} aria-hidden="true" />
-          <input
-            aria-label={t('mobile.record.searchCategories')}
-            placeholder={t('mobile.record.searchCategoriesPlaceholder')}
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-          />
-        </label>
-
-        <div className="categorySheetBody">
-          {groups.length ? (
-            groups.map((group) => (
-              <details className="categorySheetGroup" key={group.id} open>
-                <summary>
-                  <span>{categoryIcon(group.title)}</span>
-                  <b>{group.title}</b>
-                  <ChevronDown className="categorySheetChevron" size={18} aria-hidden="true" />
-                </summary>
-                <div className="categorySheetList">
-                  {group.categories.map((category) => (
-                    <button
-                      key={category.id}
-                      type="button"
-                      className={
-                        category.id === selectedCategoryId
-                          ? 'categorySheetItem categorySheetItemActive'
-                          : 'categorySheetItem'
-                      }
-                      onClick={() => onSelectCategory(category)}
-                    >
-                      <span>{categoryIcon(category.name)}</span>
-                      <b>{category.name}</b>
-                    </button>
-                  ))}
-                </div>
-              </details>
-            ))
-          ) : (
-            <p className="categorySheetEmpty">{t('mobile.categories.empty')}</p>
-          )}
-
-          <details className="categorySheetManage">
-            <summary>{t('mobile.record.manageCategories')}</summary>
-            <CategoryManager
-              key={`sheet-${defaultDirection}`}
-              canManageCategories={canManageCategories}
-              categories={sourceCategories}
-              defaultDirection={defaultDirection}
-              isBusy={isBusy}
-              onCreateCategory={onCreateCategory}
-              onUpdateCategory={onUpdateCategory}
-            />
-          </details>
-        </div>
-      </section>
+      <div className="categorySheetBody">
+        {groups.length ? (
+          groups.map((group) => (
+            <details className="categorySheetGroup" key={group.id} open>
+              <summary>
+                <span>{categoryIcon(group.title)}</span>
+                <b>{group.title}</b>
+                <ChevronDown className="categorySheetChevron" size={18} aria-hidden="true" />
+              </summary>
+              <div className="categorySheetList">
+                {group.categories.map((category) => (
+                  <button
+                    key={category.id}
+                    type="button"
+                    className={
+                      category.id === selectedCategoryId
+                        ? 'categorySheetItem categorySheetItemActive'
+                        : 'categorySheetItem'
+                    }
+                    onClick={() => onSelectCategory(category)}
+                  >
+                    <span>{categoryIcon(category.name)}</span>
+                    <b>{category.name}</b>
+                  </button>
+                ))}
+              </div>
+            </details>
+          ))
+        ) : (
+          <p className="categorySheetEmpty">{t('mobile.categories.empty')}</p>
+        )}
+      </div>
     </div>
   );
 }

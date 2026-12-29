@@ -48,30 +48,70 @@ test('account header controls and adjacent form fields share the visual grid', a
   }
 });
 
-test('desktop record calculator remains in the viewport even with a long category list', async ({ page, isMobile }) => {
-  test.skip(isMobile, 'Desktop category manager only renders in the wide workspace.');
-  await page.setViewportSize({ width: 1440, height: 900 });
+test('record calculator remains accessible and category administration is bounded', async ({ page, isMobile }) => {
+  test.setTimeout(120000);
+  await page.setViewportSize({ width: isMobile ? 390 : 1440, height: 900 });
   await registerAndSignIn(page, 'layout-composer');
+  const response = await page.request.post('/api/v1/books', {
+    data: { name: 'Synthetic categories', reportingCurrency: 'USD' },
+  });
+  expect(response.status()).toBe(201);
+  const book = (await response.json()).id;
+  for (let group = 0; group < 5; group++) {
+    const parent = await page.request.post('/api/v1/books/' + book + '/categories', {
+      data: { name: 'Synthetic group ' + group, direction: 'expense', sortOrder: group },
+    });
+    expect(parent.status()).toBe(201);
+    const parentId = (await parent.json()).id;
+    for (let index = 0; index < 8; index++) {
+      const child = await page.request.post('/api/v1/books/' + book + '/categories', {
+        data: { name: 'Synthetic leaf ' + group + '-' + index, direction: 'expense', sortOrder: index, parentId },
+      });
+      expect(child.status()).toBe(201);
+    }
+  }
   await page.goto('/accounts');
   await page.locator('button.mobilePrimaryButton', { hasText: 'Set up default accounts' }).click();
   await expect(page.getByText('Default accounts ready.')).toBeVisible();
   await page.goto('/record');
-  await expect(page.locator('.recordAside')).toBeVisible();
+  const manage = page.getByRole('button', { name: 'Manage categories', exact: true });
+  await expect(manage).toBeVisible();
+  await expect(page.locator('.categoryManager')).toHaveCount(0);
   await expect(page.locator('.calculatorPad')).toBeInViewport();
-  const rect = await page.evaluate(() => {
-    const composer = document.querySelector('.recordComposer')!.getBoundingClientRect();
-    const keypad = document.querySelector('.calculatorPad')!.getBoundingClientRect();
-    const viewport = document.querySelector('.mobileContent')!.getBoundingClientRect();
-    const aside = document.querySelector('.recordAside')!.getBoundingClientRect();
-    return {
-      composerHeight: composer.height,
-      asideHeight: aside.height,
-      keypadBottom: keypad.bottom,
-      viewportBottom: viewport.bottom,
-    };
-  });
-  expect(rect.asideHeight).toBeGreaterThan(rect.composerHeight);
-  expect(rect.keypadBottom).toBeLessThanOrEqual(rect.viewportBottom + 1);
+  const before = await page.locator('.recordEntryPanel').boundingBox();
+  const all = page.getByRole('button', { name: 'All', exact: true });
+  await all.click();
+  const picker = page.getByRole('dialog', { name: 'Select category' });
+  await expect(picker).toBeVisible();
+  await picker.getByLabel('Search categories').fill('Synthetic leaf 4-7');
+  await picker.getByRole('button', { name: /Synthetic leaf 4-7/ }).click();
+  await expect(page.getByRole('region', { name: 'Selected category' })).toContainText('Synthetic leaf 4-7');
+  await expect(all).toBeFocused();
+  await manage.click();
+  const dialog = page.getByRole('dialog', { name: 'Manage categories' });
+  await expect(dialog).toBeVisible();
+  await expect(dialog.locator('.categoryEditList li')).toHaveCount(45);
+  const bounds = await dialog.boundingBox();
+  expect(bounds!.height).toBeLessThanOrEqual(780);
+  expect(bounds!.width).toBeLessThanOrEqual(isMobile ? 390 : 640);
+  expect(await page.locator('.recordEntryPanel').boundingBox()).toEqual(before);
+  await dialog.getByLabel('Category name', { exact: true }).fill('Temporary category');
+  await dialog.getByRole('button', { name: 'Create category' }).click();
+  await expect(dialog.getByLabel('Name for Temporary category')).toBeVisible();
+  await dialog.getByLabel('Search categories').fill('Temporary category');
+  await expect(dialog.locator('.categoryEditList li')).toHaveCount(1);
+  const row = dialog.locator('.categoryEditList li');
+  await row.getByLabel('Name for Temporary category').fill('Temporary renamed');
+  await row.getByRole('button', { name: 'Save category' }).click();
+  await dialog.getByLabel('Search categories').fill('Temporary renamed');
+  await expect(row.getByLabel('Name for Temporary renamed')).toBeVisible();
+  await row.getByRole('button', { name: 'Archive', exact: true }).click();
+  await row.getByRole('button', { name: 'Save category' }).click();
+  await expect(row.getByRole('button', { name: 'Restore', exact: true })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(dialog).not.toBeVisible();
+  await expect(manage).toBeFocused();
+  await expect(page.locator('.calculatorPad')).toBeInViewport();
   await page.getByRole('button', { name: 'Open calculator' }).click();
   await expect(page.locator('.calculatorPad')).toBeInViewport();
 });

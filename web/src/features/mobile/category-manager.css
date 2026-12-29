@@ -100,3 +100,21 @@
     grid-template-columns: 1fr;
   }
 }
+
+.categoryManagerSearch {
+  display: grid;
+  gap: var(--space-1);
+  color: var(--ink-muted);
+  font-size: var(--font-size-sm);
+}
+
+.categoryManagerSearch input {
+  min-width: 0;
+  min-height: var(--tap-target);
+  padding-inline: var(--space-3);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--surface-raised);
+  color: var(--ink);
+  font: inherit;
+}

@@ -158,6 +158,11 @@
   color: var(--tone-65-0p02-235);
 }
 
+.categoryShortcutGrid .categoryManageShortcut b {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
 .categoryShortcutGrid button b {
   color: var(--record-ink);
   max-width: 100%;
@@ -540,29 +545,19 @@
   color: var(--tone-82-0p018-230);
 }
 
-/*
- * Desktop record layout (>=1024px, via the Foundation `appMain` inline-size container
- * on `.mobileContent`, which only exists at >=1024px so nothing below matches).
- * The panel splits into a composer column (left) and a category manager aside
- * (right). The wrapper divs default to display:contents so, below the
- * query, their children flow as direct grid items of `.recordEntryPanel` exactly as
- * on phones (pixel-identical). At desktop the wrappers become real boxes and split.
- */
-.recordAside {
-  display: none;
-}
-
+/* Expanded Record is a focused composer; category administration is a bounded
+   dialog and must never determine the page height. */
 @container appMain (min-width: 680px) {
   .recordEntryPanel {
+    grid-template-columns: minmax(0, 1fr);
+    max-width: 900px;
     height: auto;
     overflow: visible;
-    grid-template-columns: minmax(0, 1.3fr) minmax(340px, 0.7fr);
     gap: var(--panel-gap);
     align-items: start;
-    margin: 0;
+    margin-inline: auto;
   }
 
-  /* Composer becomes a self-contained card; overflow clips the hero + keypad corners. */
   .recordComposer {
     display: flex;
     flex-direction: column;
@@ -573,12 +568,6 @@
     border: 1px solid var(--record-border);
     border-radius: var(--radius-md);
     background: var(--record-surface);
-  }
-
-  .recordAside {
-    display: grid;
-    gap: var(--panel-gap);
-    align-content: start;
   }
 
   /* Keep the segmented record header compact; the keypad belongs to the composer. */
@@ -619,12 +608,6 @@
   .calculatorGrid {
     max-width: 480px;
     margin-inline: auto;
-  }
-
-  /* Round the aside cards so they read as panels, not full-bleed phone sections. */
-  .categoryManager {
-    border: 1px solid var(--record-border);
-    border-radius: var(--radius-md);
   }
 
   /* Align money figures by digit width. */

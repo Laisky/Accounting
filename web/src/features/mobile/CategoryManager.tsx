@@ -32,10 +32,11 @@ export function CategoryManager({
 }: CategoryManagerProps) {
   const { t } = useTranslation();
   const [name, setName] = useState('');
+  const [query, setQuery] = useState('');
   const [direction, setDirection] = useState(defaultDirection);
-  const sortedCategories = [...categories].sort(
-    (left, right) => Number(left.archived) - Number(right.archived) || left.name.localeCompare(right.name),
-  );
+  const sortedCategories = categories
+    .filter((category) => category.name.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase()))
+    .sort((left, right) => Number(left.archived) - Number(right.archived) || left.name.localeCompare(right.name));
 
   // handleCreate receives a form event and creates a category for the selected book.
   async function handleCreate(event: FormEvent<HTMLFormElement>) {
@@ -82,6 +83,14 @@ export function CategoryManager({
           {t('mobile.categories.create')}
         </button>
       </form>
+      <label className="categoryManagerSearch">
+        <span>{t('mobile.record.searchCategories')}</span>
+        <input
+          value={query}
+          onChange={(event) => setQuery(event.target.value)}
+          placeholder={t('mobile.record.searchCategoriesPlaceholder')}
+        />
+      </label>
       {sortedCategories.length ? (
         <ul className="categoryEditList">
           {sortedCategories.map((category) => (

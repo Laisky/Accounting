@@ -108,7 +108,6 @@ test('ledger routes adapt to compact, tablet and expanded windows without clippi
           nav: r('.bottomNav'),
           budget: r('.budgetCard'),
           activity: r('.transactionList'),
-          aside: r('.recordAside'),
         };
       });
       const context = route + ' @ ' + width;

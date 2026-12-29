@@ -326,7 +326,7 @@ describe('App', () => {
     expect(within(shortcuts).getByRole('button', { name: 'All' })).toBeInTheDocument();
     fireEvent.click(within(shortcuts).getByRole('button', { name: 'All' }));
 
-    const sheet = await screen.findByRole('region', { name: 'Select category' });
+    const sheet = await screen.findByRole('dialog', { name: 'Select category' });
     expect(within(sheet).getByText('Food')).toBeInTheDocument();
     expect(within(sheet).getByRole('button', { name: /Dining/ })).toBeInTheDocument();
     fireEvent.click(within(sheet).getByRole('button', { name: /Fuel/ }));
@@ -334,9 +334,10 @@ describe('App', () => {
     await waitFor(() => expect(screen.getByRole('region', { name: 'Selected category' })).toHaveTextContent('Fuel'));
 
     fireEvent.click(within(shortcuts).getByRole('button', { name: 'All' }));
-    const reopenedSheet = await screen.findByRole('region', { name: 'Select category' });
+    const reopenedSheet = await screen.findByRole('dialog', { name: 'Select category' });
     fireEvent.click(within(reopenedSheet).getByText('Manage categories'));
-    const diningRow = within(reopenedSheet).getByLabelText('Name for Dining').closest('li') as HTMLElement;
+    const manager = await screen.findByRole('dialog', { name: 'Manage categories' });
+    const diningRow = within(manager).getByLabelText('Name for Dining').closest('li') as HTMLElement;
     fireEvent.change(within(diningRow).getByLabelText('Name for Dining'), { target: { value: 'Meals' } });
     fireEvent.click(within(diningRow).getByRole('button', { name: 'Save category' }));
 
@@ -356,25 +357,26 @@ describe('App', () => {
 
     // A pointer press inside the sheet must not dismiss it.
     fireEvent.click(within(shortcuts).getByRole('button', { name: 'All' }));
-    const sheet = await screen.findByRole('region', { name: 'Select category' });
+    const sheet = await screen.findByRole('dialog', { name: 'Select category' });
     fireEvent.mouseDown(within(sheet).getByRole('button', { name: /Dining/ }));
-    expect(screen.getByRole('region', { name: 'Select category' })).toBeInTheDocument();
+    expect(screen.getByRole('dialog', { name: 'Select category' })).toBeInTheDocument();
 
     // Pressing on the dimmed backdrop dismisses it.
     fireEvent.mouseDown(sheet.parentElement as HTMLElement);
-    await waitFor(() => expect(screen.queryByRole('region', { name: 'Select category' })).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Select category' })).not.toBeInTheDocument());
 
     // Escape dismisses it.
     fireEvent.click(within(shortcuts).getByRole('button', { name: 'All' }));
-    expect(await screen.findByRole('region', { name: 'Select category' })).toBeInTheDocument();
+    expect(await screen.findByRole('dialog', { name: 'Select category' })).toBeInTheDocument();
     fireEvent.keyDown(document, { key: 'Escape' });
-    await waitFor(() => expect(screen.queryByRole('region', { name: 'Select category' })).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Select category' })).not.toBeInTheDocument());
   });
 
   it('creates, renames, and archives a category from the record tab', async () => {
     renderApp();
 
     expect(await openRecordTab()).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Manage categories' }));
     await waitFor(() => expect(screen.getByRole('region', { name: 'Categories' })).toBeInTheDocument());
     fireEvent.change(screen.getByLabelText('Category name'), { target: { value: 'Fuel' } });
     fireEvent.click(screen.getByRole('button', { name: 'Create category' }));
@@ -424,7 +426,8 @@ describe('App', () => {
     await waitFor(() => expect(screen.getByRole('group', { name: 'Category shortcuts' })).toHaveTextContent('Dining'));
     expect(screen.queryByRole('region', { name: 'Transactions' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Edit details' })).not.toBeInTheDocument();
-    expect(screen.getByRole('region', { name: 'Categories' })).toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'Categories' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Manage categories' })).toBeInTheDocument();
   });
 
   it('searches saved transactions from the header search control', async () => {
