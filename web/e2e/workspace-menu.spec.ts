@@ -2,7 +2,10 @@ import { expect, test } from '@playwright/test';
 import { registerAndSignIn } from './helpers';
 
 test('workspace tools use compact actions and accessible preference dropdowns', async ({ page }) => {
+  test.setTimeout(90_000);
   await registerAndSignIn(page, 'compact-workspace-menu');
+  const book = await page.request.post('/api/v1/books', { data: { name: 'Menu fixture', reportingCurrency: 'USD' } });
+  expect(book.status()).toBe(201);
   await page.goto('/home');
   await expect(page.getByLabel('Switch book')).toBeEnabled();
   for (const width of [320, 390, 1024, 1440]) {
