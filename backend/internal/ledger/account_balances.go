@@ -93,7 +93,7 @@ WITH own_accounts AS (
 SELECT a.id,a.currency,a.opening_balance_cents,l.entry_id,l.direction,
  COUNT(p.id),MAX(p.amount_cents),MAX(p.currency)
 FROM own_currencies a LEFT JOIN real_legs l ON l.account_id=a.id AND l.balance_currency=a.currency
-LEFT JOIN postings p ON p.entry_id=l.entry_id AND p.account_id=a.id AND p.direction=l.direction AND p.currency=l.expected_currency
+LEFT JOIN postings p ON p.entry_id=l.entry_id AND p.account_id=a.id AND p.direction=l.direction
 GROUP BY a.id,a.currency,a.opening_balance_cents,l.entry_id,l.direction
 ORDER BY a.id,a.currency,l.entry_id,l.direction
 `), userID, userID)

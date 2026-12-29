@@ -78,6 +78,13 @@ func TestAccountBalancesUsesRealFrozenLegsAndScopedMemberships(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, int64(7300), get()["wallet"].KnownBalanceCents)
 	require.Equal(t, AccountBalance{AccountID: "euros", Currency: "EUR", KnownBalanceCents: 800, UnresolvedLegs: 1}, get()["euros"])
+	// An additional corrupted posting in a different currency must not be hidden
+	// by filtering the journal join on the expected currency.
+	_, err = db.SQLDB().ExecContext(ctx, `INSERT INTO postings(id,journal_id,entry_id,book_id,account_id,direction,amount_cents,currency,reporting_cents,occurred_at,valuation_status)
+  SELECT 'duplicate-corrupt-posting',journal_id,entry_id,book_id,account_id,direction,amount_cents,'CAD',reporting_cents,occurred_at,valuation_status
+  FROM postings WHERE entry_id=? AND account_id='euros' AND direction='debit'`, id)
+	require.NoError(t, err)
+	require.Equal(t, AccountBalance{AccountID: "euros", Currency: "EUR", UnresolvedLegs: 2}, get()["euros"])
 }
 
 func TestMemoryAccountBalancesUsesDistinctNativeTransferPrincipal(t *testing.T) {
