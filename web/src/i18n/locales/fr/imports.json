@@ -93,6 +93,7 @@
     "unmappedRow": "Ligne non mappée",
     "uploadPrompt": "Téléversez un fichier d'export Wacai",
     "accountMapping": {
+      "enablesCurrency": "Ajoute un solde en {{currency}}",
       "remembered_account": "Association de compte mémorisée",
       "saved_account_unavailable": "Le compte précédent est indisponible ; sélectionnez de nouveau.",
       "monetaryReview": "{{count}} transactions nécessitent une vérification des montants avant import (lignes {{rows}}) : montants non positifs, invalides ou virements à montants différents. La source originale est conservée.",

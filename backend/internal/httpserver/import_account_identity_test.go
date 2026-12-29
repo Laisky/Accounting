@@ -113,3 +113,36 @@ func TestWacaiCanonicalCashAccountNativeCurrencyOverlap(t *testing.T) {
 	require.NoError(t, json.Unmarshal([]byte(first.Entries[1].RawSource), &source))
 	require.Equal(t, "现金(加拿大元)", source.SourceAccount)
 }
+
+func TestWacaiCanonicalAccountScopeAndAmbiguity(t *testing.T) {
+	local := ledger.Account{ID: "local", Name: "现金", Type: ledger.AccountTypeCash, Currency: "CNY", Currencies: []string{"CNY"}, SharedBookIDs: []string{"book"}}
+	foreign := local
+	foreign.ID = "foreign"
+	foreign.SharedBookIDs = []string{"other"}
+	similar := local
+	similar.ID = "similar"
+	similar.Name = "现金备用"
+	target, reason := defaultWacaiAccountTarget(wacaiAccountSide{side: "source", name: "现金(加拿大元)"}, "CAD", "book", []ledger.Account{local, foreign, similar})
+	require.Empty(t, reason)
+	require.Equal(t, local.ID, target.id)
+	require.Equal(t, "CAD", target.currency)
+	target, reason = defaultWacaiAccountTarget(wacaiAccountSide{side: "source", name: "现金备用(CAD)"}, "CAD", "book", []ledger.Account{local, foreign, similar})
+	require.Empty(t, reason)
+	require.Equal(t, similar.ID, target.id)
+	target, reason = defaultWacaiAccountTarget(wacaiAccountSide{side: "source", name: "现金(加拿大元)"}, "CNY", "book", []ledger.Account{local})
+	require.Equal(t, "ambiguous_account", reason)
+	require.Empty(t, target.key())
+	legacy := local
+	legacy.ID = "legacy"
+	legacy.Name = "现金(加拿大元)"
+	legacy.Currency = "CAD"
+	legacy.Currencies = []string{"CAD"}
+	target, reason = defaultWacaiAccountTarget(wacaiAccountSide{side: "source", name: "现金"}, "CNY", "book", []ledger.Account{local, legacy})
+	require.Equal(t, "ambiguous_account", reason, "existing separate physical accounts need explicit review")
+	require.Empty(t, target.key())
+	wrongClass := local
+	wrongClass.Type = ledger.AccountTypeCreditCard
+	target, reason = defaultWacaiAccountTarget(wacaiAccountSide{side: "source", name: "现金"}, "CNY", "book", []ledger.Account{wrongClass})
+	require.Equal(t, "ambiguous_account", reason)
+	require.Empty(t, target.key())
+}

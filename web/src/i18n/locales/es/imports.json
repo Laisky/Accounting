@@ -93,6 +93,7 @@
     "unmappedRow": "Fila sin asignar",
     "uploadPrompt": "Sube un archivo de exportación de Wacai",
     "accountMapping": {
+      "enablesCurrency": "Añade saldo en {{currency}}",
       "remembered_account": "Asignación de cuenta recordada",
       "saved_account_unavailable": "La cuenta anterior no está disponible; seleccione otra.",
       "monetaryReview": "{{count}} transacciones requieren revisar los importes antes de importar (filas {{rows}}): importes no positivos, inválidos o transferencias desiguales requieren un tratamiento explícito. Se conserva el origen.",

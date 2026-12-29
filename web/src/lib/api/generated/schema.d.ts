@@ -2924,7 +2924,10 @@ export interface components {
       accounts: {
         id: string;
         name: string;
+        /** @description Preferred display currency. */
         currency: string;
+        /** @description Enabled native currency balances. Explicit import selection may add the source currency. */
+        currencies: string[];
         groupName: string;
       }[];
       unresolvedCount: number;

@@ -93,6 +93,7 @@
     "unmappedRow": "未マッピングの行",
     "uploadPrompt": "Wacai のエクスポートファイルをアップロード",
     "accountMapping": {
+      "enablesCurrency": "{{currency}} の残高を追加",
       "remembered_account": "保存された口座の対応付け",
       "saved_account_unavailable": "以前の口座を利用できません。再選択してください。",
       "monetaryReview": "{{count}} 件の取引はインポート前に金額確認が必要です（行 {{rows}}）。非正数、無効な金額、差額のある振替は明示的な処理が必要です。元データは保持されます。",

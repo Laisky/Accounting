@@ -93,6 +93,7 @@
     "unmappedRow": "Unmapped row",
     "uploadPrompt": "Upload a Wacai export file",
     "accountMapping": {
+      "enablesCurrency": "Adds {{currency}} balance",
       "remembered_account": "Remembered account selection",
       "saved_account_unavailable": "Previously selected account is unavailable; select again.",
       "monetaryReview": "{{count}} transactions need monetary review before import (rows {{rows}}): nonpositive, invalid or unequal transfer amounts need explicit reversal, currency or fee treatment. Original data is retained; account mapping does not resolve these amounts.",

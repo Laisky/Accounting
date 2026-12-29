@@ -69,7 +69,10 @@ function MappingGroup({ requirement, plan, mappings, onChange }: Props & { requi
       {requirement.createAllowed && <option value="$new">{t('imports.accountMapping.create')}</option>}
       {plan.accounts.map((account) => (
         <option key={account.id} value={account.id}>
-          {[account.name, account.currency, account.groupName].filter(Boolean).join(' · ')}
+          {[account.name, account.currencies.join(' / '), account.groupName].filter(Boolean).join(' · ')}
+          {!account.currencies.includes(requirement.currency)
+            ? ' · ' + t('imports.accountMapping.enablesCurrency', { currency: requirement.currency })
+            : ''}
         </option>
       ))}
     </>

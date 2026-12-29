@@ -93,6 +93,7 @@
     "unmappedRow": "未映射行",
     "uploadPrompt": "上传挖财导出文件",
     "accountMapping": {
+      "enablesCurrency": "新增 {{currency}} 币种余额",
       "remembered_account": "已记住的账户选择",
       "saved_account_unavailable": "之前选择的账户不可用，请重新选择。",
       "monetaryReview": "{{count}} 笔交易需要先核对金额（行 {{rows}}）：非正数、无效金额或转账借贷金额不一致，需明确冲销、币种或手续费处理。原始数据已保留；账户映射无法解决金额问题。",

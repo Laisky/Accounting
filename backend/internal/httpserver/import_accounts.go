@@ -459,9 +459,9 @@ func defaultWacaiAccountTarget(side wacaiAccountSide, currency, bookID string, a
 			continue
 		}
 		accountName := strings.TrimSpace(account.Name)
-		if base, marker := wacaiAccountCurrencySuffix(accountName); marker != "" &&
+		if _, marker := wacaiAccountCurrencySuffix(accountName); marker != "" &&
 			slices.Contains(wacaiEnabledCurrencies(account), marker) {
-			accountName = base
+			accountName = canonicalWacaiAccountName(accountName, marker)
 		}
 		if accountName != name {
 			continue
