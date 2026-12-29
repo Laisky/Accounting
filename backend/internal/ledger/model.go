@@ -16,6 +16,9 @@ var ErrInvalidInput = errors.New("ledger input is invalid")
 // ErrNotFound indicates that a ledger resource does not exist.
 var ErrNotFound = errors.New("ledger resource not found")
 
+// ErrImportDuplicate indicates the source row is already applied to this book.
+var ErrImportDuplicate = errors.New("import source row already recorded")
+
 // Role identifies a user's permissions inside a book.
 type Role string
 
@@ -270,30 +273,47 @@ type UnshareAccountRequest struct {
 }
 
 // Entry represents one user-facing bill or transaction inside a book.
+// TransferLegs is the explicit, frozen native principal and common reporting valuation.
+// Fee-bearing or unclassified source transactions must remain in review until represented separately.
+type TransferLegs struct {
+	SourceAmountCents      int64  `json:"sourceAmountCents"`
+	SourceCurrency         string `json:"sourceCurrency"`
+	DestinationAmountCents int64  `json:"destinationAmountCents"`
+	DestinationCurrency    string `json:"destinationCurrency"`
+	ReportingAmountCents   int64  `json:"reportingAmountCents"`
+	ReportingCurrency      string `json:"reportingCurrency"`
+	FeeTreatment           string `json:"feeTreatment"`
+}
+
 type Entry struct {
-	ID                    string    `json:"id"`
-	BookID                string    `json:"bookId"`
-	CreatorUserID         string    `json:"creatorUserId"`
-	Type                  EntryType `json:"type"`
-	AccountID             string    `json:"accountId,omitempty"`
-	DestinationAccountID  string    `json:"destinationAccountId,omitempty"`
-	CategoryID            string    `json:"categoryId,omitempty"`
-	AmountCents           int64     `json:"amountCents"`
-	TransactionCurrency   string    `json:"transactionCurrency"`
-	AccountCurrency       string    `json:"accountCurrency"`
-	BookReportingCurrency string    `json:"bookReportingCurrency"`
-	ExchangeRate          string    `json:"exchangeRate,omitempty"`
-	OccurredAt            time.Time `json:"occurredAt"`
-	Note                  string    `json:"note,omitempty"`
-	Merchant              string    `json:"merchant,omitempty"`
-	Tags                  []string  `json:"tags,omitempty"`
-	RawSource             string    `json:"rawSource,omitempty"`
-	CreatedAt             time.Time `json:"createdAt"`
-	UpdatedAt             time.Time `json:"updatedAt"`
+	TransferLegs          *TransferLegs `json:"transferLegs,omitempty"`
+	ID                    string        `json:"id"`
+	BookID                string        `json:"bookId"`
+	CreatorUserID         string        `json:"creatorUserId"`
+	Type                  EntryType     `json:"type"`
+	AccountID             string        `json:"accountId,omitempty"`
+	DestinationAccountID  string        `json:"destinationAccountId,omitempty"`
+	CategoryID            string        `json:"categoryId,omitempty"`
+	AmountCents           int64         `json:"amountCents"`
+	TransactionCurrency   string        `json:"transactionCurrency"`
+	AccountCurrency       string        `json:"accountCurrency"`
+	BookReportingCurrency string        `json:"bookReportingCurrency"`
+	ExchangeRate          string        `json:"exchangeRate,omitempty"`
+	OccurredAt            time.Time     `json:"occurredAt"`
+	Note                  string        `json:"note,omitempty"`
+	Merchant              string        `json:"merchant,omitempty"`
+	Tags                  []string      `json:"tags,omitempty"`
+	RawSource             string        `json:"rawSource,omitempty"`
+	CreatedAt             time.Time     `json:"createdAt"`
+	UpdatedAt             time.Time     `json:"updatedAt"`
 }
 
 // CreateEntryRequest contains validated actor intent for creating a book entry.
 type CreateEntryRequest struct {
+	// ImportIdentity and ImportRawSource are internal trusted source metadata.
+	ImportIdentity        string
+	ImportRawSource       string
+	TransferLegs          *TransferLegs
 	Actor                 Actor
 	BookID                string
 	CreatorUserID         string
@@ -311,8 +331,24 @@ type CreateEntryRequest struct {
 	Tags                  []string
 }
 
+// ImportEntry is a validated entry with an immutable source identity.
+type ImportEntry struct {
+	Entry    Entry
+	Identity string
+}
+
+// ImportEntryResult preserves input order and distinguishes concurrent duplicates.
+type ImportEntryResult struct {
+	Entry     Entry
+	Duplicate bool
+}
+
+// MaxImportWriteBatch caps SQL parameters and transaction scope for imports.
+const MaxImportWriteBatch = 128
+
 // UpdateEntryRequest contains actor intent for changing an existing book entry.
 type UpdateEntryRequest struct {
+	TransferLegs         *TransferLegs
 	Actor                Actor
 	BookID               string
 	EntryID              string

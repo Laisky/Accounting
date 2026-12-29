@@ -83,7 +83,10 @@
       "accounts": "{{value}} cuentas",
       "categories": "{{value}} categorías",
       "errors": "{{value}} errores",
-      "warnings": "{{value}} advertencias"
+      "warnings": "{{value}} advertencias",
+      "sampled": "Vista previa: {{shown}} de {{total}} filas guardadas. La importación procesa todas las filas guardadas.",
+      "previousRows": "Filas anteriores",
+      "nextRows": "Filas siguientes"
     },
     "readyForMapping": "Lista para asignar",
     "recentActivity": "Actividad reciente",
@@ -109,6 +112,46 @@
     },
     "totalEvents": "{{value}} eventos en total",
     "unmappedRow": "Fila sin asignar",
-    "uploadPrompt": "Sube un archivo de exportación de Wacai"
+    "uploadPrompt": "Sube un archivo de exportación de Wacai",
+    "accountMapping": {
+      "remembered_account": "Asignación de cuenta recordada",
+      "saved_account_unavailable": "La cuenta anterior no está disponible; seleccione otra.",
+      "monetaryReview": "{{count}} transacciones requieren revisar los importes antes de importar (filas {{rows}}): importes no positivos, inválidos o transferencias desiguales requieren un tratamiento explícito. Se conserva el origen.",
+      "title": "Revisión de cuentas",
+      "explanation": "Confirma las cuentas ausentes o ambiguas antes de aplicar movimientos. Una cuenta provisional no es una cuenta real.",
+      "source": "Origen",
+      "destination": "Destino",
+      "blank": "Vacío en origen",
+      "choose": "Elegir cuenta",
+      "placeholder": "Usar cuenta provisional explícita",
+      "create": "Crear cuenta con nombre",
+      "missing_account": "Cuenta no registrada",
+      "ambiguous_account": "Varias cuentas o fuera del libro",
+      "transfer_requires_review": "Transferencia por revisar",
+      "rowOverrides": "Ajustes por fila",
+      "rows": "Filas del origen",
+      "rowNumber": "Número de fila",
+      "rowAccount": "Cuenta de fila",
+      "setOverride": "Guardar ajuste",
+      "removeOverride": "Quitar ajuste",
+      "checking": "Verificando cuentas…",
+      "error": "No se pudo validar el plan. Revisa las selecciones.",
+      "unresolved": "Cuentas pendientes: {{count}}",
+      "reviewDetails": "Ver motivos",
+      "invalid_amount": "Importe inválido o no positivo",
+      "distinct_transfer_legs": "Importes nativos distintos",
+      "legacy_identity_conflict": "Conflicto con identidad anterior: concilie el historial"
+    },
+    "transferReview": {
+      "title": "Revisar transferencias",
+      "explanation": "Confirme moneda de destino y valoración histórica; las comisiones o transferencias ambiguas siguen pendientes.",
+      "row": "Fila {{row}}",
+      "destinationCurrency": "Moneda de destino",
+      "reportingAmount": "Importe histórico ({{currency}})",
+      "noFee": "Confirmo que no hay comisión ni ajuste separado",
+      "feeRequired": "Importes desiguales en la misma moneda necesitan ajuste explícito.",
+      "confirm": "Confirmar",
+      "confirmed": "Confirmado"
+    }
   }
 }

@@ -17,6 +17,12 @@ var ErrNotFound = errors.New("import resource not found")
 // (e.g. a concurrent apply already claimed it, or it is already applied).
 var ErrConflict = errors.New("import batch state conflict")
 
+// ErrLegacyTruncated means re-upload cannot replace a completed truncated legacy batch.
+var ErrLegacyTruncated = errors.New("completed legacy import may be incomplete")
+
+// ErrImportRowLimit indicates the complete file exceeds the supported safe row bound.
+var ErrImportRowLimit = errors.New("import exceeds supported row limit")
+
 // PreviewRequest contains actor and uploaded source file data for a Wacai preview.
 type PreviewRequest struct {
 	Actor       Actor
@@ -83,6 +89,9 @@ type Batch struct {
 	UpdatedAt          time.Time           `json:"updatedAt"`
 }
 
+// DuplicateSourceRowReason identifies a safely skipped source identity.
+const DuplicateSourceRowReason = "source row already imported"
+
 // AppliedSkippedRow contains a row skipped during import apply and its stable reason.
 type AppliedSkippedRow struct {
 	RowNumber int    `json:"rowNumber"`
@@ -97,25 +106,28 @@ type DetectedSchema struct {
 
 // PreviewRow contains one parsed source row and row-level diagnostics.
 type PreviewRow struct {
-	RowNumber          int               `json:"rowNumber"`
-	Raw                map[string]string `json:"raw"`
-	Type               string            `json:"type,omitempty"`
-	SourceType         string            `json:"sourceType,omitempty"`
-	OccurredAt         string            `json:"occurredAt,omitempty"`
-	Amount             string            `json:"amount,omitempty"`
-	Currency           string            `json:"currency,omitempty"`
-	Account            string            `json:"account,omitempty"`
-	DestinationAccount string            `json:"destinationAccount,omitempty"`
-	Category           string            `json:"category,omitempty"`
-	Book               string            `json:"book,omitempty"`
-	Member             string            `json:"member,omitempty"`
-	Participants       []string          `json:"participants,omitempty"`
-	Merchant           string            `json:"merchant,omitempty"`
-	Attribute          string            `json:"attribute,omitempty"`
-	Note               string            `json:"note,omitempty"`
-	Tags               []string          `json:"tags,omitempty"`
-	Warnings           []string          `json:"warnings,omitempty"`
-	Errors             []string          `json:"errors,omitempty"`
+	// LegacyIdentityConflict is computed only on a candidate presentation, never persisted.
+	LegacyIdentityConflict bool              `json:"-"`
+	RowNumber              int               `json:"rowNumber"`
+	Raw                    map[string]string `json:"raw"`
+	Type                   string            `json:"type,omitempty"`
+	SourceType             string            `json:"sourceType,omitempty"`
+	OccurredAt             string            `json:"occurredAt,omitempty"`
+	Amount                 string            `json:"amount,omitempty"`
+	Currency               string            `json:"currency,omitempty"`
+	Account                string            `json:"account,omitempty"`
+	DestinationAccount     string            `json:"destinationAccount,omitempty"`
+	Category               string            `json:"category,omitempty"`
+	Book                   string            `json:"book,omitempty"`
+	Member                 string            `json:"member,omitempty"`
+	PayerPayee             string            `json:"payerPayee,omitempty"`
+	Participants           []string          `json:"participants,omitempty"`
+	Merchant               string            `json:"merchant,omitempty"`
+	Attribute              string            `json:"attribute,omitempty"`
+	Note                   string            `json:"note,omitempty"`
+	Tags                   []string          `json:"tags,omitempty"`
+	Warnings               []string          `json:"warnings,omitempty"`
+	Errors                 []string          `json:"errors,omitempty"`
 }
 
 // DetectedValues contains unique values discovered during preview parsing.

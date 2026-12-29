@@ -1930,6 +1930,49 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/books/{bookID}/imports/{batchID}/account-plan': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          bookID: components['parameters']['BookID'];
+          batchID: components['parameters']['BatchID'];
+        };
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          'application/json': components['schemas']['ImportAccountPlanRequest'];
+        };
+      };
+      responses: {
+        /** @description Read-only full-batch account review plan */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': components['schemas']['ImportAccountPlan'];
+          };
+        };
+        default: components['responses']['Error'];
+      };
+    };
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/books/{bookID}/imports/{batchID}/apply': {
     parameters: {
       query?: never;
@@ -2350,7 +2393,22 @@ export interface components {
       archived?: boolean;
       rawSourceName?: string;
     };
+    /** @description Explicit no-fee transfer principal and frozen reporting valuation. Fee-bearing or unresolved transfers must be reviewed separately. */
+    TransferLegs: {
+      sourceAmountCents: number;
+      /** @enum {string} */
+      sourceCurrency: 'USD' | 'EUR' | 'CAD' | 'CNY';
+      destinationAmountCents: number;
+      /** @enum {string} */
+      destinationCurrency: 'USD' | 'EUR' | 'CAD' | 'CNY';
+      reportingAmountCents: number;
+      /** @enum {string} */
+      reportingCurrency: 'USD' | 'EUR' | 'CAD' | 'CNY';
+      /** @enum {string} */
+      feeTreatment: 'none';
+    };
     Entry: {
+      transferLegs?: components['schemas']['TransferLegs'];
       id: string;
       bookId: string;
       creatorUserId: string;
@@ -2377,6 +2435,7 @@ export interface components {
       entries: components['schemas']['Entry'][];
     };
     EntryCreateRequest: {
+      transferLegs?: components['schemas']['TransferLegs'];
       type: string;
       accountId: string;
       destinationAccountId?: string;
@@ -2392,6 +2451,7 @@ export interface components {
       tags?: string[];
     };
     EntryUpdateRequest: {
+      transferLegs?: components['schemas']['TransferLegs'];
       type?: string;
       accountId?: string;
       destinationAccountId?: string;
@@ -2445,6 +2505,8 @@ export interface components {
       category?: string;
       book?: string;
       member?: string;
+      /** @description Independent Wacai source payer/payee, not a household member identity. */
+      payerPayee?: string;
       participants?: string[];
       merchant?: string;
       attribute?: string;
@@ -2467,7 +2529,10 @@ export interface components {
         };
         missing?: string[];
       };
+      /** @description Bounded preview sample (leading rows plus diagnostic rows); the complete staged batch is used on apply. */
       rows: components['schemas']['ImportPreviewRow'][];
+      /** @description Complete number of stored source rows, not the sample length. */
+      totalRows?: number;
       errorCount: number;
       warningCount: number;
       detected: {
@@ -2480,10 +2545,73 @@ export interface components {
         tags?: string[];
       };
     };
+    ImportAccountPlanRequest: {
+      sourceHash: string;
+      accountMappings?: {
+        [key: string]: string;
+      };
+      transferLegMappings?: {
+        [key: string]: components['schemas']['TransferLegs'];
+      };
+    };
+    ImportAccountPlan: {
+      requirements: {
+        key: string;
+        /** @enum {string} */
+        side: 'source' | 'destination';
+        currency: string;
+        sourceName: string;
+        sourceBook: string;
+        /** @enum {string} */
+        reason:
+          | 'missing_account'
+          | 'ambiguous_account'
+          | 'transfer_requires_review'
+          | 'remembered_account'
+          | 'saved_account_unavailable';
+        rememberedAccountId?: string;
+        placeholderAllowed: boolean;
+        createAllowed: boolean;
+        rowNumbers: number[];
+        unresolvedCount: number;
+      }[];
+      accounts: {
+        id: string;
+        name: string;
+        currency: string;
+        groupName: string;
+      }[];
+      unresolvedCount: number;
+      candidateCount: number;
+      /** @description Source rows for which account mapping cannot resolve monetary amount or leg evidence. */
+      monetaryReviewRows?: number[];
+      monetaryReviewReasons?: {
+        [key: string]: 'invalid_amount' | 'distinct_transfer_legs' | 'legacy_identity_conflict';
+      };
+      transferReviews?: {
+        rowNumber: number;
+        /** Format: int64 */
+        sourceAmountCents: number;
+        /** Format: int64 */
+        destinationAmountCents: number;
+        /** @enum {string} */
+        sourceCurrency: 'USD' | 'EUR' | 'CAD' | 'CNY';
+        /** @enum {string} */
+        reportingCurrency: 'USD' | 'EUR' | 'CAD' | 'CNY';
+        sourceName: string;
+        destinationName: string;
+      }[];
+    };
     ImportApplyRequest: {
       sourceHash: string;
       memberMappings?: {
         [key: string]: string;
+      };
+      accountMappings?: {
+        [key: string]: string;
+      };
+      transferLegMappings?: {
+        [key: string]: components['schemas']['TransferLegs'];
       };
     };
     ImportApplyResponse: {

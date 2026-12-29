@@ -57,6 +57,37 @@ func (s *Service) ListEntries(ctx context.Context, request ListEntriesRequest) (
 	}, nil
 }
 
+// ImportEntriesByIDs returns entries in their original batch order after a single authorized read.
+func (s *Service) ImportEntriesByIDs(ctx context.Context, actor Actor, bookID string, ids []string) ([]Entry, error) {
+	if _, err := s.store.Member(ctx, bookID, actor.UserID); err != nil {
+		return nil, errors.Wrap(ErrAccessDenied, "authorize applied import read")
+	}
+	entries, err := s.store.Entries(ctx, bookID)
+	if err != nil {
+		return nil, errors.Wrap(err, "load applied import entries")
+	}
+	indexed := make(map[string]Entry, len(entries))
+	for _, entry := range entries {
+		indexed[entry.ID] = entry
+	}
+	result := make([]Entry, 0, len(ids))
+	for _, id := range ids {
+		if entry, ok := indexed[id]; ok {
+			result = append(result, entry)
+		}
+	}
+	return result, nil
+}
+
+// ExistingImportKeys authorizes an import writer before checking book-local source identities.
+func (s *Service) ExistingImportKeys(ctx context.Context, actor Actor, bookID string, identities []string) (map[string]bool, error) {
+	member, err := s.store.Member(ctx, bookID, actor.UserID)
+	if err != nil || member.Role == RoleViewer {
+		return nil, errors.Wrap(ErrAccessDenied, "authorize import identities")
+	}
+	return s.store.ExistingImportKeys(ctx, bookID, identities)
+}
+
 // CreateEntry receives an actor request, enforces book policy, validates input, and stores an entry.
 func (s *Service) CreateEntry(ctx context.Context, request CreateEntryRequest) (Entry, error) {
 	if request.Actor.UserID == "" {
@@ -87,8 +118,10 @@ func (s *Service) CreateEntry(ctx context.Context, request CreateEntryRequest) (
 	if err != nil {
 		return Entry{}, err
 	}
+	var destination Account
 	if strings.TrimSpace(request.DestinationAccountID) != "" {
-		if _, err := s.visibleAccount(ctx, request.Actor, request.BookID, request.DestinationAccountID); err != nil {
+		destination, err = s.visibleAccount(ctx, request.Actor, request.BookID, request.DestinationAccountID)
+		if err != nil {
 			return Entry{}, err
 		}
 	}
@@ -96,14 +129,42 @@ func (s *Service) CreateEntry(ctx context.Context, request CreateEntryRequest) (
 	if err != nil {
 		return Entry{}, err
 	}
-	rates, err := s.exchangeRateIndex(ctx)
-	if err != nil {
-		return Entry{}, err
+	var rates map[string]*big.Rat
+	if request.TransferLegs == nil {
+		rates, err = s.exchangeRateIndex(ctx)
+		if err != nil {
+			return Entry{}, err
+		}
+	}
+	if request.TransferLegs != nil {
+		if err := validateTransferLegAccounts(request.TransferLegs, account, destination, book.ReportingCurrency); err != nil {
+			return Entry{}, err
+		}
 	}
 	if err := validateCreateEntryRequest(request, account, book, category, rates); err != nil {
 		return Entry{}, err
 	}
 
+	entry, err := newEntryFromRequest(request, book, account, creatorUserID)
+	if err != nil {
+		return Entry{}, err
+	}
+
+	var created Entry
+	if request.ImportIdentity != "" {
+		created, err = s.store.CreateImportedEntry(ctx, entry, request.ImportIdentity)
+	} else {
+		created, err = s.store.CreateEntry(ctx, entry)
+	}
+	if err != nil {
+		return Entry{}, errors.Wrap(err, "create entry")
+	}
+
+	return created, nil
+}
+
+// newEntryFromRequest builds the canonical server-controlled record shared by normal and import creation.
+func newEntryFromRequest(request CreateEntryRequest, book Book, account Account, creatorUserID string) (Entry, error) {
 	transactionCurrency := strings.ToUpper(strings.TrimSpace(request.TransactionCurrency))
 	if transactionCurrency == "" {
 		transactionCurrency = account.Currency
@@ -116,6 +177,7 @@ func (s *Service) CreateEntry(ctx context.Context, request CreateEntryRequest) (
 
 	now := time.Now().UTC()
 	entry := Entry{
+		TransferLegs:          request.TransferLegs,
 		ID:                    entryID,
 		BookID:                request.BookID,
 		CreatorUserID:         creatorUserID,
@@ -136,12 +198,11 @@ func (s *Service) CreateEntry(ctx context.Context, request CreateEntryRequest) (
 		UpdatedAt:             now,
 	}
 
-	created, err := s.store.CreateEntry(ctx, entry)
-	if err != nil {
-		return Entry{}, errors.Wrap(err, "create entry")
+	if request.ImportIdentity != "" {
+		entry.RawSource = request.ImportRawSource
 	}
 
-	return created, nil
+	return entry, nil
 }
 
 // createEntryCreatorUserID receives create intent and returns the server-approved creator user id.
@@ -197,8 +258,10 @@ func (s *Service) UpdateEntry(ctx context.Context, request UpdateEntryRequest) (
 	if err != nil {
 		return Entry{}, err
 	}
+	var destination Account
 	if strings.TrimSpace(patched.DestinationAccountID) != "" {
-		if _, err := s.updateEntryAccount(ctx, request.Actor, request.BookID, entry.DestinationAccountID, patched.DestinationAccountID, request.DestinationAccountID != nil); err != nil {
+		destination, err = s.updateEntryAccount(ctx, request.Actor, request.BookID, entry.DestinationAccountID, patched.DestinationAccountID, request.DestinationAccountID != nil)
+		if err != nil {
 			return Entry{}, err
 		}
 	}
@@ -206,12 +269,29 @@ func (s *Service) UpdateEntry(ctx context.Context, request UpdateEntryRequest) (
 	if err != nil {
 		return Entry{}, err
 	}
-	rates, err := s.exchangeRateIndex(ctx)
-	if err != nil {
-		return Entry{}, err
+	var rates map[string]*big.Rat
+	if patched.TransferLegs == nil {
+		rates, err = s.exchangeRateIndex(ctx)
+		if err != nil {
+			return Entry{}, err
+		}
 	}
 
+	// A monetary edit to an explicit transfer requires the complete replacement valuation.
+	if entry.TransferLegs != nil && request.TransferLegs == nil && (patched.Type != entry.Type || patched.AccountID != entry.AccountID || patched.DestinationAccountID != entry.DestinationAccountID || patched.AmountCents != entry.AmountCents || patched.TransactionCurrency != entry.TransactionCurrency || patched.ExchangeRate != entry.ExchangeRate) {
+		return Entry{}, errors.Wrap(ErrInvalidInput, "explicit transfer monetary edits require complete transferLegs")
+	}
+	if patched.TransferLegs != nil && request.TransferLegs == nil {
+		// Preserve historical reporting snapshot when the book currency changed.
+		book.ReportingCurrency = entry.BookReportingCurrency
+	}
+	if patched.TransferLegs != nil {
+		if err := validateTransferLegAccounts(patched.TransferLegs, account, destination, book.ReportingCurrency); err != nil {
+			return Entry{}, err
+		}
+	}
 	validationRequest := CreateEntryRequest{
+		TransferLegs:          patched.TransferLegs,
 		Actor:                 request.Actor,
 		BookID:                request.BookID,
 		Type:                  patched.Type,
@@ -258,6 +338,14 @@ func (s *Service) entryCategory(ctx context.Context, bookID string, categoryID s
 	if err != nil {
 		return nil, errors.Wrap(err, "load categories")
 	}
+	return entryCategoryFromList(categories, categoryID)
+}
+
+func entryCategoryFromList(categories []Category, categoryID string) (*Category, error) {
+	categoryID = strings.TrimSpace(categoryID)
+	if categoryID == "" {
+		return nil, nil //nolint:nilnil // an entry may deliberately have no category
+	} //nolint:nilnil // Category is optional.
 	for _, category := range categories {
 		if category.ID != categoryID {
 			continue
@@ -288,7 +376,7 @@ func (s *Service) updateEntryAccount(ctx context.Context, actor Actor, bookID st
 
 // updateEntryRequestHasFields receives an update request and reports whether it changes any client-owned field.
 func updateEntryRequestHasFields(request UpdateEntryRequest) bool {
-	return request.Type != nil ||
+	return request.TransferLegs != nil || request.Type != nil ||
 		request.AccountID != nil ||
 		request.DestinationAccountID != nil ||
 		request.CategoryID != nil ||
@@ -320,6 +408,10 @@ func (s *Service) DeleteEntry(ctx context.Context, actor Actor, bookID string, e
 // patchEntry receives an existing entry and update request and returns the patched entry.
 func patchEntry(entry Entry, request UpdateEntryRequest) Entry {
 	patched := cloneEntry(entry)
+	if request.TransferLegs != nil {
+		legs := *request.TransferLegs
+		patched.TransferLegs = &legs
+	}
 	if request.Type != nil {
 		patched.Type = *request.Type
 	}
@@ -388,6 +480,14 @@ func (s *Service) visibleAccount(ctx context.Context, actor Actor, bookID string
 	if err != nil {
 		return Account{}, errors.Wrap(err, "load accounts")
 	}
+	return visibleAccountFromList(accounts, actor, bookID, accountID)
+}
+
+func visibleAccountFromList(accounts []Account, actor Actor, bookID, accountID string) (Account, error) {
+	accountID = strings.TrimSpace(accountID)
+	if accountID == "" {
+		return Account{}, errors.Wrap(ErrInvalidInput, "account id is required")
+	}
 	for _, account := range accounts {
 		if account.ID != accountID {
 			continue
@@ -423,11 +523,17 @@ func validateCreateEntryRequest(request CreateEntryRequest, account Account, boo
 	if !isSupportedCurrency(account.Currency) || !isSupportedCurrency(book.ReportingCurrency) {
 		return errors.Wrap(ErrInvalidInput, "account or book currency is invalid")
 	}
-	if _, err := convertAmountCents(request.AmountCents, transactionCurrency, book.ReportingCurrency, request.ExchangeRate, rates); err != nil {
-		return errors.Wrap(err, "cannot convert transaction currency to book currency")
-	}
-	if _, err := convertAmountCents(request.AmountCents, transactionCurrency, account.Currency, request.ExchangeRate, rates); err != nil {
-		return errors.Wrap(err, "cannot convert transaction currency to account currency")
+	if request.TransferLegs != nil {
+		if err := validateTransferLegValues(request.TransferLegs, request.Type, request.AccountID, request.DestinationAccountID, request.AmountCents, transactionCurrency, account.Currency, book.ReportingCurrency, request.ExchangeRate); err != nil {
+			return err
+		}
+	} else {
+		if _, err := convertAmountCents(request.AmountCents, transactionCurrency, book.ReportingCurrency, request.ExchangeRate, rates); err != nil {
+			return errors.Wrap(err, "cannot convert transaction currency to book currency")
+		}
+		if _, err := convertAmountCents(request.AmountCents, transactionCurrency, account.Currency, request.ExchangeRate, rates); err != nil {
+			return errors.Wrap(err, "cannot convert transaction currency to account currency")
+		}
 	}
 	if err := validateEntryCategory(request.Type, category); err != nil {
 		return err

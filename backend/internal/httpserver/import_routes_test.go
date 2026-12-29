@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"fmt"
 	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
@@ -367,4 +368,113 @@ func multipartImportBody(t *testing.T, filename string, content string) (*bytes.
 	require.NoError(t, err)
 
 	return body, writer.FormDataContentType()
+}
+
+// TestWacaiIncrementalOverlapPreservesUserEdits reproduces an overlapping export rather than only exact-file replay.
+func TestWacaiIncrementalOverlapPreservesUserEdits(t *testing.T) {
+	service := ledger.NewService()
+	router, cfg := testEntryRouter(t, service, "user-owner")
+	cookie := loginSeededUser(t, router, cfg, "user-owner")
+	apply := func(csv string) importCommitResponse {
+		t.Helper()
+		body, contentType := multipartImportBody(t, "wacai.csv", csv)
+		req := httptest.NewRequest(http.MethodPost, "/api/v1/imports/wacai/preview", body)
+		req.Header.Set("Content-Type", contentType)
+		req.AddCookie(cookie)
+		rec := httptest.NewRecorder()
+		router.ServeHTTP(rec, req)
+		require.Equal(t, http.StatusCreated, rec.Code, rec.Body.String())
+		var batch importsvc.Batch
+		require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &batch))
+		req = httptest.NewRequest(http.MethodPost, "/api/v1/books/book-household/imports/"+batch.ID+"/apply", bytes.NewBufferString(`{"sourceHash":"`+batch.SourceHash+`"}`))
+		req.AddCookie(cookie)
+		rec = httptest.NewRecorder()
+		router.ServeHTTP(rec, req)
+		require.Equal(t, http.StatusCreated, rec.Code, rec.Body.String())
+		var response importCommitResponse
+		require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &response))
+		return response
+	}
+	header := "date,type,amount,currency,account,category,book,note\n"
+	original := "2026-07-01,expense,12.30,usd,Cash,Groceries,Household,synthetic original\n"
+	first := apply(header + original)
+	require.Equal(t, 1, first.ImportedCount)
+	note := "synthetic local correction"
+	_, err := service.UpdateEntry(context.Background(), ledger.UpdateEntryRequest{
+		Actor: ledger.Actor{UserID: "user-owner"}, BookID: "book-household", EntryID: first.Entries[0].ID, Note: &note,
+	})
+	require.NoError(t, err)
+	second := apply(header + "2026-07-02,expense,20.00,USD,Cash,Groceries,Household,synthetic new\n" + original)
+	require.Equal(t, 1, second.ImportedCount)
+	require.Equal(t, 1, second.SkippedCount)
+	// A reformatted distinct export containing only the already-recorded source row
+	// is a successful no-op (including after a local deletion).
+	require.NoError(t, service.DeleteEntry(context.Background(), ledger.Actor{UserID: "user-owner"}, "book-household", second.Entries[0].ID))
+	noOp := apply(header + "2026/07/02,expense,20.0,USD,Cash,Groceries,Household,synthetic new\n")
+	require.Equal(t, 0, noOp.ImportedCount)
+	require.Equal(t, 1, noOp.SkippedCount)
+	require.Equal(t, importsvc.DuplicateSourceRowReason, noOp.SkippedRows[0].Reason)
+	// A user may retry a second identical source row in the same export: retain multiplicity.
+	third := apply(header + original + original)
+	require.Equal(t, 1, third.ImportedCount)
+	require.Equal(t, 1, third.SkippedCount)
+	require.NoError(t, service.DeleteEntry(context.Background(), ledger.Actor{UserID: "user-owner"}, "book-household", third.Entries[0].ID))
+	entries, err := service.ListEntries(context.Background(), ledger.ListEntriesRequest{
+		Actor: ledger.Actor{UserID: "user-owner"}, BookID: "book-household", Page: 1, PageSize: 100,
+	})
+	require.NoError(t, err)
+	for _, entry := range entries.Entries {
+		if entry.ID == first.Entries[0].ID {
+			require.Equal(t, note, entry.Note)
+		}
+		require.NotEqual(t, "synthetic original", entry.Note)
+	}
+}
+
+// TestFullWacaiPreviewSampleAppliesEveryStoredRow verifies the bounded HTTP
+// representation never truncates the durable input or applied row count.
+func TestFullWacaiPreviewSampleAppliesEveryStoredRow(t *testing.T) {
+	service := ledger.NewService()
+	router, cfg := testEntryRouter(t, service, "user-owner")
+	cookie := loginSeededUser(t, router, cfg, "user-owner")
+	const total = 801
+	var csv strings.Builder
+	csv.WriteString("date,type,amount,currency,account,category,book,member,note\n")
+	for i := 0; i < total; i++ {
+		fmt.Fprintf(&csv, "2026-07-01,expense,1.00,USD,Cash,Groceries,Household,Self,full-fixture-%d\n", i)
+	}
+	body, contentType := multipartImportBody(t, "full.csv", csv.String())
+	req := httptest.NewRequest(http.MethodPost, "/api/v1/imports/wacai/preview", body)
+	req.Header.Set("Content-Type", contentType)
+	req.AddCookie(cookie)
+	rec := httptest.NewRecorder()
+	router.ServeHTTP(rec, req)
+	require.Equal(t, http.StatusCreated, rec.Code, rec.Body.String())
+	var preview struct {
+		importsvc.Batch
+		TotalRows int `json:"totalRows"`
+	}
+	require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &preview))
+	require.Equal(t, total, preview.TotalRows)
+	require.Len(t, preview.Rows, maxImportPreviewResponseRows)
+	req = httptest.NewRequest(http.MethodPost, "/api/v1/books/book-household/imports/"+preview.ID+"/apply", bytes.NewBufferString(`{"sourceHash":"`+preview.SourceHash+`"}`))
+	req.AddCookie(cookie)
+	rec = httptest.NewRecorder()
+	router.ServeHTTP(rec, req)
+	require.Equal(t, http.StatusCreated, rec.Code, rec.Body.String())
+	var result importCommitResponse
+	require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &result))
+	require.Equal(t, total, result.ImportedCount)
+	require.Zero(t, result.SkippedCount)
+	require.Equal(t, "full-fixture-800", result.Entries[len(result.Entries)-1].Note)
+}
+
+// accountIDByNameCurrency is a test-only fixture lookup; production must resolve explicit book-scoped mappings.
+func accountIDByNameCurrency(accounts []ledger.Account, name, currency string) string {
+	for _, account := range accounts {
+		if account.Name == name && account.Currency == currency {
+			return account.ID
+		}
+	}
+	return ""
 }

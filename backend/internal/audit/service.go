@@ -51,32 +51,56 @@ func (s *Service) WithClock(clock Clock) *Service {
 
 // Record receives audit event input, sanitizes it, stores it, and returns the event.
 func (s *Service) Record(ctx context.Context, request RecordRequest) (Event, error) {
-	if request.Action == "" {
-		return Event{}, errors.Wrap(ErrInvalidInput, "action is required")
-	}
-	if strings.TrimSpace(request.TargetType) == "" {
-		return Event{}, errors.Wrap(ErrInvalidInput, "target type is required")
-	}
-
-	event := Event{
-		ID:         uuid.NewString(),
-		ActorID:    strings.TrimSpace(request.ActorID),
-		ActorEmail: strings.ToLower(strings.TrimSpace(request.ActorEmail)),
-		Action:     request.Action,
-		TargetType: strings.TrimSpace(request.TargetType),
-		TargetID:   strings.TrimSpace(request.TargetID),
-		Metadata:   sanitizeMetadata(request.Metadata),
-		CreatedAt:  s.clock().UTC(),
-	}
-	if err := s.fillChain(ctx, &event); err != nil {
+	events, err := s.RecordMany(ctx, []RecordRequest{request})
+	if err != nil {
 		return Event{}, err
 	}
-	stored, err := s.store.SaveEvent(ctx, event)
-	if err != nil {
-		return Event{}, errors.Wrap(err, "save audit event")
-	}
+	return events[0], nil
+}
 
+// RecordMany validates/sanitizes all events before atomically appending their
+// contiguous chain. Large imports can retain every audit event in linear work.
+func (s *Service) RecordMany(ctx context.Context, requests []RecordRequest) ([]Event, error) {
+	events := make([]Event, 0, len(requests))
+	for _, request := range requests {
+		if request.Action == "" {
+			return nil, errors.Wrap(ErrInvalidInput, "action is required")
+		}
+		if strings.TrimSpace(request.TargetType) == "" {
+			return nil, errors.Wrap(ErrInvalidInput, "target type is required")
+		}
+		events = append(events, Event{
+			ID: uuid.NewString(), ActorID: strings.TrimSpace(request.ActorID), ActorEmail: strings.ToLower(strings.TrimSpace(request.ActorEmail)),
+			Action: request.Action, TargetType: strings.TrimSpace(request.TargetType), TargetID: strings.TrimSpace(request.TargetID),
+			Metadata: sanitizeMetadata(request.Metadata), CreatedAt: s.clock().UTC(),
+		})
+	}
+	if len(events) == 0 {
+		return events, nil
+	}
+	stored, err := s.store.AppendEvents(ctx, events)
+	if err != nil {
+		return nil, errors.Wrap(err, "append audit events")
+	}
 	return stored, nil
+}
+
+// linkEvents computes the existing exact event hash contract once per new event.
+func linkEvents(tail Event, events []Event) ([]Event, error) {
+	linked := make([]Event, 0, len(events))
+	for _, event := range events {
+		event = cloneEvent(event)
+		event.Seq = tail.Seq + 1
+		event.PrevHash = tail.Hash
+		hash, err := eventHash(event)
+		if err != nil {
+			return nil, err
+		}
+		event.Hash = hash
+		linked = append(linked, event)
+		tail = event
+	}
+	return linked, nil
 }
 
 // List receives an actor-scoped request and returns paginated audit events.
@@ -186,25 +210,6 @@ func SubjectHash(subject string) string {
 	}
 	sum := sha256.Sum256([]byte(subject))
 	return hex.EncodeToString(sum[:])
-}
-
-func (s *Service) fillChain(ctx context.Context, event *Event) error {
-	tail, err := s.store.Tail(ctx)
-	if err != nil && !errors.Is(err, ErrNotFound) {
-		return errors.Wrap(err, "load audit tail")
-	}
-	if err == nil {
-		event.Seq = tail.Seq + 1
-		event.PrevHash = tail.Hash
-	} else {
-		event.Seq = 1
-	}
-	hash, err := eventHash(*event)
-	if err != nil {
-		return err
-	}
-	event.Hash = hash
-	return nil
 }
 
 func paginateEvents(events []Event, page int, pageSize int) []Event {

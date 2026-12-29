@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
+	"strings"
 	"time"
 
 	"github.com/Laisky/errors/v2"
@@ -27,7 +28,11 @@ func NewSQLRepository(db *storage.DB) (*SQLRepository, error) {
 	if db == nil || db.SQLDB() == nil {
 		return nil, errors.WithStack(errors.New("storage database is nil"))
 	}
-	return &SQLRepository{db: db, dialect: db.Dialect()}, nil
+	repo := &SQLRepository{db: db, dialect: db.Dialect()}
+	if err := repo.backfillWacaiIdentities(context.Background()); err != nil {
+		return nil, errors.Wrap(err, "backfill Wacai source identities")
+	}
+	return repo, nil
 }
 
 // SaveBatch receives an import batch and upserts it along with its preview rows in one transaction.
@@ -40,6 +45,35 @@ func (s *SQLRepository) SaveBatch(ctx context.Context, batch Batch) (Batch, erro
 	if err := s.db.WithTx(ctx, func(tx storage.DBTX) error {
 		if err := s.upsertBatchRow(ctx, tx, values); err != nil {
 			return err
+		}
+		return s.replaceRows(ctx, tx, batch)
+	}); err != nil {
+		return Batch{}, err
+	}
+	return cloneBatch(batch), nil
+}
+
+// ReplaceLegacyPreview updates rows and metadata with a preview-only parser-version CAS.
+func (s *SQLRepository) ReplaceLegacyPreview(ctx context.Context, batch Batch) (Batch, error) {
+	schema, err := json.Marshal(batch.DetectedSchema)
+	if err != nil {
+		return Batch{}, errors.Wrap(err, "encode detected schema")
+	}
+	detected, err := json.Marshal(batch.Detected)
+	if err != nil {
+		return Batch{}, errors.Wrap(err, "encode detected values")
+	}
+	if err := s.db.WithTx(ctx, func(tx storage.DBTX) error {
+		result, err := tx.ExecContext(ctx, storage.Rebind(s.dialect, `UPDATE import_batches SET parser_version=?,detected_schema=?,detected=?,warning_count=?,error_count=?,updated_at=? WHERE id=? AND user_id=? AND source_hash=? AND status='preview' AND parser_version=?`), batch.ParserVersion, string(schema), string(detected), batch.WarningCount, batch.ErrorCount, batch.UpdatedAt, batch.ID, batch.UserID, batch.SourceHash, legacyParserVersion)
+		if err != nil {
+			return errors.Wrap(err, "replace legacy preview")
+		}
+		n, err := result.RowsAffected()
+		if err != nil {
+			return errors.Wrap(err, "read replaced preview count")
+		}
+		if n != 1 {
+			return ErrConflict
 		}
 		return s.replaceRows(ctx, tx, batch)
 	}); err != nil {
@@ -165,7 +199,7 @@ func (s *SQLRepository) FinalizeApplied(ctx context.Context, request MarkApplied
 		return Batch{}, errors.Wrap(err, "encode applied skipped rows")
 	}
 	now := time.Now().UTC()
-	query := storage.Rebind(s.dialect, `UPDATE import_batches SET status = 'applied', applied_book_id = ?, applied_entry_ids = ?, applied_skipped_rows = ?, applied_at = ?, updated_at = ? WHERE id = ? AND user_id = ? AND status = 'applying'`)
+	query := storage.Rebind(s.dialect, `UPDATE import_batches SET status = 'applied', identity_backfilled = 1, applied_book_id = ?, applied_entry_ids = ?, applied_skipped_rows = ?, applied_at = ?, updated_at = ? WHERE id = ? AND user_id = ? AND status = 'applying'`)
 	res, err := s.db.SQLDB().ExecContext(ctx, query, nullString(request.BookID), string(entryIDs), string(skipped), now, now, request.BatchID, request.Actor.UserID) //nolint:gosec // static query; every value is parameterized
 	if err != nil {
 		return Batch{}, errors.Wrap(err, "finalize import batch")
@@ -245,16 +279,21 @@ func (s *SQLRepository) replaceRows(ctx context.Context, tx storage.DBTX, batch 
 
 // insertRows persists each preview row into import_rows, one row per PreviewRow.
 func (s *SQLRepository) insertRows(ctx context.Context, tx storage.DBTX, batch Batch) error {
-	for _, row := range batch.Rows {
-		data, err := json.Marshal(row)
-		if err != nil {
-			return errors.Wrap(err, "encode import row")
+	const chunkSize = 128
+	for start := 0; start < len(batch.Rows); start += chunkSize {
+		end := min(start+chunkSize, len(batch.Rows))
+		args := make([]any, 0, (end-start)*5)
+		for _, row := range batch.Rows[start:end] {
+			data, err := json.Marshal(row)
+			if err != nil {
+				return errors.Wrap(err, "encode import row")
+			}
+			args = append(args, batch.ID, row.RowNumber, string(data), len(row.Errors), batch.CreatedAt)
 		}
-		if _, err := tx.ExecContext(ctx, storage.Rebind(s.dialect, `
-			INSERT INTO import_rows (batch_id, row_number, data, error_count, created_at)
-			VALUES (?, ?, ?, ?, ?)`), batch.ID, row.RowNumber, string(data), len(row.Errors), batch.CreatedAt); err != nil {
-			return errors.Wrap(err, "insert import row")
-		}
+		query := storage.Rebind(s.dialect, `INSERT INTO import_rows (batch_id,row_number,data,error_count,created_at) VALUES `+strings.Repeat("(?,?,?,?,?),", end-start-1)+"(?,?,?,?,?)")
+		if _, err := tx.ExecContext(ctx, query, args...); err != nil {
+			return errors.Wrap(err, "insert import rows")
+		} //nolint:gosec // fixed SQL identifiers, bounded placeholders, all values parameterized
 	}
 	return nil
 }
