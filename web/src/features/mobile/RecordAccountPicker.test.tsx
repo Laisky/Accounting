@@ -44,9 +44,7 @@ describe('Record account picker', () => {
     expect(selected).toHaveAttribute('aria-pressed', 'true');
     expect(selected).toHaveTextContent('USD · CAD');
     expect(screen.getAllByRole('button', { name: /Travel wallet/ })).toHaveLength(1);
-    expect(within(screen.getByRole('region', { name: 'Cash' })).getByRole('button')).toHaveTextContent(
-      'Daily wallet',
-    );
+    expect(within(screen.getByRole('region', { name: 'Cash' })).getByRole('button')).toHaveTextContent('Daily wallet');
     expect(within(screen.getByRole('region', { name: 'Other accounts' })).getByRole('button')).toHaveTextContent(
       'Other wallet',
     );
