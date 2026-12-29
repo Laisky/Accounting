@@ -111,15 +111,32 @@ function phoneRecordLayout(panel: Element) {
 
   const contentRect = content.getBoundingClientRect();
   const keypadRect = keypad.getBoundingClientRect();
+  // An element inside a scrolling category list can have a rect far outside
+  // that list while offsetParent remains non-null. Test the painted intersection,
+  // not the un-clipped descendant rectangle, without relaxing viewport fit checks.
+  let clippedBelowKeypad = 0;
   const visibleBelowKeypad = Array.from(panel.querySelectorAll<HTMLElement>('*')).some((element) => {
-    if (element === keypad || keypad.contains(element)) {
-      return false;
-    }
+    if (element === keypad || keypad.contains(element)) return false;
     const style = getComputedStyle(element);
-    if (style.display === 'none' || style.visibility === 'hidden' || element.offsetParent === null) {
-      return false;
+    if (style.display === 'none' || style.visibility === 'hidden' || element.offsetParent === null) return false;
+    const rect = element.getBoundingClientRect();
+    let { top, bottom, left, right } = rect;
+    for (let ancestor = element.parentElement; ancestor; ancestor = ancestor.parentElement) {
+      const ancestorStyle = getComputedStyle(ancestor);
+      const box = ancestor.getBoundingClientRect();
+      if (/^(hidden|auto|scroll|clip)$/.test(ancestorStyle.overflowY)) {
+        top = Math.max(top, box.top + ancestor.clientTop);
+        bottom = Math.min(bottom, box.top + ancestor.clientTop + ancestor.clientHeight);
+      }
+      if (/^(hidden|auto|scroll|clip)$/.test(ancestorStyle.overflowX)) {
+        left = Math.max(left, box.left + ancestor.clientLeft);
+        right = Math.min(right, box.left + ancestor.clientLeft + ancestor.clientWidth);
+      }
+      if (ancestor === panel) break;
     }
-    return element.getBoundingClientRect().top > keypadRect.bottom + 1;
+    const paintedBelow = right - left > 1 && bottom - Math.max(top, keypadRect.bottom) > 1;
+    if (rect.top > keypadRect.bottom + 1 && !paintedBelow) clippedBelowKeypad++;
+    return paintedBelow;
   });
 
   return {
@@ -133,6 +150,7 @@ function phoneRecordLayout(panel: Element) {
     panelOverflowY: panel.scrollHeight - panel.clientHeight,
     visualViewportHeight: window.visualViewport?.height ?? window.innerHeight,
     visibleBelowKeypad,
+    clippedBelowKeypad,
   };
 }
 
@@ -405,6 +423,11 @@ test('authenticated user uses the mobile accounting tabs', async ({ page }) => {
     expect(closedRecordLayout.keypadRightGap).toBeLessThanOrEqual(1);
     expect(closedRecordLayout.keypadBottomGap).toBeLessThanOrEqual(1);
     expect(closedRecordLayout.visibleBelowKeypad).toBe(false);
+    const categoryScroller = page.locator('.categoryShortcutScroll');
+    await expect(categoryScroller.getByRole('button')).toHaveCount(30);
+    const rankedGeometry = await page.locator('.recordEntryPanel').evaluate(phoneRecordLayout);
+    expect(rankedGeometry.clippedBelowKeypad).toBeGreaterThan(0);
+    expect(rankedGeometry.visibleBelowKeypad).toBe(false);
   }
   await page.getByRole('button', { name: '2' }).click();
   await page.getByRole('button', { name: '4' }).click();
