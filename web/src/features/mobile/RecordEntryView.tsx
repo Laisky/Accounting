@@ -5,6 +5,7 @@ import { useNavigate } from 'react-router';
 import { useBook } from '@/contexts/BookContext';
 import { useNotice } from '@/contexts/NoticeContext';
 import { useAccountsQuery } from '@/hooks/useAccounts';
+import { useBookSubjectsQuery } from '@/hooks/useBookSubjects';
 import { useCategoriesQuery, useCreateCategoryMutation, useUpdateCategoryMutation } from '@/hooks/useCategories';
 import { useCreateEntryMutation, useRecentEntriesQuery } from '@/hooks/useEntries';
 import { type Category, type CategoryCreateInput, type CategoryUpdateInput, type TransferLegs } from '@/lib/api/ledger';
@@ -45,7 +46,7 @@ export type RecordEntryInput = {
   transactionCurrency: string;
   occurredAt: string;
   note?: string;
-  member: string;
+  subjectId: string;
 };
 
 const recordTypes: Array<{ id: RecordType; entryType: string }> = [
@@ -54,8 +55,6 @@ const recordTypes: Array<{ id: RecordType; entryType: string }> = [
   { id: 'transfer', entryType: 'transfer' },
   { id: 'borrow', entryType: 'borrow' },
 ];
-
-const members = ['Family', 'Me'];
 
 // RecordEntryView owns the mobile entry composer, fetching ledger context through hooks and
 // posting entries/categories through invalidating mutations.
@@ -66,6 +65,7 @@ export function RecordEntryView() {
     useBook();
   const { notifyError, notifyStatus } = useNotice();
   const accounts = useAccountsQuery().data ?? [];
+  const activeSubjects = (useBookSubjectsQuery(selectedBook?.id).data ?? []).filter((subject) => !subject.archived);
   const categories = useCategoriesQuery(selectedBook?.id).data ?? [];
   const recentEntries = useRecentEntriesQuery(selectedBook?.id).data?.entries ?? [];
   const createEntryMutation = useCreateEntryMutation();
@@ -96,6 +96,7 @@ export function RecordEntryView() {
         bookId: selectedBook.id,
         input: {
           type: input.type,
+          subjectId: input.subjectId,
           accountId: account.id,
           destinationAccountId: input.destinationAccountId,
           transferLegs: input.transferLegs,
@@ -148,7 +149,14 @@ export function RecordEntryView() {
   const [destinationAmount, setDestinationAmount] = useState('');
   const [reportingAmount, setReportingAmount] = useState('');
   const [confirmedTransferKey, setConfirmedTransferKey] = useState('');
-  const [member, setMember] = useState(members[0] ?? 'Family');
+  const [subjectSelection, setSubjectSelection] = useState({ bookId: '', subjectId: '' });
+  const selectedSubjectId =
+    subjectSelection.bookId === selectedBookId &&
+    activeSubjects.some((subject) => subject.id === subjectSelection.subjectId)
+      ? subjectSelection.subjectId
+      : activeSubjects.length === 1
+        ? (activeSubjects[0]?.id ?? '')
+        : '';
   const [currency, setCurrency] = useState(selectedBookCurrency || 'USD');
   const [amountExpression, setAmountExpression] = useState('0');
   const [note, setNote] = useState('');
@@ -202,7 +210,7 @@ export function RecordEntryView() {
     !isFXTransfer || (parsedDestinationAmount > 0 && parsedReportingAmount > 0 && noTransferFee);
   const isMultiCurrency = supportedCurrencies.length > 1 || rates.size > 0;
   const canSave =
-    Boolean(selectedAccount) &&
+    Boolean(selectedBook && selectedSubjectId && selectedAccount) &&
     amountCents > 0 &&
     (recordType !== 'transfer' || Boolean(destinationAccount)) &&
     isExplicitTransferReady;
@@ -234,12 +242,9 @@ export function RecordEntryView() {
     if (preference?.currency) {
       setCurrency(preference.currency);
     }
-    if (preference?.member) {
-      setMember(preference.member);
-    }
   }, [categoryPrefs, selectedCategory, selectedCategoryId]);
 
-  // applyCategoryPreference receives a category and applies its most recent account, member, and currency choices.
+  // applyCategoryPreference receives a category and applies its most recent account and currency choices.
   function applyCategoryPreference(category: Category) {
     hasUserSelectedCategory.current = true;
     setSelectedCategoryId(category.id);
@@ -249,9 +254,6 @@ export function RecordEntryView() {
     }
     if (preference?.currency) {
       setCurrency(preference.currency);
-    }
-    if (preference?.member) {
-      setMember(preference.member);
     }
   }
 
@@ -307,7 +309,7 @@ export function RecordEntryView() {
       transferLegs,
       occurredAt: toSafeISOString(occurredAt),
       note,
-      member,
+      subjectId: selectedSubjectId,
     });
     setAmountExpression('0');
     setDestinationAmount('');
@@ -420,15 +422,17 @@ export function RecordEntryView() {
             </select>
           </label>
           <label>
-            <span>{t('mobile.record.member')}</span>
+            <span>{t('mobile.record.subject')}</span>
             <select
-              aria-label={t('mobile.record.member')}
-              value={member}
-              onChange={(event) => setMember(event.target.value)}
+              aria-label={t('mobile.record.subject')}
+              value={selectedSubjectId}
+              disabled={!activeSubjects.length}
+              onChange={(event) => setSubjectSelection({ bookId: selectedBookId, subjectId: event.target.value })}
             >
-              {members.map((item) => (
-                <option key={item} value={item}>
-                  {item}
+              <option value="">{t(activeSubjects.length ? 'mobile.subjects.choose' : 'mobile.subjects.empty')}</option>
+              {activeSubjects.map((subject) => (
+                <option key={subject.id} value={subject.id}>
+                  {subject.name}
                 </option>
               ))}
             </select>

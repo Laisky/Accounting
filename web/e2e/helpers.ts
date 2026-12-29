@@ -12,3 +12,12 @@ export async function registerAndSignIn(page: Page, prefix = 'e2e'): Promise<str
   expect(login.status()).toBe(200);
   return email;
 }
+
+// defaultSubjectId retrieves the active subject seeded for a new ledger.
+export async function defaultSubjectId(page: Page, bookId: string): Promise<string> {
+  const response = await page.request.get('/api/v1/books/' + bookId + '/subjects');
+  expect(response.ok()).toBeTruthy();
+  const subject = (await response.json()).items.find((item: { archived: boolean }) => !item.archived);
+  expect(subject?.id).toBeTruthy();
+  return subject.id;
+}

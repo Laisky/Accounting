@@ -2,8 +2,9 @@ import { Search, X } from 'lucide-react';
 import type { TFunction } from 'i18next';
 import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
-import { type Account, type BookMember, type Category, type Entry } from '@/lib/api/ledger';
+import { type Account, type BookSubject, type Category, type Entry } from '@/lib/api/ledger';
 import { formatMoney } from '@/lib/money';
+import { subjectName } from './subject-label';
 import './transaction-search.css';
 
 type TransactionSearchViewProps = {
@@ -12,7 +13,7 @@ type TransactionSearchViewProps = {
   entries: Entry[];
   isLoading: boolean;
   error: string;
-  members?: BookMember[];
+  subjects: BookSubject[];
   onClose: () => void;
   onOpenEntry?: (entryId: string) => void;
   onQueryChange: (query: string) => void;
@@ -27,7 +28,7 @@ export function TransactionSearchView({
   entries,
   error,
   isLoading,
-  members = [],
+  subjects,
   onClose,
   onOpenEntry,
   onQueryChange,
@@ -36,8 +37,8 @@ export function TransactionSearchView({
 }: TransactionSearchViewProps) {
   const { t } = useTranslation();
   const results = useMemo(
-    () => filterEntries(entries, accounts, categories, members, query),
-    [accounts, categories, entries, members, query],
+    () => filterEntries(entries, accounts, categories, subjects, query),
+    [accounts, categories, entries, subjects, query],
   );
 
   return (
@@ -87,7 +88,8 @@ export function TransactionSearchView({
                           account: account?.name ?? t('mobile.transactions.accountFallback'),
                           time: formatEntryTime(entry.occurredAt),
                           type: transactionTypeLabel(entry.type, t),
-                        })}
+                        })}{' '}
+                        / {subjectName(entry.subjectId, subjects, t('mobile.subjects.unknown'))}
                       </span>
                     </div>
                     <b>{formatMoney(entry.amountCents, entry.transactionCurrency)}</b>
@@ -109,7 +111,7 @@ function filterEntries(
   entries: Entry[],
   accounts: Account[],
   categories: Category[],
-  members: BookMember[],
+  subjects: BookSubject[],
   query: string,
 ): Entry[] {
   const normalized = query.trim().toLowerCase();
@@ -123,7 +125,7 @@ function filterEntries(
       const destinationAccount = accounts.find((item) => item.id === entry.destinationAccountId);
       const category = categories.find((item) => item.id === entry.categoryId);
       const parentCategory = categories.find((item) => item.id === category?.parentId);
-      const member = members.find((item) => item.userId === entry.creatorUserId);
+      const subject = subjects.find((item) => item.id === entry.subjectId);
       const haystack = [
         entry.note,
         entry.merchant,
@@ -135,9 +137,7 @@ function filterEntries(
         destinationAccount?.name,
         parentCategory?.name,
         category?.name,
-        member?.displayName,
-        member?.userId,
-        entry.creatorUserId,
+        subject?.name,
         ...(entry.tags ?? []),
       ]
         .filter(Boolean)

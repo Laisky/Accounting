@@ -1,5 +1,5 @@
 import type { TFunction } from 'i18next';
-import type { Account, BookMember, Category, Entry } from '@/lib/api/ledger';
+import type { Account, BookSubject, Category, Entry } from '@/lib/api/ledger';
 import { convertEntryAmountCents } from '@/lib/money';
 import type { DonutSegment, RankedItem, TrendBucket, TrendData } from './ReportVisuals';
 import { reportColors } from './reportColors';
@@ -7,8 +7,8 @@ import { reportColors } from './reportColors';
 export type FlowFilter = 'all' | 'expense' | 'income';
 type ReportFlow = 'expense' | 'income' | 'balance';
 export type TimeMode = 'year' | 'month';
-export type ReportTab = 'trend' | 'category' | 'subcategory' | 'member' | 'account' | 'merchant' | 'tag';
-export type SectionReportTab = Extract<ReportTab, 'category' | 'subcategory' | 'member'>;
+export type ReportTab = 'trend' | 'category' | 'subcategory' | 'subject' | 'account' | 'merchant' | 'tag';
+export type SectionReportTab = Extract<ReportTab, 'category' | 'subcategory' | 'subject'>;
 type ReportFlowSection = {
   flow: ReportFlow;
   items: RankedItem[];
@@ -19,7 +19,7 @@ export const reportTabs: Array<{ id: ReportTab }> = [
   { id: 'trend' },
   { id: 'category' },
   { id: 'subcategory' },
-  { id: 'member' },
+  { id: 'subject' },
   { id: 'account' },
   { id: 'merchant' },
   { id: 'tag' },
@@ -43,7 +43,7 @@ export function filterEntries(entries: Entry[], flowFilter: FlowFilter, timeMode
 export function buildRankedItems(
   t: TFunction,
   entries: Entry[],
-  tab: ReportTab,
+  tab: Exclude<ReportTab, 'subject'>,
   categories: Category[],
   accounts: Account[],
   currencyCode: string,
@@ -90,7 +90,7 @@ export function buildDonutSegments(items: RankedItem[]): DonutSegment[] {
 export function buildDimensionFlowSections(
   t: TFunction,
   entries: Entry[],
-  tab: SectionReportTab,
+  tab: Exclude<SectionReportTab, 'subject'>,
   categories: Category[],
   accounts: Account[],
   timeMode: TimeMode,
@@ -118,7 +118,7 @@ export function buildDimensionFlowSections(
 function buildDimensionFlowItems(
   t: TFunction,
   entries: Entry[],
-  tab: SectionReportTab,
+  tab: Exclude<SectionReportTab, 'subject'>,
   flow: ReportFlow,
   categories: Category[],
   accounts: Account[],
@@ -160,25 +160,25 @@ function buildDimensionFlowItems(
   }));
 }
 
-export function buildMemberFlowSections(
+export function buildSubjectFlowSections(
   t: TFunction,
   entries: Entry[],
-  members: BookMember[],
+  subjects: BookSubject[],
   timeMode: TimeMode,
   cursorDate: Date,
   currencyCode: string,
   rates: Map<string, number>,
 ): ReportFlowSection[] {
   return (['expense', 'income', 'balance'] as ReportFlow[]).map((flow) => {
-    const items = buildMemberItems(t, entries, members, flow, timeMode, cursorDate, currencyCode, rates);
+    const items = buildSubjectItems(t, entries, subjects, flow, timeMode, cursorDate, currencyCode, rates);
     return { flow, items, segments: buildDonutSegments(items.slice(1)) };
   });
 }
 
-function buildMemberItems(
+function buildSubjectItems(
   t: TFunction,
   entries: Entry[],
-  members: BookMember[],
+  subjects: BookSubject[],
   flow: ReportFlow,
   timeMode: TimeMode,
   cursorDate: Date,
@@ -186,6 +186,7 @@ function buildMemberItems(
   rates: Map<string, number>,
 ): RankedItem[] {
   const rows = new Map<string, RankedItem>();
+  const subjectIndex = new Map(subjects.map((subject) => [subject.id, subject]));
   const filtered =
     flow === 'balance'
       ? filterEntries(entries, 'all', timeMode, cursorDate)
@@ -196,10 +197,10 @@ function buildMemberItems(
     if (converted === null) {
       continue;
     }
-    const key = entry.creatorUserId || 'no-member';
+    const key = entry.subjectId;
     const current = rows.get(key) ?? {
       id: key,
-      label: memberLabel(t, entry, members),
+      label: subjectIndex.get(key)?.name ?? t('reports.labels.unknownSubject'),
       amountCents: 0,
       count: 0,
       percent: 0,
@@ -222,8 +223,8 @@ function buildMemberItems(
     flow === 'balance' ? ranked.reduce((sum, row) => sum + Math.abs(row.amountCents), 0) : Math.abs(totalCents);
   return [
     {
-      id: 'shared-total',
-      label: t('reports.member.sharedTotal'),
+      id: 'subject-total',
+      label: t('reports.subject.total'),
       amountCents: totalCents,
       count: totalCount,
       percent: denominator > 0 ? 100 : 0,
@@ -285,15 +286,6 @@ export function buildTrendData(
   };
 }
 
-function memberLabel(t: TFunction, entry: Entry, members: BookMember[]): string {
-  const importedMember = (entry as Entry & { member?: string }).member;
-  if (importedMember) {
-    return importedMember;
-  }
-  const member = members.find((item) => item.userId === entry.creatorUserId);
-  return member?.displayName || entry.creatorUserId || t('reports.labels.noMember');
-}
-
 // rootCategory follows the existing category hierarchy for the high-level report.
 // A missing parent or unexpected legacy cycle retains the original category.
 function rootCategory(category: Category | undefined, categories: ReadonlyMap<string, Category>): Category | undefined {
@@ -313,7 +305,7 @@ function rootCategory(category: Category | undefined, categories: ReadonlyMap<st
 function dimensionKeys(
   t: TFunction,
   entry: Entry,
-  tab: ReportTab,
+  tab: Exclude<ReportTab, 'subject'>,
   categories: ReadonlyMap<string, Category>,
   accounts: Account[],
 ): Array<Pick<RankedItem, 'id' | 'label'>> {
@@ -324,10 +316,6 @@ function dimensionKeys(
     case 'category':
     case 'subcategory':
       return [{ id: category?.id ?? 'uncategorized', label: category?.name ?? t('reports.labels.uncategorized') }];
-    case 'member': {
-      const member = (entry as Entry & { member?: string }).member;
-      return [{ id: member || 'no-member', label: member || t('reports.labels.noMember') }];
-    }
     case 'account':
       return [
         { id: account?.id ?? 'unassigned-account', label: account?.name ?? t('reports.labels.unassignedAccount') },
@@ -416,16 +404,16 @@ export function reportHeading(t: TFunction, tab: ReportTab, flowFilter: FlowFilt
 }
 
 export function flowSectionTitle(t: TFunction, tab: SectionReportTab, flow: ReportFlow): string {
-  if (tab === 'member') {
-    return memberReportHeading(t, flow);
+  if (tab === 'subject') {
+    return subjectReportHeading(t, flow);
   }
 
   return t('reports.panel.eyebrow', { dimension: t(`reports.tabs.${tab}`), flow: reportFlowLabel(t, flow) });
 }
 
 export function flowSectionHeading(t: TFunction, tab: SectionReportTab, flow: ReportFlow): string {
-  if (tab === 'member') {
-    return memberReportHeading(t, flow);
+  if (tab === 'subject') {
+    return subjectReportHeading(t, flow);
   }
 
   return t('reports.panel.heading', { dimension: t(`reports.tabs.${tab}`), target: reportFlowLabel(t, flow) });
@@ -435,12 +423,12 @@ function reportFlowLabel(t: TFunction, flow: ReportFlow): string {
   return flow === 'balance' ? t('reports.flow.balance') : t(`common.flow.${flow}`);
 }
 
-export function memberReportHeading(t: TFunction, flow: ReportFlow): string {
-  return t(`reports.member.${flow}`);
+export function subjectReportHeading(t: TFunction, flow: ReportFlow): string {
+  return t(`reports.subject.${flow}`);
 }
 
 export function isSectionReportTab(tab: ReportTab): tab is SectionReportTab {
-  return tab === 'category' || tab === 'subcategory' || tab === 'member';
+  return tab === 'category' || tab === 'subcategory' || tab === 'subject';
 }
 
 export function reportTabPath(tab: ReportTab): string {

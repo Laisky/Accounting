@@ -3,7 +3,6 @@ import { AlertCircle, CheckCircle2, FileSpreadsheet, UploadCloud } from 'lucide-
 import { type ChangeEvent, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Spinner } from '@/components/Spinner';
-import { type AuthActor } from '@/lib/api/auth';
 import {
   applyWacaiImport,
   previewWacaiImport,
@@ -13,7 +12,7 @@ import {
   type ImportTransferLegMappings,
   type ImportAccountPlan,
 } from '@/lib/api/imports';
-import { type BookListItem, type BookMember } from '@/lib/api/ledger';
+import { type BookListItem, type BookSubject } from '@/lib/api/ledger';
 import { apiErrorMessage } from '@/lib/apiErrorMessage';
 import './import-preview.css';
 import { ImportAccountMappings } from './ImportAccountMappings';
@@ -28,9 +27,8 @@ type PreviewMetric = {
 };
 
 type ImportPreviewViewProps = {
-  actor: AuthActor;
   books: BookListItem[];
-  members: BookMember[];
+  subjects: BookSubject[];
   onCreateBook: (name: string) => Promise<string>;
   selectedBookId: string;
   setSelectedBookId: (bookID: string) => void;
@@ -39,16 +37,10 @@ type ImportPreviewViewProps = {
   onProcessingChange: (label: string) => void;
 };
 
-type MemberMappingRequirement = {
-  sourceName: string;
-  suggestedUserID: string;
-};
-
 // ImportPreviewView renders the mobile Wacai preview workflow.
 export function ImportPreviewView({
-  actor,
   books,
-  members,
+  subjects,
   onApplied,
   onCreateBook,
   onProcessingChange,
@@ -60,16 +52,16 @@ export function ImportPreviewView({
   const [stage, setStage] = useState<ImportStage>('empty');
   const [previewBatch, setPreviewBatch] = useState<ImportPreviewBatch | null>(null);
   const [applyResult, setApplyResult] = useState<ImportApplyResponse | null>(null);
-  const [memberMappings, setMemberMappings] = useState<Record<string, string>>({});
+  const [subjectReview, setSubjectReview] = useState<{ scope: string; mappings: Record<string, string> }>({
+    scope: '',
+    mappings: {},
+  });
   const [newBookName, setNewBookName] = useState('');
   const [error, setError] = useState('');
   const [isCreatingBook, setIsCreatingBook] = useState(false);
   const inputRef = useRef<HTMLInputElement | null>(null);
   const metrics = usePreviewMetrics(previewBatch);
-  const memberRequirements = useMemberMappingRequirements(previewBatch, actor, members);
-  const effectiveMemberMappings = useEffectiveMemberMappings(memberRequirements, memberMappings);
-  const missingMembers = memberRequirements.filter((requirement) => !effectiveMemberMappings[requirement.sourceName]);
-  const hasMissingMemberMappings = missingMembers.length > 0;
+  const sourceSubjects = useMemo(() => sourceSubjectNames(previewBatch), [previewBatch]);
   const suggestedBookName = previewBatch?.detected.books?.[0] ?? '';
   const [accountReview, setAccountReview] = useState<{ scope: string; mappings: Record<string, string> }>({
     scope: '',
@@ -80,6 +72,7 @@ export function ImportPreviewView({
     mappings: {},
   });
   const accountScope = selectedBookId + ':' + (previewBatch?.id ?? '');
+  const subjectMappings = subjectReview.scope === accountScope ? subjectReview.mappings : {};
   const accountMappings = accountReview.scope === accountScope ? accountReview.mappings : {};
   const transferLegMappings = transferReview.scope === accountScope ? transferReview.mappings : {};
   const hasTransferMappings = Object.keys(transferLegMappings).length > 0;
@@ -101,11 +94,6 @@ export function ImportPreviewView({
   const reviewItems: ImportReviewItem[] = [];
   if (previewBatch && stage === 'staged') {
     if (!selectedBookId) reviewItems.push({ target: 'import-destination', label: t('imports.checklist.destination') });
-    if (missingMembers.length)
-      reviewItems.push({
-        target: 'import-members',
-        label: t('imports.checklist.members', { count: missingMembers.length }),
-      });
     if (previewBatch.errorCount)
       reviewItems.push({
         target: 'import-rows',
@@ -131,12 +119,7 @@ export function ImportPreviewView({
     }
   }
   const readyToImport = Boolean(
-    previewBatch &&
-    selectedBookId &&
-    previewBatch.errorCount === 0 &&
-    !hasMissingMemberMappings &&
-    accountPlanReady &&
-    stage === 'staged',
+    previewBatch && selectedBookId && previewBatch.errorCount === 0 && accountPlanReady && stage === 'staged',
   );
 
   function handleAccountMappingChange(key: string, value: string) {
@@ -152,7 +135,7 @@ export function ImportPreviewView({
     setSelectedFile(file);
     setPreviewBatch(null);
     setApplyResult(null);
-    setMemberMappings({});
+    setSubjectReview({ scope: '', mappings: {} });
     setError('');
     setStage(file ? 'ready' : 'empty');
   }
@@ -162,7 +145,7 @@ export function ImportPreviewView({
     setSelectedFile(null);
     setPreviewBatch(null);
     setApplyResult(null);
-    setMemberMappings({});
+    setSubjectReview({ scope: '', mappings: {} });
     setError('');
     setStage('empty');
     if (inputRef.current) {
@@ -183,7 +166,7 @@ export function ImportPreviewView({
       const batch = await previewWacaiImport(selectedFile);
       setPreviewBatch(batch);
       setApplyResult(null);
-      setMemberMappings(defaultMemberMappings(batch, actor, members));
+      setSubjectReview({ scope: '', mappings: {} });
       setStage('staged');
     } catch (err) {
       setPreviewBatch(null);
@@ -196,13 +179,7 @@ export function ImportPreviewView({
 
   // handleApplyImport receives no parameters, applies the staged batch, and refreshes surrounding ledger data.
   async function handleApplyImport() {
-    if (
-      !previewBatch ||
-      !selectedBookId ||
-      previewBatch.errorCount > 0 ||
-      hasMissingMemberMappings ||
-      !accountPlanReady
-    ) {
+    if (!previewBatch || !selectedBookId || previewBatch.errorCount > 0 || !accountPlanReady) {
       return;
     }
 
@@ -213,7 +190,7 @@ export function ImportPreviewView({
       const result = await applyWacaiImport({
         batch: previewBatch,
         bookId: selectedBookId,
-        memberMappings: effectiveMemberMappings,
+        subjectMappings,
         accountMappings,
         transferLegMappings,
       });
@@ -228,9 +205,11 @@ export function ImportPreviewView({
     }
   }
 
-  // handleMemberMappingChange receives a source name and stores the typed uid or email reference.
-  function handleMemberMappingChange(sourceName: string, value: string) {
-    setMemberMappings((current) => ({ ...current, [sourceName]: value }));
+  // An omitted selection asks the backend to create/reuse an unlinked source subject.
+  function handleSubjectMappingChange(sourceName: string, value: string) {
+    const mappings = { ...subjectMappings };
+    if (!value) delete mappings[sourceName];
+    setSubjectReview({ scope: accountScope, mappings: value ? { ...mappings, [sourceName]: value } : mappings });
   }
 
   // handleCreateDestinationBook receives no parameters and creates a destination book from the typed name.
@@ -362,10 +341,12 @@ export function ImportPreviewView({
           </div>
 
           <DetectedValues batch={previewBatch} />
-          <MemberMappings
-            mappings={memberMappings}
-            requirements={memberRequirements}
-            onChange={handleMemberMappingChange}
+          <SubjectMappings
+            mappings={subjectMappings}
+            sourceNames={sourceSubjects}
+            subjects={subjects}
+            disabled={!selectedBookId || stage !== 'staged'}
+            onChange={handleSubjectMappingChange}
           />
           {planEnabled && baselinePlan.data ? (
             <ImportAccountMappings
@@ -502,55 +483,60 @@ function BookDestination({
   );
 }
 
-// MemberMappings receives required source members and renders uid/email mapping controls.
-function MemberMappings({
+// Explicit subject mapping is optional and never links or creates a sign-in account.
+function SubjectMappings({
   mappings,
   onChange,
-  requirements,
+  sourceNames,
+  subjects,
+  disabled,
 }: {
   mappings: Record<string, string>;
   onChange: (sourceName: string, value: string) => void;
-  requirements: MemberMappingRequirement[];
+  sourceNames: string[];
+  subjects: BookSubject[];
+  disabled: boolean;
 }) {
   const { t } = useTranslation();
-
-  if (!requirements.length) {
-    return null;
-  }
+  const activeSubjects = subjects.filter((subject) => !subject.archived);
+  if (!sourceNames.length) return null;
 
   return (
-    <div
-      id="import-members"
-      tabIndex={-1}
-      className="mobileImportMemberMappings"
-      aria-label={t('imports.a11y.memberMappings')}
-    >
+    <section className="mobileImportSubjectMappings" aria-label={t('imports.a11y.subjectMappings')}>
       <div className="mobileImportSectionHeader">
-        <span>{t('imports.memberMapping.title')}</span>
-        <strong>{t('imports.memberMapping.required', { value: requirements.length })}</strong>
+        <span>{t('imports.subjectMapping.title')}</span>
       </div>
-      <p>{t('imports.memberMapping.description')}</p>
+      <p>{t('imports.subjectMapping.description')}</p>
       <div className="mobileImportMappingRows">
-        {requirements.map((requirement) => (
-          <label key={requirement.sourceName} className="mobileImportMappingRow">
-            <span>{requirement.sourceName}</span>
-            <input
-              type="text"
-              autoCapitalize="none"
-              autoCorrect="off"
-              value={mappings[requirement.sourceName] ?? ''}
-              placeholder={requirement.suggestedUserID || t('imports.memberMapping.placeholder')}
-              aria-label={t('imports.memberMapping.userReference', { name: requirement.sourceName })}
-              data-import-required={!mappings[requirement.sourceName]?.trim() && !requirement.suggestedUserID}
-              onChange={(event) => onChange(requirement.sourceName, event.target.value)}
-            />
-            {requirement.suggestedUserID ? (
-              <small>{t('imports.memberMapping.matched', { value: requirement.suggestedUserID })}</small>
-            ) : null}
-          </label>
-        ))}
+        {sourceNames.map((sourceName) => {
+          const label = sourceName || t('imports.subjectMapping.unspecified');
+          const selected = Object.hasOwn(mappings, sourceName) ? mappings[sourceName] : '';
+          return (
+            <label key={sourceName} className="mobileImportMappingRow">
+              <span>{label}</span>
+              <select
+                value={selected}
+                disabled={disabled}
+                aria-label={t('imports.subjectMapping.forSource', { name: label })}
+                onChange={(event) => onChange(sourceName, event.target.value)}
+              >
+                <option value="">{t('imports.subjectMapping.automatic')}</option>
+                {selected && !activeSubjects.some((subject) => subject.id === selected) ? (
+                  <option value={selected} disabled>
+                    {t('mobile.subjects.unknown')}
+                  </option>
+                ) : null}
+                {activeSubjects.map((subject) => (
+                  <option key={subject.id} value={subject.id}>
+                    {subject.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+          );
+        })}
       </div>
-    </div>
+    </section>
   );
 }
 
@@ -692,119 +678,15 @@ function MonetaryReviewSummary({ plan }: { plan: ImportAccountPlan }) {
   );
 }
 
-// useMemberMappingRequirements receives preview data and returns non-self source members that need resolution.
-function useMemberMappingRequirements(
-  batch: ImportPreviewBatch | null,
-  actor: AuthActor,
-  members: BookMember[],
-): MemberMappingRequirement[] {
-  return useMemo(() => {
-    if (!batch) {
-      return [];
-    }
-
-    return memberMappingRequirements(batch, actor, members);
-  }, [actor, batch, members]);
-}
-
-// useEffectiveMemberMappings receives requirements and typed values, then returns the mappings to submit.
-function useEffectiveMemberMappings(
-  requirements: MemberMappingRequirement[],
-  mappings: Record<string, string>,
-): Record<string, string> {
-  return useMemo(() => {
-    const effectiveMappings: Record<string, string> = {};
-    for (const requirement of requirements) {
-      const userReference = mappings[requirement.sourceName]?.trim() || requirement.suggestedUserID.trim();
-      if (userReference) {
-        effectiveMappings[requirement.sourceName] = userReference;
-      }
-    }
-
-    return effectiveMappings;
-  }, [mappings, requirements]);
-}
-
-// defaultMemberMappings receives preview data and returns known member-name matches.
-function defaultMemberMappings(
-  batch: ImportPreviewBatch,
-  actor: AuthActor,
-  members: BookMember[],
-): Record<string, string> {
-  return Object.fromEntries(
-    memberMappingRequirements(batch, actor, members)
-      .filter((requirement) => requirement.suggestedUserID)
-      .map((requirement) => [requirement.sourceName, requirement.suggestedUserID]),
-  );
-}
-
-// memberMappingRequirements receives preview data and returns unique non-self source members with optional known matches.
-function memberMappingRequirements(
-  batch: ImportPreviewBatch,
-  actor: AuthActor,
-  members: BookMember[],
-): MemberMappingRequirement[] {
-  const names: string[] = [];
+// The backend detected list covers primary source labels beyond the bounded row sample.
+// Preserve case and distinguish a blank primary label from a literal "Unspecified" name.
+function sourceSubjectNames(batch: ImportPreviewBatch | null): string[] {
+  if (!batch) return [];
+  const names = new Set((batch.detected.members ?? []).map((name) => name.trim()));
   for (const row of batch.rows) {
-    if (row.errors?.length) {
-      continue;
-    }
-    for (const sourceName of [row.member, ...(row.participants ?? [])]) {
-      const normalized = normalizeImportMemberName(sourceName);
-      if (
-        !normalized ||
-        isSelfImportMember(normalized, actor) ||
-        names.some((name) => normalizeImportMemberName(name) === normalized)
-      ) {
-        continue;
-      }
-      names.push(sourceName ?? '');
-    }
+    if (!row.errors?.length) names.add((row.member ?? '').trim());
   }
-
-  // The complete backend detected-member list includes names after the preview
-  // sample. Never skip their required mappings simply because rows are sampled.
-  if ((batch.totalRows ?? batch.rows.length) > batch.rows.length) {
-    for (const sourceName of batch.detected.members ?? []) {
-      const normalized = normalizeImportMemberName(sourceName);
-      if (
-        normalized &&
-        !isSelfImportMember(normalized, actor) &&
-        !names.some((name) => normalizeImportMemberName(name) === normalized)
-      ) {
-        names.push(sourceName);
-      }
-    }
-  }
-
-  return names.map((sourceName) => {
-    const knownMember = members.find((member) => {
-      const sourceKey = normalizeImportMemberName(sourceName);
-      return (
-        normalizeImportMemberName(member.userId) === sourceKey ||
-        normalizeImportMemberName(member.displayName) === sourceKey
-      );
-    });
-
-    return { sourceName, suggestedUserID: knownMember?.userId ?? '' };
-  });
-}
-
-// isSelfImportMember reports whether a source member name identifies the current actor.
-function isSelfImportMember(sourceName: string, actor: AuthActor): boolean {
-  return [
-    'self',
-    'me',
-    'myself',
-    '自己',
-    normalizeImportMemberName(actor.userId),
-    normalizeImportMemberName(actor.email),
-  ].includes(sourceName);
-}
-
-// normalizeImportMemberName receives a source name and returns a case-insensitive mapping key.
-function normalizeImportMemberName(sourceName?: string): string {
-  return (sourceName ?? '').trim().toLowerCase();
+  return [...names];
 }
 
 // previewRowTitle receives a preview row and fallback copy and returns a compact row title.

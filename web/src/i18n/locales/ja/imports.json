@@ -9,11 +9,11 @@
       "importData": "データをインポート",
       "importReview": "インポートのレビュー",
       "ledgerSummary": "台帳サマリー",
-      "memberMappings": "Member mappings",
       "openActivity": "アクティビティを開く",
       "previewSummary": "インポートプレビューのサマリー",
       "rowDiagnostics": "インポート行の診断",
-      "uploadFile": "Wacai のエクスポートファイルをアップロード"
+      "uploadFile": "Wacai のエクスポートファイルをアップロード",
+      "subjectMappings": "記帳対象"
     },
     "acceptedFormat": "Supported formats: CSV or XLSX",
     "auditEvents": "監査イベント",
@@ -36,7 +36,7 @@
       "books": "帳簿",
       "categories": "カテゴリ",
       "currencies": "通貨",
-      "members": "メンバー",
+      "members": "記帳対象",
       "merchants": "取引先",
       "tags": "タグ"
     },
@@ -53,15 +53,6 @@
     },
     "fileSummary": "{{type}} - {{size}} MB",
     "heading": "Wacai の帳簿をクリーンな台帳にインポートします。",
-    "memberMapping": {
-      "description": "Map each source name to an existing UID or email.",
-      "matched": "Known member: {{value}}",
-      "missing": "Add member mappings before applying.",
-      "placeholder": "UID or email",
-      "required": "{{value}} required",
-      "title": "Member mappings",
-      "userReference": "UID or email for {{name}}"
-    },
     "missingFields": "不足しているソースフィールド: {{fields}}",
     "noAuditEvents": "監査イベントはまだありません。",
     "noFileSelected": "ファイルが選択されていません",
@@ -147,7 +138,6 @@
       "checking": "ファイルと口座を確認中…",
       "ready": "インポートできます。",
       "destination": "インポート先の帳簿を選択または作成",
-      "members": "{{count}} 人のメンバーを確認",
       "accounts": "{{count}} 件の口座を確認",
       "transfers": "{{count}} 件の振替を確認",
       "amounts": "{{count}} 件の金額または履歴を確認",
@@ -155,6 +145,13 @@
       "checkFailed": "口座を確認できませんでした。再試行してください。",
       "retry": "再試行",
       "back": "インポートに戻る"
+    },
+    "subjectMapping": {
+      "title": "記帳対象",
+      "description": "既存の対象を選ぶか、元の名称でメンバー未関連付けの対象を自動作成できます。ログインアカウントは不要です。",
+      "automatic": "未関連付けの対象を自動作成",
+      "forSource": "{{name}} の記帳対象",
+      "unspecified": "未指定の記帳対象"
     }
   }
 }

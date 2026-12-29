@@ -9,11 +9,11 @@
       "importData": "Import data",
       "importReview": "Import review",
       "ledgerSummary": "Ledger summary",
-      "memberMappings": "Member mappings",
       "openActivity": "Open activity",
       "previewSummary": "Import preview summary",
       "rowDiagnostics": "Import row diagnostics",
-      "uploadFile": "Upload Wacai export file"
+      "uploadFile": "Upload Wacai export file",
+      "subjectMappings": "Bookkeeping subjects"
     },
     "acceptedFormat": "Accepted formats: CSV or XLSX",
     "auditEvents": "Audit events",
@@ -36,7 +36,7 @@
       "books": "Books",
       "categories": "Categories",
       "currencies": "Currencies",
-      "members": "Members",
+      "members": "Bookkeeping subjects",
       "merchants": "Merchants",
       "tags": "Tags"
     },
@@ -53,15 +53,6 @@
     },
     "fileSummary": "{{type}} - {{size}} MB",
     "heading": "Import transactions from Wacai.",
-    "memberMapping": {
-      "description": "Choose the existing member account for each name in the original file.",
-      "matched": "Known member: {{value}}",
-      "missing": "Choose the corresponding members before importing.",
-      "placeholder": "UID or email",
-      "required": "{{value}} required",
-      "title": "Member review",
-      "userReference": "UID or email for {{name}}"
-    },
     "missingFields": "Missing source fields: {{fields}}",
     "noAuditEvents": "No audit events yet.",
     "noFileSelected": "No file selected",
@@ -147,7 +138,6 @@
       "checking": "Checking the file and accounts…",
       "ready": "Ready to import.",
       "destination": "Choose or create a destination ledger",
-      "members": "Members to review: {{count}}",
       "accounts": "Account choices to review: {{count}}",
       "transfers": "Transfers to review: {{count}}",
       "amounts": "Amount or history issues: {{count}}",
@@ -155,6 +145,13 @@
       "checkFailed": "Could not check accounts. Try again.",
       "retry": "Try again",
       "back": "Back to import"
+    },
+    "subjectMapping": {
+      "title": "Bookkeeping subjects",
+      "description": "Choose an existing subject or create an unlinked subject from the source name automatically. No sign-in account is needed.",
+      "automatic": "Create unlinked subject automatically",
+      "forSource": "Subject for {{name}}",
+      "unspecified": "Unspecified source subject"
     }
   }
 }

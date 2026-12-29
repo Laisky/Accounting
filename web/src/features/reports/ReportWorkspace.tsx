@@ -4,7 +4,7 @@ import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router';
 import { useAccountsQuery, useExchangeRatesQuery } from '@/hooks/useAccounts';
-import { useBookMembersQuery } from '@/hooks/useBookMembers';
+import { useBookSubjectsQuery } from '@/hooks/useBookSubjects';
 import { useBooksQuery } from '@/hooks/useBooks';
 import { useCategoriesQuery } from '@/hooks/useCategories';
 import { useAllEntriesQuery } from '@/hooks/useEntries';
@@ -14,7 +14,7 @@ import { ReportBreakdownPanel, TrendPanel } from './ReportVisuals';
 import {
   buildDimensionFlowSections,
   buildDonutSegments,
-  buildMemberFlowSections,
+  buildSubjectFlowSections,
   buildRankedItems,
   buildTrendData,
   filterEntries,
@@ -22,7 +22,7 @@ import {
   flowSectionTitle,
   formatPeriod,
   isSectionReportTab,
-  memberReportHeading,
+  subjectReportHeading,
   reportHeading,
   reportTabPath,
   reportTabs,
@@ -45,6 +45,7 @@ export function ReportWorkspace({ activeTab, baseCurrency }: ReportWorkspaceProp
   const { t } = useTranslation();
   const navigate = useNavigate();
   const [selectedBookId, setSelectedBookId] = useState('');
+  const [subjectScope, setSubjectScope] = useState({ bookId: '', subjectId: '' });
   const [flowFilter, setFlowFilter] = useState<FlowFilter>('all');
   const [timeMode, setTimeMode] = useState<TimeMode>('month');
   const [cursorDate, setCursorDate] = useState(() => startOfMonth(new Date()));
@@ -60,10 +61,14 @@ export function ReportWorkspace({ activeTab, baseCurrency }: ReportWorkspaceProp
   const effectiveBookId = selectedBookId || books[0]?.id || '';
   const categoriesQuery = useCategoriesQuery(effectiveBookId);
   const entriesQuery = useAllEntriesQuery(effectiveBookId);
-  const membersQuery = useBookMembersQuery(effectiveBookId);
+  const subjectsQuery = useBookSubjectsQuery(effectiveBookId);
   const categories = useMemo(() => categoriesQuery.data ?? [], [categoriesQuery.data]);
-  const entries = useMemo(() => entriesQuery.data ?? [], [entriesQuery.data]);
-  const members = useMemo(() => membersQuery.data ?? [], [membersQuery.data]);
+  const subjects = useMemo(() => subjectsQuery.data ?? [], [subjectsQuery.data]);
+  const selectedSubjectId = subjectScope.bookId === effectiveBookId ? subjectScope.subjectId : '';
+  const entries = useMemo(
+    () => (entriesQuery.data ?? []).filter((entry) => !selectedSubjectId || entry.subjectId === selectedSubjectId),
+    [entriesQuery.data, selectedSubjectId],
+  );
   const selectedBook = books.find((book) => book.id === effectiveBookId) ?? books[0];
   const reportCurrency = baseCurrency ?? selectedBook?.reportingCurrency ?? 'USD';
   const filteredEntries = useMemo(
@@ -72,7 +77,10 @@ export function ReportWorkspace({ activeTab, baseCurrency }: ReportWorkspaceProp
   );
   const rateIndex = useMemo(() => buildRateIndex(rates), [rates]);
   const rankedItems = useMemo(
-    () => buildRankedItems(t, filteredEntries, activeTab, categories, accounts, reportCurrency, rateIndex),
+    () =>
+      activeTab === 'subject'
+        ? []
+        : buildRankedItems(t, filteredEntries, activeTab, categories, accounts, reportCurrency, rateIndex),
     [activeTab, accounts, categories, filteredEntries, rateIndex, reportCurrency, t],
   );
   const visibleItems = isExpanded ? rankedItems : rankedItems.slice(0, 5);
@@ -112,34 +120,41 @@ export function ReportWorkspace({ activeTab, baseCurrency }: ReportWorkspaceProp
       ),
     [accounts, categories, cursorDate, entries, rateIndex, reportCurrency, t, timeMode],
   );
-  const memberSections = useMemo(
-    () => buildMemberFlowSections(t, entries, members, timeMode, cursorDate, reportCurrency, rateIndex),
-    [cursorDate, entries, members, rateIndex, reportCurrency, t, timeMode],
+  const subjectSections = useMemo(
+    () => buildSubjectFlowSections(t, entries, subjects, timeMode, cursorDate, reportCurrency, rateIndex),
+    [cursorDate, entries, subjects, rateIndex, reportCurrency, t, timeMode],
   );
   const trendRows = useMemo(
     () => buildTrendData(entries, timeMode, cursorDate, reportCurrency, rateIndex),
     [cursorDate, entries, rateIndex, reportCurrency, timeMode],
   );
-  const memberSingleFlow: Extract<FlowFilter, 'expense' | 'income'> = flowFilter === 'income' ? 'income' : 'expense';
-  const memberSingleSection = memberSections.find((section) => section.flow === memberSingleFlow) ?? memberSections[0];
-  const memberSingleItems = memberSingleSection?.items ?? [];
-  const memberSingleSegments = memberSingleSection?.segments ?? [];
+  const subjectSingleFlow: Extract<FlowFilter, 'expense' | 'income'> = flowFilter === 'income' ? 'income' : 'expense';
+  const subjectSingleSection =
+    subjectSections.find((section) => section.flow === subjectSingleFlow) ?? subjectSections[0];
+  const subjectSingleItems = subjectSingleSection?.items ?? [];
+  const subjectSingleSegments = subjectSingleSection?.segments ?? [];
   const sectionReportTab: SectionReportTab = isSectionReportTab(activeTab) ? activeTab : 'category';
   const allFlowSections =
     sectionReportTab === 'category'
       ? categorySections
       : sectionReportTab === 'subcategory'
         ? subcategorySections
-        : memberSections;
-  const visibleTotalCents = activeTab === 'trend' || flowFilter === 'all' ? trendRows.balanceCents : totalCents;
+        : subjectSections;
+  const visibleTotalCents =
+    activeTab === 'trend' || flowFilter === 'all'
+      ? trendRows.balanceCents
+      : activeTab === 'subject'
+        ? (subjectSingleItems[0]?.amountCents ?? 0)
+        : totalCents;
   const shouldShowFlowSections = flowFilter === 'all' && isSectionReportTab(activeTab);
   const activeTabPanelId = `report-panel-${activeTab}`;
   const activeTabButtonId = `report-tab-${activeTab}`;
-  const isLoading = booksQuery.isLoading || (Boolean(effectiveBookId) && entriesQuery.isLoading);
+  const isLoading =
+    booksQuery.isLoading || (Boolean(effectiveBookId) && (entriesQuery.isLoading || subjectsQuery.isLoading));
   const error =
     booksQuery.isError || accountsQuery.isError
       ? t('reports.error.loadFailed')
-      : entriesQuery.isError || categoriesQuery.isError || membersQuery.isError
+      : entriesQuery.isError || categoriesQuery.isError || subjectsQuery.isError
         ? t('reports.error.dataFailed')
         : '';
 
@@ -201,6 +216,7 @@ export function ReportWorkspace({ activeTab, baseCurrency }: ReportWorkspaceProp
             value={selectedBook?.id ?? ''}
             onChange={(event) => {
               setSelectedBookId(event.target.value);
+              setSubjectScope({ bookId: event.target.value, subjectId: '' });
               setIsExpanded(false);
             }}
             disabled={!books.length}
@@ -240,6 +256,13 @@ export function ReportWorkspace({ activeTab, baseCurrency }: ReportWorkspaceProp
             {selectedBook?.name ?? t('reports.noBook')}
           </span>
           <span>
+            <strong>{t('reports.filter.subject')}</strong>
+            {selectedSubjectId
+              ? (subjects.find((subject) => subject.id === selectedSubjectId)?.name ??
+                t('reports.labels.unknownSubject'))
+              : t('reports.filter.allSubjects')}
+          </span>
+          <span>
             <strong>{t('reports.filter.flow')}</strong>
             {t(`common.flow.${flowFilter}`)}
           </span>
@@ -255,6 +278,22 @@ export function ReportWorkspace({ activeTab, baseCurrency }: ReportWorkspaceProp
       ) : null}
 
       <div className="reportControls" aria-label={t('reports.a11y.controls')}>
+        <select
+          aria-label={t('reports.filter.subject')}
+          value={selectedSubjectId}
+          disabled={!subjects.length || subjectsQuery.isError}
+          onChange={(event) => {
+            setSubjectScope({ bookId: effectiveBookId, subjectId: event.target.value });
+            setIsExpanded(false);
+          }}
+        >
+          <option value="">{t('reports.filter.allSubjects')}</option>
+          {subjects.map((subject) => (
+            <option key={subject.id} value={subject.id}>
+              {subject.name}
+            </option>
+          ))}
+        </select>
         <div className="reportSegmented" aria-label={t('reports.a11y.flowFilter')}>
           {(['all', 'expense', 'income'] as FlowFilter[]).map((filter) => (
             <button
@@ -270,7 +309,7 @@ export function ReportWorkspace({ activeTab, baseCurrency }: ReportWorkspaceProp
             </button>
           ))}
         </div>
-        <div className="reportSegmented" aria-label={t('reports.a11y.timeMode')}>
+        <div className="reportSegmented reportTimeMode" aria-label={t('reports.a11y.timeMode')}>
           {(['year', 'month'] as TimeMode[]).map((mode) => (
             <button
               key={mode}
@@ -336,11 +375,11 @@ export function ReportWorkspace({ activeTab, baseCurrency }: ReportWorkspaceProp
           aria-labelledby={activeTabButtonId}
         >
           {allFlowSections.map((section) => {
-            const isMemberSection = sectionReportTab === 'member';
-            const sectionTotalCents = isMemberSection
+            const isSubjectSection = sectionReportTab === 'subject';
+            const sectionTotalCents = isSubjectSection
               ? (section.items[0]?.amountCents ?? 0)
               : section.items.reduce((sum, item) => sum + item.amountCents, 0);
-            const sectionEntryCount = isMemberSection
+            const sectionEntryCount = isSubjectSection
               ? (section.items[0]?.count ?? 0)
               : section.items.reduce((sum, item) => sum + item.count, 0);
             return (
@@ -361,21 +400,21 @@ export function ReportWorkspace({ activeTab, baseCurrency }: ReportWorkspaceProp
             );
           })}
         </section>
-      ) : activeTab === 'member' ? (
+      ) : activeTab === 'subject' ? (
         <ReportBreakdownPanel
           currencyCode={reportCurrency}
-          entryCount={memberSingleItems[0]?.count ?? 0}
-          heading={memberReportHeading(t, memberSingleFlow)}
+          entryCount={subjectSingleItems[0]?.count ?? 0}
+          heading={subjectReportHeading(t, subjectSingleFlow)}
           isExpanded={isExpanded}
-          items={memberSingleItems}
+          items={subjectSingleItems}
           labelledBy={activeTabButtonId}
           onToggleExpanded={() => setIsExpanded((current) => !current)}
           panelId={activeTabPanelId}
           role="tabpanel"
-          segments={memberSingleSegments}
-          title={memberReportHeading(t, memberSingleFlow)}
-          totalCents={memberSingleItems[0]?.amountCents ?? 0}
-          visibleItems={isExpanded ? memberSingleItems : memberSingleItems.slice(0, 5)}
+          segments={subjectSingleSegments}
+          title={subjectReportHeading(t, subjectSingleFlow)}
+          totalCents={subjectSingleItems[0]?.amountCents ?? 0}
+          visibleItems={isExpanded ? subjectSingleItems : subjectSingleItems.slice(0, 5)}
         />
       ) : (
         <ReportBreakdownPanel

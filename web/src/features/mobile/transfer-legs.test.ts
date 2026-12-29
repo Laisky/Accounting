@@ -7,6 +7,7 @@ const entry: Entry = {
   id: 'synthetic-transfer',
   bookId: 'b',
   creatorUserId: 'owner',
+  subjectId: 'subject-1',
   type: 'transfer',
   accountId: 'source',
   destinationAccountId: 'destination',

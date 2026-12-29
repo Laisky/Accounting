@@ -6,6 +6,9 @@ type Schemas = components['schemas'];
 export type LedgerSummary = Schemas['LedgerSummary'];
 export type BookListItem = Schemas['BookListItem'];
 export type BookMember = Schemas['BookMember'];
+export type BookSubject = Schemas['BookSubject'];
+export type BookSubjectCreateInput = Schemas['BookSubjectCreateRequest'];
+export type BookSubjectUpdateInput = Schemas['BookSubjectUpdateRequest'];
 export type BookMemberCreateInput = Schemas['BookMemberCreateRequest'];
 export type BookMemberRole = Schemas['BookMemberRoleUpdateRequest']['role'];
 export type AccountGroup = Schemas['AccountGroup'];
@@ -66,6 +69,37 @@ export async function fetchBookMembers(bookId: string): Promise<BookMember[]> {
     `/api/v1/books/${encodeURIComponent(bookId)}/members?page=1&page_size=50`,
   );
   return list.items;
+}
+
+// fetchBookSubjects loads all active and archived subjects so historic transaction labels remain available.
+export async function fetchBookSubjects(bookId: string): Promise<BookSubject[]> {
+  const pageSize = 100;
+  const subjects: BookSubject[] = [];
+  for (let page = 1; ; page++) {
+    const result = await apiRequest<Schemas['BookSubjectList']>(
+      '/api/v1/books/' + encodeURIComponent(bookId) + '/subjects?page=' + page + '&page_size=' + pageSize,
+    );
+    subjects.push(...result.items);
+    if (subjects.length >= result.total || result.items.length === 0) return subjects;
+  }
+}
+
+export async function createBookSubject(bookId: string, input: BookSubjectCreateInput): Promise<BookSubject> {
+  return apiRequest<BookSubject>('/api/v1/books/' + encodeURIComponent(bookId) + '/subjects', {
+    method: 'POST',
+    body: input,
+  });
+}
+
+export async function updateBookSubject(
+  bookId: string,
+  subjectId: string,
+  input: BookSubjectUpdateInput,
+): Promise<BookSubject> {
+  return apiRequest<BookSubject>(
+    '/api/v1/books/' + encodeURIComponent(bookId) + '/subjects/' + encodeURIComponent(subjectId),
+    { method: 'PATCH', body: input },
+  );
 }
 
 // addBookMember receives an existing user's UID and role and returns the membership.

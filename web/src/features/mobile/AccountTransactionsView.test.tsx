@@ -1,7 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
-import { type Account, type BookMember, type Category, type Entry } from '@/lib/api/ledger';
+import { type Account, type BookSubject, type Category, type Entry } from '@/lib/api/ledger';
 import { AccountTransactionsView } from './AccountTransactionsView';
 import { TransactionSearchView } from './TransactionSearchView';
 import { accountEntries } from './account-transaction-utils';
@@ -49,12 +49,12 @@ const categories: Category[] = [
   },
 ];
 
-const members: BookMember[] = [
+const subjects: BookSubject[] = [
   {
     bookId: 'book-1',
-    userId: 'user-1',
-    role: 'owner',
-    displayName: 'Alex Chen',
+    id: 'subject-1',
+    name: 'Family shared',
+    archived: true,
     createdAt: '2026-01-01T00:00:00Z',
     updatedAt: '2026-01-01T00:00:00Z',
   },
@@ -65,6 +65,7 @@ const entries: Entry[] = [
     id: 'entry-income',
     bookId: 'book-1',
     creatorUserId: 'user-1',
+    subjectId: 'subject-1',
     type: 'income',
     accountId: 'account-checking',
     amountCents: 25000,
@@ -80,6 +81,7 @@ const entries: Entry[] = [
     id: 'entry-rent',
     bookId: 'book-1',
     creatorUserId: 'user-1',
+    subjectId: 'subject-1',
     type: 'expense',
     accountId: 'account-checking',
     categoryId: 'cat-rent',
@@ -96,6 +98,7 @@ const entries: Entry[] = [
     id: 'entry-transfer-out',
     bookId: 'book-1',
     creatorUserId: 'user-1',
+    subjectId: 'subject-1',
     type: 'transfer',
     accountId: 'account-checking',
     destinationAccountId: 'account-savings',
@@ -112,6 +115,7 @@ const entries: Entry[] = [
     id: 'entry-transfer-in',
     bookId: 'book-1',
     creatorUserId: 'user-1',
+    subjectId: 'subject-1',
     type: 'transfer',
     accountId: 'account-savings',
     destinationAccountId: 'account-checking',
@@ -136,7 +140,7 @@ describe('AccountTransactionsView', () => {
         categories={categories}
         entries={entries}
         isLoading={false}
-        members={members}
+        subjects={subjects}
         onOpenEntry={onOpenEntry}
       />,
     );
@@ -145,7 +149,7 @@ describe('AccountTransactionsView', () => {
     expect(screen.getByRole('button', { name: /July/i })).toHaveTextContent('In $250.00 / Out $12.00');
     expect(screen.getByText('Salary')).toBeInTheDocument();
     expect(screen.getByText('Landlord')).toBeInTheDocument();
-    expect(screen.getAllByText(/Alex Chen/)).toHaveLength(2);
+    expect(screen.getAllByText(/Family shared/)).toHaveLength(2);
 
     fireEvent.click(screen.getByRole('button', { name: /Salary/ }));
     expect(onOpenEntry).toHaveBeenCalledWith('entry-income');
@@ -180,7 +184,7 @@ describe('AccountTransactionsView', () => {
         categories={categories}
         entries={[fx]}
         isLoading={false}
-        members={members}
+        subjects={subjects}
       />,
     );
     expect(screen.getByRole('slider', { name: 'Ledger balance trend' })).toHaveAttribute(
@@ -210,7 +214,7 @@ describe('AccountTransactionsView', () => {
         categories={categories}
         entries={[ambiguous]}
         isLoading={false}
-        members={members}
+        subjects={subjects}
       />,
     );
     expect(screen.queryByRole('slider')).not.toBeInTheDocument();
@@ -226,7 +230,7 @@ describe('AccountTransactionsView', () => {
         categories={categories}
         entries={entries}
         isLoading={false}
-        members={members}
+        subjects={subjects}
       />,
     );
     expect(screen.getByRole('region', { name: 'Account balance summary' })).toHaveTextContent('Unavailable');
@@ -241,7 +245,7 @@ describe('AccountTransactionsView', () => {
         categories={categories}
         entries={entries}
         isLoading={false}
-        members={members}
+        subjects={subjects}
         onOpenEntry={vi.fn()}
       />,
     );
@@ -287,7 +291,7 @@ describe('AccountTransactionsView', () => {
 });
 
 describe('TransactionSearchView', () => {
-  it('matches account-scoped transactions by parent category, amount, and member', () => {
+  it('matches account-scoped transactions by parent category, amount, and historical subject', () => {
     const onOpenEntry = vi.fn();
     render(<ControlledTransactionSearchView onOpenEntry={onOpenEntry} query="" />);
 
@@ -297,9 +301,17 @@ describe('TransactionSearchView', () => {
     fireEvent.change(screen.getByRole('textbox', { name: 'Search transactions' }), { target: { value: '12' } });
     expect(screen.getByText('Landlord')).toBeInTheDocument();
 
-    fireEvent.change(screen.getByRole('textbox', { name: 'Search transactions' }), { target: { value: 'alex' } });
+    fireEvent.change(screen.getByRole('textbox', { name: 'Search transactions' }), {
+      target: { value: 'family shared' },
+    });
     expect(screen.getByText('Landlord')).toBeInTheDocument();
 
+    expect(screen.getByText(/Family shared/)).toBeInTheDocument();
+    fireEvent.change(screen.getByRole('textbox', { name: 'Search transactions' }), { target: { value: 'user-1' } });
+    expect(screen.queryByText('Landlord')).not.toBeInTheDocument();
+    fireEvent.change(screen.getByRole('textbox', { name: 'Search transactions' }), {
+      target: { value: 'family shared' },
+    });
     fireEvent.click(screen.getByRole('button', { name: /Landlord/ }));
     expect(onOpenEntry).toHaveBeenCalledWith('entry-rent');
   });
@@ -321,7 +333,7 @@ function ControlledTransactionSearchView({
       entries={[entries[1]!]}
       error=""
       isLoading={false}
-      members={members}
+      subjects={subjects}
       onClose={() => undefined}
       onOpenEntry={onOpenEntry}
       onQueryChange={setQuery}

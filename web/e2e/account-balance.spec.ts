@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { defaultSubjectId } from './helpers';
 
 test('owned wallet balance reflects authorized transactions across all shared books', async ({ page }) => {
   test.setTimeout(60000);
@@ -37,6 +38,7 @@ test('owned wallet balance reflects authorized transactions across all shared bo
   const entryResponse = await page.request.post('/api/v1/books/' + books[0].id + '/entries', {
     data: {
       type: 'expense',
+      subjectId: await defaultSubjectId(page, books[0].id),
       accountId: account.id,
       categoryId: category.id,
       amountCents: 1000,
@@ -55,6 +57,7 @@ test('owned wallet balance reflects authorized transactions across all shared bo
       await page.request.post('/api/v1/books/' + books[1].id + '/entries', {
         data: {
           type: 'expense',
+          subjectId: await defaultSubjectId(page, books[1].id),
           accountId: account.id,
           categoryId: secondCategory.id,
           amountCents: 500,

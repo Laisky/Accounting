@@ -9,11 +9,11 @@
       "importData": "Importer des données",
       "importReview": "Révision de l'import",
       "ledgerSummary": "Résumé du grand livre",
-      "memberMappings": "Member mappings",
       "openActivity": "Ouvrir l'activité",
       "previewSummary": "Résumé de l'aperçu d'import",
       "rowDiagnostics": "Diagnostics des lignes d'import",
-      "uploadFile": "Téléverser le fichier d'export Wacai"
+      "uploadFile": "Téléverser le fichier d'export Wacai",
+      "subjectMappings": "Sujets comptables"
     },
     "acceptedFormat": "Supported formats: CSV or XLSX",
     "auditEvents": "Événements d'audit",
@@ -36,7 +36,7 @@
       "books": "Livres",
       "categories": "Catégories",
       "currencies": "Devises",
-      "members": "Membres",
+      "members": "Sujets comptables",
       "merchants": "Marchands",
       "tags": "Étiquettes"
     },
@@ -53,15 +53,6 @@
     },
     "fileSummary": "{{type}} - {{size}} MB",
     "heading": "Importez les livres Wacai dans un grand livre propre.",
-    "memberMapping": {
-      "description": "Map each source name to an existing UID or email.",
-      "matched": "Known member: {{value}}",
-      "missing": "Add member mappings before applying.",
-      "placeholder": "UID or email",
-      "required": "{{value}} required",
-      "title": "Member mappings",
-      "userReference": "UID or email for {{name}}"
-    },
     "missingFields": "Champs source manquants : {{fields}}",
     "noAuditEvents": "Aucun événement d'audit pour l'instant.",
     "noFileSelected": "Aucun fichier sélectionné",
@@ -147,7 +138,6 @@
       "checking": "Vérification du fichier et des comptes…",
       "ready": "Prêt à importer.",
       "destination": "Choisir ou créer un livre de destination",
-      "members": "{{count}} membres à associer",
       "accounts": "{{count}} comptes à vérifier",
       "transfers": "{{count}} virements à vérifier",
       "amounts": "{{count}} montants ou opérations antérieures à vérifier",
@@ -155,6 +145,13 @@
       "checkFailed": "Impossible de vérifier les comptes. Réessayez.",
       "retry": "Réessayer",
       "back": "Revenir à l’importation"
+    },
+    "subjectMapping": {
+      "title": "Sujets comptables",
+      "description": "Choisissez un sujet existant ou créez automatiquement un sujet non associé à partir du nom du fichier. Aucun compte de connexion nécessaire.",
+      "automatic": "Créer automatiquement un sujet non associé",
+      "forSource": "Sujet pour {{name}}",
+      "unspecified": "Sujet non spécifié"
     }
   }
 }

@@ -24,7 +24,9 @@
       "book": "Book",
       "flow": "Flow",
       "period": "Period",
-      "total": "Total"
+      "total": "Total",
+      "subject": "Subject",
+      "allSubjects": "All subjects"
     },
     "flow": {
       "balance": "balance"
@@ -36,7 +38,8 @@
       "noTag": "No tag",
       "other": "Other",
       "unassignedAccount": "Unassigned account",
-      "uncategorized": "Uncategorized"
+      "uncategorized": "Uncategorized",
+      "unknownSubject": "Unknown subject"
     },
     "loading": "Loading reports.",
     "member": {
@@ -60,7 +63,8 @@
       "merchant": "Merchant",
       "subcategory": "Subcategory",
       "tag": "Tag",
-      "trend": "Trend"
+      "trend": "Trend",
+      "subject": "Subject"
     },
     "timeMode": {
       "month": "month",
@@ -79,6 +83,12 @@
       "range": "Range {{low}} to {{high}}",
       "scrubber": "Explore cashflow trend by period",
       "summary": "Trend summary"
+    },
+    "subject": {
+      "expense": "Subject expense",
+      "income": "Subject income",
+      "balance": "Subject balance",
+      "total": "Total"
     }
   }
 }

@@ -4,7 +4,7 @@ import { MemoryRouter, Navigate, Route, Routes, useParams } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ReportWorkspace } from './ReportWorkspace';
 import { isReportTab, reportTabPath } from './reportWorkspaceModel';
-import type { Account, BookListItem, BookMember, Category, Entry } from '@/lib/api/ledger';
+import type { Account, BookListItem, BookSubject, Category, Entry } from '@/lib/api/ledger';
 
 const fixtures = vi.hoisted(() => {
   const book: BookListItem = {
@@ -44,20 +44,21 @@ const fixtures = vi.hoisted(() => {
     name: 'Salary',
     direction: 'income',
   };
-  const members: BookMember[] = [
+  const subjects: BookSubject[] = [
     {
+      id: 'subject-1',
       bookId: 'book-1',
-      userId: 'user-1',
-      role: 'owner',
-      displayName: 'Person',
+      name: 'Family shared',
+      archived: false,
       createdAt: '2026-07-01T00:00:00Z',
       updatedAt: '2026-07-01T00:00:00Z',
     },
     {
+      id: 'subject-2',
       bookId: 'book-1',
-      userId: 'user-2',
-      role: 'member',
-      displayName: 'Roommate',
+      name: 'Archived subject',
+      archived: true,
+      linkedMemberUserId: 'user-2',
       createdAt: '2026-07-01T00:00:00Z',
       updatedAt: '2026-07-01T00:00:00Z',
     },
@@ -65,6 +66,7 @@ const fixtures = vi.hoisted(() => {
   const entries: Entry[] = [
     {
       id: 'income-1',
+      subjectId: 'subject-1',
       bookId: 'book-1',
       creatorUserId: 'user-1',
       type: 'income',
@@ -81,6 +83,7 @@ const fixtures = vi.hoisted(() => {
     },
     {
       id: 'expense-1',
+      subjectId: 'subject-2',
       bookId: 'book-1',
       creatorUserId: 'user-1',
       type: 'expense',
@@ -97,6 +100,7 @@ const fixtures = vi.hoisted(() => {
     },
     {
       id: 'income-2',
+      subjectId: 'subject-2',
       bookId: 'book-1',
       creatorUserId: 'user-2',
       type: 'income',
@@ -113,6 +117,7 @@ const fixtures = vi.hoisted(() => {
     },
     {
       id: 'expense-2',
+      subjectId: 'subject-1',
       bookId: 'book-1',
       creatorUserId: 'user-2',
       type: 'expense',
@@ -129,7 +134,7 @@ const fixtures = vi.hoisted(() => {
     },
   ];
 
-  return { account, book, categories: [expenseCategory, incomeCategory], entries, members };
+  return { account, book, categories: [expenseCategory, incomeCategory], entries, subjects };
 });
 
 vi.mock('@/lib/api/ledger', async (importOriginal) => {
@@ -139,7 +144,7 @@ vi.mock('@/lib/api/ledger', async (importOriginal) => {
     fetchAccounts: vi.fn(async () => [fixtures.account]),
     fetchAllEntries: vi.fn(async () => fixtures.entries),
     fetchBooks: vi.fn(async () => [fixtures.book]),
-    fetchBookMembers: vi.fn(async () => fixtures.members),
+    fetchBookSubjects: vi.fn(async () => fixtures.subjects),
     fetchCategories: vi.fn(async () => fixtures.categories),
     fetchExchangeRates: vi.fn(async () => []),
   };
@@ -215,21 +220,39 @@ describe('ReportWorkspace', () => {
     expect(panel).toHaveTextContent('$1,509.00');
   });
 
-  it('shows member expense, income, and balance sections with a generated shared total row', async () => {
+  it('shows subject expense, income, and balance independently of creator with historical labels and total', async () => {
     renderReport();
 
-    fireEvent.click(await screen.findByRole('tab', { name: 'Member' }));
+    fireEvent.click(await screen.findByRole('tab', { name: 'Subject' }));
 
-    const panel = await screen.findByRole('tabpanel', { name: 'Member' });
-    expect(within(panel).getByRole('heading', { name: 'Member expense' })).toBeInTheDocument();
-    expect(within(panel).getByRole('heading', { name: 'Member income' })).toBeInTheDocument();
-    expect(within(panel).getByRole('heading', { name: 'Member balance' })).toBeInTheDocument();
+    const panel = await screen.findByRole('tabpanel', { name: 'Subject' });
+    expect(within(panel).getByRole('heading', { name: 'Subject expense' })).toBeInTheDocument();
+    expect(within(panel).getByRole('heading', { name: 'Subject income' })).toBeInTheDocument();
+    expect(within(panel).getByRole('heading', { name: 'Subject balance' })).toBeInTheDocument();
     expect(await within(panel).findAllByText('Family shared')).not.toHaveLength(0);
-    expect(panel).toHaveTextContent('Person');
-    expect(panel).toHaveTextContent('Roommate');
+    expect(panel).toHaveTextContent('Archived subject');
+    expect(panel).not.toHaveTextContent('user-1');
+    expect(panel).not.toHaveTextContent('user-2');
     expect(panel).toHaveTextContent('$241.00');
     expect(panel).toHaveTextContent('$1,750.00');
     expect(panel).toHaveTextContent('$1,509.00');
+  });
+
+  it('filters all report dimensions by historical subject ID rather than creator', async () => {
+    renderReport('/reports/subject');
+    const panel = await screen.findByRole('tabpanel', { name: 'Subject' });
+    await within(panel).findAllByText('Archived subject');
+    const selector = await screen.findByRole('combobox', { name: /subject/i });
+    fireEvent.change(selector, { target: { value: 'subject-2' } });
+    expect(panel).not.toHaveTextContent('Family shared');
+    expect(panel).toHaveTextContent('$41.00');
+    expect(panel).toHaveTextContent('$500.00');
+    expect(panel).toHaveTextContent('$459.00');
+    fireEvent.click(screen.getByRole('tab', { name: 'Trend' }));
+    const trend = screen.getByRole('tabpanel', { name: 'Trend' });
+    expect(trend).toHaveTextContent('$459.00');
+    fireEvent.change(selector, { target: { value: '' } });
+    expect(trend).toHaveTextContent('$1,509.00');
   });
 
   it('shows income, expense, and balance summaries with a trend chart', async () => {

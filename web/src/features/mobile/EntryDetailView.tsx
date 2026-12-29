@@ -4,12 +4,14 @@ import {
   type Account,
   type BookListItem,
   type BookMember,
+  type BookSubject,
   type Category,
   type Entry,
   type EntryUpdateInput,
 } from '@/lib/api/ledger';
 import { formatMoney } from '@/lib/money';
 import { EntryDetailEditor } from './EntryDetailEditor';
+import { subjectName } from './subject-label';
 import './entry-detail.css';
 
 type EntryDetailViewProps = {
@@ -22,6 +24,7 @@ type EntryDetailViewProps = {
   isLoading: boolean;
   isSaving: boolean;
   members: BookMember[];
+  subjects: BookSubject[];
   onDeleteEntry: (entryId: string) => Promise<void>;
   onUpdateEntry: (entryId: string, input: EntryUpdateInput) => Promise<void>;
 };
@@ -42,6 +45,7 @@ export function EntryDetailView({
   isLoading,
   isSaving,
   members,
+  subjects,
   onDeleteEntry,
   onUpdateEntry,
 }: EntryDetailViewProps) {
@@ -73,7 +77,10 @@ export function EntryDetailView({
   const rows: DetailRow[] = [
     { label: t('mobile.entryDetail.time'), value: formatDetailDate(entry.occurredAt) },
     { label: t('mobile.entryDetail.account'), value: account?.name ?? t('mobile.transactions.accountFallback') },
-    { label: t('mobile.entryDetail.member'), value: memberName(entry.creatorUserId, members) },
+    {
+      label: t('mobile.entryDetail.subject'),
+      value: subjectName(entry.subjectId, subjects, t('mobile.subjects.unknown')),
+    },
     { label: t('mobile.entryDetail.merchant'), value: entry.merchant || t('mobile.entryDetail.noMerchant') },
     { label: t('mobile.entryDetail.reimbursement'), value: t('mobile.entryDetail.notReimbursed') },
   ];
@@ -123,10 +130,12 @@ export function EntryDetailView({
 
       <ul className="entryDetailEditorList">
         <EntryDetailEditor
+          key={entry.id}
           account={account}
           accounts={accounts}
           categories={categories}
           entry={entry}
+          subjects={subjects}
           isBusy={isSaving}
           openSignal={editorOpenSignal}
           onDeleteEntry={onDeleteEntry}

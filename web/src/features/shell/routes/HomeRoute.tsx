@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { useBook } from '@/contexts/BookContext';
 import { HomeView } from '@/features/mobile/HomeView';
 import { useAccountsQuery, useLedgerSummaryQuery } from '@/hooks/useAccounts';
+import { useBookSubjectsQuery } from '@/hooks/useBookSubjects';
 import { useCategoriesQuery } from '@/hooks/useCategories';
 import { useRecentEntriesQuery } from '@/hooks/useEntries';
 import { emptyLedgerSummary } from '@/lib/api/ledger';
@@ -13,6 +14,7 @@ function HomeRoute() {
   const navigate = useNavigate();
   const { selectedBook, displayCurrency, rateIndex } = useBook();
   const accounts = useAccountsQuery().data ?? [];
+  const subjects = useBookSubjectsQuery(selectedBook?.id).data ?? [];
   const categories = useCategoriesQuery(selectedBook?.id).data ?? [];
   const summary = useLedgerSummaryQuery().data ?? emptyLedgerSummary;
   const entries = useRecentEntriesQuery(selectedBook?.id).data?.entries ?? [];
@@ -27,6 +29,7 @@ function HomeRoute() {
       onOpenEntry={(entryId) => navigate(`/entries/${encodeURIComponent(entryId)}`)}
       onRecordEntry={() => navigate('/record')}
       rateIndex={rateIndex}
+      subjects={subjects}
       summary={summary}
     />
   );

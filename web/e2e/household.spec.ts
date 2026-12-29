@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
+import { defaultSubjectId } from './helpers';
 
 async function registerAndLogin(page: Page) {
   const email = 'household-' + Date.now() + '-' + Math.random().toString(36).slice(2) + '@example.test';
@@ -58,6 +59,7 @@ async function createEntry(page: Page, bookId: string, note: string) {
   return page.request.post('/api/v1/books/' + bookId + '/entries', {
     data: {
       type: 'expense',
+      subjectId: await defaultSubjectId(page, bookId),
       accountId: account.id,
       categoryId: category.id,
       amountCents: 1230,
@@ -138,6 +140,7 @@ test('household owner can add, update and remove a member with scoped role enfor
     const deniedWrite = await other.request.post('/api/v1/books/' + bookId + '/entries', {
       data: {
         type: 'expense',
+        subjectId: valid.subjectId,
         accountId: valid.accountId,
         categoryId: valid.categoryId,
         amountCents: 100,

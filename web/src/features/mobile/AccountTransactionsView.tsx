@@ -8,9 +8,10 @@ import {
   useState,
 } from 'react';
 import { useTranslation } from 'react-i18next';
-import { type Account, type AccountBalance, type BookMember, type Category, type Entry } from '@/lib/api/ledger';
+import { type Account, type AccountBalance, type BookSubject, type Category, type Entry } from '@/lib/api/ledger';
 import { formatMoney } from '@/lib/money';
 import { accountEntries, explicitAccountLeg } from './account-transaction-utils';
+import { subjectName } from './subject-label';
 import './account-transactions.css';
 
 type AccountTransactionsViewProps = {
@@ -20,7 +21,7 @@ type AccountTransactionsViewProps = {
   entries: Entry[];
   error?: string;
   isLoading: boolean;
-  members: BookMember[];
+  subjects: BookSubject[];
   onOpenEntry?: (entryId: string) => void;
 };
 
@@ -49,7 +50,7 @@ export function AccountTransactionsView({
   entries,
   error,
   isLoading,
-  members,
+  subjects,
   onOpenEntry,
 }: AccountTransactionsViewProps) {
   const { t } = useTranslation();
@@ -189,7 +190,7 @@ export function AccountTransactionsView({
                           </strong>
                           <small>
                             {t('mobile.accountDetail.entryMeta', {
-                              member: memberName(point.entry.creatorUserId, members),
+                              subject: subjectName(point.entry.subjectId, subjects, t('mobile.subjects.unknown')),
                               time: formatEntryTime(point.entry.occurredAt),
                             })}
                           </small>
@@ -518,12 +519,6 @@ function entryTitle(entry: Entry, categories: Category[], fallback: string): str
   const category = categories.find((item) => item.id === entry.categoryId);
   const parent = categories.find((item) => item.id === category?.parentId);
   return entry.note || entry.merchant || [parent?.name, category?.name].filter(Boolean).join(' / ') || fallback;
-}
-
-// memberName receives a user id and members, then returns the display name used in transaction details.
-function memberName(userId: string, members: BookMember[]): string {
-  const member = members.find((item) => item.userId === userId);
-  return member?.displayName || userId;
 }
 
 // formatEntryTime receives an ISO timestamp and returns compact UTC transaction time.

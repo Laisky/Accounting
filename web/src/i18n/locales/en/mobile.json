@@ -18,7 +18,7 @@
       "chartPoint": "{{date}}: {{amount}}",
       "chartPointChange": "{{date}}: {{amount}} ({{change}})",
       "empty": "No transactions in this account yet.",
-      "entryMeta": "{{time}} / {{member}}",
+      "entryMeta": "{{time}} / {{subject}}",
       "error": "Account transactions could not be loaded.",
       "label": "{{name}} transactions",
       "loading": "Loading account transactions.",
@@ -138,7 +138,6 @@
       "label": "Transaction details for {{title}}",
       "loading": "Loading transaction details.",
       "manualSource": "Manual entry",
-      "member": "Member",
       "merchant": "Merchant",
       "noMerchant": "No merchant",
       "noNote": "No note",
@@ -151,7 +150,8 @@
       "summary": "Transaction summary",
       "time": "Time",
       "title": "Transaction details",
-      "transferTitle": "Transfer"
+      "transferTitle": "Transfer",
+      "subject": "Subject"
     },
     "error": {
       "accountCreateFailed": "Account could not be created.",
@@ -270,7 +270,6 @@
       "destination": "To account",
       "fields": "Transaction details",
       "manageCategories": "Manage categories",
-      "member": "Member",
       "notePlaceholder": "Add a note...",
       "openCalculator": "Open calculator",
       "save": "Save",
@@ -292,7 +291,8 @@
       "transferSourceAmount": "Outgoing amount",
       "transferDestinationAmount": "Incoming amount",
       "transferReportingAmount": "Historical converted amount",
-      "transferNoFee": "I confirm these amounts do not include a separate fee."
+      "transferNoFee": "I confirm these amounts do not include a separate fee.",
+      "subject": "Subject"
     },
     "search": {
       "close": "Close search",
@@ -351,6 +351,7 @@
       "title": "Transactions",
       "deleteConfirmTitle": "Delete this transaction?",
       "deleteConfirmBody": "\"{{title}}\" will be removed. You can undo for a few seconds.",
+      "deleteNoUndo": "\"{{title}}\" will be removed. Deletion cannot be undone because its subject is archived or unavailable.",
       "types": {
         "expense": "Expense",
         "income": "Income",
@@ -369,6 +370,29 @@
       "search": "Search transactions",
       "help": "Show this help",
       "close": "Close dialogs"
+    },
+    "subjects": {
+      "title": "Bookkeeping subjects",
+      "name": "Subject name",
+      "linkedMember": "Linked member (optional)",
+      "unlinked": "Not linked to a member",
+      "create": "Add subject",
+      "save": "Save subject",
+      "archive": "Archive subject",
+      "restore": "Restore subject",
+      "archived": "Archived",
+      "empty": "No subjects yet",
+      "created": "Subject added.",
+      "updated": "Subject updated.",
+      "error": "Could not update the bookkeeping subject.",
+      "description": "Bookkeeping subjects are attribution labels, not sign-in users. Linking an existing member does not change access.",
+      "choose": "Choose a subject",
+      "noActive": "No active subjects. Ask the ledger administrator to create one.",
+      "label": "Subject",
+      "forEntry": "Subject for {{title}}",
+      "unknown": "Unknown subject",
+      "archivedName": "Archived subject: {{name}}",
+      "archiveConfirm": "Archive {{name}}? Existing transactions keep their attribution."
     }
   }
 }

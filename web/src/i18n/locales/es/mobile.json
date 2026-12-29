@@ -18,7 +18,7 @@
       "chartPoint": "{{date}}: {{amount}}",
       "chartPointChange": "{{date}}: {{amount}} ({{change}})",
       "empty": "Todavía no hay transacciones en esta cuenta.",
-      "entryMeta": "{{time}} / {{member}}",
+      "entryMeta": "{{time}} / {{subject}}",
       "error": "No se pudieron cargar las transacciones de la cuenta.",
       "label": "Transacciones de {{name}}",
       "loading": "Cargando transacciones de la cuenta.",
@@ -138,7 +138,6 @@
       "label": "Detalle de factura de {{title}}",
       "loading": "Cargando detalle de la factura.",
       "manualSource": "Entrada manual",
-      "member": "Miembro",
       "merchant": "Comercio",
       "noMerchant": "Sin comercio",
       "noNote": "Sin nota",
@@ -151,7 +150,8 @@
       "summary": "Resumen de factura",
       "time": "Hora",
       "title": "Detalle de factura",
-      "transferTitle": "Transferencia"
+      "transferTitle": "Transferencia",
+      "subject": "Sujeto"
     },
     "error": {
       "accountCreateFailed": "Account could not be created.",
@@ -270,7 +270,6 @@
       "destination": "To account",
       "fields": "Entry fields",
       "manageCategories": "Manage categories",
-      "member": "Member",
       "notePlaceholder": "Add a note...",
       "openCalculator": "Open calculator",
       "save": "Save",
@@ -292,7 +291,8 @@
       "transferSourceAmount": "Principal de origen",
       "transferDestinationAmount": "Principal de destino",
       "transferReportingAmount": "Importe histórico de reporte",
-      "transferNoFee": "Confirmo que estos importes no tienen una comisión separada."
+      "transferNoFee": "Confirmo que estos importes no tienen una comisión separada.",
+      "subject": "Sujeto"
     },
     "search": {
       "close": "Close search",
@@ -351,6 +351,7 @@
       "title": "Transacciones",
       "deleteConfirmTitle": "¿Eliminar este registro?",
       "deleteConfirmBody": "«{{title}}» se eliminará. Puedes deshacer durante unos segundos.",
+      "deleteNoUndo": "«{{title}}» se eliminará. No se puede deshacer porque el sujeto está archivado o no está disponible.",
       "types": {
         "expense": "Gasto",
         "income": "Ingreso",
@@ -369,6 +370,29 @@
       "search": "Buscar transacciones",
       "help": "Mostrar esta ayuda",
       "close": "Cerrar diálogos"
+    },
+    "subjects": {
+      "title": "Sujetos contables",
+      "name": "Nombre del sujeto",
+      "linkedMember": "Miembro vinculado (opcional)",
+      "unlinked": "Sin miembro vinculado",
+      "create": "Añadir sujeto",
+      "save": "Guardar sujeto",
+      "archive": "Archivar sujeto",
+      "restore": "Restaurar sujeto",
+      "archived": "Archivado",
+      "empty": "Sin sujetos",
+      "created": "Sujeto añadido.",
+      "updated": "Sujeto actualizado.",
+      "error": "No se pudo actualizar el sujeto.",
+      "description": "Los sujetos atribuyen transacciones; no son usuarios de inicio de sesión. Vincular un miembro no cambia sus permisos.",
+      "choose": "Elegir sujeto",
+      "noActive": "Sin sujetos activos. Pide al administrador del libro que cree uno.",
+      "label": "Sujeto",
+      "forEntry": "Sujeto de {{title}}",
+      "unknown": "Sujeto desconocido",
+      "archivedName": "Sujeto archivado: {{name}}",
+      "archiveConfirm": "¿Archivar {{name}}? Las transacciones existentes conservan su atribución."
     }
   }
 }

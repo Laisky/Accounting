@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { useBook } from '@/contexts/BookContext';
 import { AccountTransactionsView } from '@/features/mobile/AccountTransactionsView';
 import { useAccountBalancesQuery, useAccountsQuery } from '@/hooks/useAccounts';
-import { useBookMembersQuery } from '@/hooks/useBookMembers';
+import { useBookSubjectsQuery } from '@/hooks/useBookSubjects';
 import { useCategoriesQuery } from '@/hooks/useCategories';
 import { useAccountEntries } from '@/hooks/useEntries';
 
@@ -17,7 +17,7 @@ function AccountTransactionsRoute() {
   const account = useAccountsQuery().data?.find((item) => item.id === accountId);
   const balance = useAccountBalancesQuery().data?.find((item) => item.accountId === accountId);
   const categories = useCategoriesQuery(selectedBook?.id).data ?? [];
-  const members = useBookMembersQuery(selectedBook?.id).data ?? [];
+  const subjects = useBookSubjectsQuery(selectedBook?.id).data ?? [];
   const { entries, isError, isLoading } = useAccountEntries(selectedBook?.id, accountId);
 
   return (
@@ -28,7 +28,7 @@ function AccountTransactionsRoute() {
       entries={entries}
       error={isError ? t('mobile.accountDetail.error') : undefined}
       isLoading={isLoading}
-      members={members}
+      subjects={subjects}
       onOpenEntry={(entryId) => navigate(`/entries/${encodeURIComponent(entryId)}`)}
     />
   );

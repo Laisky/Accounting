@@ -6,6 +6,7 @@ import { EntryDetailView } from '@/features/mobile/EntryDetailView';
 import { useShellOutlet } from '@/features/shell/shellOutlet';
 import { useAccountsQuery } from '@/hooks/useAccounts';
 import { useBookMembersQuery } from '@/hooks/useBookMembers';
+import { useBookSubjectsQuery } from '@/hooks/useBookSubjects';
 import { useCategoriesQuery } from '@/hooks/useCategories';
 import {
   useCreateEntryMutation,
@@ -27,6 +28,7 @@ function EntryDetailRoute() {
   const { notifyError, notifyStatus, notifyUndo } = useNotice();
   const accounts = useAccountsQuery().data ?? [];
   const categories = useCategoriesQuery(selectedBook?.id).data ?? [];
+  const subjects = useBookSubjectsQuery(selectedBook?.id).data ?? [];
   const members = useBookMembersQuery(selectedBook?.id).data ?? [];
   const recentEntries = useRecentEntriesQuery(selectedBook?.id).data?.entries ?? [];
   const initialEntry = entryId ? recentEntries.find((entry) => entry.id === entryId) : undefined;
@@ -48,6 +50,9 @@ function EntryDetailRoute() {
         bookId,
         input: {
           type: removed.type,
+          subjectId: removed.subjectId,
+          transferLegs: removed.transferLegs,
+          exchangeRate: removed.exchangeRate,
           accountId: removed.accountId,
           destinationAccountId: removed.destinationAccountId,
           categoryId: removed.categoryId,
@@ -92,7 +97,7 @@ function EntryDetailRoute() {
     try {
       await deleteEntry.mutateAsync({ bookId, entryId: id });
       navigate('/home');
-      if (removed) {
+      if (removed && subjects.some((subject) => subject.id === removed.subjectId && !subject.archived)) {
         notifyUndo(t('mobile.status.entryDeleted'), () => void recreateEntry(bookId, removed));
       } else {
         notifyStatus(t('mobile.status.entryDeleted'));
@@ -113,6 +118,7 @@ function EntryDetailRoute() {
       isLoading={isLoading}
       isSaving={updateEntry.isPending || deleteEntry.isPending}
       members={members}
+      subjects={subjects}
       onDeleteEntry={handleDeleteEntry}
       onUpdateEntry={handleUpdateEntry}
     />

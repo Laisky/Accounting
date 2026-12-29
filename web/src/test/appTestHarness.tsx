@@ -87,10 +87,22 @@ export function setCurrentCategories(categories: (typeof fixtureCategory)[]) {
   currentCategories = categories;
 }
 
+const fixtureSubject = {
+  id: 'subject-1',
+  bookId: 'book-1',
+  name: 'Person',
+  linkedMemberUserId: 'user-1',
+  archived: false,
+  createdAt: fixtureBook.createdAt,
+  updatedAt: fixtureBook.updatedAt,
+};
+let currentSubjects = [fixtureSubject];
+
 const fixtureEntry = {
   id: 'entry-1',
   bookId: 'book-1',
   creatorUserId: 'user-1',
+  subjectId: 'subject-1',
   type: 'expense',
   accountId: 'account-1',
   categoryId: 'category-1',
@@ -163,7 +175,7 @@ const fixtureImportBatch = {
     accounts: ['Cash'],
     categories: ['Dining'],
     currencies: ['USD'],
-    members: ['Self', 'Roommate'],
+    members: ['Self'],
     merchants: ['Market'],
     tags: ['food', 'work'],
   },
@@ -187,6 +199,26 @@ export function ledgerResponse(url: string, init?: RequestInit): Response | null
       updatedAt: '2026-07-01T01:00:00Z',
     };
     return response(currentBook);
+  }
+  if (url === '/api/v1/books/book-1/subjects?page=1&page_size=100') {
+    return response({ items: currentSubjects, page: 1, pageSize: 100, total: currentSubjects.length });
+  }
+  if (url === '/api/v1/books/book-1/subjects' && init?.method === 'POST') {
+    const body = JSON.parse(String(init.body ?? '{}'));
+    const subject = { ...fixtureSubject, ...body, id: 'subject-' + (currentSubjects.length + 1) };
+    currentSubjects = [...currentSubjects, subject];
+    return response(subject);
+  }
+  if (url.startsWith('/api/v1/books/book-1/subjects/') && init?.method === 'PATCH') {
+    const subjectId = url.split('/').pop();
+    const body = JSON.parse(String(init.body ?? '{}'));
+    const subject = {
+      ...currentSubjects.find((item) => item.id === subjectId),
+      ...body,
+      updatedAt: '2026-07-01T01:00:00Z',
+    };
+    currentSubjects = currentSubjects.map((item) => (item.id === subjectId ? subject : item));
+    return response(subject);
   }
   if (url === '/api/v1/books/book-1/members?page=1&page_size=50') {
     return response({ items: [fixtureBookMember], page: 1, pageSize: 50, total: 1 });
@@ -374,6 +406,7 @@ export function installAppTestFetchMock() {
   createdAccounts = [];
   currentCategories = [fixtureCategory];
   currentEntry = fixtureEntry;
+  currentSubjects = [fixtureSubject];
   currentTotpEnabled = false;
   vi.stubGlobal(
     'fetch',

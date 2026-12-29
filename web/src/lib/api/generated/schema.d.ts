@@ -1367,6 +1367,119 @@ export interface paths {
     };
     trace?: never;
   };
+  '/books/{bookID}/subjects': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** @description List attribution subjects, including archived subjects, visible to a ledger member. */
+    get: {
+      parameters: {
+        query?: {
+          page?: components['parameters']['Page'];
+          page_size?: components['parameters']['PageSize'];
+        };
+        header?: never;
+        path: {
+          bookID: components['parameters']['BookID'];
+        };
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Paginated ledger subjects. */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': components['schemas']['BookSubjectList'];
+          };
+        };
+        default: components['responses']['Error'];
+      };
+    };
+    put?: never;
+    /** @description Create a subject as a ledger owner or administrator without granting membership. */
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          bookID: components['parameters']['BookID'];
+        };
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          'application/json': components['schemas']['BookSubjectCreateRequest'];
+        };
+      };
+      responses: {
+        /** @description Created subject. */
+        201: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': components['schemas']['BookSubject'];
+          };
+        };
+        default: components['responses']['Error'];
+      };
+    };
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/books/{bookID}/subjects/{subjectID}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    /** @description Change attribution settings as a ledger owner or administrator. Unlinking or archiving preserves historical entries. */
+    patch: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          bookID: components['parameters']['BookID'];
+          subjectID: components['parameters']['SubjectID'];
+        };
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          'application/json': components['schemas']['BookSubjectUpdateRequest'];
+        };
+      };
+      responses: {
+        /** @description Updated subject. */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': components['schemas']['BookSubject'];
+          };
+        };
+        default: components['responses']['Error'];
+      };
+    };
+    trace?: never;
+  };
   '/books/{bookID}/ledger/summary': {
     parameters: {
       query?: never;
@@ -2305,6 +2418,33 @@ export interface components {
       /** @enum {string} */
       role: 'owner' | 'administrator' | 'member' | 'viewer';
     };
+    /** @description A ledger-owned attribution subject; an optional member link never grants ledger access or changes the transaction creator. */
+    BookSubject: {
+      id: string;
+      bookId: string;
+      name: string;
+      /** @description Existing ledger member ID, omitted when unlinked. */
+      linkedMemberUserId?: string;
+      archived: boolean;
+      /** Format: date-time */
+      createdAt: string;
+      /** Format: date-time */
+      updatedAt: string;
+    };
+    BookSubjectList: components['schemas']['PageInfo'] & {
+      items: components['schemas']['BookSubject'][];
+    };
+    BookSubjectCreateRequest: {
+      name: string;
+      /** @description Existing ledger member, or omit/null for an unlinked subject. */
+      linkedMemberUserId?: string | null;
+    };
+    BookSubjectUpdateRequest: {
+      name?: string;
+      archived?: boolean;
+      /** @description Omit to preserve the association, null to unlink, or specify an existing ledger member. */
+      linkedMemberUserId?: string | null;
+    };
     AccountGroup: {
       id: string;
       userId: string;
@@ -2411,7 +2551,10 @@ export interface components {
       transferLegs?: components['schemas']['TransferLegs'];
       id: string;
       bookId: string;
+      /** @description Authenticated creator, immutable and independent of attribution. */
       creatorUserId: string;
+      /** @description Stable ledger-local accounting subject used for reporting. */
+      subjectId: string;
       type: string;
       accountId?: string;
       destinationAccountId?: string;
@@ -2435,6 +2578,7 @@ export interface components {
       entries: components['schemas']['Entry'][];
     };
     EntryCreateRequest: {
+      subjectId: string;
       transferLegs?: components['schemas']['TransferLegs'];
       type: string;
       accountId: string;
@@ -2451,6 +2595,7 @@ export interface components {
       tags?: string[];
     };
     EntryUpdateRequest: {
+      subjectId?: string;
       transferLegs?: components['schemas']['TransferLegs'];
       type?: string;
       accountId?: string;
@@ -2604,7 +2749,8 @@ export interface components {
     };
     ImportApplyRequest: {
       sourceHash: string;
-      memberMappings?: {
+      /** @description Map a Wacai source member label to an existing subject ID in the ledger; unmapped labels create stable unlinked subjects. */
+      subjectMappings?: {
         [key: string]: string;
       };
       accountMappings?: {
@@ -2660,6 +2806,7 @@ export interface components {
     BookID: string;
     UserID: string;
     AccountID: string;
+    SubjectID: string;
     EntryID: string;
     CategoryID: string;
     GroupID: string;

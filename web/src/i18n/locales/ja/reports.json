@@ -24,7 +24,9 @@
       "book": "帳簿",
       "flow": "フロー",
       "period": "期間",
-      "total": "合計"
+      "total": "合計",
+      "subject": "記帳対象",
+      "allSubjects": "すべての対象"
     },
     "flow": {
       "balance": "残高"
@@ -36,7 +38,8 @@
       "noTag": "タグなし",
       "other": "その他",
       "unassignedAccount": "未割り当ての口座",
-      "uncategorized": "未分類"
+      "uncategorized": "未分類",
+      "unknownSubject": "不明な対象"
     },
     "loading": "レポートを読み込み中。",
     "member": {
@@ -60,7 +63,8 @@
       "merchant": "取引先",
       "subcategory": "サブカテゴリ",
       "tag": "タグ",
-      "trend": "トレンド"
+      "trend": "トレンド",
+      "subject": "記帳対象"
     },
     "timeMode": {
       "month": "月",
@@ -79,6 +83,12 @@
       "range": "範囲 {{low}} から {{high}}",
       "scrubber": "期間別にキャッシュフローの推移を確認",
       "summary": "トレンドサマリー"
+    },
+    "subject": {
+      "expense": "対象別支出",
+      "income": "対象別収入",
+      "balance": "対象別収支",
+      "total": "合計"
     }
   }
 }

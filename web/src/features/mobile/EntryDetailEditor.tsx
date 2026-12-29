@@ -2,7 +2,7 @@ import { Pencil, Trash2 } from 'lucide-react';
 import { type FormEvent, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ConfirmDialog } from '@/components/ui';
-import { type Account, type Category, type Entry, type EntryUpdateInput } from '@/lib/api/ledger';
+import { type Account, type BookSubject, type Category, type Entry, type EntryUpdateInput } from '@/lib/api/ledger';
 import { formatMoney, supportedCurrencies } from '@/lib/money';
 import './entry-detail-editor.css';
 
@@ -10,6 +10,7 @@ type EntryDetailEditorProps = {
   account?: Account;
   accounts: Account[];
   categories: Category[];
+  subjects: BookSubject[];
   entry: Entry;
   isBusy: boolean;
   openSignal?: number;
@@ -22,6 +23,7 @@ export function EntryDetailEditor({
   account,
   accounts,
   categories,
+  subjects,
   entry,
   isBusy,
   openSignal,
@@ -33,7 +35,11 @@ export function EntryDetailEditor({
   const [isConfirmOpen, setIsConfirmOpen] = useState(false);
   const [draft, setDraft] = useState(() => buildDraft(entry));
   const title = entryTitle(entry, categories);
-  const canSave = draft.amountCents > 0 && Boolean(draft.accountId);
+  const canSave =
+    draft.amountCents > 0 &&
+    Boolean(draft.accountId) &&
+    (draft.subjectId === entry.subjectId ||
+      subjects.some((subject) => subject.id === draft.subjectId && !subject.archived));
 
   useEffect(() => {
     if (openSignal) {
@@ -52,6 +58,7 @@ export function EntryDetailEditor({
       ...(entry.transferLegs
         ? {}
         : { accountId: draft.accountId, amountCents: draft.amountCents, transactionCurrency: draft.currency }),
+      ...(draft.subjectId !== entry.subjectId ? { subjectId: draft.subjectId } : {}),
       categoryId: draft.categoryId || undefined,
       merchant: draft.merchant.trim(),
       note: draft.note.trim(),
@@ -100,7 +107,12 @@ export function EntryDetailEditor({
       <ConfirmDialog
         open={isConfirmOpen}
         title={t('mobile.transactions.deleteConfirmTitle')}
-        description={t('mobile.transactions.deleteConfirmBody', { title })}
+        description={t(
+          subjects.some((subject) => subject.id === entry.subjectId && !subject.archived)
+            ? 'mobile.transactions.deleteConfirmBody'
+            : 'mobile.transactions.deleteNoUndo',
+          { title },
+        )}
         confirmLabel={t('mobile.transactions.deleteEntry')}
         cancelLabel={t('common.cancel')}
         destructive
@@ -154,6 +166,24 @@ export function EntryDetailEditor({
                   {item.name}
                 </option>
               ))}
+            </select>
+          </label>
+          <label>
+            <span>{t('mobile.entryDetail.subject')}</span>
+            <select
+              value={draft.subjectId}
+              onChange={(event) => setDraft((current) => ({ ...current, subjectId: event.target.value }))}
+            >
+              {!subjects.some((subject) => subject.id === entry.subjectId) ? (
+                <option value={entry.subjectId}>{t('mobile.subjects.unknown')}</option>
+              ) : null}
+              {subjects
+                .filter((subject) => !subject.archived || subject.id === entry.subjectId)
+                .map((subject) => (
+                  <option key={subject.id} value={subject.id}>
+                    {subject.archived ? t('mobile.subjects.archivedName', { name: subject.name }) : subject.name}
+                  </option>
+                ))}
             </select>
           </label>
           <label>
@@ -225,6 +255,7 @@ export function EntryDetailEditor({
 function buildDraft(entry: Entry) {
   return {
     accountId: entry.accountId ?? '',
+    subjectId: entry.subjectId,
     amount: centsToAmountInput(entry.amountCents),
     amountCents: entry.amountCents,
     categoryId: entry.categoryId ?? '',

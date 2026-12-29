@@ -17,6 +17,7 @@ import { usePrepareStarterAccount } from '@/hooks/usePrepareStarterAccount';
 import { type Account, type AccountGroup, type BookListItem } from '@/lib/api/ledger';
 import { convertCurrencyAmountCents, formatMoney, supportedCurrencies } from '@/lib/money';
 import { CreateBookForm, BookMembersView } from './BookManagement';
+import { BookSubjectsView } from './BookSubjectsView';
 import './accounts.css';
 
 export type AccountCreateInput = {
@@ -267,6 +268,7 @@ export function AccountsView() {
             />
           ))}
         </div>
+        <BookSubjectsView key={'subjects:' + (selectedBook?.id ?? 'none')} book={selectedBook} />
         <BookMembersView key={selectedBook?.id ?? 'no-book'} book={selectedBook} />
       </div>
 

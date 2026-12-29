@@ -1,7 +1,7 @@
 import type { TFunction } from 'i18next';
 import { describe, expect, it } from 'vitest';
-import type { Category, Entry } from '@/lib/api/ledger';
-import { buildDimensionFlowSections, buildRankedItems } from './reportWorkspaceModel';
+import type { BookSubject, Category, Entry } from '@/lib/api/ledger';
+import { buildDimensionFlowSections, buildRankedItems, buildSubjectFlowSections } from './reportWorkspaceModel';
 
 const t = ((key: string) => key) as TFunction;
 const date = '2026-07-01T00:00:00Z';
@@ -22,6 +22,7 @@ const entry = (id: string, categoryId: string, amountCents: number): Entry => ({
   id,
   bookId: 'household',
   creatorUserId: 'user',
+  subjectId: 'subject-1',
   type: 'expense',
   accountId: 'wallet',
   categoryId,
@@ -75,5 +76,34 @@ describe('category hierarchy dimensions', () => {
     );
     expect(items.map((i) => i.id)).toEqual([cycleA.id, orphan.id]);
     expect(items.reduce((sum, i) => sum + i.amountCents, 0)).toBe(300);
+  });
+});
+
+describe('subject dimensions', () => {
+  it('groups by attribution ID, preserves archived subjects, and excludes the total from chart segments', () => {
+    const subject: BookSubject = {
+      id: 'subject-1',
+      bookId: 'household',
+      name: 'Family shared',
+      archived: false,
+      createdAt: date,
+      updatedAt: date,
+    };
+    const historical: BookSubject = { ...subject, id: 'subject-2', name: 'Archived subject', archived: true };
+    const fixture = [
+      entry('a', root.id, 1000),
+      { ...entry('b', root.id, 2000), creatorUserId: 'other' },
+      { ...entry('c', root.id, 500), subjectId: historical.id },
+      { ...entry('d', root.id, 4000), type: 'income' as const, subjectId: historical.id },
+    ];
+    const sections = buildSubjectFlowSections(t, fixture, [subject, historical], 'month', new Date(date), 'USD', rates);
+    const expense = sections.find((s) => s.flow === 'expense')!;
+    expect(expense.items.map(({ id, label, amountCents, count }) => ({ id, label, amountCents, count }))).toEqual([
+      { id: 'subject-total', label: 'reports.subject.total', amountCents: 3500, count: 3 },
+      { id: subject.id, label: 'Family shared', amountCents: 3000, count: 2 },
+      { id: historical.id, label: 'Archived subject', amountCents: 500, count: 1 },
+    ]);
+    expect(expense.segments.map((s) => s.id)).toEqual([subject.id, historical.id]);
+    expect(sections.find((s) => s.flow === 'balance')?.items[0]?.amountCents).toBe(500);
   });
 });

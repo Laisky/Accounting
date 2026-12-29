@@ -24,7 +24,9 @@
       "book": "账本",
       "flow": "收支",
       "period": "期间",
-      "total": "合计"
+      "total": "合计",
+      "subject": "记账对象",
+      "allSubjects": "全部对象"
     },
     "flow": {
       "balance": "结余"
@@ -36,7 +38,8 @@
       "noTag": "无标签",
       "other": "其他",
       "unassignedAccount": "未分配账户",
-      "uncategorized": "未分类"
+      "uncategorized": "未分类",
+      "unknownSubject": "未知记账对象"
     },
     "loading": "正在加载报表。",
     "member": {
@@ -60,7 +63,8 @@
       "merchant": "商家",
       "subcategory": "子分类",
       "tag": "标签",
-      "trend": "趋势"
+      "trend": "趋势",
+      "subject": "记账对象"
     },
     "timeMode": {
       "month": "月",
@@ -79,6 +83,12 @@
       "range": "范围 {{low}} 至 {{high}}",
       "scrubber": "按期间查看收支趋势",
       "summary": "趋势汇总"
+    },
+    "subject": {
+      "expense": "对象支出",
+      "income": "对象收入",
+      "balance": "对象结余",
+      "total": "合计"
     }
   }
 }

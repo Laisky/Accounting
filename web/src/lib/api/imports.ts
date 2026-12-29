@@ -11,7 +11,7 @@ export type ImportTransferLegMappings = Record<string, Schemas['TransferLegs']>;
 export type ImportApplyOptions = {
   batch: ImportPreviewBatch;
   bookId: string;
-  memberMappings?: Record<string, string>;
+  subjectMappings?: Record<string, string>;
   accountMappings?: Record<string, string>;
   transferLegMappings?: ImportTransferLegMappings;
   signal?: AbortSignal;
@@ -47,8 +47,8 @@ export async function planWacaiImportAccounts(
 // applyWacaiImport receives a book and preview batch fingerprint, then commits mapped rows into ledger entries.
 export async function applyWacaiImport(options: ImportApplyOptions): Promise<ImportApplyResponse> {
   const body: Schemas['ImportApplyRequest'] = { sourceHash: options.batch.sourceHash };
-  if (options.memberMappings && Object.keys(options.memberMappings).length > 0) {
-    body.memberMappings = options.memberMappings;
+  if (options.subjectMappings && Object.keys(options.subjectMappings).length > 0) {
+    body.subjectMappings = options.subjectMappings;
   }
 
   if (options.accountMappings && Object.keys(options.accountMappings).length > 0)

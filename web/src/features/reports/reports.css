@@ -44,6 +44,12 @@
   font-weight: var(--font-weight-medium);
 }
 
+.reportControls select {
+  width: 100%;
+  min-width: 0;
+  text-overflow: ellipsis;
+}
+
 .reportControls {
   display: grid;
   grid-template-columns: 1fr;
@@ -90,7 +96,7 @@
   gap: 5px;
 }
 
-.reportSegmented:nth-child(2) {
+.reportSegmented.reportTimeMode {
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
@@ -717,7 +723,11 @@
   }
 
   .reportControls {
-    grid-template-columns: minmax(230px, 1fr) minmax(170px, 0.65fr) minmax(210px, 0.8fr);
+    grid-template-columns: minmax(0, 1fr) minmax(0, 0.65fr) minmax(0, 0.8fr);
+  }
+
+  .reportControls select {
+    grid-column: 1 / -1;
   }
 
   .reportTabs {
@@ -738,7 +748,7 @@
 
 @container reportView (min-width: 720px) {
   .reportFilterPanel {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-columns: repeat(5, minmax(0, 1fr));
   }
 
   .reportBody {
@@ -752,6 +762,16 @@
 
   .trendMetrics {
     grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@container reportView (min-width: 1000px) {
+  .reportControls {
+    grid-template-columns: minmax(0, 0.8fr) minmax(0, 1fr) minmax(0, 0.65fr) minmax(0, 0.8fr);
+  }
+
+  .reportControls select {
+    grid-column: auto;
   }
 }
 

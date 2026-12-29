@@ -2,10 +2,9 @@ import { useTranslation } from 'react-i18next';
 import { useQueryClient } from '@tanstack/react-query';
 import { useBook } from '@/contexts/BookContext';
 import { useNotice } from '@/contexts/NoticeContext';
-import { useSession } from '@/contexts/SessionContext';
 import { ImportPreviewView } from '@/features/mobile/ImportPreviewView';
 import { useShellOutlet } from '@/features/shell/shellOutlet';
-import { useBookMembersQuery } from '@/hooks/useBookMembers';
+import { useBookSubjectsQuery } from '@/hooks/useBookSubjects';
 import { useCreateBookMutation } from '@/hooks/useBooks';
 import { queryKeys } from '@/hooks/queryKeys';
 
@@ -13,11 +12,10 @@ import { queryKeys } from '@/hooks/queryKeys';
 function ImportsRoute() {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
-  const { actor } = useSession();
   const { books, selectedBookId, setSelectedBookId, bookCurrency, displayCurrency } = useBook();
   const { notifyStatus } = useNotice();
   const { setProcessing } = useShellOutlet();
-  const members = useBookMembersQuery(selectedBookId).data ?? [];
+  const subjects = useBookSubjectsQuery(selectedBookId).data ?? [];
   const createBook = useCreateBookMutation();
 
   // handleCreateBook creates a destination book for an import batch and selects it.
@@ -36,6 +34,7 @@ function ImportsRoute() {
     void queryClient.invalidateQueries({ queryKey: ['books', selectedBookId, 'entries'] });
     void queryClient.invalidateQueries({ queryKey: ['books', selectedBookId, 'categories'] });
     void queryClient.invalidateQueries({ queryKey: ['accounts'] });
+    void queryClient.invalidateQueries({ queryKey: queryKeys.books.subjects(selectedBookId) });
     void queryClient.invalidateQueries({ queryKey: ['books', 'list'] });
     void queryClient.invalidateQueries({ queryKey: queryKeys.ledger.summary() });
     void queryClient.invalidateQueries({ queryKey: ['reports'] });
@@ -43,9 +42,8 @@ function ImportsRoute() {
 
   return (
     <ImportPreviewView
-      actor={actor}
       books={books}
-      members={members}
+      subjects={subjects}
       onApplied={handleApplied}
       onCreateBook={handleCreateBook}
       onProcessingChange={setProcessing}

@@ -18,7 +18,7 @@
       "chartPoint": "{{date}} : {{amount}}",
       "chartPointChange": "{{date}} : {{amount}} ({{change}})",
       "empty": "Aucune transaction dans ce compte.",
-      "entryMeta": "{{time}} / {{member}}",
+      "entryMeta": "{{time}} / {{subject}}",
       "error": "Impossible de charger les transactions du compte.",
       "label": "Transactions de {{name}}",
       "loading": "Chargement des transactions du compte.",
@@ -138,7 +138,6 @@
       "label": "Détail de facture pour {{title}}",
       "loading": "Chargement du détail de la facture.",
       "manualSource": "Saisie manuelle",
-      "member": "Membre",
       "merchant": "Marchand",
       "noMerchant": "Aucun marchand",
       "noNote": "Aucune note",
@@ -151,7 +150,8 @@
       "summary": "Résumé de la facture",
       "time": "Heure",
       "title": "Détail de facture",
-      "transferTitle": "Virement"
+      "transferTitle": "Virement",
+      "subject": "Sujet"
     },
     "error": {
       "accountCreateFailed": "Account could not be created.",
@@ -270,7 +270,6 @@
       "destination": "To account",
       "fields": "Entry fields",
       "manageCategories": "Manage categories",
-      "member": "Member",
       "notePlaceholder": "Add a note...",
       "openCalculator": "Open calculator",
       "save": "Save",
@@ -292,7 +291,8 @@
       "transferSourceAmount": "Principal source",
       "transferDestinationAmount": "Principal destination",
       "transferReportingAmount": "Montant historique de référence",
-      "transferNoFee": "Je confirme que ces montants ne comportent pas de frais distincts."
+      "transferNoFee": "Je confirme que ces montants ne comportent pas de frais distincts.",
+      "subject": "Sujet"
     },
     "search": {
       "close": "Close search",
@@ -351,6 +351,7 @@
       "title": "Transactions",
       "deleteConfirmTitle": "Supprimer cette écriture ?",
       "deleteConfirmBody": "« {{title}} » sera supprimé. Vous pouvez annuler pendant quelques secondes.",
+      "deleteNoUndo": "« {{title}} » sera supprimé. La suppression ne peut pas être annulée, car le sujet est archivé ou indisponible.",
       "types": {
         "expense": "Dépense",
         "income": "Revenu",
@@ -369,6 +370,29 @@
       "search": "Rechercher des transactions",
       "help": "Afficher l'aide",
       "close": "Fermer les dialogues"
+    },
+    "subjects": {
+      "title": "Sujets comptables",
+      "name": "Nom du sujet",
+      "linkedMember": "Membre associé (facultatif)",
+      "unlinked": "Aucun membre associé",
+      "create": "Ajouter un sujet",
+      "save": "Enregistrer le sujet",
+      "archive": "Archiver le sujet",
+      "restore": "Réactiver le sujet",
+      "archived": "Archivé",
+      "empty": "Aucun sujet",
+      "created": "Sujet ajouté.",
+      "updated": "Sujet mis à jour.",
+      "error": "Impossible de mettre à jour le sujet.",
+      "description": "Les sujets attribuent les opérations et ne sont pas des comptes de connexion. Associer un membre ne modifie pas ses droits.",
+      "choose": "Choisir un sujet",
+      "noActive": "Aucun sujet actif. Demandez à un administrateur du livre d’en créer un.",
+      "label": "Sujet",
+      "forEntry": "Sujet pour {{title}}",
+      "unknown": "Sujet inconnu",
+      "archivedName": "Sujet archivé : {{name}}",
+      "archiveConfirm": "Archiver {{name}} ? Les opérations existantes conservent leur attribution."
     }
   }
 }

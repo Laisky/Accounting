@@ -24,7 +24,9 @@
       "book": "Libro",
       "flow": "Flujo",
       "period": "Periodo",
-      "total": "Total"
+      "total": "Total",
+      "subject": "Sujeto",
+      "allSubjects": "Todos los sujetos"
     },
     "flow": {
       "balance": "saldo"
@@ -36,7 +38,8 @@
       "noTag": "Sin etiqueta",
       "other": "Otro",
       "unassignedAccount": "Cuenta sin asignar",
-      "uncategorized": "Sin categoría"
+      "uncategorized": "Sin categoría",
+      "unknownSubject": "Sujeto desconocido"
     },
     "loading": "Cargando informes.",
     "member": {
@@ -60,7 +63,8 @@
       "merchant": "Comercio",
       "subcategory": "Subcategoría",
       "tag": "Etiqueta",
-      "trend": "Tendencia"
+      "trend": "Tendencia",
+      "subject": "Sujeto"
     },
     "timeMode": {
       "month": "mes",
@@ -79,6 +83,12 @@
       "range": "Rango de {{low}} a {{high}}",
       "scrubber": "Explorar la tendencia de flujo por periodo",
       "summary": "Resumen de tendencia"
+    },
+    "subject": {
+      "expense": "Gastos por sujeto",
+      "income": "Ingresos por sujeto",
+      "balance": "Saldo por sujeto",
+      "total": "Total"
     }
   }
 }

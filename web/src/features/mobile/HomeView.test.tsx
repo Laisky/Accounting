@@ -11,6 +11,7 @@ describe('HomeView', () => {
         categories={[]}
         currencyCode="USD"
         entries={[]}
+        subjects={[]}
         rateIndex={new Map()}
         summary={{ balanceCents: 0, currency: 'USD', entryCount: 0 }}
       />,
@@ -35,6 +36,7 @@ describe('HomeView', () => {
             id: 'entry-1',
             bookId: 'book-1',
             creatorUserId: 'user-1',
+            subjectId: 'subject-1',
             type: 'expense',
             accountId: 'account-1',
             amountCents: 10000,
@@ -42,6 +44,16 @@ describe('HomeView', () => {
             accountCurrency: 'USD',
             bookReportingCurrency: 'USD',
             occurredAt: new Date().toISOString(),
+            createdAt: '2026-07-01T00:00:00Z',
+            updatedAt: '2026-07-01T00:00:00Z',
+          },
+        ]}
+        subjects={[
+          {
+            id: 'subject-1',
+            bookId: 'book-1',
+            name: 'Family shared',
+            archived: true,
             createdAt: '2026-07-01T00:00:00Z',
             updatedAt: '2026-07-01T00:00:00Z',
           },
@@ -56,6 +68,7 @@ describe('HomeView', () => {
       />,
     );
 
+    expect(screen.getByText(/Family shared/)).toBeInTheDocument();
     expect(screen.getByText('Spent €90.00')).toBeInTheDocument();
     expect(screen.getByText(/Income €0.00 Expense €90.00/)).toBeInTheDocument();
   });

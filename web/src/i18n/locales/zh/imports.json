@@ -9,11 +9,11 @@
       "importData": "导入数据",
       "importReview": "导入核对",
       "ledgerSummary": "账本摘要",
-      "memberMappings": "成员对应关系",
       "openActivity": "打开动态",
       "previewSummary": "导入预览",
       "rowDiagnostics": "账单预览",
-      "uploadFile": "上传挖财导出文件"
+      "uploadFile": "上传挖财导出文件",
+      "subjectMappings": "记账对象"
     },
     "acceptedFormat": "支持 CSV 或 XLSX 文件",
     "auditEvents": "审计事件",
@@ -36,7 +36,7 @@
       "books": "账本",
       "categories": "分类",
       "currencies": "币种",
-      "members": "成员",
+      "members": "记账对象",
       "merchants": "商家",
       "tags": "标签"
     },
@@ -53,15 +53,6 @@
     },
     "fileSummary": "{{type}} - {{size}} MB",
     "heading": "从挖财导入账单。",
-    "memberMapping": {
-      "description": "将原账单中的成员对应到已有成员的账号 UID 或邮箱。",
-      "matched": "已有成员：{{value}}",
-      "missing": "请先选择对应的成员。",
-      "placeholder": "账号 UID 或邮箱",
-      "required": "{{value}} 位成员需要核对",
-      "title": "成员核对",
-      "userReference": "{{name}} 的账号 UID 或邮箱"
-    },
     "missingFields": "缺少来源字段：{{fields}}",
     "noAuditEvents": "暂无审计事件。",
     "noFileSelected": "未选择文件",
@@ -147,7 +138,6 @@
       "checking": "正在核对文件和账户…",
       "ready": "可以导入。",
       "destination": "选择或新建要导入的账本",
-      "members": "{{count}} 位成员待核对",
       "accounts": "{{count}} 项账户待核对",
       "transfers": "{{count}} 笔转账待核对",
       "amounts": "{{count}} 笔金额或历史账单待核对",
@@ -155,6 +145,13 @@
       "checkFailed": "无法核对账户，请重试。",
       "retry": "重试",
       "back": "返回导入"
+    },
+    "subjectMapping": {
+      "title": "记账对象",
+      "description": "可选择已有记账对象，也可按原账单名称自动创建不关联成员的对象。无需登录账号。",
+      "automatic": "自动创建不关联成员的对象",
+      "forSource": "{{name}} 对应的记账对象",
+      "unspecified": "未指定记账对象"
     }
   }
 }

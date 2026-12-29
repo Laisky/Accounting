@@ -45,12 +45,11 @@ describe('App', () => {
     expect(screen.getByLabelText('Detected import values')).toHaveTextContent('Dining');
     expect(screen.getByLabelText('Import row diagnostics')).toHaveTextContent('Self');
     expect(screen.getByLabelText('Import row diagnostics')).toHaveTextContent('Roommate');
-    expect(screen.getByLabelText('Member mappings')).toHaveTextContent('Roommate');
-    expect(screen.getByRole('button', { name: 'Members to review: 1' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /^Import$/ })).toBeDisabled();
-    fireEvent.change(screen.getByLabelText('UID or email for Roommate'), {
-      target: { value: 'roommate@example.test' },
-    });
+    const mappings = screen.getByLabelText('Bookkeeping subjects');
+    expect(mappings).toHaveTextContent('Self');
+    expect(mappings).not.toHaveTextContent('Roommate');
+    expect(within(mappings).getByLabelText('Subject for Self')).toHaveValue('');
+    await waitFor(() => expect(screen.getByRole('button', { name: /^Import$/ })).toBeEnabled());
     fireEvent.click(screen.getByRole('button', { name: /^Import$/ }));
 
     expect(await screen.findByText('Imported: 1 · Skipped: 0')).toBeInTheDocument();
@@ -58,7 +57,7 @@ describe('App', () => {
     expect(fetch).toHaveBeenCalledWith('/api/v1/books/book-1/imports/import-batch-1/apply', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: '{"sourceHash":"source-hash-1","memberMappings":{"Roommate":"roommate@example.test"}}',
+      body: '{"sourceHash":"source-hash-1"}',
     });
   });
 

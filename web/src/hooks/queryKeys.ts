@@ -27,6 +27,7 @@ export const queryKeys = {
     detail: (bookId: string) => ['books', 'detail', bookId] as const,
     list: (page: PageQuery = {}) => ['books', 'list', page] as const,
     members: (bookId: string, page: PageQuery = {}) => ['books', bookId, 'members', page] as const,
+    subjects: (bookId: string) => ['books', bookId, 'subjects'] as const,
   },
   categories: {
     list: (bookId: string, page: PageQuery = {}) => ['books', bookId, 'categories', page] as const,

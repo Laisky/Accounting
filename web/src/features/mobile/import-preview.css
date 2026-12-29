@@ -89,7 +89,7 @@
 .mobileImportMetrics,
 .mobileImportDetected,
 .mobileImportDestination,
-.mobileImportMemberMappings {
+.mobileImportSubjectMappings {
   display: grid;
   gap: 8px;
   padding: var(--space-4);
@@ -102,7 +102,7 @@
   gap: 10px;
 }
 
-.mobileImportMemberMappings {
+.mobileImportSubjectMappings {
   gap: 10px;
 }
 
@@ -154,7 +154,7 @@
   white-space: nowrap;
 }
 
-.mobileImportMemberMappings p {
+.mobileImportSubjectMappings p {
   margin: 0;
   color: var(--ink-muted);
   font-size: 0.82rem;
@@ -211,7 +211,7 @@
 
 .mobileImportMappingRow {
   display: grid;
-  grid-template-columns: minmax(88px, 0.38fr) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr);
   gap: 6px 10px;
   align-items: center;
   min-width: 0;
@@ -220,11 +220,11 @@
 .mobileImportMappingRow span {
   color: var(--ink);
   font-size: 0.86rem;
-  font-weight: 840;
+  font-weight: var(--font-weight-medium);
   overflow-wrap: anywhere;
 }
 
-.mobileImportMappingRow input {
+.mobileImportMappingRow select {
   width: 100%;
   min-width: 0;
   min-height: var(--tap-target);
@@ -238,17 +238,9 @@
   font-weight: var(--font-weight-regular);
 }
 
-.mobileImportMappingRow input:focus {
+.mobileImportMappingRow select:focus {
   border-color: var(--tone-61-0p11-170);
   outline: 3px solid var(--tone-88-0p05-170);
-}
-
-.mobileImportMappingRow small {
-  grid-column: 2;
-  color: var(--ink-muted);
-  font-size: 0.75rem;
-  font-weight: var(--font-weight-regular);
-  overflow-wrap: anywhere;
 }
 
 .mobileImportEmpty {
@@ -327,7 +319,7 @@
    concurrently; a fuller two-pane config/review split is a follow-up once that
    settles. All rules target leaf blocks with a stable structure. */
 @media (min-width: 1024px) {
-  /* Member mappings pack two-up instead of a long single-column stack. */
+  /* Subject mappings pack two-up instead of a long single-column stack. */
   .mobileImportMappingRows {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 8px 16px;
@@ -341,7 +333,7 @@
 
   .mobileImportDestination select,
   .mobileImportCreateBook input,
-  .mobileImportMappingRow input {
+  .mobileImportMappingRow select {
     max-width: 420px;
   }
 

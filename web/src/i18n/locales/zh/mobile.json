@@ -18,7 +18,7 @@
       "chartPoint": "{{date}}：{{amount}}",
       "chartPointChange": "{{date}}：{{amount}}（{{change}}）",
       "empty": "此账户暂无账单。",
-      "entryMeta": "{{time}} / {{member}}",
+      "entryMeta": "{{time}} / {{subject}}",
       "error": "无法加载账户账单。",
       "label": "{{name}} 账单明细",
       "loading": "正在加载账户账单。",
@@ -138,7 +138,6 @@
       "label": "{{title}} 的账单详情",
       "loading": "正在加载账单详情。",
       "manualSource": "手动记账",
-      "member": "成员",
       "merchant": "商家",
       "noMerchant": "无商家",
       "noNote": "无备注",
@@ -151,7 +150,8 @@
       "summary": "账单摘要",
       "time": "时间",
       "title": "账单详情",
-      "transferTitle": "转账"
+      "transferTitle": "转账",
+      "subject": "记账对象"
     },
     "error": {
       "accountCreateFailed": "创建账户失败。",
@@ -270,7 +270,6 @@
       "destination": "转入账户",
       "fields": "账单信息",
       "manageCategories": "管理分类",
-      "member": "成员",
       "notePlaceholder": "添加备注…",
       "openCalculator": "打开计算器",
       "save": "保存",
@@ -292,7 +291,8 @@
       "transferSourceAmount": "转出金额",
       "transferDestinationAmount": "转入金额",
       "transferReportingAmount": "历史折算金额",
-      "transferNoFee": "我确认转出、转入金额均不包含单独的手续费。"
+      "transferNoFee": "我确认转出、转入金额均不包含单独的手续费。",
+      "subject": "记账对象"
     },
     "search": {
       "close": "关闭搜索",
@@ -351,6 +351,7 @@
       "title": "账单明细",
       "deleteConfirmTitle": "删除这笔账单？",
       "deleteConfirmBody": "“{{title}}”将被删除。你可以在数秒内撤销。",
+      "deleteNoUndo": "“{{title}}”将被删除。记账对象已归档或不可用，删除后无法撤销。",
       "types": {
         "expense": "支出",
         "income": "收入",
@@ -369,6 +370,29 @@
       "search": "搜索账单",
       "help": "显示帮助",
       "close": "关闭对话框"
+    },
+    "subjects": {
+      "title": "记账对象",
+      "name": "对象名称",
+      "linkedMember": "关联成员（可选）",
+      "unlinked": "不关联成员",
+      "create": "新增记账对象",
+      "save": "保存对象",
+      "archive": "停用对象",
+      "restore": "恢复对象",
+      "archived": "已停用",
+      "empty": "暂无记账对象",
+      "created": "记账对象已添加。",
+      "updated": "记账对象已更新。",
+      "error": "无法更新记账对象。",
+      "description": "记账对象用于归属账单，并非登录账号。关联已有成员不会改变访问权限。",
+      "choose": "选择记账对象",
+      "noActive": "暂无可用记账对象，请账本管理员创建。",
+      "label": "记账对象",
+      "forEntry": "{{title}} 的记账对象",
+      "unknown": "未知记账对象",
+      "archivedName": "已停用：{{name}}",
+      "archiveConfirm": "停用 {{name}}？历史账单仍保留此对象。"
     }
   }
 }

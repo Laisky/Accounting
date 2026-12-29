@@ -1,0 +1,97 @@
+import { expect, test } from '@playwright/test';
+import type { components } from '../src/lib/api/generated/schema';
+import { registerAndSignIn } from './helpers';
+
+type BookSubject = components['schemas']['BookSubject'];
+type Entry = components['schemas']['Entry'];
+const header = 'date,type,amount,currency,account,category,book,member,merchant,note,tags\n';
+const sourceSubject = '家庭公共';
+const firstRow =
+  '2026-07-01,expense,12.30,USD,Cash,Dining,Household, 家庭公共 ,Market,Synthetic shared groceries,food\n';
+const secondRow = '2026-07-02,expense,20.00,USD,Cash,Dining,Household,家庭公共,Market,Synthetic shared lunch,food\n';
+const thirdRow =
+  '2026-07-03,expense,7.00,USD,Cash,Dining,Household,Shared category,Market,Synthetic mapped expense,food\n';
+
+test('Wacai source subjects import without users, remain stable across overlapping files and map explicitly', async ({
+  page,
+}) => {
+  test.setTimeout(90000);
+  await registerAndSignIn(page, 'import-subjects');
+  await page.goto('/accounts');
+  await page
+    .getByRole('region', { name: 'Accounts', exact: true })
+    .getByRole('button', { name: 'Set up default accounts', exact: true })
+    .click();
+  await expect(page.getByText('Default accounts ready.')).toBeVisible();
+  const book = (await (await page.request.get('/api/v1/books')).json()).items[0];
+  const bookPath = '/api/v1/books/' + book.id;
+  async function subjects(): Promise<BookSubject[]> {
+    const response = await page.request.get(bookPath + '/subjects?page=1&page_size=100');
+    expect(response.ok()).toBeTruthy();
+    return (await response.json()).items;
+  }
+  async function entries(): Promise<Entry[]> {
+    const response = await page.request.get(bookPath + '/entries?page=1&page_size=100');
+    expect(response.ok()).toBeTruthy();
+    const data = await response.json();
+    return data.items ?? data.entries;
+  }
+  const initialSubjects = await subjects();
+  expect(initialSubjects).toHaveLength(1);
+  const ownerSubject = initialSubjects[0];
+  const membersBefore = await (await page.request.get(bookPath + '/members')).json();
+
+  async function upload(name: string, contents: string) {
+    await page.goto('/imports');
+    await page.getByLabel('Upload Wacai export file').setInputFiles({
+      name,
+      mimeType: 'text/csv',
+      buffer: Buffer.from(header + contents),
+    });
+    await page.getByRole('button', { name: 'Upload', exact: true }).click();
+    await expect(page.getByText('File uploaded. Review before importing.')).toBeVisible();
+  }
+
+  await upload('shared-first.csv', firstRow);
+  const sourceMapping = page.getByRole('combobox', { name: 'Subject for ' + sourceSubject });
+  await expect(sourceMapping).toHaveValue('');
+  await expect(sourceMapping.locator('option', { hasText: 'Create unlinked subject automatically' })).toBeAttached();
+  await expect(page.getByRole('button', { name: 'Import', exact: true })).toBeEnabled();
+  expect(await entries()).toHaveLength(0);
+  expect(await subjects()).toHaveLength(1);
+  await page.getByRole('button', { name: 'Import', exact: true }).click();
+  await expect(page.getByText('Imported: 1 · Skipped: 0')).toBeVisible();
+  const sharedSubject = (await subjects()).find((subject) => subject.name === sourceSubject);
+  expect(sharedSubject).toBeDefined();
+  expect(sharedSubject?.linkedMemberUserId).toBeFalsy();
+
+  await upload('shared-overlap.csv', firstRow + secondRow);
+  await expect(sourceMapping).toHaveValue('');
+  await page.getByRole('button', { name: 'Import', exact: true }).click();
+  await expect(page.getByText('Imported: 1 · Skipped: 1')).toBeVisible();
+  expect((await subjects()).filter((subject) => subject.name === sourceSubject)).toHaveLength(1);
+  expect((await entries()).filter((entry) => entry.subjectId === sharedSubject?.id)).toHaveLength(2);
+
+  await upload('shared-explicit.csv', thirdRow);
+  const explicitMapping = page.getByRole('combobox', { name: 'Subject for Shared category' });
+  await explicitMapping.selectOption(sharedSubject!.id);
+  await expect(explicitMapping).toHaveValue(sharedSubject!.id);
+  const responsePromise = page.waitForRequest(
+    (request) => request.url().endsWith('/apply') && request.method() === 'POST',
+  );
+  await page.getByRole('button', { name: 'Import', exact: true }).click();
+  expect((await responsePromise).postDataJSON()).toMatchObject({
+    subjectMappings: { 'Shared category': sharedSubject!.id },
+  });
+  await expect(page.getByText('Imported: 1 · Skipped: 0')).toBeVisible();
+
+  const imported = await entries();
+  expect(imported).toHaveLength(3);
+  for (const entry of imported) {
+    expect(entry.subjectId).toBe(sharedSubject!.id);
+    expect(entry.creatorUserId).toBe(ownerSubject.linkedMemberUserId);
+  }
+  expect(await subjects()).toHaveLength(2);
+  const membersAfter = await (await page.request.get(bookPath + '/members')).json();
+  expect(membersAfter.items).toEqual(membersBefore.items);
+});

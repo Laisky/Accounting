@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { useBook } from '@/contexts/BookContext';
 import { TransactionSearchView } from '@/features/mobile/TransactionSearchView';
 import { useAccountsQuery } from '@/hooks/useAccounts';
-import { useBookMembersQuery } from '@/hooks/useBookMembers';
+import { useBookSubjectsQuery } from '@/hooks/useBookSubjects';
 import { useCategoriesQuery } from '@/hooks/useCategories';
 import { useAllEntriesQuery } from '@/hooks/useEntries';
 
@@ -17,7 +17,7 @@ function SearchRoute() {
   const { selectedBook } = useBook();
   const accounts = useAccountsQuery().data ?? [];
   const categories = useCategoriesQuery(selectedBook?.id).data ?? [];
-  const members = useBookMembersQuery(selectedBook?.id).data ?? [];
+  const subjectsQuery = useBookSubjectsQuery(selectedBook?.id);
   const entriesQuery = useAllEntriesQuery(selectedBook?.id);
 
   // handleClose returns to the page that opened search, defaulting to home.
@@ -37,8 +37,8 @@ function SearchRoute() {
       categories={categories}
       entries={entriesQuery.data ?? []}
       error={entriesQuery.isError ? t('mobile.search.error') : ''}
-      isLoading={entriesQuery.isFetching}
-      members={members}
+      isLoading={entriesQuery.isFetching || subjectsQuery.isLoading}
+      subjects={subjectsQuery.data ?? []}
       onClose={handleClose}
       onOpenEntry={(entryId) => navigate(`/entries/${encodeURIComponent(entryId)}`)}
       onQueryChange={handleQueryChange}

@@ -2,8 +2,9 @@ import { Package } from 'lucide-react';
 import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { EmptyState } from '@/components/ui';
-import { type Account, type Category, type Entry, type LedgerSummary } from '@/lib/api/ledger';
+import { type Account, type BookSubject, type Category, type Entry, type LedgerSummary } from '@/lib/api/ledger';
 import { convertEntryAmountCents, formatMoney } from '@/lib/money';
+import { subjectName } from './subject-label';
 
 type HomeViewProps = {
   accounts: Account[];
@@ -15,6 +16,7 @@ type HomeViewProps = {
   onRecordEntry?: () => void;
   rateIndex: Map<string, number>;
   summary: LedgerSummary;
+  subjects: BookSubject[];
 };
 
 type EntryDayGroup = {
@@ -36,6 +38,7 @@ export function HomeView({
   onRecordEntry,
   rateIndex,
   summary,
+  subjects,
 }: HomeViewProps) {
   const { t } = useTranslation();
   const groups = useMemo(() => groupEntriesByDay(entries, currencyCode, rateIndex), [currencyCode, entries, rateIndex]);
@@ -117,7 +120,8 @@ export function HomeView({
                               time: formatEntryTime(entry.occurredAt),
                               account: account?.name ?? t('mobile.transactions.accountFallback'),
                               book: bookName,
-                            })}
+                            })}{' '}
+                            / {subjectName(entry.subjectId, subjects, t('mobile.subjects.unknown'))}
                           </small>
                         </div>
                         <b>{formatMoney(signedAmount, entry.transactionCurrency || currencyCode)}</b>

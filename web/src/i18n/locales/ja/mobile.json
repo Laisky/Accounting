@@ -18,7 +18,7 @@
       "chartPoint": "{{date}}：{{amount}}",
       "chartPointChange": "{{date}}：{{amount}}（{{change}}）",
       "empty": "この口座にはまだ取引がありません。",
-      "entryMeta": "{{time}} / {{member}}",
+      "entryMeta": "{{time}} / {{subject}}",
       "error": "口座取引を読み込めませんでした。",
       "label": "{{name}} の取引",
       "loading": "口座取引を読み込み中です。",
@@ -138,7 +138,6 @@
       "label": "{{title}} の明細詳細",
       "loading": "明細詳細を読み込んでいます。",
       "manualSource": "手入力",
-      "member": "メンバー",
       "merchant": "加盟店",
       "noMerchant": "加盟店なし",
       "noNote": "メモなし",
@@ -151,7 +150,8 @@
       "summary": "明細概要",
       "time": "日時",
       "title": "明細詳細",
-      "transferTitle": "振替"
+      "transferTitle": "振替",
+      "subject": "記帳対象"
     },
     "error": {
       "accountCreateFailed": "Account could not be created.",
@@ -270,7 +270,6 @@
       "destination": "To account",
       "fields": "Entry fields",
       "manageCategories": "Manage categories",
-      "member": "Member",
       "notePlaceholder": "Add a note...",
       "openCalculator": "Open calculator",
       "save": "Save",
@@ -292,7 +291,8 @@
       "transferSourceAmount": "出金元本",
       "transferDestinationAmount": "入金元本",
       "transferReportingAmount": "履歴上の基準通貨額",
-      "transferNoFee": "元本額に別途手数料がないことを確認します。"
+      "transferNoFee": "元本額に別途手数料がないことを確認します。",
+      "subject": "記帳対象"
     },
     "search": {
       "close": "Close search",
@@ -351,6 +351,7 @@
       "title": "取引",
       "deleteConfirmTitle": "この記録を削除しますか？",
       "deleteConfirmBody": "「{{title}}」を削除します。数秒間は元に戻せます。",
+      "deleteNoUndo": "「{{title}}」を削除します。記帳対象がアーカイブ済みか利用できないため、元に戻せません。",
       "types": {
         "expense": "支出",
         "income": "収入",
@@ -369,6 +370,29 @@
       "search": "取引を検索",
       "help": "このヘルプを表示",
       "close": "ダイアログを閉じる"
+    },
+    "subjects": {
+      "title": "記帳対象",
+      "name": "対象名",
+      "linkedMember": "関連メンバー（任意）",
+      "unlinked": "メンバー未関連付け",
+      "create": "対象を追加",
+      "save": "対象を保存",
+      "archive": "対象を無効化",
+      "restore": "対象を復元",
+      "archived": "無効",
+      "empty": "記帳対象がありません",
+      "created": "対象を追加しました。",
+      "updated": "対象を更新しました。",
+      "error": "記帳対象を更新できませんでした。",
+      "description": "記帳対象は取引の帰属先で、ログインユーザーではありません。メンバーを関連付けても権限は変わりません。",
+      "choose": "記帳対象を選択",
+      "noActive": "有効な記帳対象がありません。帳簿の管理者に作成を依頼してください。",
+      "label": "記帳対象",
+      "forEntry": "{{title}} の記帳対象",
+      "unknown": "不明な記帳対象",
+      "archivedName": "無効な対象：{{name}}",
+      "archiveConfirm": "{{name}} を無効にしますか？過去の取引の帰属先は保持されます。"
     }
   }
 }

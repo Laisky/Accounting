@@ -111,7 +111,7 @@ describe('App', () => {
     expect(await screen.findByRole('region', { name: 'Transaction details for Lunch' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Expense' })).toBeInTheDocument();
     const billFacts = screen.getByRole('region', { name: 'Transaction details' });
-    expect(billFacts).toHaveTextContent('Payment account');
+    expect(billFacts).toHaveTextContent('Account');
     expect(billFacts).toHaveTextContent('Cash');
     // Book members load lazily on entry detail, so the creator name resolves asynchronously.
     await waitFor(() => expect(billFacts).toHaveTextContent('Person'));
@@ -148,7 +148,7 @@ describe('App', () => {
     ['/reports/trend', 'Trend'],
     ['/reports/category', 'Category'],
     ['/reports/subcategory', 'Subcategory'],
-    ['/reports/member', 'Member'],
+    ['/reports/subject', 'Subject'],
     ['/reports/account', 'Account'],
     ['/reports/merchant', 'Merchant'],
     ['/reports/tag', 'Tag'],

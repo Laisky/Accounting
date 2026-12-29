@@ -156,18 +156,15 @@ for (const locale of ['en', 'zh'] as const) {
       await page.getByRole('button', { name: locale === 'zh' ? '上传' : 'Upload', exact: true }).click();
       const checklist = page.getByRole('region', { name: locale === 'zh' ? '导入前核对' : 'Import checklist' });
       await expect(checklist).toBeInViewport();
-      const member = checklist.getByRole('button', {
-        name: locale === 'zh' ? '1 位成员待核对' : 'Members to review: 1',
-      });
       const account = checklist.getByRole('button', {
         name: locale === 'zh' ? '1 项账户待核对' : 'Account choices to review: 1',
       });
-      await expect(member).toBeVisible();
+      await expect(checklist.getByRole('button')).toHaveCount(2);
+      const subjectLabel = locale === 'zh' ? 'Synthetic member 对应的记账对象' : 'Subject for Synthetic member';
+      await expect(page.getByRole('combobox', { name: subjectLabel })).toHaveValue('');
       await expect(account).toBeVisible();
       const commit = checklist.getByRole('button', { name: locale === 'zh' ? '导入' : 'Import', exact: true });
       await expect(commit).toBeDisabled();
-      await member.click();
-      await expect(page.locator('#import-members input[data-import-required=true]')).toBeFocused();
       await page.locator('#import-checklist').scrollIntoViewIfNeeded();
       await account.click();
       await expect(page.locator('#import-accounts select[data-import-required=true]')).toBeFocused();

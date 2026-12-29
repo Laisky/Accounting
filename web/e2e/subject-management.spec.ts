@@ -1,0 +1,109 @@
+import { expect, test, type Page } from '@playwright/test';
+import { registerAndSignIn } from './helpers';
+
+async function record(page: Page, subjectId: string, note: string) {
+  await page.goto('/record');
+  const subject = page.getByRole('combobox', { name: 'Subject', exact: true });
+  await expect(subject.locator('option[value="' + subjectId + '"]')).toBeAttached();
+  await subject.selectOption(subjectId);
+  await page.getByRole('button', { name: '2', exact: true }).click();
+  await page.getByPlaceholder('Add a note...').fill(note);
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(page.getByRole('region', { name: 'Transactions' }).getByText(note)).toBeVisible();
+}
+
+test('manage an unlinked household subject, record independent actors and preserve archived attribution', async ({
+  page,
+  browser,
+  baseURL,
+}) => {
+  test.setTimeout(90000);
+  await registerAndSignIn(page, 'subject-owner');
+  const ownerId = (await (await page.request.get('/api/v1/auth/session')).json()).actor.userId;
+  await page.goto('/accounts');
+  await page.getByRole('button', { name: 'Set up default accounts' }).click();
+  const section = page.getByRole('article', { name: 'Bookkeeping subjects' });
+  await expect(section).toBeVisible();
+  const create = section.getByRole('form', { name: 'Add subject' });
+  await create.getByLabel('Subject name').fill('家庭公共');
+  await expect(create.getByLabel('Linked member (optional)')).toHaveValue('');
+  await create.getByRole('button', { name: 'Add subject' }).click();
+  await expect(section.getByRole('region', { name: '家庭公共' })).toBeVisible();
+  const books = await (await page.request.get('/api/v1/books')).json();
+  const bookId = books.items[0].id as string;
+  const subjectsUrl = '/api/v1/books/' + bookId + '/subjects';
+  const subject = (await (await page.request.get(subjectsUrl)).json()).items.find(
+    (item: { name: string }) => item.name === '家庭公共',
+  );
+  expect(subject.linkedMemberUserId).toBeUndefined();
+  await page.goto('/record');
+  await expect(page.getByRole('combobox', { name: 'Subject', exact: true })).toHaveValue('');
+  await page.getByRole('button', { name: '2', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Save', exact: true })).toBeDisabled();
+  await record(page, subject.id, 'Synthetic shared owner expense');
+  const otherContext = await browser.newContext({ baseURL });
+  try {
+    const other = await otherContext.newPage();
+    await registerAndSignIn(other, 'subject-member');
+    const otherId = (await (await other.request.get('/api/v1/auth/session')).json()).actor.userId;
+    await page.goto('/accounts');
+    const add = page.getByRole('form', { name: 'Add member' });
+    await add.getByLabel('Member account UID').fill(otherId);
+    await add.getByLabel('Display name (optional)').fill('Synthetic member');
+    await add.getByRole('button', { name: 'Add member' }).click();
+    await expect(page.getByText('Member added.')).toBeVisible();
+    const row = page.getByRole('region', { name: '家庭公共' });
+    await row.getByLabel('Linked member (optional)').selectOption(otherId);
+    await row.getByRole('button', { name: 'Save subject' }).click();
+    await expect
+      .poll(
+        async () =>
+          (await (await page.request.get(subjectsUrl)).json()).items.find(
+            (item: { id: string }) => item.id === subject.id,
+          ).linkedMemberUserId,
+      )
+      .toBe(otherId);
+    await row.getByLabel('Linked member (optional)').selectOption('');
+    await row.getByRole('button', { name: 'Save subject' }).click();
+    await expect
+      .poll(
+        async () =>
+          (await (await page.request.get(subjectsUrl)).json()).items.find(
+            (item: { id: string }) => item.id === subject.id,
+          ).linkedMemberUserId,
+      )
+      .toBeUndefined();
+    await other.goto('/accounts');
+    await expect(other.getByRole('article', { name: 'Bookkeeping subjects' })).toBeVisible();
+    await expect(other.getByRole('button', { name: 'Add subject' })).toHaveCount(0);
+    const account = other.getByRole('form', { name: 'Create account' });
+    await account.getByLabel('Account name').fill('Synthetic member wallet');
+    await account.getByRole('button', { name: 'Create account' }).click();
+    await expect(other.getByText('Account created.')).toBeVisible();
+    await record(other, subject.id, 'Synthetic shared member expense');
+    const entries = (await (await page.request.get('/api/v1/books/' + bookId + '/entries')).json()).entries;
+    expect(
+      entries
+        .filter((entry: { subjectId: string }) => entry.subjectId === subject.id)
+        .map((entry: { creatorUserId: string }) => entry.creatorUserId)
+        .sort(),
+    ).toEqual([ownerId, otherId].sort());
+    await page.goto('/accounts');
+    await row.getByRole('button', { name: 'Archive subject' }).click();
+    await page
+      .getByRole('dialog', { name: 'Archive subject' })
+      .getByRole('button', { name: 'Archive subject' })
+      .click();
+    await expect(row.getByText('Archived', { exact: true })).toBeVisible();
+    await page.goto('/record');
+    await expect(
+      page.getByRole('combobox', { name: 'Subject', exact: true }).locator('option[value="' + subject.id + '"]'),
+    ).toHaveCount(0);
+    await page.goto('/home');
+    await expect(
+      page.getByRole('region', { name: 'Transactions' }).getByText('家庭公共', { exact: false }).first(),
+    ).toBeVisible();
+  } finally {
+    await otherContext.close();
+  }
+});

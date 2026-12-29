@@ -56,10 +56,8 @@ export function appendAmountKey(current: string, key: string): string {
 }
 
 // buildCategoryPreferences receives recent entries and returns last-used choices by category.
-export function buildCategoryPreferences(
-  entries: Entry[],
-): Map<string, { accountId?: string; currency?: string; member?: string }> {
-  const preferences = new Map<string, { accountId?: string; currency?: string; member?: string }>();
+export function buildCategoryPreferences(entries: Entry[]): Map<string, { accountId?: string; currency?: string }> {
+  const preferences = new Map<string, { accountId?: string; currency?: string }>();
   const sortedEntries = [...entries].sort(
     (left, right) => new Date(right.occurredAt).getTime() - new Date(left.occurredAt).getTime(),
   );
@@ -70,7 +68,6 @@ export function buildCategoryPreferences(
     preferences.set(entry.categoryId, {
       accountId: entry.accountId,
       currency: entry.transactionCurrency,
-      member: 'Family',
     });
   }
 

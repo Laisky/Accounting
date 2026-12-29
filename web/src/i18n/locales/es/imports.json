@@ -9,11 +9,11 @@
       "importData": "Importar datos",
       "importReview": "Revisión de importación",
       "ledgerSummary": "Resumen del libro contable",
-      "memberMappings": "Member mappings",
       "openActivity": "Abrir actividad",
       "previewSummary": "Resumen de vista previa de importación",
       "rowDiagnostics": "Diagnóstico de filas de importación",
-      "uploadFile": "Subir archivo de exportación de Wacai"
+      "uploadFile": "Subir archivo de exportación de Wacai",
+      "subjectMappings": "Sujetos contables"
     },
     "acceptedFormat": "Supported formats: CSV or XLSX",
     "auditEvents": "Eventos de auditoría",
@@ -36,7 +36,7 @@
       "books": "Libros",
       "categories": "Categorías",
       "currencies": "Monedas",
-      "members": "Miembros",
+      "members": "Sujetos contables",
       "merchants": "Comercios",
       "tags": "Etiquetas"
     },
@@ -53,15 +53,6 @@
     },
     "fileSummary": "{{type}} - {{size}} MB",
     "heading": "Importa libros de Wacai a un libro contable limpio.",
-    "memberMapping": {
-      "description": "Map each source name to an existing UID or email.",
-      "matched": "Known member: {{value}}",
-      "missing": "Add member mappings before applying.",
-      "placeholder": "UID or email",
-      "required": "{{value}} required",
-      "title": "Member mappings",
-      "userReference": "UID or email for {{name}}"
-    },
     "missingFields": "Faltan campos de origen: {{fields}}",
     "noAuditEvents": "Aún no hay eventos de auditoría.",
     "noFileSelected": "Ningún archivo seleccionado",
@@ -147,7 +138,6 @@
       "checking": "Comprobando archivo y cuentas…",
       "ready": "Listo para importar.",
       "destination": "Elegir o crear un libro de destino",
-      "members": "{{count}} miembros por asociar",
       "accounts": "{{count}} cuentas por revisar",
       "transfers": "{{count}} transferencias por revisar",
       "amounts": "{{count}} importes o transacciones anteriores por revisar",
@@ -155,6 +145,13 @@
       "checkFailed": "No se pudieron comprobar las cuentas. Inténtalo de nuevo.",
       "retry": "Reintentar",
       "back": "Volver a importar"
+    },
+    "subjectMapping": {
+      "title": "Sujetos contables",
+      "description": "Elige un sujeto existente o crea automáticamente uno sin vincular con el nombre del archivo. No se necesita una cuenta de inicio de sesión.",
+      "automatic": "Crear sujeto sin vincular automáticamente",
+      "forSource": "Sujeto de {{name}}",
+      "unspecified": "Sujeto no especificado"
     }
   }
 }
