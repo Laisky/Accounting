@@ -17,6 +17,12 @@ var ErrNotFound = errors.New("import resource not found")
 // (e.g. a concurrent apply already claimed it, or it is already applied).
 var ErrConflict = errors.New("import batch state conflict")
 
+// ErrLegacyTruncated means re-upload cannot replace a completed truncated legacy batch.
+var ErrLegacyTruncated = errors.New("completed legacy import may be incomplete")
+
+// ErrImportRowLimit indicates the complete file exceeds the supported safe row bound.
+var ErrImportRowLimit = errors.New("import exceeds supported row limit")
+
 // PreviewRequest contains actor and uploaded source file data for a Wacai preview.
 type PreviewRequest struct {
 	Actor       Actor
@@ -83,6 +89,9 @@ type Batch struct {
 	UpdatedAt          time.Time           `json:"updatedAt"`
 }
 
+// DuplicateSourceRowReason identifies a safely skipped source identity.
+const DuplicateSourceRowReason = "source row already imported"
+
 // AppliedSkippedRow contains a row skipped during import apply and its stable reason.
 type AppliedSkippedRow struct {
 	RowNumber int    `json:"rowNumber"`
@@ -109,6 +118,7 @@ type PreviewRow struct {
 	Category           string            `json:"category,omitempty"`
 	Book               string            `json:"book,omitempty"`
 	Member             string            `json:"member,omitempty"`
+	PayerPayee         string            `json:"payerPayee,omitempty"`
 	Participants       []string          `json:"participants,omitempty"`
 	Merchant           string            `json:"merchant,omitempty"`
 	Attribute          string            `json:"attribute,omitempty"`

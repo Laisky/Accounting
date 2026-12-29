@@ -569,6 +569,7 @@ ImportPreviewRow:
     category: { type: string }
     book: { type: string }
     member: { type: string }
+    payerPayee: { type: string, description: "Independent Wacai source payer/payee, not a household member identity." }
     participants:
       type: array
       items: { type: string }
@@ -607,7 +608,12 @@ ImportPreviewBatch:
           items: { type: string }
     rows:
       type: array
+      description: Bounded preview sample (leading rows plus diagnostic rows); the complete staged batch is used on apply.
       items: { $ref: "#/ImportPreviewRow" }
+    totalRows:
+      type: integer
+      minimum: 0
+      description: Complete number of stored source rows, not the sample length.
     errorCount: { type: integer, minimum: 0 }
     warningCount: { type: integer, minimum: 0 }
     detected:
@@ -620,12 +626,64 @@ ImportPreviewBatch:
         members: { type: array, items: { type: string } }
         merchants: { type: array, items: { type: string } }
         tags: { type: array, items: { type: string } }
+ImportAccountPlanRequest:
+  type: object
+  required: [sourceHash]
+  properties:
+    sourceHash: { type: string }
+    accountMappings:
+      type: object
+      additionalProperties: { type: string }
+ImportAccountPlan:
+  type: object
+  required: [requirements, accounts, unresolvedCount, candidateCount]
+  properties:
+    requirements:
+      type: array
+      items:
+        type: object
+        required: [key, side, currency, sourceName, sourceBook, reason, placeholderAllowed, createAllowed, rowNumbers, unresolvedCount]
+        properties:
+          key: { type: string }
+          side: { type: string, enum: [source, destination] }
+          currency: { type: string }
+          sourceName: { type: string }
+          sourceBook: { type: string }
+          reason: { type: string, enum: [missing_account, ambiguous_account, transfer_requires_review] }
+          placeholderAllowed: { type: boolean }
+          createAllowed: { type: boolean }
+          rowNumbers:
+            type: array
+            items: { type: integer, minimum: 1 }
+          unresolvedCount: { type: integer, minimum: 0 }
+    accounts:
+      type: array
+      items:
+        type: object
+        required: [id, name, currency, groupName]
+        properties:
+          id: { type: string }
+          name: { type: string }
+          currency: { type: string }
+          groupName: { type: string }
+    unresolvedCount: { type: integer, minimum: 0 }
+    candidateCount: { type: integer, minimum: 0 }
+    monetaryReviewRows:
+      type: array
+      description: Source rows for which account mapping cannot resolve monetary amount or leg evidence.
+      items: { type: integer, minimum: 1 }
+    monetaryReviewReasons:
+      type: object
+      additionalProperties: { type: string, enum: [invalid_amount, distinct_transfer_legs] }
 ImportApplyRequest:
   type: object
   required: [sourceHash]
   properties:
     sourceHash: { type: string }
     memberMappings:
+      type: object
+      additionalProperties: { type: string }
+    accountMappings:
       type: object
       additionalProperties: { type: string }
 ImportApplyResponse:

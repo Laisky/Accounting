@@ -83,7 +83,10 @@
       "accounts": "{{value}} accounts",
       "categories": "{{value}} categories",
       "errors": "{{value}} errors",
-      "warnings": "{{value}} warnings"
+      "warnings": "{{value}} warnings",
+      "sampled": "Preview sample: {{shown}} of {{total}} stored rows. All stored rows are included when applying.",
+      "previousRows": "Previous preview rows",
+      "nextRows": "Next preview rows"
     },
     "readyForMapping": "Ready for mapping",
     "recentActivity": "Recent activity",
@@ -109,6 +112,29 @@
     },
     "totalEvents": "{{value}} total events",
     "unmappedRow": "Unmapped row",
-    "uploadPrompt": "Upload a Wacai export file"
+    "uploadPrompt": "Upload a Wacai export file",
+    "accountMapping": {
+      "monetaryReview": "{{count}} transactions need monetary review before import (rows {{rows}}): nonpositive, invalid or unequal transfer amounts need explicit reversal, currency or fee treatment. Original data is retained; account mapping does not resolve these amounts.",
+      "title": "Account review",
+      "explanation": "Confirm missing or ambiguous accounts before applying any transactions. A placeholder does not represent a real account.",
+      "source": "Source",
+      "destination": "Destination",
+      "blank": "Blank in source",
+      "choose": "Choose an account",
+      "placeholder": "Use an explicit unassigned account",
+      "create": "Create named account",
+      "missing_account": "Source account not recorded",
+      "ambiguous_account": "Multiple or out-of-scope accounts",
+      "transfer_requires_review": "Transfer needs review",
+      "rowOverrides": "Individual row overrides",
+      "rows": "Source rows",
+      "rowNumber": "Row number",
+      "rowAccount": "Row account",
+      "setOverride": "Set override",
+      "removeOverride": "Remove override",
+      "checking": "Checking account mappings…",
+      "error": "Account plan could not be validated. Review selections.",
+      "unresolved": "Unresolved account sides: {{count}}"
+    }
   }
 }

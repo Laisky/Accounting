@@ -1893,6 +1893,49 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/books/{bookID}/imports/{batchID}/account-plan': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          bookID: components['parameters']['BookID'];
+          batchID: components['parameters']['BatchID'];
+        };
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          'application/json': components['schemas']['ImportAccountPlanRequest'];
+        };
+      };
+      responses: {
+        /** @description Read-only full-batch account review plan */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': components['schemas']['ImportAccountPlan'];
+          };
+        };
+        default: components['responses']['Error'];
+      };
+    };
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/books/{bookID}/imports/{batchID}/apply': {
     parameters: {
       query?: never;
@@ -2401,6 +2444,8 @@ export interface components {
       category?: string;
       book?: string;
       member?: string;
+      /** @description Independent Wacai source payer/payee, not a household member identity. */
+      payerPayee?: string;
       participants?: string[];
       merchant?: string;
       attribute?: string;
@@ -2423,7 +2468,10 @@ export interface components {
         };
         missing?: string[];
       };
+      /** @description Bounded preview sample (leading rows plus diagnostic rows); the complete staged batch is used on apply. */
       rows: components['schemas']['ImportPreviewRow'][];
+      /** @description Complete number of stored source rows, not the sample length. */
+      totalRows?: number;
       errorCount: number;
       warningCount: number;
       detected: {
@@ -2436,9 +2484,47 @@ export interface components {
         tags?: string[];
       };
     };
+    ImportAccountPlanRequest: {
+      sourceHash: string;
+      accountMappings?: {
+        [key: string]: string;
+      };
+    };
+    ImportAccountPlan: {
+      requirements: {
+        key: string;
+        /** @enum {string} */
+        side: 'source' | 'destination';
+        currency: string;
+        sourceName: string;
+        sourceBook: string;
+        /** @enum {string} */
+        reason: 'missing_account' | 'ambiguous_account' | 'transfer_requires_review';
+        placeholderAllowed: boolean;
+        createAllowed: boolean;
+        rowNumbers: number[];
+        unresolvedCount: number;
+      }[];
+      accounts: {
+        id: string;
+        name: string;
+        currency: string;
+        groupName: string;
+      }[];
+      unresolvedCount: number;
+      candidateCount: number;
+      /** @description Source rows for which account mapping cannot resolve monetary amount or leg evidence. */
+      monetaryReviewRows?: number[];
+      monetaryReviewReasons?: {
+        [key: string]: 'invalid_amount' | 'distinct_transfer_legs';
+      };
+    };
     ImportApplyRequest: {
       sourceHash: string;
       memberMappings?: {
+        [key: string]: string;
+      };
+      accountMappings?: {
         [key: string]: string;
       };
     };

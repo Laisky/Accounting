@@ -219,6 +219,184 @@ func (s *SQLRepository) Entries(ctx context.Context, bookID string) ([]Entry, er
 // CreateEntry receives an entry and stores it together with its balanced double-entry postings
 // in one transaction, so a posting failure rolls back the entry and the external result is unchanged.
 func (s *SQLRepository) CreateEntry(ctx context.Context, entry Entry) (Entry, error) {
+	return s.createEntry(ctx, entry, "")
+}
+
+// ExistingImportKeys checks only the requested source identities in bounded indexed queries.
+func (s *SQLRepository) ExistingImportKeys(ctx context.Context, bookID string, identities []string) (map[string]bool, error) {
+	var blocked bool
+	if err := s.db.SQLDB().QueryRowContext(ctx, storage.Rebind(s.dialect, `SELECT EXISTS (SELECT 1 FROM import_batches WHERE applied_book_id=? AND identity_backfilled=-1)`), bookID).Scan(&blocked); err != nil {
+		return nil, errors.Wrap(err, "check legacy import identity state")
+	}
+	if blocked {
+		return nil, errors.Wrap(ErrInvalidInput, "legacy import history needs reconciliation")
+	}
+	result := make(map[string]bool)
+	for start := 0; start < len(identities); start += 256 {
+		end := min(start+256, len(identities))
+		args := make([]any, 1, end-start+1)
+		args[0] = bookID
+		for _, key := range identities[start:end] {
+			args = append(args, key)
+		}
+		query := storage.Rebind(s.dialect, `SELECT source_identity FROM import_entry_keys WHERE book_id = ? AND source_identity IN (`+strings.Repeat("?,", end-start-1)+`?)`)
+		if err := func() error {
+			rows, err := s.db.SQLDB().QueryContext(ctx, query, args...) //nolint:gosec // fixed columns and placeholders; all values parameterized
+			if err != nil {
+				return errors.Wrap(err, "query existing import identities")
+			}
+			defer func() { _ = rows.Close() }()
+			for rows.Next() {
+				var identity string
+				if err := rows.Scan(&identity); err != nil {
+					return errors.Wrap(err, "scan import identity")
+				}
+				result[identity] = true
+			}
+			if err := rows.Err(); err != nil {
+				return errors.Wrap(err, "iterate import identities")
+			}
+			return nil
+		}(); err != nil {
+			return nil, err
+		}
+	}
+	return result, nil
+}
+
+// CreateImportedEntry persists a source claim, entry, and balanced postings atomically.
+func (s *SQLRepository) CreateImportedEntry(ctx context.Context, entry Entry, identity string) (Entry, error) {
+	return s.createEntry(ctx, entry, identity)
+}
+
+// CreateImportedEntries atomically claims and writes each bounded group of new rows.
+func (s *SQLRepository) CreateImportedEntries(ctx context.Context, rows []ImportEntry) ([]ImportEntryResult, error) {
+	results := make([]ImportEntryResult, len(rows))
+	if len(rows) == 0 {
+		return results, nil
+	}
+	if len(rows) > MaxImportWriteBatch {
+		return nil, errors.Wrap(ErrInvalidInput, "import batch too large")
+	}
+	bookID := rows[0].Entry.BookID
+	for _, row := range rows {
+		if row.Entry.BookID != bookID || row.Identity == "" {
+			return nil, errors.Wrap(ErrInvalidInput, "import rows must share book and identity")
+		}
+	}
+	var directions []PostingDirection
+	err := s.db.WithTx(ctx, func(tx storage.DBTX) error {
+		args := make([]any, 0, len(rows)*2)
+		for _, row := range rows {
+			args = append(args, bookID, row.Identity)
+		}
+		q := storage.Rebind(s.dialect, "INSERT INTO import_entry_keys (book_id,source_identity) VALUES "+importPlaceholders(len(rows), 2)+" ON CONFLICT (book_id,source_identity) DO NOTHING RETURNING source_identity")
+		claimed, err := func() (map[string]bool, error) {
+			r, err := tx.QueryContext(ctx, q, args...) //nolint:gosec // fixed identifiers and bounded parameters
+			if err != nil {
+				return nil, errors.Wrap(err, "claim import rows")
+			}
+			defer func() { _ = r.Close() }()
+			out := map[string]bool{}
+			for r.Next() {
+				var id string
+				if err := r.Scan(&id); err != nil {
+					return nil, errors.Wrap(err, "scan import claim")
+				}
+				out[id] = true
+			}
+			return out, errors.WithStack(r.Err())
+		}()
+		if err != nil {
+			return err
+		}
+		if len(claimed) == 0 {
+			for i := range results {
+				results[i].Duplicate = true
+			}
+			return nil
+		}
+		rates, err := s.postingRates(ctx, tx)
+		if err != nil {
+			return err
+		}
+		entryArgs := make([]any, 0, len(rows)*19)
+		journalArgs := make([]any, 0, len(rows)*4)
+		postingArgs := make([]any, 0, len(rows)*20)
+		for i, row := range rows {
+			if !claimed[row.Identity] {
+				results[i].Duplicate = true
+				continue
+			}
+			delete(claimed, row.Identity)
+			entry := cloneEntry(row.Entry)
+			entry.ID, err = normalizeEntryID(entry.ID)
+			if err != nil {
+				return err
+			}
+			tags, err := json.Marshal(entry.Tags)
+			if err != nil {
+				return errors.Wrap(err, "encode entry tags")
+			}
+			entryArgs = append(entryArgs, entry.ID, entry.BookID, entry.CreatorUserID, entry.Type, nullString(entry.AccountID), nullString(entry.DestinationAccountID), nullString(entry.CategoryID), entry.AmountCents, entry.TransactionCurrency, entry.AccountCurrency, entry.BookReportingCurrency, entry.ExchangeRate, entry.OccurredAt, entry.Note, entry.Merchant, string(tags), entry.RawSource, entry.CreatedAt, entry.UpdatedAt)
+			postings, err := buildPostings(entry, rates)
+			if err != nil {
+				return err
+			}
+			jid, err := newJournalID()
+			if err != nil {
+				return err
+			}
+			journalArgs = append(journalArgs, jid, entry.ID, entry.BookID, entry.OccurredAt)
+			for _, posting := range postings {
+				pid, err := newPostingID()
+				if err != nil {
+					return err
+				}
+				postingArgs = append(postingArgs, pid, jid, entry.ID, entry.BookID, posting.AccountID, string(posting.Direction), posting.AmountCents, posting.Currency, posting.ReportingCents, entry.OccurredAt)
+				directions = append(directions, posting.Direction)
+			}
+			results[i].Entry = entry
+		}
+		for _, b := range []struct {
+			prefix string
+			width  int
+			args   []any
+		}{
+			{"INSERT INTO entries (id,book_id,creator_user_id,type,account_id,destination_account_id,category_id,amount_cents,transaction_currency,account_currency,book_reporting_currency,exchange_rate,occurred_at,note,merchant,tags,raw_source,created_at,updated_at) VALUES ", 19, entryArgs},
+			{"INSERT INTO journal_entries (id,entry_id,book_id,occurred_at) VALUES ", 4, journalArgs},
+			{"INSERT INTO postings (id,journal_id,entry_id,book_id,account_id,direction,amount_cents,currency,reporting_cents,occurred_at) VALUES ", 10, postingArgs},
+		} {
+			if len(b.args) == 0 {
+				continue
+			}
+			// Keep each SQL statement below 999 bind parameters on both dialects.
+			maxArgs := (900 / b.width) * b.width
+			for start := 0; start < len(b.args); start += maxArgs {
+				end := min(start+maxArgs, len(b.args))
+				q := storage.Rebind(s.dialect, b.prefix+importPlaceholders((end-start)/b.width, b.width))
+				if _, err := tx.ExecContext(ctx, q, b.args[start:end]...); err != nil {
+					return errors.Wrap(err, "write imported entry batch")
+				} //nolint:gosec // static identifiers with bound values
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	for _, d := range directions {
+		recordPostingWritten(ctx, d)
+	}
+	return results, nil
+}
+
+func importPlaceholders(rows, width int) string {
+	row := "(" + strings.Repeat("?,", width-1) + "?)"
+	return strings.Repeat(row+",", rows-1) + row
+}
+
+func (s *SQLRepository) createEntry(ctx context.Context, entry Entry, identity string) (Entry, error) {
 	entryID, err := normalizeEntryID(entry.ID)
 	if err != nil {
 		return Entry{}, err
@@ -226,6 +404,19 @@ func (s *SQLRepository) CreateEntry(ctx context.Context, entry Entry) (Entry, er
 	entry.ID = entryID
 	entry = cloneEntry(entry)
 	if err := s.db.WithTx(ctx, func(tx storage.DBTX) error {
+		if identity != "" {
+			result, err := tx.ExecContext(ctx, storage.Rebind(s.dialect, `INSERT INTO import_entry_keys (book_id, source_identity) VALUES (?, ?) ON CONFLICT (book_id, source_identity) DO NOTHING`), entry.BookID, identity)
+			if err != nil {
+				return errors.Wrap(err, "claim import source row")
+			}
+			affected, err := result.RowsAffected()
+			if err != nil {
+				return errors.Wrap(err, "read import claim result")
+			}
+			if affected == 0 {
+				return ErrImportDuplicate
+			}
+		}
 		if err := s.insertEntry(ctx, tx, entry); err != nil {
 			return err
 		}

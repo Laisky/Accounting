@@ -16,6 +16,9 @@ var ErrInvalidInput = errors.New("ledger input is invalid")
 // ErrNotFound indicates that a ledger resource does not exist.
 var ErrNotFound = errors.New("ledger resource not found")
 
+// ErrImportDuplicate indicates the source row is already applied to this book.
+var ErrImportDuplicate = errors.New("import source row already recorded")
+
 // Role identifies a user's permissions inside a book.
 type Role string
 
@@ -294,6 +297,10 @@ type Entry struct {
 
 // CreateEntryRequest contains validated actor intent for creating a book entry.
 type CreateEntryRequest struct {
+	// ImportIdentity is internal trusted source identity, not part of the public entry API.
+	ImportIdentity string
+	// ImportRawSource is trusted source metadata; ordinary public entry requests omit it.
+	ImportRawSource       string
 	Actor                 Actor
 	BookID                string
 	CreatorUserID         string
@@ -310,6 +317,21 @@ type CreateEntryRequest struct {
 	Merchant              string
 	Tags                  []string
 }
+
+// ImportEntry is a validated entry with an immutable source identity.
+type ImportEntry struct {
+	Entry    Entry
+	Identity string
+}
+
+// ImportEntryResult preserves input order and distinguishes concurrent duplicates.
+type ImportEntryResult struct {
+	Entry     Entry
+	Duplicate bool
+}
+
+// MaxImportWriteBatch caps SQL parameters and transaction scope for imports.
+const MaxImportWriteBatch = 128
 
 // UpdateEntryRequest contains actor intent for changing an existing book entry.
 type UpdateEntryRequest struct {

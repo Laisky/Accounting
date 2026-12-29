@@ -620,6 +620,24 @@
             },
         }
       default: { $ref: "../openapi.yaml#/components/responses/Error" }
+/books/{bookID}/imports/{batchID}/account-plan:
+  post:
+    tags: [imports]
+    parameters:
+      - { $ref: "../openapi.yaml#/components/parameters/BookID" }
+      - { $ref: "../openapi.yaml#/components/parameters/BatchID" }
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema: { $ref: "../openapi.yaml#/components/schemas/ImportAccountPlanRequest" }
+    responses:
+      "200":
+        description: Read-only full-batch account review plan
+        content:
+          application/json:
+            schema: { $ref: "../openapi.yaml#/components/schemas/ImportAccountPlan" }
+      default: { $ref: "../openapi.yaml#/components/responses/Error" }
 /books/{bookID}/imports/{batchID}/apply:
   post:
     tags: [imports]

@@ -57,6 +57,37 @@ func (s *Service) ListEntries(ctx context.Context, request ListEntriesRequest) (
 	}, nil
 }
 
+// ImportEntriesByIDs returns entries in their original batch order after a single authorized read.
+func (s *Service) ImportEntriesByIDs(ctx context.Context, actor Actor, bookID string, ids []string) ([]Entry, error) {
+	if _, err := s.store.Member(ctx, bookID, actor.UserID); err != nil {
+		return nil, errors.Wrap(ErrAccessDenied, "authorize applied import read")
+	}
+	entries, err := s.store.Entries(ctx, bookID)
+	if err != nil {
+		return nil, errors.Wrap(err, "load applied import entries")
+	}
+	indexed := make(map[string]Entry, len(entries))
+	for _, entry := range entries {
+		indexed[entry.ID] = entry
+	}
+	result := make([]Entry, 0, len(ids))
+	for _, id := range ids {
+		if entry, ok := indexed[id]; ok {
+			result = append(result, entry)
+		}
+	}
+	return result, nil
+}
+
+// ExistingImportKeys authorizes an import writer before checking book-local source identities.
+func (s *Service) ExistingImportKeys(ctx context.Context, actor Actor, bookID string, identities []string) (map[string]bool, error) {
+	member, err := s.store.Member(ctx, bookID, actor.UserID)
+	if err != nil || member.Role == RoleViewer {
+		return nil, errors.Wrap(ErrAccessDenied, "authorize import identities")
+	}
+	return s.store.ExistingImportKeys(ctx, bookID, identities)
+}
+
 // CreateEntry receives an actor request, enforces book policy, validates input, and stores an entry.
 func (s *Service) CreateEntry(ctx context.Context, request CreateEntryRequest) (Entry, error) {
 	if request.Actor.UserID == "" {
@@ -104,6 +135,26 @@ func (s *Service) CreateEntry(ctx context.Context, request CreateEntryRequest) (
 		return Entry{}, err
 	}
 
+	entry, err := newEntryFromRequest(request, book, account, creatorUserID)
+	if err != nil {
+		return Entry{}, err
+	}
+
+	var created Entry
+	if request.ImportIdentity != "" {
+		created, err = s.store.CreateImportedEntry(ctx, entry, request.ImportIdentity)
+	} else {
+		created, err = s.store.CreateEntry(ctx, entry)
+	}
+	if err != nil {
+		return Entry{}, errors.Wrap(err, "create entry")
+	}
+
+	return created, nil
+}
+
+// newEntryFromRequest builds the canonical server-controlled record shared by normal and import creation.
+func newEntryFromRequest(request CreateEntryRequest, book Book, account Account, creatorUserID string) (Entry, error) {
 	transactionCurrency := strings.ToUpper(strings.TrimSpace(request.TransactionCurrency))
 	if transactionCurrency == "" {
 		transactionCurrency = account.Currency
@@ -136,12 +187,11 @@ func (s *Service) CreateEntry(ctx context.Context, request CreateEntryRequest) (
 		UpdatedAt:             now,
 	}
 
-	created, err := s.store.CreateEntry(ctx, entry)
-	if err != nil {
-		return Entry{}, errors.Wrap(err, "create entry")
+	if request.ImportIdentity != "" {
+		entry.RawSource = request.ImportRawSource
 	}
 
-	return created, nil
+	return entry, nil
 }
 
 // createEntryCreatorUserID receives create intent and returns the server-approved creator user id.
@@ -258,6 +308,14 @@ func (s *Service) entryCategory(ctx context.Context, bookID string, categoryID s
 	if err != nil {
 		return nil, errors.Wrap(err, "load categories")
 	}
+	return entryCategoryFromList(categories, categoryID)
+}
+
+func entryCategoryFromList(categories []Category, categoryID string) (*Category, error) {
+	categoryID = strings.TrimSpace(categoryID)
+	if categoryID == "" {
+		return nil, nil //nolint:nilnil // an entry may deliberately have no category
+	} //nolint:nilnil // Category is optional.
 	for _, category := range categories {
 		if category.ID != categoryID {
 			continue
@@ -387,6 +445,14 @@ func (s *Service) visibleAccount(ctx context.Context, actor Actor, bookID string
 	accounts, err := s.store.Accounts(ctx)
 	if err != nil {
 		return Account{}, errors.Wrap(err, "load accounts")
+	}
+	return visibleAccountFromList(accounts, actor, bookID, accountID)
+}
+
+func visibleAccountFromList(accounts []Account, actor Actor, bookID, accountID string) (Account, error) {
+	accountID = strings.TrimSpace(accountID)
+	if accountID == "" {
+		return Account{}, errors.Wrap(ErrInvalidInput, "account id is required")
 	}
 	for _, account := range accounts {
 		if account.ID != accountID {
