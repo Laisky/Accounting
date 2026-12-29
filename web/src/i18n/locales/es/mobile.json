@@ -275,6 +275,7 @@
       "reports": "Informes"
     },
     "record": {
+      "sourceCurrency": "Moneda de origen",
       "closeAccounts": "Cerrar cuentas",
       "searchAccounts": "Buscar cuentas",
       "frequentAccounts": "Usadas frecuentemente",

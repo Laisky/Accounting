@@ -275,6 +275,7 @@
       "reports": "レポート"
     },
     "record": {
+      "sourceCurrency": "振替元の通貨",
       "closeAccounts": "口座リストを閉じる",
       "searchAccounts": "口座を検索",
       "frequentAccounts": "よく使う口座",

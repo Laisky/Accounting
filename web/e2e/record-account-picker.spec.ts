@@ -90,7 +90,7 @@ test('Record chooses one multi-currency account identity, searches by currency a
   await page.getByRole('tab', { name: 'Transfer', exact: true }).click();
   await choose('Account', 'Multi wallet');
   await choose('To account', 'Travel wallet');
-  await page.getByLabel('Currency', { exact: true }).selectOption('CAD');
+  await page.getByLabel('Source currency', { exact: true }).selectOption('CAD');
   await page.getByLabel('Destination currency', { exact: true }).selectOption('USD');
   await page.getByRole('button', { name: '7', exact: true }).click();
   await page.getByRole('button', { name: '2', exact: true }).click();

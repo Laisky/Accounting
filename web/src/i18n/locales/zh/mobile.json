@@ -275,6 +275,7 @@
       "reports": "报表"
     },
     "record": {
+      "sourceCurrency": "转出币种",
       "closeAccounts": "关闭账户列表",
       "searchAccounts": "搜索账户",
       "frequentAccounts": "常用账户",

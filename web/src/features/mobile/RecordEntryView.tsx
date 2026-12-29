@@ -447,6 +447,7 @@ export function RecordEntryView() {
             type="button"
             className="recordAccountTrigger"
             aria-label={t('mobile.record.account')}
+            aria-description={selectedAccount?.name}
             aria-haspopup="dialog"
             onClick={() => setAccountPickerMode('source')}
           >
@@ -492,9 +493,9 @@ export function RecordEntryView() {
             </select>
           </label>
           <label>
-            <span>{t('mobile.record.currency')}</span>
+            <span>{t(isTransfer ? 'mobile.record.sourceCurrency' : 'mobile.record.currency')}</span>
             <select
-              aria-label={t('mobile.record.currency')}
+              aria-label={t(isTransfer ? 'mobile.record.sourceCurrency' : 'mobile.record.currency')}
               value={transferCurrency}
               disabled={!sourceCurrencies.length}
               onChange={(event) => {
@@ -517,6 +518,7 @@ export function RecordEntryView() {
                 type="button"
                 className="recordAccountTrigger"
                 aria-label={t('mobile.record.destination')}
+                aria-description={destinationAccount?.name}
                 aria-haspopup="dialog"
                 onClick={() => setAccountPickerMode('destination')}
               >

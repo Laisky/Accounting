@@ -275,6 +275,7 @@
       "reports": "Reports"
     },
     "record": {
+      "sourceCurrency": "Source currency",
       "closeAccounts": "Close accounts",
       "searchAccounts": "Search accounts",
       "frequentAccounts": "Frequently used",
