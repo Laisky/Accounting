@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"math/big"
+	"slices"
 	"strings"
 	"time"
 
@@ -206,10 +207,12 @@ func (s *SQLRepository) Entry(ctx context.Context, bookID string, entryID string
 // Entries receives a book id and returns entries belonging to that book.
 func (s *SQLRepository) Entries(ctx context.Context, bookID string) ([]Entry, error) {
 	rows, err := s.db.SQLDB().QueryContext(ctx, storage.Rebind(s.dialect, `
-		SELECT id, book_id, creator_user_id, type, account_id, destination_account_id, category_id,
-			amount_cents, transaction_currency, account_currency, book_reporting_currency, exchange_rate,
-			occurred_at, note, merchant, tags, raw_source, created_at, updated_at
-		FROM entries WHERE book_id = ? ORDER BY occurred_at ASC, id ASC`), bookID)
+		SELECT e.id, e.book_id, e.creator_user_id, e.type, e.account_id, e.destination_account_id, e.category_id,
+			e.amount_cents, e.transaction_currency, e.account_currency, e.book_reporting_currency, e.exchange_rate,
+			e.occurred_at, e.note, e.merchant, e.tags, e.raw_source, e.created_at, e.updated_at,
+			l.source_amount_cents,l.source_currency,l.destination_amount_cents,l.destination_currency,
+			l.reporting_amount_cents,l.reporting_currency,l.fee_treatment
+		FROM entries e LEFT JOIN entry_transfer_legs l ON l.entry_id=e.id WHERE e.book_id = ? ORDER BY e.occurred_at ASC, e.id ASC`), bookID)
 	if err != nil {
 		return nil, errors.Wrap(err, "list entries")
 	}
@@ -219,6 +222,195 @@ func (s *SQLRepository) Entries(ctx context.Context, bookID string) ([]Entry, er
 // CreateEntry receives an entry and stores it together with its balanced double-entry postings
 // in one transaction, so a posting failure rolls back the entry and the external result is unchanged.
 func (s *SQLRepository) CreateEntry(ctx context.Context, entry Entry) (Entry, error) {
+	return s.createEntry(ctx, entry, "")
+}
+
+// ExistingImportKeys checks only the requested source identities in bounded indexed queries.
+func (s *SQLRepository) ExistingImportKeys(ctx context.Context, bookID string, identities []string) (map[string]bool, error) {
+	var blocked bool
+	if err := s.db.SQLDB().QueryRowContext(ctx, storage.Rebind(s.dialect, `SELECT EXISTS (SELECT 1 FROM import_batches WHERE applied_book_id=? AND identity_backfilled=-1)`), bookID).Scan(&blocked); err != nil {
+		return nil, errors.Wrap(err, "check legacy import identity state")
+	}
+	if blocked {
+		return nil, errors.Wrap(ErrInvalidInput, "legacy import history needs reconciliation")
+	}
+	result := make(map[string]bool)
+	for start := 0; start < len(identities); start += 256 {
+		end := min(start+256, len(identities))
+		args := make([]any, 1, end-start+1)
+		args[0] = bookID
+		for _, key := range identities[start:end] {
+			args = append(args, key)
+		}
+		query := storage.Rebind(s.dialect, `SELECT source_identity FROM import_entry_keys WHERE book_id = ? AND source_identity IN (`+strings.Repeat("?,", end-start-1)+`?)`)
+		if err := func() error {
+			rows, err := s.db.SQLDB().QueryContext(ctx, query, args...) //nolint:gosec // fixed columns and placeholders; all values parameterized
+			if err != nil {
+				return errors.Wrap(err, "query existing import identities")
+			}
+			defer func() { _ = rows.Close() }()
+			for rows.Next() {
+				var identity string
+				if err := rows.Scan(&identity); err != nil {
+					return errors.Wrap(err, "scan import identity")
+				}
+				result[identity] = true
+			}
+			if err := rows.Err(); err != nil {
+				return errors.Wrap(err, "iterate import identities")
+			}
+			return nil
+		}(); err != nil {
+			return nil, err
+		}
+	}
+	return result, nil
+}
+
+// CreateImportedEntry persists a source claim, entry, and balanced postings atomically.
+func (s *SQLRepository) CreateImportedEntry(ctx context.Context, entry Entry, identity string) (Entry, error) {
+	return s.createEntry(ctx, entry, identity)
+}
+
+// CreateImportedEntries atomically claims and writes each bounded group of new rows.
+func (s *SQLRepository) CreateImportedEntries(ctx context.Context, rows []ImportEntry) ([]ImportEntryResult, error) {
+	results := make([]ImportEntryResult, len(rows))
+	if len(rows) == 0 {
+		return results, nil
+	}
+	if len(rows) > MaxImportWriteBatch {
+		return nil, errors.Wrap(ErrInvalidInput, "import batch too large")
+	}
+	bookID := rows[0].Entry.BookID
+	for _, row := range rows {
+		if row.Entry.BookID != bookID || row.Identity == "" {
+			return nil, errors.Wrap(ErrInvalidInput, "import rows must share book and identity")
+		}
+	}
+	var directions []PostingDirection
+	err := s.db.WithTx(ctx, func(tx storage.DBTX) error {
+		identities := make([]string, 0, len(rows))
+		for _, row := range rows {
+			identities = append(identities, row.Identity)
+		}
+		slices.Sort(identities)
+		args := make([]any, 0, len(identities)*2)
+		for _, identity := range identities {
+			args = append(args, bookID, identity)
+		}
+		q := storage.Rebind(s.dialect, "INSERT INTO import_entry_keys (book_id,source_identity) VALUES "+importPlaceholders(len(rows), 2)+" ON CONFLICT (book_id,source_identity) DO NOTHING RETURNING source_identity")
+		claimed, err := func() (map[string]bool, error) {
+			r, err := tx.QueryContext(ctx, q, args...) //nolint:gosec // fixed identifiers and bounded parameters
+			if err != nil {
+				return nil, errors.Wrap(err, "claim import rows")
+			}
+			defer func() { _ = r.Close() }()
+			out := map[string]bool{}
+			for r.Next() {
+				var id string
+				if err := r.Scan(&id); err != nil {
+					return nil, errors.Wrap(err, "scan import claim")
+				}
+				out[id] = true
+			}
+			return out, errors.WithStack(r.Err())
+		}()
+		if err != nil {
+			return err
+		}
+		if len(claimed) == 0 {
+			for i := range results {
+				results[i].Duplicate = true
+			}
+			return nil
+		}
+		rates, err := s.postingRates(ctx, tx)
+		if err != nil {
+			return err
+		}
+		entryArgs := make([]any, 0, len(rows)*19)
+		legArgs := make([]any, 0, len(rows)*8)
+		journalArgs := make([]any, 0, len(rows)*4)
+		postingArgs := make([]any, 0, len(rows)*20)
+		for i, row := range rows {
+			if !claimed[row.Identity] {
+				results[i].Duplicate = true
+				continue
+			}
+			delete(claimed, row.Identity)
+			entry := cloneEntry(row.Entry)
+			entry.ID, err = normalizeEntryID(entry.ID)
+			if err != nil {
+				return err
+			}
+			tags, err := json.Marshal(entry.Tags)
+			if err != nil {
+				return errors.Wrap(err, "encode entry tags")
+			}
+			entryArgs = append(entryArgs, entry.ID, entry.BookID, entry.CreatorUserID, entry.Type, nullString(entry.AccountID), nullString(entry.DestinationAccountID), nullString(entry.CategoryID), entry.AmountCents, entry.TransactionCurrency, entry.AccountCurrency, entry.BookReportingCurrency, entry.ExchangeRate, entry.OccurredAt, entry.Note, entry.Merchant, string(tags), entry.RawSource, entry.CreatedAt, entry.UpdatedAt)
+			if legs := entry.TransferLegs; legs != nil {
+				legArgs = append(legArgs, entry.ID, legs.SourceAmountCents, legs.SourceCurrency, legs.DestinationAmountCents, legs.DestinationCurrency, legs.ReportingAmountCents, legs.ReportingCurrency, legs.FeeTreatment)
+			}
+
+			postings, err := buildPostings(entry, rates)
+			if err != nil {
+				return err
+			}
+			jid, err := newJournalID()
+			if err != nil {
+				return err
+			}
+			journalArgs = append(journalArgs, jid, entry.ID, entry.BookID, entry.OccurredAt)
+			for _, posting := range postings {
+				pid, err := newPostingID()
+				if err != nil {
+					return err
+				}
+				postingArgs = append(postingArgs, pid, jid, entry.ID, entry.BookID, posting.AccountID, string(posting.Direction), posting.AmountCents, posting.Currency, posting.ReportingCents, entry.OccurredAt)
+				directions = append(directions, posting.Direction)
+			}
+			results[i].Entry = entry
+		}
+		for _, b := range []struct {
+			prefix string
+			width  int
+			args   []any
+		}{
+			{"INSERT INTO entries (id,book_id,creator_user_id,type,account_id,destination_account_id,category_id,amount_cents,transaction_currency,account_currency,book_reporting_currency,exchange_rate,occurred_at,note,merchant,tags,raw_source,created_at,updated_at) VALUES ", 19, entryArgs},
+			{"INSERT INTO entry_transfer_legs (entry_id,source_amount_cents,source_currency,destination_amount_cents,destination_currency,reporting_amount_cents,reporting_currency,fee_treatment) VALUES ", 8, legArgs},
+			{"INSERT INTO journal_entries (id,entry_id,book_id,occurred_at) VALUES ", 4, journalArgs},
+			{"INSERT INTO postings (id,journal_id,entry_id,book_id,account_id,direction,amount_cents,currency,reporting_cents,occurred_at) VALUES ", 10, postingArgs},
+		} {
+			if len(b.args) == 0 {
+				continue
+			}
+			// Keep each SQL statement below 999 bind parameters on both dialects.
+			maxArgs := (900 / b.width) * b.width
+			for start := 0; start < len(b.args); start += maxArgs {
+				end := min(start+maxArgs, len(b.args))
+				q := storage.Rebind(s.dialect, b.prefix+importPlaceholders((end-start)/b.width, b.width))
+				if _, err := tx.ExecContext(ctx, q, b.args[start:end]...); err != nil {
+					return errors.Wrap(err, "write imported entry batch")
+				} //nolint:gosec // static identifiers with bound values
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	for _, d := range directions {
+		recordPostingWritten(ctx, d)
+	}
+	return results, nil
+}
+
+func importPlaceholders(rows, width int) string {
+	row := "(" + strings.Repeat("?,", width-1) + "?)"
+	return strings.Repeat(row+",", rows-1) + row
+}
+
+func (s *SQLRepository) createEntry(ctx context.Context, entry Entry, identity string) (Entry, error) {
 	entryID, err := normalizeEntryID(entry.ID)
 	if err != nil {
 		return Entry{}, err
@@ -226,6 +418,19 @@ func (s *SQLRepository) CreateEntry(ctx context.Context, entry Entry) (Entry, er
 	entry.ID = entryID
 	entry = cloneEntry(entry)
 	if err := s.db.WithTx(ctx, func(tx storage.DBTX) error {
+		if identity != "" {
+			result, err := tx.ExecContext(ctx, storage.Rebind(s.dialect, `INSERT INTO import_entry_keys (book_id, source_identity) VALUES (?, ?) ON CONFLICT (book_id, source_identity) DO NOTHING`), entry.BookID, identity)
+			if err != nil {
+				return errors.Wrap(err, "claim import source row")
+			}
+			affected, err := result.RowsAffected()
+			if err != nil {
+				return errors.Wrap(err, "read import claim result")
+			}
+			if affected == 0 {
+				return ErrImportDuplicate
+			}
+		}
 		if err := s.insertEntry(ctx, tx, entry); err != nil {
 			return err
 		}
@@ -258,6 +463,18 @@ func (s *SQLRepository) UpdateEntry(ctx context.Context, entry Entry) (Entry, er
 			return errors.Wrap(err, "update entry")
 		}
 		if err := requireRowsAffected(result, ErrNotFound, "entry %q not found", entry.ID); err != nil {
+			return err
+		}
+		if entry.TransferLegs == nil {
+			var count int
+			if err := tx.QueryRowContext(ctx, storage.Rebind(s.dialect, `SELECT COUNT(*) FROM entry_transfer_legs WHERE entry_id=?`), entry.ID).Scan(&count); err != nil {
+				return errors.Wrap(err, "check explicit transfer preservation")
+			}
+			if count != 0 {
+				return errors.Wrap(ErrInvalidInput, "cannot discard explicit transfer legs")
+			}
+		}
+		if err := s.writeTransferLegs(ctx, tx, entry); err != nil {
 			return err
 		}
 		if err := s.deleteEntryPostings(ctx, tx, entry.ID); err != nil {
@@ -375,26 +592,31 @@ func (s *SQLRepository) UpdateAccountGroup(ctx context.Context, group AccountGro
 
 // Accounts returns every personal account known to the relational store.
 func (s *SQLRepository) Accounts(ctx context.Context) ([]Account, error) {
+	// One snapshot/read connection for both accounts and shares. A nested query
+	// while iterating account rows deadlocks SQLite's one-connection pool.
 	rows, err := s.db.SQLDB().QueryContext(ctx, `
-		SELECT id, user_id, group_id, name, type, currency, opening_balance_cents, created_at, updated_at
-		FROM accounts ORDER BY id`)
+		SELECT a.id, a.user_id, a.group_id, a.name, a.type, a.currency, a.opening_balance_cents, a.created_at, a.updated_at, sh.book_id
+		FROM accounts a LEFT JOIN account_shared_books sh ON sh.account_id=a.id
+		ORDER BY a.id, sh.book_id`)
 	if err != nil {
 		return nil, errors.Wrap(err, "list accounts")
 	}
 	defer func() { _ = rows.Close() }()
-
 	accounts := []Account{}
 	for rows.Next() {
 		var account Account
-		if err := rows.Scan(&account.ID, &account.UserID, &account.GroupID, &account.Name, &account.Type, &account.Currency, &account.OpeningBalance, (*sqlTime)(&account.CreatedAt), (*sqlTime)(&account.UpdatedAt)); err != nil {
+		var share sql.NullString
+		if err := rows.Scan(&account.ID, &account.UserID, &account.GroupID, &account.Name, &account.Type, &account.Currency, &account.OpeningBalance, (*sqlTime)(&account.CreatedAt), (*sqlTime)(&account.UpdatedAt), &share); err != nil {
 			return nil, errors.Wrap(err, "scan account")
 		}
-		sharedBookIDs, err := s.sharedBookIDs(ctx, account.ID)
-		if err != nil {
-			return nil, err
+		if len(accounts) == 0 || accounts[len(accounts)-1].ID != account.ID {
+			account.SharedBookIDs = []string{}
+			accounts = append(accounts, account)
 		}
-		account.SharedBookIDs = sharedBookIDs
-		accounts = append(accounts, cloneAccount(account))
+		if share.Valid {
+			last := &accounts[len(accounts)-1]
+			last.SharedBookIDs = append(last.SharedBookIDs, share.String)
+		}
 	}
 	if err := rows.Err(); err != nil {
 		return nil, errors.Wrap(err, "iterate accounts")
@@ -548,15 +770,19 @@ func (s *SQLRepository) insertEntry(ctx context.Context, tx storage.DBTX, entry 
 	if err != nil {
 		return errors.Wrap(err, "insert entry")
 	}
-	return nil
+	return s.writeTransferLegs(ctx, tx, entry)
 }
 
 // writeEntryPostings builds the entry's balanced journal and inserts one journal_entries row
 // plus its posting legs on the supplied transaction. A build or insert failure aborts the tx.
 func (s *SQLRepository) writeEntryPostings(ctx context.Context, tx storage.DBTX, entry Entry) error {
-	rates, err := s.postingRates(ctx, tx)
-	if err != nil {
-		return err
+	var rates map[string]*big.Rat
+	if entry.TransferLegs == nil {
+		var err error
+		rates, err = s.postingRates(ctx, tx)
+		if err != nil {
+			return err
+		}
 	}
 	postings, err := buildPostings(entry, rates)
 	if err != nil {
@@ -641,10 +867,12 @@ func (s *SQLRepository) postingRates(ctx context.Context, tx storage.DBTX) (map[
 
 func (s *SQLRepository) entryByID(ctx context.Context, entryID string) (Entry, error) {
 	rows, err := s.db.SQLDB().QueryContext(ctx, storage.Rebind(s.dialect, `
-		SELECT id, book_id, creator_user_id, type, account_id, destination_account_id, category_id,
-			amount_cents, transaction_currency, account_currency, book_reporting_currency, exchange_rate,
-			occurred_at, note, merchant, tags, raw_source, created_at, updated_at
-		FROM entries WHERE id = ?`), entryID)
+		SELECT e.id, e.book_id, e.creator_user_id, e.type, e.account_id, e.destination_account_id, e.category_id,
+			e.amount_cents, e.transaction_currency, e.account_currency, e.book_reporting_currency, e.exchange_rate,
+			e.occurred_at, e.note, e.merchant, e.tags, e.raw_source, e.created_at, e.updated_at,
+			l.source_amount_cents,l.source_currency,l.destination_amount_cents,l.destination_currency,
+			l.reporting_amount_cents,l.reporting_currency,l.fee_treatment
+		FROM entries e LEFT JOIN entry_transfer_legs l ON l.entry_id=e.id WHERE e.id = ?`), entryID)
 	if err != nil {
 		return Entry{}, errors.Wrap(err, "load entry")
 	}
@@ -668,14 +896,19 @@ func (s *SQLRepository) scanEntries(rows *sql.Rows) ([]Entry, error) {
 		var destinationAccountID sql.NullString
 		var categoryID sql.NullString
 		var tags string
+		var sourceAmount, destAmount, reportingAmount sql.NullInt64
+		var sourceCurrency, destCurrency, reportingCurrency, feeTreatment sql.NullString
 		if err := rows.Scan(&entry.ID, &entry.BookID, &entry.CreatorUserID, &entry.Type, &accountID, &destinationAccountID, &categoryID,
 			&entry.AmountCents, &entry.TransactionCurrency, &entry.AccountCurrency, &entry.BookReportingCurrency, &entry.ExchangeRate,
-			(*sqlTime)(&entry.OccurredAt), &entry.Note, &entry.Merchant, &tags, &entry.RawSource, (*sqlTime)(&entry.CreatedAt), (*sqlTime)(&entry.UpdatedAt)); err != nil {
+			(*sqlTime)(&entry.OccurredAt), &entry.Note, &entry.Merchant, &tags, &entry.RawSource, (*sqlTime)(&entry.CreatedAt), (*sqlTime)(&entry.UpdatedAt), &sourceAmount, &sourceCurrency, &destAmount, &destCurrency, &reportingAmount, &reportingCurrency, &feeTreatment); err != nil {
 			return nil, errors.Wrap(err, "scan entry")
 		}
 		entry.AccountID = accountID.String
 		entry.DestinationAccountID = destinationAccountID.String
 		entry.CategoryID = categoryID.String
+		if sourceAmount.Valid {
+			entry.TransferLegs = &TransferLegs{SourceAmountCents: sourceAmount.Int64, SourceCurrency: sourceCurrency.String, DestinationAmountCents: destAmount.Int64, DestinationCurrency: destCurrency.String, ReportingAmountCents: reportingAmount.Int64, ReportingCurrency: reportingCurrency.String, FeeTreatment: feeTreatment.String}
+		}
 		if tags != "" {
 			if err := json.Unmarshal([]byte(tags), &entry.Tags); err != nil {
 				return nil, errors.Wrap(err, "decode entry tags")
@@ -687,28 +920,6 @@ func (s *SQLRepository) scanEntries(rows *sql.Rows) ([]Entry, error) {
 		return nil, errors.Wrap(err, "iterate entries")
 	}
 	return entries, nil
-}
-
-func (s *SQLRepository) sharedBookIDs(ctx context.Context, accountID string) ([]string, error) {
-	rows, err := s.db.SQLDB().QueryContext(ctx, storage.Rebind(s.dialect, `
-		SELECT book_id FROM account_shared_books WHERE account_id = ? ORDER BY book_id`), accountID)
-	if err != nil {
-		return nil, errors.Wrap(err, "list account shares")
-	}
-	defer func() { _ = rows.Close() }()
-
-	bookIDs := []string{}
-	for rows.Next() {
-		var bookID string
-		if err := rows.Scan(&bookID); err != nil {
-			return nil, errors.Wrap(err, "scan account share")
-		}
-		bookIDs = append(bookIDs, bookID)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, errors.Wrap(err, "iterate account shares")
-	}
-	return bookIDs, nil
 }
 
 func scanBookMembers(rows *sql.Rows) ([]BookMember, error) {

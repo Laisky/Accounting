@@ -448,6 +448,18 @@ CategoryUpdateRequest:
     sortOrder: { type: integer }
     archived: { type: boolean }
     rawSourceName: { type: string }
+TransferLegs:
+  type: object
+  description: Explicit no-fee transfer principal and frozen reporting valuation. Fee-bearing or unresolved transfers must be reviewed separately.
+  required: [sourceAmountCents, sourceCurrency, destinationAmountCents, destinationCurrency, reportingAmountCents, reportingCurrency, feeTreatment]
+  properties:
+    sourceAmountCents: { type: integer, minimum: 1 }
+    sourceCurrency: { type: string, enum: [USD, EUR, CAD, CNY] }
+    destinationAmountCents: { type: integer, minimum: 1 }
+    destinationCurrency: { type: string, enum: [USD, EUR, CAD, CNY] }
+    reportingAmountCents: { type: integer, minimum: 1 }
+    reportingCurrency: { type: string, enum: [USD, EUR, CAD, CNY] }
+    feeTreatment: { type: string, enum: [none] }
 Entry:
   type: object
   required:
@@ -465,6 +477,7 @@ Entry:
       updatedAt,
     ]
   properties:
+    transferLegs: { $ref: "#/TransferLegs" }
     id: { type: string }
     bookId: { type: string }
     creatorUserId: { type: string }
@@ -498,6 +511,7 @@ EntryCreateRequest:
   type: object
   required: [type, accountId, amountCents, transactionCurrency, occurredAt]
   properties:
+    transferLegs: { $ref: "#/TransferLegs" }
     type: { type: string }
     accountId: { type: string }
     destinationAccountId: { type: string }
@@ -516,6 +530,7 @@ EntryUpdateRequest:
   type: object
   minProperties: 1
   properties:
+    transferLegs: { $ref: "#/TransferLegs" }
     type: { type: string }
     accountId: { type: string }
     destinationAccountId: { type: string }
@@ -579,6 +594,7 @@ ImportPreviewRow:
     category: { type: string }
     book: { type: string }
     member: { type: string }
+    payerPayee: { type: string, description: "Independent Wacai source payer/payee, not a household member identity." }
     participants:
       type: array
       items: { type: string }
@@ -617,7 +633,12 @@ ImportPreviewBatch:
           items: { type: string }
     rows:
       type: array
+      description: Bounded preview sample (leading rows plus diagnostic rows); the complete staged batch is used on apply.
       items: { $ref: "#/ImportPreviewRow" }
+    totalRows:
+      type: integer
+      minimum: 0
+      description: Complete number of stored source rows, not the sample length.
     errorCount: { type: integer, minimum: 0 }
     warningCount: { type: integer, minimum: 0 }
     detected:
@@ -630,6 +651,73 @@ ImportPreviewBatch:
         members: { type: array, items: { type: string } }
         merchants: { type: array, items: { type: string } }
         tags: { type: array, items: { type: string } }
+ImportAccountPlanRequest:
+  type: object
+  required: [sourceHash]
+  properties:
+    sourceHash: { type: string }
+    accountMappings:
+      type: object
+      additionalProperties: { type: string }
+    transferLegMappings:
+      type: object
+      additionalProperties: { $ref: "#/TransferLegs" }
+
+ImportAccountPlan:
+  type: object
+  required: [requirements, accounts, unresolvedCount, candidateCount]
+  properties:
+    requirements:
+      type: array
+      items:
+        type: object
+        required: [key, side, currency, sourceName, sourceBook, reason, placeholderAllowed, createAllowed, rowNumbers, unresolvedCount]
+        properties:
+          key: { type: string }
+          side: { type: string, enum: [source, destination] }
+          currency: { type: string }
+          sourceName: { type: string }
+          sourceBook: { type: string }
+          reason: { type: string, enum: [missing_account, ambiguous_account, transfer_requires_review, remembered_account, saved_account_unavailable] }
+          rememberedAccountId: { type: string }
+          placeholderAllowed: { type: boolean }
+          createAllowed: { type: boolean }
+          rowNumbers:
+            type: array
+            items: { type: integer, minimum: 1 }
+          unresolvedCount: { type: integer, minimum: 0 }
+    accounts:
+      type: array
+      items:
+        type: object
+        required: [id, name, currency, groupName]
+        properties:
+          id: { type: string }
+          name: { type: string }
+          currency: { type: string }
+          groupName: { type: string }
+    unresolvedCount: { type: integer, minimum: 0 }
+    candidateCount: { type: integer, minimum: 0 }
+    monetaryReviewRows:
+      type: array
+      description: Source rows for which account mapping cannot resolve monetary amount or leg evidence.
+      items: { type: integer, minimum: 1 }
+    monetaryReviewReasons:
+      type: object
+      additionalProperties: { type: string, enum: [invalid_amount, distinct_transfer_legs, legacy_identity_conflict] }
+    transferReviews:
+      type: array
+      items:
+        type: object
+        required: [rowNumber, sourceAmountCents, destinationAmountCents, sourceCurrency, reportingCurrency, sourceName, destinationName]
+        properties:
+          rowNumber: { type: integer, minimum: 1 }
+          sourceAmountCents: { type: integer, format: int64, minimum: 1 }
+          destinationAmountCents: { type: integer, format: int64, minimum: 1 }
+          sourceCurrency: { type: string, enum: [USD, EUR, CAD, CNY] }
+          reportingCurrency: { type: string, enum: [USD, EUR, CAD, CNY] }
+          sourceName: { type: string }
+          destinationName: { type: string }
 ImportApplyRequest:
   type: object
   required: [sourceHash]
@@ -638,6 +726,13 @@ ImportApplyRequest:
     memberMappings:
       type: object
       additionalProperties: { type: string }
+    accountMappings:
+      type: object
+      additionalProperties: { type: string }
+    transferLegMappings:
+      type: object
+      additionalProperties: { $ref: "#/TransferLegs" }
+
 ImportApplyResponse:
   type: object
   required: [batchId, bookId, status, importedCount, skippedCount, entries]

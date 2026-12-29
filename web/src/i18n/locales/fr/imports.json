@@ -83,7 +83,10 @@
       "accounts": "{{value}} comptes",
       "categories": "{{value}} catégories",
       "errors": "{{value}} erreurs",
-      "warnings": "{{value}} avertissements"
+      "warnings": "{{value}} avertissements",
+      "sampled": "Aperçu : {{shown}} lignes sur {{total}} enregistrées. L’importation traite toutes les lignes enregistrées.",
+      "previousRows": "Lignes précédentes",
+      "nextRows": "Lignes suivantes"
     },
     "readyForMapping": "Prêt pour le mappage",
     "recentActivity": "Activité récente",
@@ -109,6 +112,46 @@
     },
     "totalEvents": "{{value}} événements au total",
     "unmappedRow": "Ligne non mappée",
-    "uploadPrompt": "Téléversez un fichier d'export Wacai"
+    "uploadPrompt": "Téléversez un fichier d'export Wacai",
+    "accountMapping": {
+      "remembered_account": "Association de compte mémorisée",
+      "saved_account_unavailable": "Le compte précédent est indisponible ; sélectionnez de nouveau.",
+      "monetaryReview": "{{count}} transactions nécessitent une vérification des montants avant import (lignes {{rows}}) : montants non positifs, invalides ou virements à montants différents. La source originale est conservée.",
+      "title": "Vérification des comptes",
+      "explanation": "Confirmez les comptes manquants ou ambigus avant l’importation. Un compte provisoire ne représente pas un vrai compte.",
+      "source": "Source",
+      "destination": "Destination",
+      "blank": "Vide dans la source",
+      "choose": "Choisir un compte",
+      "placeholder": "Utiliser un compte provisoire explicite",
+      "create": "Créer le compte nommé",
+      "missing_account": "Compte source non indiqué",
+      "ambiguous_account": "Comptes multiples ou hors du registre",
+      "transfer_requires_review": "Virement à vérifier",
+      "rowOverrides": "Exceptions par ligne",
+      "rows": "Lignes source",
+      "rowNumber": "Numéro de ligne",
+      "rowAccount": "Compte de ligne",
+      "setOverride": "Définir l’exception",
+      "removeOverride": "Supprimer l’exception",
+      "checking": "Vérification des comptes…",
+      "error": "Impossible de valider les comptes. Vérifiez vos choix.",
+      "unresolved": "Comptes non résolus : {{count}}",
+      "reviewDetails": "Voir les motifs",
+      "invalid_amount": "Montant invalide ou non positif",
+      "distinct_transfer_legs": "Montants natifs distincts",
+      "legacy_identity_conflict": "Conflit avec une identité ancienne : réconciliez l’historique"
+    },
+    "transferReview": {
+      "title": "Vérifier les virements",
+      "explanation": "Confirmez la devise et la valorisation historique ; les frais ou virements ambigus restent en attente.",
+      "row": "Ligne {{row}}",
+      "destinationCurrency": "Devise de destination",
+      "reportingAmount": "Montant historique ({{currency}})",
+      "noFee": "Je confirme l'absence de frais ou d'ajustement séparé",
+      "feeRequired": "Les montants inégaux dans la même devise nécessitent un ajustement explicite.",
+      "confirm": "Confirmer",
+      "confirmed": "Confirmé"
+    }
   }
 }

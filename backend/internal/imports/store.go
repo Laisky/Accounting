@@ -11,6 +11,7 @@ import (
 // Store defines import preview persistence operations required by the service layer.
 type Store interface {
 	SaveBatch(ctx context.Context, batch Batch) (Batch, error)
+	ReplaceLegacyPreview(ctx context.Context, batch Batch) (Batch, error)
 	SaveBatchIfAbsent(ctx context.Context, batch Batch) (Batch, bool, error)
 	Batch(ctx context.Context, userID string, batchID string) (Batch, error)
 	BatchByHash(ctx context.Context, userID string, source string, sourceHash string) (Batch, error)
@@ -71,6 +72,21 @@ func (s *MemoryStore) SaveBatchIfAbsent(_ context.Context, batch Batch) (Batch, 
 	s.byHash[key] = batch.ID
 
 	return cloneBatch(batch), true, nil
+}
+
+// ReplaceLegacyPreview atomically updates only the old un-applied v2 preview.
+func (s *MemoryStore) ReplaceLegacyPreview(_ context.Context, batch Batch) (Batch, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	current, ok := s.batches[batch.ID]
+	if !ok || current.UserID != batch.UserID {
+		return Batch{}, ErrNotFound
+	}
+	if current.Status != BatchStatusPreview || current.ParserVersion != legacyParserVersion {
+		return Batch{}, ErrConflict
+	}
+	s.batches[batch.ID] = cloneBatch(batch)
+	return cloneBatch(batch), nil
 }
 
 // Batch receives owner and batch id values and returns the matching batch.

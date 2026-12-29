@@ -101,6 +101,11 @@ func (s *Service) BookSummary(ctx context.Context, request SummaryRequest) (Summ
 			continue
 		}
 
+		if entry.Type == EntryTypeTransfer && entry.TransferLegs != nil {
+			summary.EntryCount++
+			summary.TransferCount++
+			continue
+		}
 		amountCents, err := entryAmountInCurrencyCents(entry, book.ReportingCurrency, rates)
 		if err != nil {
 			return Summary{}, errors.Wrapf(err, "convert entry %q to %s", entry.ID, book.ReportingCurrency)

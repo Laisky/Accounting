@@ -49,6 +49,17 @@ type Posting struct {
 // and postings.account_id is a NOT NULL FK to accounts; this keeps the row valid in both
 // dialects while still recording a balanced debit/credit pair for reconciliation.
 func buildPostings(entry Entry, rates map[string]*big.Rat) ([]Posting, error) {
+	if legs := entry.TransferLegs; legs != nil {
+		if err := validateTransferLegValues(legs, entry.Type, entry.AccountID, entry.DestinationAccountID, entry.AmountCents, entry.TransactionCurrency, entry.AccountCurrency, entry.BookReportingCurrency, entry.ExchangeRate); err != nil {
+			return nil, err
+		}
+		postings := []Posting{
+			entryLeg(entry, entry.AccountID, PostingCredit, legs.SourceAmountCents, legs.SourceCurrency, legs.ReportingAmountCents),
+			entryLeg(entry, entry.DestinationAccountID, PostingDebit, legs.DestinationAmountCents, legs.DestinationCurrency, legs.ReportingAmountCents),
+		}
+		return postings, assertJournalBalanced(postings)
+	}
+
 	reportingCents, err := convertAmountCents(entry.AmountCents, entry.TransactionCurrency, entry.BookReportingCurrency, entry.ExchangeRate, rates)
 	if err != nil {
 		return nil, errors.Wrap(err, "convert entry to reporting currency")

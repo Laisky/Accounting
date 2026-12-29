@@ -37,7 +37,7 @@ func resolveWacaiMemberMappings(ctx context.Context, authService *auth.Service, 
 				}
 				resolvedMembers[sourceKey] = userID
 			}
-			if strings.TrimSpace(row.Member) == strings.TrimSpace(sourceName) {
+			if strings.TrimSpace(importsvc.ExplicitWacaiMember(row)) == strings.TrimSpace(sourceName) {
 				rowCreator = userID
 			}
 		}
@@ -112,7 +112,7 @@ func resolveWacaiUserReference(ctx context.Context, authService *auth.Service, u
 
 // wacaiRowMemberSources receives a preview row and returns unique non-empty member-like source names.
 func wacaiRowMemberSources(row importsvc.PreviewRow) []string {
-	sources := appendUniqueString(nil, row.Member)
+	sources := appendUniqueString(nil, importsvc.ExplicitWacaiMember(row))
 	for _, participant := range row.Participants {
 		sources = appendUniqueString(sources, participant)
 	}

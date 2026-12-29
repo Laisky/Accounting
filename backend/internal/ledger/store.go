@@ -23,6 +23,12 @@ type Store interface {
 	Entry(ctx context.Context, bookID string, entryID string) (Entry, error)
 	Entries(ctx context.Context, bookID string) ([]Entry, error)
 	CreateEntry(ctx context.Context, entry Entry) (Entry, error)
+	CreateImportedEntry(ctx context.Context, entry Entry, identity string) (Entry, error)
+	CreateImportedEntries(ctx context.Context, entries []ImportEntry) ([]ImportEntryResult, error)
+	ExistingImportKeys(ctx context.Context, bookID string, identities []string) (map[string]bool, error)
+	ExistingImportIdentityPrefixes(ctx context.Context, bookID string, prefixes []string) (map[string]bool, error)
+	ImportAccountMappings(ctx context.Context, bookID string) (map[string]string, error)
+	SaveImportAccountMappings(ctx context.Context, bookID string, mappings map[string]string) error
 	UpdateEntry(ctx context.Context, entry Entry) (Entry, error)
 	DeleteEntry(ctx context.Context, bookID string, entryID string) error
 	Categories(ctx context.Context, bookID string) ([]Category, error)
@@ -41,14 +47,16 @@ type Store interface {
 
 // MemoryStore keeps ledger data in process for the first architecture-shaped implementation.
 type MemoryStore struct {
-	mu         sync.RWMutex
-	books      map[string]Book
-	members    map[string]map[string]BookMember
-	entries    []Entry
-	categories []Category
-	groups     []AccountGroup
-	accounts   []Account
-	rates      []ExchangeRate
+	mu                    sync.RWMutex
+	books                 map[string]Book
+	members               map[string]map[string]BookMember
+	entries               []Entry
+	categories            []Category
+	groups                []AccountGroup
+	accounts              []Account
+	rates                 []ExchangeRate
+	importKeys            map[string]map[string]bool
+	importAccountMappings map[string]map[string]string
 }
 
 // NewMemoryStore receives seed data and returns an in-memory Store implementation.
@@ -67,13 +75,15 @@ func NewMemoryStore(data SeedData) *MemoryStore {
 	}
 
 	return &MemoryStore{
-		books:      books,
-		members:    members,
-		entries:    cloneEntries(data.Entries),
-		categories: cloneCategories(data.Categories),
-		groups:     slices.Clone(data.Groups),
-		accounts:   cloneAccounts(data.Accounts),
-		rates:      cloneExchangeRates(data.Rates),
+		books:                 books,
+		members:               members,
+		entries:               cloneEntries(data.Entries),
+		categories:            cloneCategories(data.Categories),
+		groups:                slices.Clone(data.Groups),
+		accounts:              cloneAccounts(data.Accounts),
+		rates:                 cloneExchangeRates(data.Rates),
+		importKeys:            make(map[string]map[string]bool),
+		importAccountMappings: make(map[string]map[string]string),
 	}
 }
 
@@ -358,7 +368,90 @@ func (s *MemoryStore) Entries(_ context.Context, bookID string) ([]Entry, error)
 func (s *MemoryStore) CreateEntry(_ context.Context, entry Entry) (Entry, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	return s.createEntry(entry)
+}
 
+func (s *MemoryStore) ExistingImportKeys(_ context.Context, bookID string, identities []string) (map[string]bool, error) {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	result := make(map[string]bool)
+	for _, identity := range identities {
+		if s.importKeys[bookID][identity] {
+			result[identity] = true
+		}
+	}
+	return result, nil
+}
+
+// CreateImportedEntries atomically writes a bounded chunk and its source claims.
+func (s *MemoryStore) CreateImportedEntries(_ context.Context, entries []ImportEntry) ([]ImportEntryResult, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if len(entries) > MaxImportWriteBatch {
+		return nil, errors.Wrap(ErrInvalidInput, "import batch too large")
+	}
+	results := make([]ImportEntryResult, len(entries))
+	pending := make([]ImportEntry, 0, len(entries))
+	ids := make(map[string]bool, len(s.entries)+len(entries))
+	for _, entry := range s.entries {
+		ids[entry.ID] = true
+	}
+	claims := make(map[string]map[string]bool)
+	for i, input := range entries {
+		entry := input.Entry
+		if input.Identity == "" {
+			return nil, errors.Wrap(ErrInvalidInput, "import identity is required")
+		}
+		if claims[entry.BookID] == nil {
+			claims[entry.BookID] = make(map[string]bool)
+		}
+		if s.importKeys[entry.BookID][input.Identity] || claims[entry.BookID][input.Identity] {
+			results[i].Duplicate = true
+			continue
+		}
+		id, err := normalizeEntryID(entry.ID)
+		if err != nil {
+			return nil, err
+		}
+		if ids[id] {
+			return nil, errors.WithStack(errors.New("entry id already exists"))
+		}
+		entry.ID = id
+		ids[id] = true
+		entry = cloneEntry(entry)
+		pending = append(pending, ImportEntry{Entry: entry, Identity: input.Identity})
+		claims[entry.BookID][input.Identity] = true
+		results[i].Entry = cloneEntry(entry)
+	}
+	for _, input := range pending {
+		entry := input.Entry
+		if s.importKeys[entry.BookID] == nil {
+			s.importKeys[entry.BookID] = make(map[string]bool)
+		}
+		s.importKeys[entry.BookID][input.Identity] = true
+		s.entries = append(s.entries, entry)
+	}
+	return results, nil
+}
+
+func (s *MemoryStore) CreateImportedEntry(_ context.Context, entry Entry, identity string) (Entry, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.importKeys[entry.BookID] == nil {
+		s.importKeys[entry.BookID] = make(map[string]bool)
+	}
+	if s.importKeys[entry.BookID][identity] {
+		return Entry{}, ErrImportDuplicate
+	}
+	result, err := s.createEntry(entry)
+	if err != nil {
+		return Entry{}, err
+	}
+	s.importKeys[entry.BookID][identity] = true
+	return result, nil
+}
+
+func (s *MemoryStore) createEntry(entry Entry) (Entry, error) {
 	entryID, err := normalizeEntryID(entry.ID)
 	if err != nil {
 		return Entry{}, err
@@ -611,6 +704,10 @@ func cloneBookMember(member BookMember) BookMember {
 // cloneEntry receives an entry and returns a detached copy.
 func cloneEntry(entry Entry) Entry {
 	entry.Tags = slices.Clone(entry.Tags)
+	if entry.TransferLegs != nil {
+		legs := *entry.TransferLegs
+		entry.TransferLegs = &legs
+	}
 	return entry
 }
 

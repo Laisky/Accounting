@@ -138,6 +138,17 @@ func (s *MemoryStore) AccountBalances(_ context.Context, userID string) ([]Accou
 			if _, allowed := s.members[entry.BookID][userID]; !allowed {
 				continue
 			}
+			if entry.Type == EntryTypeTransfer && entry.TransferLegs != nil {
+				legs := entry.TransferLegs
+				if entry.AccountID == account.ID {
+					acc.add(PostingCredit, 1, legs.SourceAmountCents, legs.SourceCurrency)
+				}
+				if entry.DestinationAccountID == account.ID {
+					acc.add(PostingDebit, 1, legs.DestinationAmountCents, legs.DestinationCurrency)
+				}
+				continue
+			}
+
 			if entry.AccountID == account.ID {
 				direction := PostingDebit
 				switch entry.Type {

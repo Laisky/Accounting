@@ -49,14 +49,14 @@ export function EntryDetailEditor({
     }
 
     await onUpdateEntry(entry.id, {
-      accountId: draft.accountId,
-      amountCents: draft.amountCents,
+      ...(entry.transferLegs
+        ? {}
+        : { accountId: draft.accountId, amountCents: draft.amountCents, transactionCurrency: draft.currency }),
       categoryId: draft.categoryId || undefined,
       merchant: draft.merchant.trim(),
       note: draft.note.trim(),
       occurredAt: toSafeISOString(draft.occurredAt),
       tags: parseTags(draft.tags),
-      transactionCurrency: draft.currency,
     });
   }
 
@@ -76,7 +76,12 @@ export function EntryDetailEditor({
             })}
           </small>
         </div>
-        <b>{formatMoney(entry.amountCents, entry.transactionCurrency)}</b>
+        <b>
+          {formatMoney(entry.amountCents, entry.transactionCurrency)}
+          {entry.transferLegs
+            ? ' → ' + formatMoney(entry.transferLegs.destinationAmountCents, entry.transferLegs.destinationCurrency)
+            : ''}
+        </b>
       </div>
       <div className="recordRecentActions">
         <button
@@ -117,6 +122,7 @@ export function EntryDetailEditor({
               aria-label={t('mobile.transactions.amountFor', { title })}
               inputMode="decimal"
               value={draft.amount}
+              disabled={Boolean(entry.transferLegs)}
               onChange={(event) =>
                 setDraft((current) => ({
                   ...current,
@@ -140,6 +146,7 @@ export function EntryDetailEditor({
             <select
               aria-label={t('mobile.transactions.accountFor', { title })}
               value={draft.accountId}
+              disabled={Boolean(entry.transferLegs)}
               onChange={(event) => setDraft((current) => ({ ...current, accountId: event.target.value }))}
             >
               {accounts.map((item) => (
@@ -171,6 +178,7 @@ export function EntryDetailEditor({
             <select
               aria-label={t('mobile.transactions.currencyFor', { title })}
               value={draft.currency}
+              disabled={Boolean(entry.transferLegs)}
               onChange={(event) => setDraft((current) => ({ ...current, currency: event.target.value }))}
             >
               {supportedCurrencies.map((currency) => (

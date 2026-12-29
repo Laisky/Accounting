@@ -151,6 +151,73 @@ describe('AccountTransactionsView', () => {
     expect(onOpenEntry).toHaveBeenCalledWith('entry-income');
   });
 
+  it('displays the destination native leg and complete movement for an explicitly valued transfer', () => {
+    const fx: Entry = {
+      ...entries[3]!,
+      id: 'explicit-fx',
+      type: 'transfer',
+      accountId: transferTarget.id,
+      destinationAccountId: account.id,
+      amountCents: 7200,
+      transactionCurrency: 'CNY',
+      accountCurrency: 'CNY',
+      bookReportingCurrency: 'USD',
+      note: 'Explicit FX',
+      transferLegs: {
+        sourceAmountCents: 7200,
+        sourceCurrency: 'CNY',
+        destinationAmountCents: 1000,
+        destinationCurrency: 'USD',
+        reportingAmountCents: 1000,
+        reportingCurrency: 'USD',
+        feeTreatment: 'none',
+      },
+    };
+    render(
+      <AccountTransactionsView
+        account={account}
+        balance={{ accountId: account.id, currency: 'USD', knownBalanceCents: 101000, unresolvedLegs: 0 }}
+        categories={categories}
+        entries={[fx]}
+        isLoading={false}
+        members={members}
+      />,
+    );
+    expect(screen.getByRole('slider', { name: 'Selected-ledger movement chart' })).toHaveAttribute(
+      'aria-valuetext',
+      expect.stringContaining('$10.00'),
+    );
+    expect(screen.getByRole('button', { name: /Explicit FX/ })).toHaveTextContent('+$10.00');
+  });
+
+  it('does not display a guessed native destination amount for a legacy FX transfer', () => {
+    const ambiguous: Entry = {
+      ...entries[3]!,
+      id: 'legacy-fx',
+      type: 'transfer',
+      accountId: transferTarget.id,
+      destinationAccountId: account.id,
+      amountCents: 7200,
+      transactionCurrency: 'CNY',
+      accountCurrency: 'CNY',
+      bookReportingCurrency: 'USD',
+      note: 'Legacy FX',
+    };
+    render(
+      <AccountTransactionsView
+        account={account}
+        balance={{ accountId: account.id, currency: 'USD', knownBalanceCents: 100000, unresolvedLegs: 1 }}
+        categories={categories}
+        entries={[ambiguous]}
+        isLoading={false}
+        members={members}
+      />,
+    );
+    expect(screen.queryByRole('slider')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Legacy FX/ })).toHaveTextContent('Unavailable');
+    expect(screen.getByRole('button', { name: /Legacy FX/ })).not.toHaveTextContent('72.00');
+  });
+
   it('does not present an unresolved historical subtotal as a complete balance or chart', () => {
     render(
       <AccountTransactionsView

@@ -289,7 +289,11 @@
       },
       "uncategorized": "Uncategorized",
       "useCalculatorResult": "Use calculator result",
-      "useResult": "Use"
+      "useResult": "Use",
+      "transferSourceAmount": "Principal de origen",
+      "transferDestinationAmount": "Principal de destino",
+      "transferReportingAmount": "Importe histórico de reporte",
+      "transferNoFee": "Confirmo que estos importes no tienen una comisión separada."
     },
     "search": {
       "close": "Close search",

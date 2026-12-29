@@ -12,8 +12,8 @@ function generateTotpCode(otpauth: string, offsetMs = 0): string {
   const message = Buffer.alloc(8);
   message.writeBigUInt64BE(BigInt(counter));
   const hmac = createHmac('sha1', decodeBase32(secret)).update(message).digest();
-  const offset = hmac[hmac.length - 1] & 0x0f;
-  const binary = ((hmac[offset] & 0x7f) << 24) | (hmac[offset + 1] << 16) | (hmac[offset + 2] << 8) | hmac[offset + 3];
+  const offset = hmac.readUInt8(hmac.length - 1) & 0x0f;
+  const binary = hmac.readUInt32BE(offset) & 0x7fffffff;
 
   return String(binary % 1000000).padStart(6, '0');
 }
@@ -467,11 +467,17 @@ test('authenticated user uses the mobile accounting tabs', async ({ page }) => {
   await expect(page.getByText('wacai.csv')).toBeVisible();
   await page.getByRole('button', { name: 'Stage import' }).click();
   await expect(page.getByText('Import staged')).toBeVisible();
-  await expect(page.getByLabel('Import preview summary').getByText('Rows')).toBeVisible();
+  await expect(page.getByLabel('Import preview summary').getByText('Rows', { exact: true })).toBeVisible();
   await expect(page.getByLabel('Detected import values').getByText('Cash')).toBeVisible();
   await expect(page.getByLabel('Detected import values').getByText('Dining')).toBeVisible();
   await expect(page.getByLabel('Import row diagnostics').getByText('Import lunch')).toBeVisible();
   await expect(page.getByLabel('Import row diagnostics').getByText('CNY 12.30')).toBeVisible();
+  // Existing Cash is USD. A same-name CNY source must explicitly create a distinct account.
+  const importAccountReview = page.getByRole('region', { name: 'Account review' });
+  await expect(importAccountReview).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Apply import' })).toBeDisabled();
+  await importAccountReview.getByLabel('Household · CNY · Source · Cash').selectOption('$new');
+  await expect(page.getByRole('button', { name: 'Apply import' })).toBeEnabled();
   await page.getByRole('button', { name: 'Apply import' }).click();
   await expect(page.getByText('Imported 1 rows, skipped 0.')).toBeVisible();
   await expect(page.getByText('Import applied.')).toBeVisible();

@@ -7,7 +7,7 @@ import { useNotice } from '@/contexts/NoticeContext';
 import { useAccountsQuery } from '@/hooks/useAccounts';
 import { useCategoriesQuery, useCreateCategoryMutation, useUpdateCategoryMutation } from '@/hooks/useCategories';
 import { useCreateEntryMutation, useRecentEntriesQuery } from '@/hooks/useEntries';
-import { type Category, type CategoryCreateInput, type CategoryUpdateInput } from '@/lib/api/ledger';
+import { type Category, type CategoryCreateInput, type CategoryUpdateInput, type TransferLegs } from '@/lib/api/ledger';
 import { formatMoney, supportedCurrencies } from '@/lib/money';
 import { CategoryManager } from './CategoryManager';
 import { categoryDirection } from './mobile-workspace-utils';
@@ -38,6 +38,7 @@ export type RecordEntryInput = {
   type: string;
   accountId: string;
   destinationAccountId?: string;
+  transferLegs?: TransferLegs;
   categoryId?: string;
   categoryName?: string;
   amountCents: number;
@@ -82,18 +83,22 @@ export function RecordEntryView() {
       return;
     }
     try {
-      const category = input.categoryId
-        ? categories.find((item) => item.id === input.categoryId)
-        : await createCategoryMutation.mutateAsync({
-            bookId: selectedBook.id,
-            input: { name: input.categoryName || 'General', direction: categoryDirection(input.type) },
-          });
+      const category =
+        input.type === 'transfer'
+          ? undefined
+          : input.categoryId
+            ? categories.find((item) => item.id === input.categoryId)
+            : await createCategoryMutation.mutateAsync({
+                bookId: selectedBook.id,
+                input: { name: input.categoryName || 'General', direction: categoryDirection(input.type) },
+              });
       await createEntryMutation.mutateAsync({
         bookId: selectedBook.id,
         input: {
           type: input.type,
           accountId: account.id,
           destinationAccountId: input.destinationAccountId,
+          transferLegs: input.transferLegs,
           categoryId: category?.id,
           amountCents: input.amountCents,
           transactionCurrency: input.transactionCurrency,
@@ -140,6 +145,9 @@ export function RecordEntryView() {
   const [selectedCategoryId, setSelectedCategoryId] = useState('');
   const [accountId, setAccountId] = useState('');
   const [destinationAccountId, setDestinationAccountId] = useState('');
+  const [destinationAmount, setDestinationAmount] = useState('');
+  const [reportingAmount, setReportingAmount] = useState('');
+  const [confirmedTransferKey, setConfirmedTransferKey] = useState('');
   const [member, setMember] = useState(members[0] ?? 'Family');
   const [currency, setCurrency] = useState(selectedBookCurrency || 'USD');
   const [amountExpression, setAmountExpression] = useState('0');
@@ -166,9 +174,38 @@ export function RecordEntryView() {
     (account) => account.id === destinationAccountId && account.id !== selectedAccount?.id,
   );
   const amountCents = amountToCents(calculateExpression(amountExpression));
+  const transferCurrency = recordType === 'transfer' ? (selectedAccount?.currency ?? currency) : currency;
+  const isFXTransfer =
+    recordType === 'transfer' &&
+    Boolean(selectedAccount && destinationAccount && selectedAccount.currency !== destinationAccount.currency);
+  const parsedDestinationAmount = parseTransferAmount(destinationAmount);
+  const needsReportingAmount =
+    isFXTransfer &&
+    selectedAccount?.currency !== selectedBookCurrency &&
+    destinationAccount?.currency !== selectedBookCurrency;
+  const parsedReportingAmount = needsReportingAmount
+    ? parseTransferAmount(reportingAmount)
+    : selectedAccount?.currency === selectedBookCurrency
+      ? amountCents
+      : parsedDestinationAmount;
+  const transferKey = [
+    selectedBookId,
+    selectedAccount?.id,
+    destinationAccount?.id,
+    amountCents,
+    parsedDestinationAmount,
+    selectedBookCurrency,
+    parsedReportingAmount,
+  ].join(':');
+  const noTransferFee = confirmedTransferKey === transferKey;
+  const isExplicitTransferReady =
+    !isFXTransfer || (parsedDestinationAmount > 0 && parsedReportingAmount > 0 && noTransferFee);
   const isMultiCurrency = supportedCurrencies.length > 1 || rates.size > 0;
   const canSave =
-    Boolean(selectedAccount) && amountCents > 0 && (recordType !== 'transfer' || Boolean(destinationAccount));
+    Boolean(selectedAccount) &&
+    amountCents > 0 &&
+    (recordType !== 'transfer' || Boolean(destinationAccount)) &&
+    isExplicitTransferReady;
   const categoryCreateDirection: CategoryDirection =
     recordType === 'income' || recordType === 'borrow' ? 'income' : 'expense';
 
@@ -226,6 +263,7 @@ export function RecordEntryView() {
 
   // handleKeyPress receives one calculator key and updates the amount expression safely.
   function handleKeyPress(key: string) {
+    setConfirmedTransferKey('');
     if (key === 'backspace') {
       setAmountExpression((current) => (current.length > 1 ? current.slice(0, -1) : '0'));
       return;
@@ -246,6 +284,18 @@ export function RecordEntryView() {
     if (!canSave || !selectedAccount) {
       return;
     }
+    const transferLegs: TransferLegs | undefined =
+      isFXTransfer && destinationAccount
+        ? {
+            sourceAmountCents: amountCents,
+            sourceCurrency: selectedAccount.currency as TransferLegs['sourceCurrency'],
+            destinationAmountCents: parsedDestinationAmount,
+            destinationCurrency: destinationAccount.currency as TransferLegs['destinationCurrency'],
+            reportingAmountCents: parsedReportingAmount,
+            reportingCurrency: selectedBookCurrency as TransferLegs['reportingCurrency'],
+            feeTreatment: 'none',
+          }
+        : undefined;
     await onCreateEntry({
       type: recordTypes.find((type) => type.id === recordType)?.entryType ?? 'expense',
       accountId: selectedAccount.id,
@@ -253,12 +303,16 @@ export function RecordEntryView() {
       categoryId: selectedCategory?.id,
       categoryName: selectedCategory?.name ?? t('mobile.record.categoryFallback'),
       amountCents,
-      transactionCurrency: currency,
+      transactionCurrency: transferCurrency,
+      transferLegs,
       occurredAt: toSafeISOString(occurredAt),
       note,
       member,
     });
     setAmountExpression('0');
+    setDestinationAmount('');
+    setReportingAmount('');
+    setConfirmedTransferKey('');
     setNote('');
   }
 
@@ -284,7 +338,7 @@ export function RecordEntryView() {
         <section className="selectedCategoryCard" aria-label={t('mobile.record.selectedCategory')}>
           <span>{categoryIcon(selectedCategory?.name ?? recordType)}</span>
           <strong>{selectedCategory?.name ?? t('mobile.record.categoryFallback')}</strong>
-          <b>{formatMoney(amountCents, currency)}</b>
+          <b>{formatMoney(amountCents, transferCurrency)}</b>
         </section>
 
         <div className="categoryShortcutGrid" role="group" aria-label={t('mobile.record.categoryShortcuts')}>
@@ -332,7 +386,12 @@ export function RecordEntryView() {
             <select
               aria-label={t('mobile.record.account')}
               value={selectedAccount?.id ?? ''}
-              onChange={(event) => setAccountId(event.target.value)}
+              onChange={(event) => {
+                setAccountId(event.target.value);
+                setDestinationAmount('');
+                setReportingAmount('');
+                setConfirmedTransferKey('');
+              }}
             >
               {accounts.map((account) => (
                 <option key={account.id} value={account.id}>
@@ -374,7 +433,7 @@ export function RecordEntryView() {
               ))}
             </select>
           </label>
-          {isMultiCurrency ? (
+          {isMultiCurrency && recordType !== 'transfer' ? (
             <label>
               <span>{t('mobile.record.currency')}</span>
               <select
@@ -396,7 +455,12 @@ export function RecordEntryView() {
               <select
                 aria-label={t('mobile.record.destination')}
                 value={destinationAccount?.id ?? ''}
-                onChange={(event) => setDestinationAccountId(event.target.value)}
+                onChange={(event) => {
+                  setDestinationAccountId(event.target.value);
+                  setDestinationAmount('');
+                  setReportingAmount('');
+                  setConfirmedTransferKey('');
+                }}
               >
                 {accounts
                   .filter((account) => account.id !== selectedAccount?.id)
@@ -407,6 +471,54 @@ export function RecordEntryView() {
                   ))}
               </select>
             </label>
+          ) : null}
+          {isFXTransfer ? (
+            <>
+              <label>
+                <span>
+                  {t('mobile.record.transferSourceAmount')} ({selectedAccount?.currency})
+                </span>
+                <output>{formatMoney(amountCents, transferCurrency)}</output>
+              </label>
+              <label>
+                <span>
+                  {t('mobile.record.transferDestinationAmount')} ({destinationAccount?.currency})
+                </span>
+                <input
+                  aria-label={t('mobile.record.transferDestinationAmount')}
+                  inputMode="decimal"
+                  value={destinationAmount}
+                  onChange={(event) => {
+                    setDestinationAmount(event.target.value);
+                    setConfirmedTransferKey('');
+                  }}
+                />
+              </label>
+              {needsReportingAmount ? (
+                <label>
+                  <span>
+                    {t('mobile.record.transferReportingAmount')} ({selectedBookCurrency})
+                  </span>
+                  <input
+                    aria-label={t('mobile.record.transferReportingAmount')}
+                    inputMode="decimal"
+                    value={reportingAmount}
+                    onChange={(event) => {
+                      setReportingAmount(event.target.value);
+                      setConfirmedTransferKey('');
+                    }}
+                  />
+                </label>
+              ) : null}
+              <label>
+                <input
+                  type="checkbox"
+                  checked={noTransferFee}
+                  onChange={(event) => setConfirmedTransferKey(event.target.checked ? transferKey : '')}
+                />
+                <span>{t('mobile.record.transferNoFee')}</span>
+              </label>
+            </>
           ) : null}
         </div>
 
@@ -633,4 +745,11 @@ function CalculatorPad({
       </div>
     </section>
   );
+}
+
+function parseTransferAmount(value: string): number {
+  if (!/^\d+(?:\.\d{1,2})?$/.test(value.trim())) return 0;
+  const [major, minor = ''] = value.trim().split('.');
+  const cents = Number(major) * 100 + Number(minor.padEnd(2, '0'));
+  return Number.isSafeInteger(cents) && cents > 0 ? cents : 0;
 }

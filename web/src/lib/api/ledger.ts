@@ -17,6 +17,7 @@ export async function fetchAccountBalances(signal?: AbortSignal): Promise<Accoun
 }
 export type Category = Schemas['Category'];
 export type Entry = Schemas['Entry'];
+export type TransferLegs = Schemas['TransferLegs'];
 export type ExchangeRate = Schemas['ExchangeRate'];
 export type EntryList = Schemas['EntryList'];
 export type EntryUpdateInput = Schemas['EntryUpdateRequest'];
