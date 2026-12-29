@@ -1,14 +1,14 @@
 import { useMemo } from 'react';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { accountEntries } from '@/features/mobile/account-transaction-utils';
 import {
   createEntry,
   deleteEntry,
   fetchAllEntries,
+  fetchBookMonthSummary,
   fetchEntries,
   updateEntry,
   type Entry,
-  type EntryList,
   type EntryUpdateInput,
 } from '@/lib/api/ledger';
 import type { components } from '@/lib/api/generated/schema';
@@ -36,12 +36,30 @@ export function useAllEntriesQuery(bookId: string | undefined, enabled = true) {
   });
 }
 
-// useRecentEntriesQuery loads the light first page of entries for the home and record views.
+// useRecentEntriesQuery shares one incremental, newest-first feed between Home and entry tools.
 export function useRecentEntriesQuery(bookId: string | undefined, pageSize = 20) {
+  return useInfiniteQuery({
+    enabled: Boolean(bookId),
+    initialPageParam: undefined as string | undefined,
+    queryFn: ({ pageParam, signal }) => fetchEntries(bookId ?? '', pageSize, pageParam, signal),
+    getNextPageParam: (page) => page.nextCursor || undefined,
+    queryKey: queryKeys.entries.recent(bookId ?? 'none', pageSize),
+    select: (data) => ({
+      ...data,
+      entries: [...new Map(data.pages.flatMap((page) => page.entries).map((entry) => [entry.id, entry])).values()],
+    }),
+  });
+}
+
+// Use a single month-wide summary rather than treating partially loaded rows as a budget.
+export function useBookMonthSummaryQuery(bookId: string | undefined) {
+  const now = new Date();
+  const first = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1)).toISOString().slice(0, 10);
+  const last = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 0)).toISOString().slice(0, 10);
   return useQuery({
     enabled: Boolean(bookId),
-    queryFn: (): Promise<EntryList> => fetchEntries(bookId ?? ''),
-    queryKey: queryKeys.entries.recent(bookId ?? 'none', pageSize),
+    queryKey: [...queryKeys.entries.recent(bookId ?? 'none'), 'month-summary', first],
+    queryFn: ({ signal }) => fetchBookMonthSummary(bookId ?? '', first, last, signal),
   });
 }
 

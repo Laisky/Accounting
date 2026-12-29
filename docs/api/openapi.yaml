@@ -155,6 +155,7 @@ components:
     TransferLegs: { $ref: "./schemas.yaml#/TransferLegs" }
     Entry: { $ref: "./schemas.yaml#/Entry" }
     EntryList: { $ref: "./schemas.yaml#/EntryList" }
+    EntryFeed: { $ref: "./schemas.yaml#/EntryFeed" }
     EntryCreateRequest: { $ref: "./schemas.yaml#/EntryCreateRequest" }
     EntryUpdateRequest: { $ref: "./schemas.yaml#/EntryUpdateRequest" }
     ExchangeRate: { $ref: "./schemas.yaml#/ExchangeRate" }
@@ -226,6 +227,8 @@ paths:
     { $ref: "./paths/ledger.yaml#/~1books~1{bookID}~1categories" }
   /books/{bookID}/categories/{categoryID}:
     { $ref: "./paths/ledger.yaml#/~1books~1{bookID}~1categories~1{categoryID}" }
+  /books/{bookID}/entry-feed:
+    { $ref: "./paths/ledger.yaml#/~1books~1{bookID}~1entry-feed" }
   /books/{bookID}/entries:
     { $ref: "./paths/ledger.yaml#/~1books~1{bookID}~1entries" }
   /books/{bookID}/entries/{entryID}:

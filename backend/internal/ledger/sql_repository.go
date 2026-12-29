@@ -207,17 +207,35 @@ func (s *SQLRepository) Entry(ctx context.Context, bookID string, entryID string
 	return cloneEntry(entry), nil
 }
 
-// Entries receives a book id and returns entries belonging to that book.
-func (s *SQLRepository) Entries(ctx context.Context, bookID string) ([]Entry, error) {
-	rows, err := s.db.SQLDB().QueryContext(ctx, storage.Rebind(s.dialect, `
-		SELECT e.id, e.book_id, e.creator_user_id, e.type, e.account_id, e.destination_account_id, e.category_id,
+const entryListSelect = `SELECT e.id, e.book_id, e.creator_user_id, e.type, e.account_id, e.destination_account_id, e.category_id,
 			e.amount_cents, e.transaction_currency, e.account_currency, e.book_reporting_currency, e.exchange_rate,
 			e.occurred_at, e.note, e.merchant, e.tags, e.raw_source, e.created_at, e.updated_at,e.informational,
 			l.source_amount_cents,l.source_currency,l.destination_amount_cents,l.destination_currency,
 			l.reporting_amount_cents,l.reporting_currency,l.fee_treatment,l.valuation_status, COALESCE(es.subject_id,'')
-		FROM entries e LEFT JOIN entry_transfer_legs l ON l.entry_id=e.id LEFT JOIN entry_subjects es ON es.entry_id=e.id AND es.book_id=e.book_id WHERE e.book_id = ? ORDER BY e.occurred_at ASC, e.id ASC`), bookID)
+		FROM entries e LEFT JOIN entry_transfer_legs l ON l.entry_id=e.id LEFT JOIN entry_subjects es ON es.entry_id=e.id AND es.book_id=e.book_id WHERE e.book_id = ?`
+
+// Entries receives a book id and returns entries belonging to that book.
+func (s *SQLRepository) Entries(ctx context.Context, bookID string) ([]Entry, error) {
+	rows, err := s.db.SQLDB().QueryContext(ctx, storage.Rebind(s.dialect, entryListSelect+` ORDER BY e.occurred_at ASC, e.id ASC`), bookID)
 	if err != nil {
 		return nil, errors.Wrap(err, "list entries")
+	}
+	return s.scanEntries(rows)
+}
+
+// EntriesBefore reads only the requested newest-first page using the book/time/ID index.
+func (s *SQLRepository) EntriesBefore(ctx context.Context, bookID string, before *EntryFeedPosition, limit int) ([]Entry, error) {
+	query := entryListSelect
+	args := []any{bookID}
+	if before != nil {
+		query += ` AND (e.occurred_at, e.id) < (?, ?)`
+		args = append(args, before.OccurredAt, before.ID)
+	}
+	query += ` ORDER BY e.occurred_at DESC, e.id DESC LIMIT ?`
+	args = append(args, limit)
+	rows, err := s.db.SQLDB().QueryContext(ctx, storage.Rebind(s.dialect, query), args...) //nolint:gosec // query is composed exclusively of fixed SQL fragments, all values are bound parameters
+	if err != nil {
+		return nil, errors.Wrap(err, "list newest entries")
 	}
 	return s.scanEntries(rows)
 }

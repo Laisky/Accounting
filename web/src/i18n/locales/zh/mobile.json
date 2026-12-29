@@ -329,6 +329,13 @@
       "entryRestored": "记录已恢复。"
     },
     "transactions": {
+      "monthTotalPending": "月度支出合计暂未取得。",
+      "feedLoading": "正在加载交易…",
+      "feedError": "无法加载交易。",
+      "feedRetry": "重试",
+      "feedMore": "加载更早的交易",
+      "feedEnd": "已显示所有交易。",
+      "loadedDayTotals": "已加载：收入 {{income}} 支出 {{expense}}",
       "informational": "历史记录 · 无资金变动",
       "noAccountRecorded": "未记录账户",
       "expenseRefund": "支出退款",

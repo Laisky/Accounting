@@ -567,6 +567,23 @@
             },
         }
       default: { $ref: "../openapi.yaml#/components/responses/Error" }
+/books/{bookID}/entry-feed:
+  get:
+    tags: [ledger]
+    parameters:
+      - { $ref: "../openapi.yaml#/components/parameters/BookID" }
+      - { $ref: "../openapi.yaml#/components/parameters/PageSize" }
+      - name: cursor
+        in: query
+        schema: { type: string, maxLength: 2048 }
+        description: Opaque continuation from the preceding page.
+    responses:
+      "200":
+        description: Bounded entries in descending timestamp and ID order.
+        content:
+          application/json:
+            schema: { $ref: "../openapi.yaml#/components/schemas/EntryFeed" }
+      default: { $ref: "../openapi.yaml#/components/responses/Error" }
 /books/{bookID}/entries:
   get:
     tags: [ledger]

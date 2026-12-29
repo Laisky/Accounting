@@ -1,7 +1,7 @@
 import { Package } from 'lucide-react';
-import { useMemo } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
-import { EmptyState } from '@/components/ui';
+import { Button, EmptyState } from '@/components/ui';
 import { type Account, type BookSubject, type Category, type Entry, type LedgerSummary } from '@/lib/api/ledger';
 import { convertEntryCashflowCents, entryCashflow, formatMoney } from '@/lib/money';
 import { EntryNativeAmount } from './EntryNativeAmount';
@@ -13,6 +13,13 @@ type HomeViewProps = {
   categories: Category[];
   currencyCode: string;
   entries: Entry[];
+  monthlyExpense?: number | null;
+  feedLoading?: boolean;
+  feedError?: boolean;
+  feedLoadingMore?: boolean;
+  feedHasMore?: boolean;
+  onLoadMore?: () => void;
+  onRetry?: () => void;
   onOpenEntry?: (entryId: string) => void;
   onRecordEntry?: () => void;
   rateIndex: Map<string, number>;
@@ -35,6 +42,13 @@ export function HomeView({
   categories,
   currencyCode,
   entries,
+  monthlyExpense,
+  feedLoading,
+  feedError,
+  feedLoadingMore,
+  feedHasMore,
+  onLoadMore,
+  onRetry,
   onOpenEntry,
   onRecordEntry,
   rateIndex,
@@ -42,10 +56,34 @@ export function HomeView({
   subjects,
 }: HomeViewProps) {
   const { t } = useTranslation();
+  const feedSentinel = useRef<HTMLDivElement>(null);
+  const loadRef = useRef(onLoadMore);
+  useEffect(() => {
+    loadRef.current = onLoadMore;
+  }, [onLoadMore]);
+  useEffect(() => {
+    if (
+      !feedHasMore ||
+      feedLoadingMore ||
+      feedError ||
+      !feedSentinel.current ||
+      typeof IntersectionObserver === 'undefined'
+    )
+      return;
+    const observer = new IntersectionObserver(
+      (observations) => {
+        if (observations.some((observation) => observation.isIntersecting)) loadRef.current?.();
+      },
+      { rootMargin: '200px' },
+    );
+    observer.observe(feedSentinel.current);
+    return () => observer.disconnect();
+  }, [feedHasMore, feedLoadingMore, feedError, entries.length]);
   const groups = useMemo(() => groupEntriesByDay(entries, currencyCode, rateIndex), [currencyCode, entries, rateIndex]);
   const monthlyExpenseCents = useMemo(
-    () => currentMonthExpenseCents(entries, currencyCode, rateIndex),
-    [currencyCode, entries, rateIndex],
+    () =>
+      monthlyExpense === undefined ? currentMonthExpenseCents(entries, currencyCode, rateIndex) : (monthlyExpense ?? 0),
+    [currencyCode, entries, rateIndex, monthlyExpense],
   );
   const summaryBalanceCents = convertSummaryBalanceCents(summary, currencyCode, rateIndex);
   const budgetTotalCents = Math.max(monthlyExpenseCents, summaryBalanceCents, 0);
@@ -56,48 +94,66 @@ export function HomeView({
   return (
     <section className="tabPanel homePanel" aria-label={t('mobile.home.title')}>
       <section className="budgetCard" aria-label={t('mobile.budget.title')}>
-        <div>
-          <h1>{t('mobile.budget.title')}</h1>
-          <p>
-            {t('mobile.budget.remaining')} <strong>{formatMoney(remainingCents, currencyCode)}</strong>
-          </p>
-        </div>
-        <div
-          className="budgetTrack"
-          role="meter"
-          aria-label={t('mobile.budget.title')}
-          aria-valuemin={0}
-          aria-valuemax={100}
-          aria-valuenow={progress}
-          aria-valuetext={t('mobile.budget.meter', {
-            spent: formatMoney(monthlyExpenseCents, currencyCode),
-            total: formatMoney(budgetTotalCents, currencyCode),
-            percent: progress,
-          })}
-        >
-          <span style={{ width: `${progress}%` }} />
-        </div>
-        <footer>
-          <span>{t('mobile.budget.total', { amount: formatMoney(budgetTotalCents, currencyCode) })}</span>
-          <span>{t('mobile.budget.spent', { amount: formatMoney(monthlyExpenseCents, currencyCode) })}</span>
-          <b>{progress}%</b>
-        </footer>
+        {monthlyExpense === null ? (
+          <div>
+            <h1>{t('mobile.budget.title')}</h1>
+            <p role="status">{t('mobile.transactions.monthTotalPending')}</p>
+          </div>
+        ) : (
+          <>
+            <div>
+              <h1>{t('mobile.budget.title')}</h1>
+              <p>
+                {t('mobile.budget.remaining')} <strong>{formatMoney(remainingCents, currencyCode)}</strong>
+              </p>
+            </div>
+            <div
+              className="budgetTrack"
+              role="meter"
+              aria-label={t('mobile.budget.title')}
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-valuenow={progress}
+              aria-valuetext={t('mobile.budget.meter', {
+                spent: formatMoney(monthlyExpenseCents, currencyCode),
+                total: formatMoney(budgetTotalCents, currencyCode),
+                percent: progress,
+              })}
+            >
+              <span style={{ width: `${progress}%` }} />
+            </div>
+            <footer>
+              <span>{t('mobile.budget.total', { amount: formatMoney(budgetTotalCents, currencyCode) })}</span>
+              <span>{t('mobile.budget.spent', { amount: formatMoney(monthlyExpenseCents, currencyCode) })}</span>
+              <b>{progress}%</b>
+            </footer>
+          </>
+        )}
       </section>
       {summary.unknownValuationCount > 0 ? (
         <p className="authStatus">{t('reports.unvaluedTransfers', { value: summary.unknownValuationCount })}</p>
       ) : null}
 
-      <section className="transactionList" aria-label={t('mobile.transactions.title')}>
+      <section
+        className="transactionList"
+        aria-label={t('mobile.transactions.title')}
+        aria-busy={feedLoading || feedLoadingMore || undefined}
+      >
         {groups.length ? (
-          groups.map((group) => (
+          groups.map((group, index) => (
             <article className="dayGroup" key={group.id}>
               <header>
                 <span>{group.label}</span>
                 <b>
-                  {t('mobile.transactions.dayTotals', {
-                    income: formatMoney(group.incomeCents, currencyCode),
-                    expense: formatMoney(group.expenseCents, currencyCode),
-                  })}
+                  {t(
+                    feedHasMore && index === groups.length - 1
+                      ? 'mobile.transactions.loadedDayTotals'
+                      : 'mobile.transactions.dayTotals',
+                    {
+                      income: formatMoney(group.incomeCents, currencyCode),
+                      expense: formatMoney(group.expenseCents, currencyCode),
+                    },
+                  )}
                 </b>
               </header>
               <ul>
@@ -147,7 +203,7 @@ export function HomeView({
               </ul>
             </article>
           ))
-        ) : (
+        ) : feedLoading || feedError ? null : (
           <EmptyState
             icon={<Package size={22} />}
             title={t('mobile.home.emptyTitle')}
@@ -156,6 +212,31 @@ export function HomeView({
             onAction={onRecordEntry}
           />
         )}
+        {feedLoading || feedLoadingMore ? (
+          <div className="listFooter" role="status">
+            {t('mobile.transactions.feedLoading')}
+          </div>
+        ) : null}
+        {feedError ? (
+          <div className="listFooter" role="alert">
+            {t('mobile.transactions.feedError')}{' '}
+            <Button variant="secondary" size="sm" onClick={onRetry}>
+              {t('mobile.transactions.feedRetry')}
+            </Button>
+          </div>
+        ) : null}
+        {feedHasMore && !feedError ? (
+          <div ref={feedSentinel} className="listFooter">
+            <Button variant="secondary" size="sm" disabled={feedLoadingMore} onClick={onLoadMore}>
+              {t('mobile.transactions.feedMore')}
+            </Button>
+          </div>
+        ) : null}
+        {onLoadMore && !feedHasMore && !feedLoading && !feedError && entries.length > 0 ? (
+          <div className="listFooter" role="status">
+            {t('mobile.transactions.feedEnd')}
+          </div>
+        ) : null}
       </section>
     </section>
   );

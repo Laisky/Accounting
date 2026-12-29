@@ -1875,6 +1875,48 @@ export interface paths {
     };
     trace?: never;
   };
+  '/books/{bookID}/entry-feed': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: {
+      parameters: {
+        query?: {
+          page_size?: components['parameters']['PageSize'];
+          /** @description Opaque continuation from the preceding page. */
+          cursor?: string;
+        };
+        header?: never;
+        path: {
+          bookID: components['parameters']['BookID'];
+        };
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Bounded entries in descending timestamp and ID order. */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': components['schemas']['EntryFeed'];
+          };
+        };
+        default: components['responses']['Error'];
+      };
+    };
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/books/{bookID}/entries': {
     parameters: {
       query?: never;
@@ -2609,6 +2651,11 @@ export interface components {
     };
     EntryList: components['schemas']['PageInfo'] & {
       entries: components['schemas']['Entry'][];
+    };
+    EntryFeed: {
+      entries: components['schemas']['Entry'][];
+      /** @description Opaque exclusive cursor; absent on the final newest-first page. */
+      nextCursor?: string;
     };
     EntryCreateRequest: {
       subjectId: string;

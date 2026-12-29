@@ -329,6 +329,13 @@
       "entryRestored": "Registro restaurado."
     },
     "transactions": {
+      "monthTotalPending": "Total de gastos mensuales pendiente.",
+      "feedLoading": "Cargando transacciones…",
+      "feedError": "No se pudieron cargar las transacciones.",
+      "feedRetry": "Reintentar",
+      "feedMore": "Cargar transacciones anteriores",
+      "feedEnd": "Se muestran todas las transacciones.",
+      "loadedDayTotals": "Cargado: ingresos {{income}} gastos {{expense}}",
       "informational": "Registro histórico · sin movimiento de dinero",
       "noAccountRecorded": "Sin cuenta registrada",
       "expenseRefund": "Reembolso de gasto",

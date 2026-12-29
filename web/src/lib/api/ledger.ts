@@ -23,6 +23,7 @@ export type Entry = Schemas['Entry'];
 export type TransferLegs = Schemas['TransferLegs'];
 export type ExchangeRate = Schemas['ExchangeRate'];
 export type EntryList = Schemas['EntryList'];
+export type EntryFeed = Schemas['EntryFeed'];
 export type EntryUpdateInput = Schemas['EntryUpdateRequest'];
 export type CategoryCreateInput = Schemas['CategoryCreateRequest'];
 export type CategoryUpdateInput = Schemas['CategoryUpdateRequest'];
@@ -40,6 +41,17 @@ export const emptyLedgerSummary: LedgerSummary = {
 // fetchLedgerSummary receives an AbortSignal, loads the ledger summary API, and returns parsed summary data.
 export async function fetchLedgerSummary(signal: AbortSignal): Promise<LedgerSummary> {
   return apiRequest<LedgerSummary>('/api/v1/ledger/summary', { signal });
+}
+
+// fetchBookMonthSummary loads the complete UTC calendar-month summary, independently of feed pagination.
+export async function fetchBookMonthSummary(
+  bookId: string,
+  firstDay: string,
+  lastDay: string,
+  signal?: AbortSignal,
+): Promise<LedgerSummary> {
+  const params = new URLSearchParams({ start_date: firstDay, end_date: lastDay });
+  return apiRequest<LedgerSummary>(`/api/v1/books/${encodeURIComponent(bookId)}/ledger/summary?${params}`, { signal });
 }
 
 // fetchBooks receives no parameters, loads visible books, and returns role-aware book metadata.
@@ -192,9 +204,16 @@ export async function updateCategory(
   );
 }
 
-// fetchEntries receives a book id and returns the first page of entries for transaction review.
-export async function fetchEntries(bookId: string): Promise<EntryList> {
-  return apiRequest<EntryList>(`/api/v1/books/${encodeURIComponent(bookId)}/entries?page=1&page_size=20`);
+// fetchEntries returns a bounded newest-first feed page.
+export async function fetchEntries(
+  bookId: string,
+  pageSize: number,
+  cursor?: string,
+  signal?: AbortSignal,
+): Promise<EntryFeed> {
+  const query = new URLSearchParams({ page_size: String(pageSize) });
+  if (cursor) query.set('cursor', cursor);
+  return apiRequest<EntryFeed>(`/api/v1/books/${encodeURIComponent(bookId)}/entry-feed?${query}`, { signal });
 }
 
 // fetchAllEntries receives a book id and loads every entry page for complete reporting.

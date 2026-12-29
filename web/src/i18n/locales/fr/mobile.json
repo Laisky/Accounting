@@ -329,6 +329,13 @@
       "entryRestored": "Écriture restaurée."
     },
     "transactions": {
+      "monthTotalPending": "Total mensuel des dépenses en attente.",
+      "feedLoading": "Chargement des transactions…",
+      "feedError": "Impossible de charger les transactions.",
+      "feedRetry": "Réessayer",
+      "feedMore": "Charger les transactions précédentes",
+      "feedEnd": "Toutes les transactions sont affichées.",
+      "loadedDayTotals": "Chargé : recettes {{income}} dépenses {{expense}}",
       "informational": "Écriture historique · aucun mouvement d’argent",
       "noAccountRecorded": "Aucun compte renseigné",
       "expenseRefund": "Remboursement de dépense",

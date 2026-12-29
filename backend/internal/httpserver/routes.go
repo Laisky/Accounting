@@ -211,6 +211,35 @@ func registerRoutes(router *gin.Engine, cfg config.Config, ledgerService *ledger
 		c.JSON(http.StatusOK, summary)
 	})
 
+	api.GET("/books/:bookID/entry-feed", RequireSession(), func(c *gin.Context) {
+		actor, ok := auth.ActorFromContext(c.Request.Context())
+		if !ok {
+			respondAPIMessage(c, http.StatusUnauthorized, "authentication required")
+			return
+		}
+		for key, values := range c.Request.URL.Query() {
+			if (key != "cursor" && key != "page_size") || len(values) != 1 {
+				respondAPIMessage(c, http.StatusBadRequest, "invalid query filter")
+				return
+			}
+		}
+		pageSize := 20
+		if raw := c.Query("page_size"); raw != "" {
+			value, err := strconv.Atoi(raw)
+			if err != nil || value < 1 || value > 100 {
+				respondAPIMessage(c, http.StatusBadRequest, "invalid page_size")
+				return
+			}
+			pageSize = value
+		}
+		result, err := ledgerService.ListEntryFeed(c.Request.Context(), ledger.Actor{UserID: actor.UserID}, c.Param("bookID"), c.Query("cursor"), pageSize)
+		if err != nil {
+			respondLedgerError(c, gmw.GetLogger(c), err)
+			return
+		}
+		c.JSON(http.StatusOK, result)
+	})
+
 	api.GET("/books/:bookID/entries", RequireSession(), func(c *gin.Context) {
 		log := gmw.GetLogger(c)
 

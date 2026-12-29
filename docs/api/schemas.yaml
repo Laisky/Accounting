@@ -588,6 +588,16 @@ EntryList:
         entries:
           type: array
           items: { $ref: "#/Entry" }
+EntryFeed:
+  type: object
+  required: [entries]
+  properties:
+    entries:
+      type: array
+      items: { $ref: "#/Entry" }
+    nextCursor:
+      type: string
+      description: Opaque exclusive cursor; absent on the final newest-first page.
 EntryCreateRequest:
   type: object
   required:

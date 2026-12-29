@@ -330,6 +330,19 @@ export function ledgerResponse(url: string, init?: RequestInit): Response | null
       entries: [importedEntry],
     });
   }
+  if (url.startsWith('/api/v1/books/book-1/ledger/summary?')) {
+    return response({
+      currency: 'USD',
+      balanceCents: 0,
+      netExpenseCents: 0,
+      entryCount: 1,
+      informationalCount: 0,
+      unknownValuationCount: 0,
+    });
+  }
+  if (url.startsWith('/api/v1/books/book-1/entry-feed?')) {
+    return response({ entries: [currentEntry] });
+  }
   if (url.startsWith('/api/v1/books/book-1/entries')) {
     if (init?.method === 'POST') {
       const body = JSON.parse(String(init.body ?? '{}')) as Partial<typeof fixtureEntry>;

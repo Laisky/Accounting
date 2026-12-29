@@ -3,6 +3,7 @@ package ledger
 import (
 	"context"
 	"slices"
+	"strings"
 	"sync"
 
 	"github.com/Laisky/errors/v2"
@@ -27,6 +28,7 @@ type Store interface {
 	ResolveImportSubject(ctx context.Context, source, sourceKey, subjectID string, candidate BookSubject) (BookSubject, error)
 	Entry(ctx context.Context, bookID string, entryID string) (Entry, error)
 	Entries(ctx context.Context, bookID string) ([]Entry, error)
+	EntriesBefore(ctx context.Context, bookID string, before *EntryFeedPosition, limit int) ([]Entry, error)
 	CreateEntry(ctx context.Context, entry Entry) (Entry, error)
 	CreateImportedEntry(ctx context.Context, entry Entry, identity string) (Entry, error)
 	CreateImportedEntries(ctx context.Context, entries []ImportEntry) ([]ImportEntryResult, error)
@@ -401,10 +403,30 @@ func (s *MemoryStore) Entries(_ context.Context, bookID string) ([]Entry, error)
 	}
 
 	slices.SortFunc(entries, func(left Entry, right Entry) int {
-		return left.OccurredAt.Compare(right.OccurredAt)
+		if cmp := left.OccurredAt.Compare(right.OccurredAt); cmp != 0 {
+			return cmp
+		}
+		return strings.Compare(left.ID, right.ID)
 	})
 
 	return entries, nil
+}
+
+// EntriesBefore returns a bounded newest-first page, using the same timestamp and ID ordering as SQL.
+func (s *MemoryStore) EntriesBefore(ctx context.Context, bookID string, before *EntryFeedPosition, limit int) ([]Entry, error) {
+	entries, err := s.Entries(ctx, bookID)
+	if err != nil {
+		return nil, errors.Wrap(err, "load entry feed")
+	}
+	result := make([]Entry, 0, min(limit, len(entries)))
+	for i := len(entries) - 1; i >= 0 && len(result) < limit; i-- {
+		entry := entries[i]
+		if before != nil && (entry.OccurredAt.After(before.OccurredAt) || (entry.OccurredAt.Equal(before.OccurredAt) && entry.ID >= before.ID)) {
+			continue
+		}
+		result = append(result, entry)
+	}
+	return result, nil
 }
 
 // CreateEntry receives an entry and stores it when its id is unique.

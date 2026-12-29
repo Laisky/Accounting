@@ -329,6 +329,13 @@
       "entryRestored": "Entry restored."
     },
     "transactions": {
+      "monthTotalPending": "Monthly spending total pending.",
+      "feedLoading": "Loading transactions…",
+      "feedError": "Transactions could not be loaded.",
+      "feedRetry": "Retry",
+      "feedMore": "Load older transactions",
+      "feedEnd": "You’re all caught up.",
+      "loadedDayTotals": "Loaded: Income {{income}} Expense {{expense}}",
       "informational": "Historical record · no money movement",
       "noAccountRecorded": "No account recorded",
       "expenseRefund": "Expense refund",
