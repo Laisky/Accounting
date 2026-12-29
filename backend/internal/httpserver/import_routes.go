@@ -407,6 +407,7 @@ type wacaiEntrySourceMetadata struct {
 	SourceType               string   `json:"sourceType"`
 	SourceAmount             string   `json:"sourceAmount"`
 	SourceCurrency           string   `json:"sourceCurrency"`
+	SourceCategory           string   `json:"sourceCategory,omitempty"`
 	SourceAccount            string   `json:"sourceAccount"`
 	SourceDestinationAccount string   `json:"sourceDestinationAccount,omitempty"`
 	SourceBook               string   `json:"sourceBook,omitempty"`
@@ -704,7 +705,8 @@ func buildWacaiEntryRequest(actor ledger.Actor, bookID string, subjectID string,
 	}
 	categoryID := ""
 	if strings.TrimSpace(row.Category) != "" && entryType != ledger.EntryTypeTransfer {
-		categoryID = categoryIDByPathDirection(categories, row.Category, importCategoryDirection(entryType))
+		direction := importCategoryDirection(entryType)
+		categoryID = categoryIDByPathDirection(categories, wacaiCategoryPath(categories, row.Category, direction), direction)
 		if categoryID == "" {
 			return ledger.CreateEntryRequest{}, &importSkippedRow{RowNumber: row.RowNumber, Reason: "category is not mapped"}, nil
 		}
@@ -723,6 +725,7 @@ func buildWacaiEntryRequest(actor ledger.Actor, bookID string, subjectID string,
 		SourceType:               wacaiSourceLiteral(row, schema, "type", row.Type),
 		SourceAmount:             wacaiSourceLiteral(row, schema, "amount", row.Amount),
 		SourceCurrency:           wacaiSourceLiteral(row, schema, "currency", row.Currency),
+		SourceCategory:           wacaiSourceLiteral(row, schema, "category", row.Category),
 		SourceAccount:            wacaiSourceLiteral(row, schema, "account", row.Account),
 		SourceDestinationAccount: row.DestinationAccount,
 		SourceBook:               wacaiSourceLiteral(row, schema, "book", row.Book),
@@ -809,7 +812,7 @@ func listAllImportCategories(ctx context.Context, ledgerService *ledger.Service,
 
 // ensureWacaiImportCategory receives a source category path and creates missing category tree nodes.
 func ensureWacaiImportCategory(ctx context.Context, ledgerService *ledger.Service, actor ledger.Actor, bookID string, categories []ledger.Category, sourcePath string, direction ledger.CategoryDirection) ([]ledger.Category, error) {
-	parts := splitWacaiCategoryPath(sourcePath)
+	parts := splitWacaiCategoryPath(wacaiCategoryPath(categories, sourcePath, direction))
 	if len(parts) == 0 {
 		return categories, nil
 	}

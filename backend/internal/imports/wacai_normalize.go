@@ -36,13 +36,13 @@ func normalizeWacaiCurrency(raw string) string {
 	switch strings.ToLower(strings.TrimSpace(raw)) {
 	case "":
 		return ""
-	case "cny", "rmb", "人民币", "中国元":
+	case "cny", "rmb", "人民币", "中国元", "人民币元", "cn¥", "cn￥":
 		return "CNY"
-	case "usd", "美元", "美金":
+	case "usd", "美元", "美金", "us$":
 		return "USD"
-	case "cad", "加拿大元", "加元":
+	case "cad", "加拿大元", "加元", "加币", "ca$", "c$":
 		return "CAD"
-	case "eur", "欧元":
+	case "eur", "欧元", "€":
 		return "EUR"
 	default:
 		return strings.ToUpper(strings.TrimSpace(raw))
