@@ -52,12 +52,12 @@ const entry: Entry = {
   updatedAt: timestamp,
 };
 
-function renderDetail(detailEntry = entry) {
+function renderDetail(detailEntry = entry, accounts: Account[] = [account]) {
   const onUpdateEntry = vi.fn<(entryId: string, input: EntryUpdateInput) => Promise<void>>(async () => undefined);
   const onDeleteEntry = vi.fn(async () => undefined);
   render(
     <EntryDetailView
-      accounts={[account]}
+      accounts={accounts}
       books={[]}
       categories={[]}
       entry={detailEntry}
@@ -121,6 +121,60 @@ describe('EntryDetailView subject attribution', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Save details' }));
     expect(onUpdateEntry).toHaveBeenLastCalledWith(entry.id, expect.objectContaining({ subjectId: active.id }));
   });
+  it('edits independent native currencies on a known transfer and preserves facts for metadata-only saves', () => {
+    const wallet = { ...account, currencies: ['USD', 'CAD'] };
+    const transfer: Entry = {
+      ...entry,
+      subjectId: active.id,
+      type: 'transfer',
+      accountId: wallet.id,
+      destinationAccountId: wallet.id,
+      amountCents: 1000,
+      transactionCurrency: 'USD',
+      accountCurrency: 'USD',
+      transferLegs: {
+        sourceAmountCents: 1000,
+        sourceCurrency: 'USD',
+        destinationAmountCents: 1400,
+        destinationCurrency: 'CAD',
+        reportingAmountCents: 1000,
+        reportingCurrency: 'USD',
+        feeTreatment: 'none',
+        valuationStatus: 'known',
+      },
+    };
+    const { onUpdateEntry } = renderDetail(transfer, [wallet]);
+    fireEvent.click(screen.getByRole('button', { name: 'Edit details' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save details' }));
+    expect(onUpdateEntry.mock.calls[0]?.[1]).not.toHaveProperty('transferLegs');
+    expect(onUpdateEntry.mock.calls[0]?.[1]).not.toHaveProperty('accountCurrency');
+    fireEvent.change(screen.getByRole('textbox', { name: /Amount for/ }), { target: { value: '20' } });
+    fireEvent.change(screen.getByLabelText('Incoming amount'), { target: { value: '28' } });
+    expect(screen.getByRole('button', { name: 'Save details' })).toBeDisabled();
+    fireEvent.click(screen.getByRole('checkbox', { name: /confirm these amounts/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save details' }));
+    expect(onUpdateEntry).toHaveBeenLastCalledWith(
+      entry.id,
+      expect.objectContaining({
+        accountId: wallet.id,
+        destinationAccountId: wallet.id,
+        accountCurrency: 'USD',
+        transactionCurrency: 'USD',
+        amountCents: 2000,
+        transferLegs: {
+          sourceAmountCents: 2000,
+          sourceCurrency: 'USD',
+          destinationAmountCents: 2800,
+          destinationCurrency: 'CAD',
+          reportingAmountCents: 2000,
+          reportingCurrency: 'USD',
+          feeTreatment: 'none',
+          valuationStatus: 'known',
+        },
+      }),
+    );
+  });
+
   it('displays native legs and unavailable reporting value without inventing a fee, and refuses undo', () => {
     renderDetail({
       ...entry,

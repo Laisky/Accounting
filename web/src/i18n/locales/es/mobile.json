@@ -32,7 +32,8 @@
       "totalIn": "Entradas totales {{amount}}",
       "totalOut": "Salidas totales {{amount}}",
       "ledgerMovement": "Movimiento del libro seleccionado",
-      "movementUnavailable": "Movimiento histórico no disponible"
+      "movementUnavailable": "Movimiento histórico no disponible",
+      "currencyBalances": "Saldos en moneda original"
     },
     "accounts": {
       "sectionNavigation": "Secciones de cuentas",
@@ -402,7 +403,9 @@
         "lend": "Préstamo concedido",
         "repayment": "Pago de préstamo",
         "unknown": "Transacción"
-      }
+      },
+      "destinationCurrency": "Moneda de destino",
+      "sourceCurrency": "Moneda de origen"
     },
     "shortcuts": {
       "title": "Atajos de teclado",

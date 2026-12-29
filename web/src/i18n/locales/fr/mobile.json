@@ -32,7 +32,8 @@
       "totalIn": "Total entrées {{amount}}",
       "totalOut": "Total sorties {{amount}}",
       "ledgerMovement": "Mouvement du registre sélectionné",
-      "movementUnavailable": "Mouvement historique indisponible"
+      "movementUnavailable": "Mouvement historique indisponible",
+      "currencyBalances": "Soldes en devises d’origine"
     },
     "accounts": {
       "sectionNavigation": "Sections des comptes",
@@ -402,7 +403,9 @@
         "lend": "Prêt",
         "repayment": "Remboursement de prêt",
         "unknown": "Opération"
-      }
+      },
+      "destinationCurrency": "Devise de destination",
+      "sourceCurrency": "Devise d’origine"
     },
     "shortcuts": {
       "title": "Raccourcis clavier",

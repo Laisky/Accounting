@@ -12,13 +12,15 @@ import { CalendarPeriod, Timestamp } from '@/components/Timestamp';
 import { utcTimestamp } from '@/lib/timestamp';
 import { type Account, type AccountBalance, type BookSubject, type Category, type Entry } from '@/lib/api/ledger';
 import { formatMoney } from '@/lib/money';
-import { accountEntries, explicitAccountLeg } from './account-transaction-utils';
+import { accountEntries, accountCurrencyMovement } from './account-transaction-utils';
+import { enabledAccountCurrencies } from '@/lib/accountCurrencies';
 import { subjectName } from './subject-label';
 import './account-transactions.css';
 
 type AccountTransactionsViewProps = {
   account?: Account;
   balance?: AccountBalance;
+  balances?: AccountBalance[];
   categories: Category[];
   entries: Entry[];
   error?: string;
@@ -29,7 +31,7 @@ type AccountTransactionsViewProps = {
 
 type BalancePoint = {
   entry: Entry;
-  deltaCents: number;
+  deltaCents: number | null;
   balanceCents: number;
 };
 
@@ -48,6 +50,7 @@ type MonthGroup = {
 export function AccountTransactionsView({
   account,
   balance,
+  balances,
   categories,
   entries,
   error,
@@ -57,31 +60,29 @@ export function AccountTransactionsView({
 }: AccountTransactionsViewProps) {
   const { t } = useTranslation();
   const [expandedMonthIds, setExpandedMonthIds] = useState<ReadonlySet<string>>(() => new Set());
-  const accountPoints = useMemo(() => (account ? buildBalancePoints(account, entries) : []), [account, entries]);
+  const currencies = enabledAccountCurrencies(account);
+  const [selectedCurrency, setSelectedCurrency] = useState('');
+  const currency = currencies.includes(selectedCurrency) ? selectedCurrency : (account?.currency ?? '');
+  const nativeBalances = balances ?? (balance ? [balance] : []);
+  const accountPoints = useMemo(
+    () => (account ? buildBalancePoints(account, currency, entries) : []),
+    [account, currency, entries],
+  );
   const postingPoints = useMemo(() => accountPoints.filter((point) => !point.entry.informational), [accountPoints]);
   const monthGroups = useMemo(
     () => buildMonthGroups(accountPoints, expandedMonthIds),
     [accountPoints, expandedMonthIds],
   );
+  const selectedBalance = nativeBalances.find((item) => item.currency === currency);
   const currentBalanceCents =
-    balance?.currency === account?.currency &&
-    balance?.unresolvedLegs === 0 &&
-    Number.isSafeInteger(balance.knownBalanceCents)
-      ? balance.knownBalanceCents
+    selectedBalance && selectedBalance.unresolvedLegs === 0 && Number.isSafeInteger(selectedBalance.knownBalanceCents)
+      ? selectedBalance.knownBalanceCents
       : undefined;
   const movementKnown =
     currentBalanceCents !== undefined &&
-    postingPoints.every((point) => {
-      if (!account) return false;
-      const explicit = explicitAccountLeg(account.id, point.entry);
-      if (explicit) return explicit.currency === account.currency && Number.isSafeInteger(explicit.cents);
-      return (
-        point.entry.transactionCurrency === account.currency &&
-        (point.entry.accountId !== account.id || point.entry.accountCurrency === account.currency)
-      );
-    });
-  const totalIncomeCents = accountPoints.reduce((sum, point) => sum + Math.max(0, point.deltaCents), 0);
-  const totalExpenseCents = Math.abs(accountPoints.reduce((sum, point) => sum + Math.min(0, point.deltaCents), 0));
+    postingPoints.every((point) => point.deltaCents !== null && Number.isSafeInteger(point.deltaCents));
+  const totalIncomeCents = accountPoints.reduce((sum, point) => sum + Math.max(0, point.deltaCents ?? 0), 0);
+  const totalExpenseCents = Math.abs(accountPoints.reduce((sum, point) => sum + Math.min(0, point.deltaCents ?? 0), 0));
 
   // handleToggleMonth receives a month id and toggles transaction visibility for that month.
   function handleToggleMonth(monthId: string) {
@@ -111,30 +112,55 @@ export function AccountTransactionsView({
       aria-label={t('mobile.accountDetail.label', { name: account.name })}
     >
       <section className="accountBalanceHero" aria-label={t('mobile.accountDetail.summary')}>
+        {currencies.length > 1 ? (
+          <div className="accountCurrencyChoices" role="group" aria-label={t('mobile.accountDetail.currencyBalances')}>
+            {currencies.map((code) => {
+              const row = nativeBalances.find((item) => item.currency === code);
+              return (
+                <button
+                  key={code}
+                  type="button"
+                  aria-pressed={code === currency}
+                  onClick={() => {
+                    setSelectedCurrency(code);
+                    setExpandedMonthIds(new Set());
+                  }}
+                >
+                  <span>{code}</span>
+                  <strong>
+                    {row && row.unresolvedLegs === 0 && Number.isSafeInteger(row.knownBalanceCents)
+                      ? formatMoney(row.knownBalanceCents, code)
+                      : t('mobile.accounts.balanceUnavailable')}
+                  </strong>
+                </button>
+              );
+            })}
+          </div>
+        ) : null}
         <div className="accountBalanceHeroText">
           <span>{t('mobile.accountDetail.balance')}</span>
           <strong>
             {currentBalanceCents === undefined
               ? t('mobile.accounts.balanceUnavailable')
-              : formatMoney(currentBalanceCents, account.currency)}
+              : formatMoney(currentBalanceCents, currency)}
           </strong>
         </div>
         <small>{t('mobile.accounts.balanceScope')}</small>
         <p>{t('mobile.accountDetail.ledgerMovement')}</p>
         {movementKnown && currentBalanceCents !== undefined ? (
-          <InteractiveBalanceChart currency={account.currency} openingBalanceCents={0} points={postingPoints} />
+          <InteractiveBalanceChart key={currency} currency={currency} openingBalanceCents={0} points={postingPoints} />
         ) : (
           <p>{t('mobile.accountDetail.movementUnavailable')}</p>
         )}
         <footer>
           <span>
             {t('mobile.accountDetail.totalIn', {
-              amount: movementKnown ? formatMoney(totalIncomeCents, account.currency) : '—',
+              amount: movementKnown ? formatMoney(totalIncomeCents, currency) : '—',
             })}
           </span>
           <span>
             {t('mobile.accountDetail.totalOut', {
-              amount: movementKnown ? formatMoney(totalExpenseCents, account.currency) : '—',
+              amount: movementKnown ? formatMoney(totalExpenseCents, currency) : '—',
             })}
           </span>
         </footer>
@@ -161,12 +187,12 @@ export function AccountTransactionsView({
                 </span>
                 <em>
                   {t('mobile.accountDetail.monthFlows', {
-                    income: movementKnown ? formatMoney(month.incomeCents, account.currency) : '—',
-                    expense: movementKnown ? formatMoney(month.expenseCents, account.currency) : '—',
+                    income: movementKnown ? formatMoney(month.incomeCents, currency) : '—',
+                    expense: movementKnown ? formatMoney(month.expenseCents, currency) : '—',
                   })}
                 </em>
                 <b>
-                  {movementKnown ? formatMoney(month.endingBalanceCents, account.currency) : '—'}
+                  {movementKnown ? formatMoney(month.endingBalanceCents, currency) : '—'}
                   <small>{t('mobile.accountDetail.ledgerMovement')}</small>
                 </b>
                 <ChevronDown size={18} aria-hidden="true" />
@@ -186,9 +212,9 @@ export function AccountTransactionsView({
                         onClick={() => onOpenEntry?.(point.entry.id)}
                       >
                         <span
-                          className={`accountTransactionIcon ${point.deltaCents >= 0 ? 'accountTransactionIconIncome' : ''}`}
+                          className={`accountTransactionIcon ${(point.deltaCents ?? -1) >= 0 ? 'accountTransactionIconIncome' : ''}`}
                         >
-                          {point.deltaCents >= 0 ? <ArrowDownLeft size={20} /> : <ArrowUpRight size={20} />}
+                          {(point.deltaCents ?? -1) >= 0 ? <ArrowDownLeft size={20} /> : <ArrowUpRight size={20} />}
                         </span>
                         <div>
                           <strong>
@@ -211,21 +237,13 @@ export function AccountTransactionsView({
                             <small>{t('mobile.transactions.unvalued')}</small>
                           ) : null}
                         </div>
-                        <b className={point.deltaCents >= 0 ? 'accountTransactionIncome' : undefined}>
-                          {point.entry.type === 'transfer' &&
-                          point.entry.destinationAccountId === account.id &&
-                          !point.entry.transferLegs &&
-                          point.entry.transactionCurrency !== account.currency
+                        <b className={(point.deltaCents ?? -1) >= 0 ? 'accountTransactionIncome' : undefined}>
+                          {point.deltaCents === null
                             ? t('mobile.accounts.balanceUnavailable')
-                            : formatSignedMoney(
-                                point.deltaCents,
-                                explicitAccountLeg(account.id, point.entry)?.currency ??
-                                  point.entry.transactionCurrency,
-                              )}
+                            : formatSignedMoney(point.deltaCents, currency)}
                           {movementKnown ? (
                             <small>
-                              {t('mobile.accountDetail.ledgerMovement')}:{' '}
-                              {formatMoney(point.balanceCents, account.currency)}
+                              {t('mobile.accountDetail.ledgerMovement')}: {formatMoney(point.balanceCents, currency)}
                             </small>
                           ) : null}
                         </b>
@@ -247,34 +265,25 @@ export function AccountTransactionsView({
 }
 
 // buildBalancePoints receives an account and entries, then returns chronological running balances.
-function buildBalancePoints(account: Account, entries: Entry[]): BalancePoint[] {
+function buildBalancePoints(account: Account, currency: string, entries: Entry[]): BalancePoint[] {
   let balanceCents = 0;
-  return accountEntries(account.id, entries)
-    .sort((left, right) => new Date(left.occurredAt).getTime() - new Date(right.occurredAt).getTime())
-    .map((entry) => {
-      const deltaCents = accountDeltaCents(account.id, entry);
-      balanceCents += deltaCents;
-      return { entry, deltaCents, balanceCents };
-    });
-}
-
-// accountDeltaCents receives an account id and entry, then returns the account balance change.
-function accountDeltaCents(accountId: string, entry: Entry): number {
-  if (entry.informational) return 0;
-  if (entry.type === 'transfer' && entry.accountId === accountId && entry.destinationAccountId === accountId) return 0;
-  const explicit = explicitAccountLeg(accountId, entry);
-  if (explicit) return explicit.cents;
-  if (entry.destinationAccountId === accountId && entry.type === 'transfer') {
-    return Math.abs(entry.amountCents);
+  const points: BalancePoint[] = [];
+  for (const entry of accountEntries(account.id, entries).sort(
+    (left, right) =>
+      new Date(left.occurredAt).getTime() - new Date(right.occurredAt).getTime() || left.id.localeCompare(right.id),
+  )) {
+    const deltaCents = accountCurrencyMovement(
+      account.id,
+      currency,
+      account.currency,
+      entry,
+      enabledAccountCurrencies(account),
+    );
+    if (deltaCents === undefined) continue;
+    balanceCents += deltaCents ?? 0;
+    points.push({ entry, deltaCents, balanceCents });
   }
-  if (entry.accountId !== accountId) {
-    return 0;
-  }
-  if (['income', 'refund', 'reimbursement', 'borrow', 'repayment'].includes(entry.type)) {
-    return Math.abs(entry.amountCents);
-  }
-
-  return -Math.abs(entry.amountCents);
+  return points;
 }
 
 // buildMonthGroups receives balance points and returns newest-first month summaries.
@@ -298,8 +307,8 @@ function buildMonthGroups(points: BalancePoint[], expandedMonthIds: ReadonlySet<
         id,
         label: fallback ? id : new Intl.DateTimeFormat('en-US', { month: 'long', timeZone: 'UTC' }).format(date),
         year: fallback ? '' : String(date.getUTCFullYear()),
-        incomeCents: monthPoints.reduce((sum, point) => sum + Math.max(0, point.deltaCents), 0),
-        expenseCents: Math.abs(monthPoints.reduce((sum, point) => sum + Math.min(0, point.deltaCents), 0)),
+        incomeCents: monthPoints.reduce((sum, point) => sum + Math.max(0, point.deltaCents ?? 0), 0),
+        expenseCents: Math.abs(monthPoints.reduce((sum, point) => sum + Math.min(0, point.deltaCents ?? 0), 0)),
         endingBalanceCents: lastPoint?.balanceCents ?? 0,
         expanded: expandedMonthIds.has(id) || index === 0,
         points: monthPoints,

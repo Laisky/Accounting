@@ -12,6 +12,7 @@ import {
   type EntryUpdateInput,
 } from '@/lib/api/ledger';
 import { formatMoney } from '@/lib/money';
+import { enabledAccountCurrencies } from '@/lib/accountCurrencies';
 import { EntryNativeAmount } from './EntryNativeAmount';
 import { EntryDetailEditor } from './EntryDetailEditor';
 import { subjectName } from './subject-label';
@@ -87,13 +88,18 @@ export function EntryDetailView({
     },
     {
       label: t('mobile.entryDetail.account'),
-      value:
-        account?.name ??
-        t(
-          entry.informational && !entry.accountId
-            ? 'mobile.transactions.noAccountRecorded'
-            : 'mobile.transactions.accountFallback',
-        ),
+      value: account
+        ? account.name +
+          (entry.type === 'transfer' && entry.transferLegs
+            ? ' · ' + entry.transferLegs.sourceCurrency
+            : enabledAccountCurrencies(account).length > 1 && entry.accountCurrency
+              ? ' · ' + entry.accountCurrency
+              : '')
+        : t(
+            entry.informational && !entry.accountId
+              ? 'mobile.transactions.noAccountRecorded'
+              : 'mobile.transactions.accountFallback',
+          ),
     },
     {
       label: t('mobile.entryDetail.subject'),
@@ -108,6 +114,15 @@ export function EntryDetailView({
     rows.push({ label: t('mobile.entryDetail.history'), value: t('mobile.transactions.expenseRefund') });
   }
   const legs = entry.transferLegs;
+  if (entry.type === 'transfer') {
+    const destination = accounts.find((item) => item.id === entry.destinationAccountId);
+    rows.push({
+      label: t('mobile.record.destination'),
+      value: destination
+        ? destination.name + (legs ? ' · ' + legs.destinationCurrency : '')
+        : t('mobile.transactions.accountFallback'),
+    });
+  }
   if (legs) {
     rows.push({
       label: t('mobile.entryDetail.reportingValue'),
@@ -175,13 +190,14 @@ export function EntryDetailView({
 
       <ul className="entryDetailEditorList">
         <EntryDetailEditor
-          key={entry.id}
+          key={entry.id + ':' + entry.updatedAt}
           account={account}
           accounts={accounts}
           categories={categories}
           entry={entry}
           subjects={subjects}
           isBusy={isSaving}
+          reportingCurrency={book?.reportingCurrency ?? entry.bookReportingCurrency}
           openSignal={editorOpenSignal}
           onDeleteEntry={onDeleteEntry}
           onUpdateEntry={onUpdateEntry}

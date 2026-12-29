@@ -4,8 +4,15 @@ import { useTranslation } from 'react-i18next';
 import { Timestamp } from '@/components/Timestamp';
 import { localInputTimestamp, utcTimestamp } from '@/lib/timestamp';
 import { ConfirmDialog } from '@/components/ui';
-import { type Account, type BookSubject, type Category, type Entry, type EntryUpdateInput } from '@/lib/api/ledger';
-import { supportedCurrencies } from '@/lib/money';
+import {
+  type Account,
+  type BookSubject,
+  type Category,
+  type Entry,
+  type EntryUpdateInput,
+  type TransferLegs,
+} from '@/lib/api/ledger';
+import { enabledAccountCurrencies } from '@/lib/accountCurrencies';
 import { EntryNativeAmount } from './EntryNativeAmount';
 import { entryCanRecreate } from './entry-detail-utils';
 import { toDateTimeLocalValue, toSafeISOString } from './recordEntryUtils';
@@ -18,6 +25,7 @@ type EntryDetailEditorProps = {
   subjects: BookSubject[];
   entry: Entry;
   isBusy: boolean;
+  reportingCurrency?: string;
   openSignal?: number;
   onDeleteEntry: (entryId: string) => Promise<void>;
   onUpdateEntry: (entryId: string, input: EntryUpdateInput) => Promise<void>;
@@ -31,6 +39,7 @@ export function EntryDetailEditor({
   subjects,
   entry,
   isBusy,
+  reportingCurrency,
   openSignal,
   onDeleteEntry,
   onUpdateEntry,
@@ -38,14 +47,55 @@ export function EntryDetailEditor({
   const { t } = useTranslation();
   const [isOpen, setIsOpen] = useState(false);
   const [isConfirmOpen, setIsConfirmOpen] = useState(false);
-  const [draft, setDraft] = useState(() => buildDraft(entry));
+  const reporting = reportingCurrency || entry.bookReportingCurrency;
+  const [original] = useState(() => buildDraft(entry, accounts, reporting));
+  const [draft, setDraft] = useState(original);
+  const [noFeeConfirmed, setNoFeeConfirmed] = useState(false);
   const title = entryTitle(entry, categories);
   const originalTime = toDateTimeLocalValue(new Date(entry.occurredAt));
   const draftTime =
     draft.occurredAt === originalTime ? utcTimestamp(entry.occurredAt) : localInputTimestamp(draft.occurredAt);
-  const monetaryFieldsLocked = Boolean(entry.transferLegs || entry.informational);
+  const isTransfer = entry.type === 'transfer';
+  const monetaryFieldsLocked =
+    entry.informational ||
+    entry.transferLegs?.valuationStatus === 'unknown' ||
+    entry.transferLegs?.feeTreatment === 'unclassified';
+  const monetaryChanged =
+    !monetaryFieldsLocked &&
+    (draft.accountId !== original.accountId ||
+      draft.amountCents !== original.amountCents ||
+      draft.currency !== original.currency ||
+      (isTransfer &&
+        (draft.destinationAccountId !== original.destinationAccountId ||
+          draft.destinationCurrency !== original.destinationCurrency ||
+          draft.destinationAmountCents !== original.destinationAmountCents ||
+          draft.reportingAmountCents !== original.reportingAmountCents)));
+  const sourceAccount = accounts.find((item) => item.id === draft.accountId);
+  const destinationAccount = accounts.find((item) => item.id === draft.destinationAccountId);
+  const sourceCurrencies = enabledAccountCurrencies(sourceAccount);
+  const destinationCurrencies = enabledAccountCurrencies(destinationAccount);
+  const knownReportingCents =
+    draft.currency === reporting
+      ? draft.amountCents
+      : draft.destinationCurrency === reporting
+        ? draft.destinationAmountCents
+        : draft.reportingAmountCents;
+  const validAmount = (amount: number) => Number.isSafeInteger(amount) && amount > 0;
+  const sourceValid = Boolean(
+    sourceAccount && sourceCurrencies.includes(draft.currency) && validAmount(draft.amountCents),
+  );
+  const sameCurrency = draft.currency === draft.destinationCurrency;
+  const transferValid = Boolean(
+    destinationAccount &&
+    destinationCurrencies.includes(draft.destinationCurrency) &&
+    validAmount(draft.destinationAmountCents) &&
+    (draft.accountId !== draft.destinationAccountId || !sameCurrency) &&
+    (!sameCurrency || draft.amountCents === draft.destinationAmountCents) &&
+    validAmount(knownReportingCents) &&
+    (sameCurrency || noFeeConfirmed),
+  );
   const canSave =
-    (entry.informational || (draft.amountCents > 0 && Boolean(draft.accountId))) &&
+    (!monetaryChanged || (sourceValid && (!isTransfer || transferValid))) &&
     (draft.subjectId === entry.subjectId ||
       subjects.some((subject) => subject.id === draft.subjectId && !subject.archived));
 
@@ -62,10 +112,32 @@ export function EntryDetailEditor({
       return;
     }
 
+    const monetaryPatch: EntryUpdateInput & { accountCurrency?: string } = monetaryChanged
+      ? {
+          accountId: draft.accountId,
+          amountCents: draft.amountCents,
+          transactionCurrency: draft.currency,
+          accountCurrency: draft.currency,
+          exchangeRate: '',
+          ...(isTransfer
+            ? {
+                destinationAccountId: draft.destinationAccountId,
+                transferLegs: {
+                  sourceAmountCents: draft.amountCents,
+                  sourceCurrency: draft.currency as TransferLegs['sourceCurrency'],
+                  destinationAmountCents: draft.destinationAmountCents,
+                  destinationCurrency: draft.destinationCurrency as TransferLegs['destinationCurrency'],
+                  reportingCurrency: reporting as TransferLegs['reportingCurrency'],
+                  reportingAmountCents: knownReportingCents,
+                  valuationStatus: 'known',
+                  feeTreatment: 'none',
+                } satisfies TransferLegs,
+              }
+            : {}),
+        }
+      : {};
     await onUpdateEntry(entry.id, {
-      ...(monetaryFieldsLocked
-        ? {}
-        : { accountId: draft.accountId, amountCents: draft.amountCents, transactionCurrency: draft.currency }),
+      ...monetaryPatch,
       ...(draft.subjectId !== entry.subjectId ? { subjectId: draft.subjectId } : {}),
       categoryId: draft.categoryId || undefined,
       merchant: draft.merchant.trim(),
@@ -140,19 +212,20 @@ export function EntryDetailEditor({
           onSubmit={handleSubmit}
         >
           <label>
-            <span>{t('common.amount')}</span>
+            <span>{t(isTransfer ? 'mobile.record.transferSourceAmount' : 'common.amount')}</span>
             <input
               aria-label={t('mobile.transactions.amountFor', { title })}
               inputMode="decimal"
               value={draft.amount}
               disabled={monetaryFieldsLocked}
-              onChange={(event) =>
+              onChange={(event) => {
                 setDraft((current) => ({
                   ...current,
                   amount: event.target.value,
                   amountCents: parseAmountToCents(event.target.value),
-                }))
-              }
+                }));
+                setNoFeeConfirmed(false);
+              }}
             />
           </label>
           <label>
@@ -172,7 +245,17 @@ export function EntryDetailEditor({
               aria-label={t('mobile.transactions.accountFor', { title })}
               value={draft.accountId}
               disabled={monetaryFieldsLocked}
-              onChange={(event) => setDraft((current) => ({ ...current, accountId: event.target.value }))}
+              onChange={(event) => {
+                const next = accounts.find((item) => item.id === event.target.value);
+                setDraft((current) => ({
+                  ...current,
+                  accountId: event.target.value,
+                  currency: enabledAccountCurrencies(next).includes(current.currency)
+                    ? current.currency
+                    : (next?.currency ?? ''),
+                }));
+                setNoFeeConfirmed(false);
+              }}
             >
               {entry.informational && !entry.accountId ? (
                 <option value="">{t('mobile.transactions.noAccountRecorded')}</option>
@@ -220,20 +303,124 @@ export function EntryDetailEditor({
             </select>
           </label>
           <label>
-            <span>{t('mobile.record.currency')}</span>
+            <span>{t(isTransfer ? 'mobile.transactions.sourceCurrency' : 'mobile.record.currency')}</span>
             <select
               aria-label={t('mobile.transactions.currencyFor', { title })}
               value={draft.currency}
               disabled={monetaryFieldsLocked}
-              onChange={(event) => setDraft((current) => ({ ...current, currency: event.target.value }))}
+              onChange={(event) => {
+                setDraft((current) => ({ ...current, currency: event.target.value }));
+                setNoFeeConfirmed(false);
+              }}
             >
-              {supportedCurrencies.map((currency) => (
+              {!sourceCurrencies.includes(draft.currency) ? (
+                <option value={draft.currency} disabled>
+                  {draft.currency}
+                </option>
+              ) : null}
+              {sourceCurrencies.map((currency) => (
                 <option key={currency} value={currency}>
                   {currency}
                 </option>
               ))}
             </select>
           </label>
+          {isTransfer ? (
+            <>
+              <label>
+                <span>{t('mobile.record.destination')}</span>
+                <select
+                  value={draft.destinationAccountId}
+                  disabled={monetaryFieldsLocked}
+                  onChange={(event) => {
+                    const next = accounts.find((item) => item.id === event.target.value);
+                    setDraft((current) => ({
+                      ...current,
+                      destinationAccountId: event.target.value,
+                      destinationCurrency: enabledAccountCurrencies(next).includes(current.destinationCurrency)
+                        ? current.destinationCurrency
+                        : (next?.currency ?? ''),
+                    }));
+                    setNoFeeConfirmed(false);
+                  }}
+                >
+                  <option value="">{t('mobile.record.destination')}</option>
+                  {accounts.map((item) => (
+                    <option key={item.id} value={item.id}>
+                      {item.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                <span>{t('mobile.transactions.destinationCurrency')}</span>
+                <select
+                  value={draft.destinationCurrency}
+                  disabled={monetaryFieldsLocked}
+                  onChange={(event) => {
+                    setDraft((current) => ({ ...current, destinationCurrency: event.target.value }));
+                    setNoFeeConfirmed(false);
+                  }}
+                >
+                  {!destinationCurrencies.includes(draft.destinationCurrency) ? (
+                    <option value={draft.destinationCurrency} disabled>
+                      {draft.destinationCurrency}
+                    </option>
+                  ) : null}
+                  {destinationCurrencies.map((code) => (
+                    <option key={code} value={code}>
+                      {code}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                <span>{t('mobile.record.transferDestinationAmount')}</span>
+                <input
+                  inputMode="decimal"
+                  value={draft.destinationAmount}
+                  disabled={monetaryFieldsLocked}
+                  onChange={(event) => {
+                    setDraft((current) => ({
+                      ...current,
+                      destinationAmount: event.target.value,
+                      destinationAmountCents: parseAmountToCents(event.target.value),
+                    }));
+                    setNoFeeConfirmed(false);
+                  }}
+                />
+              </label>
+              {!monetaryFieldsLocked && draft.currency !== reporting && draft.destinationCurrency !== reporting ? (
+                <label>
+                  <span>
+                    {t('mobile.record.transferReportingAmount')} ({reporting})
+                  </span>
+                  <input
+                    inputMode="decimal"
+                    value={draft.reportingAmount}
+                    onChange={(event) => {
+                      setDraft((current) => ({
+                        ...current,
+                        reportingAmount: event.target.value,
+                        reportingAmountCents: parseAmountToCents(event.target.value),
+                      }));
+                      setNoFeeConfirmed(false);
+                    }}
+                  />
+                </label>
+              ) : null}
+              {!monetaryFieldsLocked && monetaryChanged && !sameCurrency ? (
+                <label className="entryTransferConfirmation">
+                  <input
+                    type="checkbox"
+                    checked={noFeeConfirmed}
+                    onChange={(event) => setNoFeeConfirmed(event.target.checked)}
+                  />
+                  <span>{t('mobile.record.transferNoFee')}</span>
+                </label>
+              ) : null}
+            </>
+          ) : null}
           <label>
             <span>{t('mobile.transactions.merchant')}</span>
             <input
@@ -268,14 +455,31 @@ export function EntryDetailEditor({
 }
 
 // buildDraft receives an entry and returns editable form state.
-function buildDraft(entry: Entry) {
+function buildDraft(entry: Entry, accounts: Account[], reporting: string) {
+  const legs = entry.transferLegs;
+  const isTransfer = entry.type === 'transfer';
+  const sourceNative = legs?.sourceCurrency ?? entry.accountCurrency ?? entry.transactionCurrency;
+  const destinationDefault = accounts.find((item) => item.id === entry.destinationAccountId)?.currency;
+  const legacyTransferKnown =
+    isTransfer && !legs && entry.transactionCurrency === sourceNative && destinationDefault === sourceNative;
+  const amount = isTransfer && !legs && entry.transactionCurrency !== sourceNative ? 0 : entry.amountCents;
+  const destinationAmount = legs?.destinationAmountCents ?? (legacyTransferKnown ? entry.amountCents : 0);
   return {
     accountId: entry.accountId ?? '',
     subjectId: entry.subjectId,
-    amount: centsToAmountInput(entry.amountCents),
-    amountCents: entry.amountCents,
+    amount: amount > 0 || entry.informational ? centsToAmountInput(amount) : '',
+    amountCents: amount,
     categoryId: entry.categoryId ?? '',
-    currency: entry.transactionCurrency || entry.bookReportingCurrency || 'USD',
+    currency: (isTransfer ? sourceNative : entry.transactionCurrency) || entry.bookReportingCurrency || 'USD',
+    destinationAccountId: entry.destinationAccountId ?? '',
+    destinationCurrency: legs?.destinationCurrency ?? destinationDefault ?? '',
+    destinationAmount: destinationAmount > 0 ? centsToAmountInput(destinationAmount) : '',
+    destinationAmountCents: destinationAmount,
+    reportingAmount:
+      legs?.reportingCurrency === reporting && legs.reportingAmountCents
+        ? centsToAmountInput(legs.reportingAmountCents)
+        : '',
+    reportingAmountCents: legs?.reportingCurrency === reporting ? (legs.reportingAmountCents ?? 0) : 0,
     merchant: entry.merchant ?? '',
     note: entry.note ?? '',
     occurredAt: toDateTimeLocalValue(new Date(entry.occurredAt)),
@@ -313,12 +517,10 @@ function formatEntryTime(value: string): string {
 
 // parseAmountToCents receives decimal amount text and returns whole cents.
 function parseAmountToCents(value: string): number {
-  const parsed = Number(value.trim());
-  if (!Number.isFinite(parsed) || parsed <= 0) {
-    return 0;
-  }
-
-  return Math.round(parsed * 100);
+  if (!/^\d+(?:\.\d{1,2})?$/.test(value.trim())) return 0;
+  const [major, minor = ''] = value.trim().split('.');
+  const cents = Number(major) * 100 + Number(minor.padEnd(2, '0'));
+  return Number.isSafeInteger(cents) && cents > 0 ? cents : 0;
 }
 
 // parseTags receives comma-separated text and returns normalized tag names.

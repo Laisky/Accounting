@@ -32,7 +32,8 @@
       "totalIn": "Total in {{amount}}",
       "totalOut": "Total out {{amount}}",
       "ledgerMovement": "Movement in this ledger",
-      "movementUnavailable": "Historical currency movement unavailable"
+      "movementUnavailable": "Historical currency movement unavailable",
+      "currencyBalances": "Native currency balances"
     },
     "accounts": {
       "sectionNavigation": "Account sections",
@@ -402,7 +403,9 @@
         "lend": "Lending",
         "repayment": "Repayment",
         "unknown": "Transaction"
-      }
+      },
+      "destinationCurrency": "Destination currency",
+      "sourceCurrency": "Source currency"
     },
     "shortcuts": {
       "title": "Keyboard shortcuts",

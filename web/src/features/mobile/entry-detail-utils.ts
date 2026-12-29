@@ -1,5 +1,6 @@
 import type { TFunction } from 'i18next';
 import { type Entry } from '@/lib/api/ledger';
+import { convertCurrencyAmountCents } from '@/lib/money';
 
 // entryDetailTitle receives an entry and returns the localized page title for its cashflow direction.
 export function entryDetailTitle(entry: Entry | undefined, fallback: string, t: TFunction): string {
@@ -27,6 +28,14 @@ export function entryCanRecreate(entry: Entry): boolean {
   return (
     !entry.informational &&
     entry.transferLegs?.valuationStatus !== 'unknown' &&
-    entry.transferLegs?.feeTreatment !== 'unclassified'
+    entry.transferLegs?.feeTreatment !== 'unclassified' &&
+    (Boolean(entry.transferLegs) ||
+      convertCurrencyAmountCents(
+        entry.amountCents,
+        entry.transactionCurrency,
+        entry.accountCurrency,
+        new Map(),
+        entry.exchangeRate,
+      ) !== null)
   );
 }

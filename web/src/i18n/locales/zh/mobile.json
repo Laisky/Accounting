@@ -32,7 +32,8 @@
       "totalIn": "总流入 {{amount}}",
       "totalOut": "总流出 {{amount}}",
       "ledgerMovement": "当前账本资金变动",
-      "movementUnavailable": "缺少历史汇率，暂无法计算资金变动"
+      "movementUnavailable": "缺少历史汇率，暂无法计算资金变动",
+      "currencyBalances": "各币种原币余额"
     },
     "accounts": {
       "sectionNavigation": "账户页面导航",
@@ -402,7 +403,9 @@
         "lend": "借出",
         "repayment": "还款",
         "unknown": "账单"
-      }
+      },
+      "destinationCurrency": "入账币种",
+      "sourceCurrency": "出账币种"
     },
     "shortcuts": {
       "title": "键盘快捷键",

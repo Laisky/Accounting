@@ -32,7 +32,8 @@
       "totalIn": "総入金 {{amount}}",
       "totalOut": "総出金 {{amount}}",
       "ledgerMovement": "選択した帳簿の変動",
-      "movementUnavailable": "過去の通貨変動は不明"
+      "movementUnavailable": "過去の通貨変動は不明",
+      "currencyBalances": "通貨別残高"
     },
     "accounts": {
       "sectionNavigation": "口座メニュー",
@@ -402,7 +403,9 @@
         "lend": "貸付",
         "repayment": "返済",
         "unknown": "取引"
-      }
+      },
+      "destinationCurrency": "入金通貨",
+      "sourceCurrency": "出金通貨"
     },
     "shortcuts": {
       "title": "キーボードショートカット",

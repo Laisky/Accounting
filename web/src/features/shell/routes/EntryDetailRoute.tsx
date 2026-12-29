@@ -59,6 +59,7 @@ function EntryDetailRoute() {
           categoryId: removed.categoryId,
           amountCents: removed.amountCents,
           transactionCurrency: removed.transactionCurrency,
+          ...({ accountCurrency: removed.accountCurrency } as { accountCurrency: string }),
           bookReportingCurrency: removed.bookReportingCurrency,
           occurredAt: removed.occurredAt,
           note: removed.note,

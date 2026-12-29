@@ -159,6 +159,61 @@ describe('AccountTransactionsView', () => {
     expect(onOpenEntry).toHaveBeenCalledWith('entry-income');
   });
 
+  it('keeps same-account FX debit and credit in independent native balance histories', () => {
+    const multi = { ...account, currencies: ['USD', 'CAD'] };
+    const exchange: Entry = {
+      ...entries[3]!,
+      id: 'same-account-exchange',
+      type: 'transfer',
+      accountId: account.id,
+      destinationAccountId: account.id,
+      amountCents: 1000,
+      transactionCurrency: 'USD',
+      accountCurrency: 'USD',
+      bookReportingCurrency: 'USD',
+      note: 'Convert cash',
+      transferLegs: {
+        sourceAmountCents: 1000,
+        sourceCurrency: 'USD',
+        destinationAmountCents: 1400,
+        destinationCurrency: 'CAD',
+        reportingAmountCents: 1000,
+        reportingCurrency: 'USD',
+        feeTreatment: 'none',
+        valuationStatus: 'known',
+      },
+    };
+    render(
+      <AccountTransactionsView
+        account={multi}
+        balances={[
+          { accountId: account.id, currency: 'USD', knownBalanceCents: 9000, unresolvedLegs: 0 },
+          { accountId: account.id, currency: 'CAD', knownBalanceCents: 1400, unresolvedLegs: 0 },
+        ]}
+        categories={categories}
+        entries={[exchange]}
+        isLoading={false}
+        subjects={subjects}
+      />,
+    );
+    const usd = screen.getByRole('button', { name: /USD/ });
+    const cad = screen.getByRole('button', { name: /CAD/ });
+    expect(usd).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('button', { name: /Convert cash/ })).toHaveTextContent('-$10.00');
+    expect(screen.getByRole('slider', { name: 'Ledger balance trend' })).toHaveAttribute(
+      'aria-valuetext',
+      expect.stringContaining('-$10.00'),
+    );
+    fireEvent.click(cad);
+    expect(cad).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('button', { name: /Convert cash/ })).toHaveTextContent(/\+.*14\.00/);
+    expect(screen.getByRole('slider', { name: 'Ledger balance trend' })).toHaveAttribute(
+      'aria-valuetext',
+      expect.stringContaining('14.00'),
+    );
+    expect(screen.getByRole('button', { name: /Convert cash/ })).not.toHaveTextContent('-$10.00');
+  });
+
   it('displays the destination native leg and complete movement for an explicitly valued transfer', () => {
     const fx: Entry = {
       ...entries[3]!,

@@ -15,7 +15,7 @@ function AccountTransactionsRoute() {
   const accountId = params.accountId ?? null;
   const { selectedBook } = useBook();
   const account = useAccountsQuery().data?.find((item) => item.id === accountId);
-  const balance = useAccountBalancesQuery().data?.find((item) => item.accountId === accountId);
+  const balances = useAccountBalancesQuery().data?.filter((item) => item.accountId === accountId) ?? [];
   const categories = useCategoriesQuery(selectedBook?.id).data ?? [];
   const subjects = useBookSubjectsQuery(selectedBook?.id).data ?? [];
   const { entries, isError, isLoading } = useAccountEntries(selectedBook?.id, accountId);
@@ -23,7 +23,7 @@ function AccountTransactionsRoute() {
   return (
     <AccountTransactionsView
       account={account}
-      balance={balance}
+      balances={balances}
       categories={categories}
       entries={entries}
       error={isError ? t('mobile.accountDetail.error') : undefined}

@@ -316,3 +316,33 @@
     font-variant-numeric: tabular-nums;
   }
 }
+
+.accountCurrencyChoices {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 125px), 1fr));
+  gap: 8px;
+}
+
+.accountCurrencyChoices button {
+  min-width: 0;
+  min-height: var(--tap-target);
+  display: grid;
+  gap: 4px;
+  padding: 8px 10px;
+  text-align: start;
+  color: var(--ink);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--surface-raised);
+  font: inherit;
+  overflow-wrap: anywhere;
+}
+
+.accountCurrencyChoices button[aria-pressed='true'] {
+  border-color: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+
+.accountCurrencyChoices button span {
+  color: var(--ink-muted);
+}
