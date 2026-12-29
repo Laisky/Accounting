@@ -21,6 +21,7 @@ type EntryCreateRequest = components['schemas']['EntryCreateRequest'];
 // the book's entries (all/recent/detail), the cross-book balance summary, and reports.
 function invalidateEntryScopes(queryClient: ReturnType<typeof useQueryClient>, bookId: string) {
   void queryClient.invalidateQueries({ queryKey: ['books', bookId, 'entries'] });
+  void queryClient.invalidateQueries({ queryKey: ['books', bookId, 'categories', 'shortcuts'] });
   void queryClient.invalidateQueries({ queryKey: ['accounts', 'balances'] });
   void queryClient.invalidateQueries({ queryKey: queryKeys.ledger.summary() });
   void queryClient.invalidateQueries({ queryKey: ['reports'] });

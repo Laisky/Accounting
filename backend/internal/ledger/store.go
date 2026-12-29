@@ -40,6 +40,7 @@ type Store interface {
 	UpdateEntry(ctx context.Context, entry Entry) (Entry, error)
 	DeleteEntry(ctx context.Context, bookID string, entryID string) error
 	Categories(ctx context.Context, bookID string) ([]Category, error)
+	CategoryShortcuts(ctx context.Context, bookID string, direction CategoryDirection) ([]CategoryShortcut, error)
 	CreateCategory(ctx context.Context, category Category) (Category, error)
 	UpdateCategory(ctx context.Context, category Category) (Category, error)
 	AccountGroups(ctx context.Context) ([]AccountGroup, error)

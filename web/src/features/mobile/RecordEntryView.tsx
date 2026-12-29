@@ -7,7 +7,12 @@ import { useBook } from '@/contexts/BookContext';
 import { useNotice } from '@/contexts/NoticeContext';
 import { useAccountsQuery } from '@/hooks/useAccounts';
 import { useBookSubjectsQuery } from '@/hooks/useBookSubjects';
-import { useCategoriesQuery, useCreateCategoryMutation, useUpdateCategoryMutation } from '@/hooks/useCategories';
+import {
+  useCategoriesQuery,
+  useCategoryShortcutsQuery,
+  useCreateCategoryMutation,
+  useUpdateCategoryMutation,
+} from '@/hooks/useCategories';
 import { useCreateEntryMutation, useRecentEntriesQuery } from '@/hooks/useEntries';
 import { type Category, type CategoryCreateInput, type CategoryUpdateInput, type TransferLegs } from '@/lib/api/ledger';
 import { formatMoney, supportedCurrencies } from '@/lib/money';
@@ -145,6 +150,10 @@ export function RecordEntryView() {
     }
   }
   const [recordType, setRecordType] = useState<RecordType>('expense');
+  const rankedCategories = useCategoryShortcutsQuery(
+    selectedBook?.id,
+    recordType === 'transfer' ? 'all' : recordType === 'expense' ? 'expense' : 'income',
+  ).data;
   const [selectedCategoryId, setSelectedCategoryId] = useState('');
   const [accountId, setAccountId] = useState('');
   const [destinationAccountId, setDestinationAccountId] = useState('');
@@ -178,8 +187,8 @@ export function RecordEntryView() {
     [parentCategoryIds, visibleCategories],
   );
   const shortcuts = useMemo(
-    () => buildCategoryShortcuts(selectableCategories, recentEntries),
-    [recentEntries, selectableCategories],
+    () => buildCategoryShortcuts(selectableCategories, rankedCategories ?? []),
+    [rankedCategories, selectableCategories],
   );
   const categoryPrefs = useMemo(() => buildCategoryPreferences(recentEntries), [recentEntries]);
   const selectedCategory =
@@ -352,36 +361,40 @@ export function RecordEntryView() {
         </section>
 
         <div className="categoryShortcutGrid" role="group" aria-label={t('mobile.record.categoryShortcuts')}>
-          {shortcuts.slice(0, canManageCategories ? 6 : 7).map((shortcut) => (
-            <button
-              key={shortcut.category.id}
-              type="button"
-              className={selectedCategory?.id === shortcut.category.id ? 'categoryShortcutActive' : ''}
-              onClick={() => applyCategoryPreference(shortcut.category)}
-            >
-              <span>{categoryIcon(shortcut.category.name)}</span>
-              <b>{shortcut.category.name}</b>
-            </button>
-          ))}
-          <button type="button" className="categoryAllShortcut" onClick={() => setCategorySheetMode('select')}>
-            <span>
-              <List size={20} />
-            </span>
-            <b>{t('mobile.record.allCategories')}</b>
-          </button>
-          {canManageCategories ? (
-            <button
-              type="button"
-              className="categoryAllShortcut categoryManageShortcut"
-              onClick={() => setCategorySheetMode('manage')}
-              title={t('mobile.record.manageCategories')}
-            >
+          <div className="categoryShortcutScroll" key={selectedBookId + recordType}>
+            {shortcuts.map((shortcut) => (
+              <button
+                key={shortcut.category.id}
+                type="button"
+                className={selectedCategory?.id === shortcut.category.id ? 'categoryShortcutActive' : ''}
+                onClick={() => applyCategoryPreference(shortcut.category)}
+              >
+                <span>{categoryIcon(shortcut.category.name)}</span>
+                <b>{shortcut.category.name}</b>
+              </button>
+            ))}
+          </div>
+          <div className="categoryShortcutActions">
+            <button type="button" className="categoryAllShortcut" onClick={() => setCategorySheetMode('select')}>
               <span>
-                <Settings2 size={20} aria-hidden="true" />
+                <List size={20} />
               </span>
-              <b>{t('mobile.record.manageCategories')}</b>
+              <b>{t('mobile.record.allCategories')}</b>
             </button>
-          ) : null}
+            {canManageCategories ? (
+              <button
+                type="button"
+                className="categoryAllShortcut categoryManageShortcut"
+                onClick={() => setCategorySheetMode('manage')}
+                title={t('mobile.record.manageCategories')}
+              >
+                <span>
+                  <Settings2 size={20} aria-hidden="true" />
+                </span>
+                <b>{t('mobile.record.manageCategories')}</b>
+              </button>
+            ) : null}
+          </div>
         </div>
 
         <label className="noteLine">

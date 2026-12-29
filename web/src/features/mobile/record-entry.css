@@ -128,10 +128,38 @@
 
 .categoryShortcutGrid {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 7px 6px;
+  grid-template-rows: minmax(0, 1fr) auto;
+  gap: 2px;
+  min-height: 0;
   padding: 2px 12px 5px;
   overflow: hidden;
+}
+
+.categoryShortcutScroll {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-auto-rows: 50px;
+  gap: 6px;
+  max-height: 162px;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  scrollbar-width: thin;
+}
+
+.categoryShortcutActions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-2);
+}
+
+.categoryShortcutGrid .categoryShortcutActions button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-1);
+  min-height: 44px;
+  padding-inline: var(--space-2);
 }
 
 .categoryShortcutGrid button {
@@ -145,10 +173,6 @@
   color: var(--tone-55-0p025-235);
   cursor: pointer;
   font-weight: 820;
-}
-
-.categoryShortcutGrid button:nth-child(n + 9) {
-  display: none;
 }
 
 .categoryShortcutGrid button span {
@@ -462,8 +486,8 @@
 }
 
 @media (max-width: 380px) {
-  .categoryShortcutGrid {
-    gap: 12px 4px;
+  .categoryShortcutScroll {
+    gap: 6px 4px;
   }
 
   .selectedCategoryCard {
@@ -578,12 +602,9 @@
   }
 
   /* Fluid tiles fill the wider composer column instead of a fixed 4-up grid. */
-  .categoryShortcutGrid {
+  .categoryShortcutScroll {
     grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
-  }
-
-  .categoryShortcutGrid button:nth-child(n + 9) {
-    display: grid;
+    max-height: 218px;
   }
 
   /* Legible, aligned field controls instead of tiny wrapping pills. */

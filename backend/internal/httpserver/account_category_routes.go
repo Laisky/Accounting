@@ -302,6 +302,21 @@ func registerAccountCategoryRoutes(api *gin.RouterGroup, ledgerService *ledger.S
 		c.JSON(http.StatusOK, categories)
 	})
 
+	api.GET("/books/:bookID/category-shortcuts", RequireSession(), func(c *gin.Context) {
+		log := gmw.GetLogger(c)
+		actor, ok := auth.ActorFromContext(c.Request.Context())
+		if !ok {
+			respondAPIMessage(c, http.StatusUnauthorized, "authentication required")
+			return
+		}
+		shortcuts, err := ledgerService.ListCategoryShortcuts(c.Request.Context(), ledger.Actor{UserID: actor.UserID}, c.Param("bookID"), ledger.CategoryDirection(c.Query("direction")))
+		if err != nil {
+			respondLedgerError(c, log, err)
+			return
+		}
+		c.JSON(http.StatusOK, gin.H{"items": shortcuts})
+	})
+
 	api.POST("/books/:bookID/categories", RequireSession(), func(c *gin.Context) {
 		log := gmw.GetLogger(c)
 

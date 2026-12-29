@@ -223,6 +223,8 @@ paths:
     {
       $ref: "./paths/ledger.yaml#/~1accounts~1{accountID}~1shares~1{bookID}",
     }
+  /books/{bookID}/category-shortcuts:
+    { $ref: "./paths/ledger.yaml#/~1books~1{bookID}~1category-shortcuts" }
   /books/{bookID}/categories:
     { $ref: "./paths/ledger.yaml#/~1books~1{bookID}~1categories" }
   /books/{bookID}/categories/{categoryID}:

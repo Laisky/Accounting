@@ -1765,6 +1765,23 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/books/{bookID}/category-shortcuts': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Rank up to 30 active leaf categories by all-time book entry count */
+    get: operations['listCategoryShortcuts'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/books/{bookID}/categories': {
     parameters: {
       query?: never;
@@ -2945,4 +2962,56 @@ export interface components {
   pathItems: never;
 }
 export type $defs = Record<string, never>;
-export type operations = Record<string, never>;
+export interface operations {
+  listCategoryShortcuts: {
+    parameters: {
+      query: {
+        direction: 'expense' | 'income' | 'all';
+      };
+      header?: never;
+      path: {
+        bookID: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Book-scoped category rankings, descending usage then sort order and ID. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': {
+            items: {
+              categoryId: string;
+              /** Format: int64 */
+              count: number;
+            }[];
+          };
+        };
+      };
+      /** @description Invalid direction or scope */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Authentication required */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Book access denied */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+}

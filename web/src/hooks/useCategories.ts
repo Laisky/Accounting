@@ -2,6 +2,8 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   createCategory,
   fetchCategories,
+  fetchCategoryShortcuts,
+  type CategoryShortcutDirection,
   updateCategory,
   type Category,
   type CategoryCreateInput,
@@ -15,6 +17,14 @@ export function useCategoriesQuery(bookId: string | undefined) {
     enabled: Boolean(bookId),
     queryFn: () => fetchCategories(bookId ?? ''),
     queryKey: queryKeys.categories.list(bookId ?? 'none'),
+  });
+}
+
+export function useCategoryShortcutsQuery(bookId: string | undefined, direction: CategoryShortcutDirection) {
+  return useQuery({
+    enabled: Boolean(bookId),
+    queryFn: ({ signal }) => fetchCategoryShortcuts(bookId ?? '', direction, signal),
+    queryKey: ['books', bookId ?? 'none', 'categories', 'shortcuts', direction],
   });
 }
 

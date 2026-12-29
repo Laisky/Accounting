@@ -182,6 +182,21 @@ export async function createAccount(input: Schemas['AccountCreateRequest']): Pro
   });
 }
 
+export type CategoryShortcutDirection = 'expense' | 'income' | 'all';
+export type CategoryUsage = { categoryId: string; count: number };
+
+export async function fetchCategoryShortcuts(
+  bookId: string,
+  direction: CategoryShortcutDirection,
+  signal?: AbortSignal,
+): Promise<CategoryUsage[]> {
+  const response = await apiRequest<{ items: CategoryUsage[] }>(
+    `/api/v1/books/${encodeURIComponent(bookId)}/category-shortcuts?direction=${direction}`,
+    { signal },
+  );
+  return response.items;
+}
+
 // fetchCategories receives a book id and returns categories visible in that book.
 export async function fetchCategories(bookId: string): Promise<Category[]> {
   const categories: Category[] = [];

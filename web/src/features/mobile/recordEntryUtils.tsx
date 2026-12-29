@@ -16,7 +16,7 @@ import {
 } from 'lucide-react';
 import { type TFunction } from 'i18next';
 import { type ReactNode } from 'react';
-import { type Category, type Entry } from '@/lib/api/ledger';
+import { type Category, type CategoryUsage, type Entry } from '@/lib/api/ledger';
 
 export type RecordType = 'income' | 'expense' | 'transfer' | 'borrow';
 
@@ -86,25 +86,13 @@ export function categoryParentIds(categories: Category[]): Set<string> {
   return ids;
 }
 
-// buildCategoryShortcuts receives categories and entries and returns usage-ranked category shortcuts.
-export function buildCategoryShortcuts(categories: Category[], entries: Entry[]): CategoryShortcut[] {
-  const counts = new Map<string, number>();
-  for (const entry of entries) {
-    if (entry.categoryId) {
-      counts.set(entry.categoryId, (counts.get(entry.categoryId) ?? 0) + 1);
-    }
-  }
-
-  return categories
-    .filter((category) => !category.archived)
-    .map((category) => ({ category, count: counts.get(category.id) ?? 0 }))
-    .sort(
-      (left, right) =>
-        right.count - left.count ||
-        left.category.sortOrder - right.category.sortOrder ||
-        left.category.name.localeCompare(right.category.name),
-    )
-    .slice(0, 7);
+// Preserve server ranking, matching only live selectable categories.
+export function buildCategoryShortcuts(categories: Category[], ranking: CategoryUsage[]): CategoryShortcut[] {
+  const byId = new Map(categories.map((category) => [category.id, category]));
+  return ranking.flatMap(({ categoryId, count }) => {
+    const category = byId.get(categoryId);
+    return category && !category.archived ? [{ category, count }] : [];
+  });
 }
 
 // buildCategoryGroups receives compatible categories and groups them by parent category or direction.

@@ -294,6 +294,23 @@ export function ledgerResponse(url: string, init?: RequestInit): Response | null
     const accounts = [fixtureAccount, ...fixtureCreditAccounts, ...createdAccounts];
     return response(paginate(accounts, searchParams, 50));
   }
+  if (pathname === '/api/v1/books/book-1/category-shortcuts') {
+    const direction = new URL(url, 'http://localhost').searchParams.get('direction');
+    const parents = new Set(
+      currentCategories.filter((category) => !category.archived).map((category) => category.parentId),
+    );
+    return response({
+      items: currentCategories
+        .filter(
+          (category) =>
+            !category.archived &&
+            !parents.has(category.id) &&
+            (direction === 'all' || direction === category.direction),
+        )
+        .map((category) => ({ categoryId: category.id, count: 0 }))
+        .slice(0, 30),
+    });
+  }
   if (pathname === '/api/v1/books/book-1/categories') {
     if (init?.method === 'POST') {
       const body = JSON.parse(String(init.body ?? '{}')) as Partial<typeof fixtureCategory>;
