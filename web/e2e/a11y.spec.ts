@@ -95,6 +95,7 @@ test('system dark and explicit light resolve the authenticated canvas and accoun
   await registerAndSignIn(page, 'theme-shell');
   await page.goto('/accounts');
   await expect(page.getByRole('region', { name: 'Accounts' })).toBeVisible();
+  await page.getByRole('link', { name: 'Ledgers' }).click();
   const dark = await page
     .getByRole('form', { name: 'Book settings' })
     .evaluate((element) => getComputedStyle(element).backgroundColor);

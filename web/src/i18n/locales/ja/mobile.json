@@ -35,6 +35,12 @@
       "movementUnavailable": "過去の通貨変動は不明"
     },
     "accounts": {
+      "sectionNavigation": "口座メニュー",
+      "tabs": {
+        "accounts": "口座",
+        "ledgers": "帳簿",
+        "members": "メンバーと記帳主体"
+      },
       "accountName": "口座名",
       "accountNamePlaceholder": "旅行ウォレット",
       "baseCurrency": "基準通貨",

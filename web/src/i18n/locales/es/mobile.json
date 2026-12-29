@@ -35,6 +35,12 @@
       "movementUnavailable": "Movimiento histórico no disponible"
     },
     "accounts": {
+      "sectionNavigation": "Secciones de cuentas",
+      "tabs": {
+        "accounts": "Cuentas",
+        "ledgers": "Libros",
+        "members": "Miembros y sujetos"
+      },
       "accountName": "Nombre de la cuenta",
       "accountNamePlaceholder": "Cartera de viaje",
       "baseCurrency": "Moneda base",

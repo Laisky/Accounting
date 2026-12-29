@@ -197,11 +197,13 @@ describe('App', () => {
     fireEvent.click(creditCardsButton);
     expect(await screen.findByText('Visa Blue')).toBeInTheDocument();
     expect(screen.getByText('Backup Card')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('link', { name: 'Members & subjects' }));
     const membersPanel = await screen.findByRole('article', { name: 'Book members' });
     await waitFor(() => expect(membersPanel).toHaveTextContent('Person'));
     expect(membersPanel).toHaveTextContent('owner');
     expect(fetch).toHaveBeenCalledWith('/api/v1/books/book-1/members?page=1&page_size=50');
 
+    fireEvent.click(screen.getByRole('link', { name: 'Ledgers' }));
     fireEvent.change(screen.getByLabelText('Book name'), { target: { value: 'Household 2026' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save book' }));
 
@@ -213,6 +215,7 @@ describe('App', () => {
       body: expect.stringContaining('"name":"Household 2026"'),
     });
 
+    fireEvent.click(screen.getByRole('link', { name: 'Accounts' }));
     fireEvent.change(screen.getByLabelText('Account group name'), { target: { value: 'Daily Wallets' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save group' }));
 

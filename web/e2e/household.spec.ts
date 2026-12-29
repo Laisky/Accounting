@@ -16,6 +16,7 @@ async function registerAndLogin(page: Page) {
 }
 
 async function createBook(page: Page, name: string, currency: string) {
+  await page.getByRole('link', { name: 'Ledgers' }).click();
   const create = page.getByRole('form', { name: 'Create book' });
   await create.getByLabel('New book name').fill(name);
   await create
@@ -33,6 +34,7 @@ async function createBook(page: Page, name: string, currency: string) {
 }
 
 async function createAccount(page: Page, name: string, currency: string) {
+  await page.getByRole('link', { name: 'Accounts', exact: true }).click();
   const form = page.getByRole('form', { name: 'Create account' });
   await form.getByLabel('Account name').fill(name);
   await form.getByRole('combobox', { name: 'Currency', exact: true }).selectOption(currency, { timeout: 5000 });
@@ -79,15 +81,20 @@ test('create and switch between independent ledgers directly in Accounts', async
   expect(second).not.toEqual(first);
   await createAccount(page, 'Synthetic EUR wallet', 'EUR');
   await expect(page.getByText('Synthetic CAD wallet', { exact: true })).toHaveCount(0);
+  await page.getByRole('link', { name: 'Ledgers' }).click();
   const select = page.getByRole('form', { name: 'Book settings' }).getByRole('combobox', { name: 'Book', exact: true });
   await select.selectOption(first);
+  await page.getByRole('link', { name: 'Accounts', exact: true }).click();
   await expect(page.getByText('Synthetic CAD wallet', { exact: true })).toBeVisible();
   await expect(page.getByText('Synthetic EUR wallet', { exact: true })).toHaveCount(0);
+  await page.getByRole('link', { name: 'Ledgers' }).click();
   await expect(
     page.getByRole('form', { name: 'Book settings' }).getByRole('combobox', { name: 'Base currency', exact: true }),
   ).toHaveValue('CAD');
   await select.selectOption(second);
+  await page.getByRole('link', { name: 'Accounts', exact: true }).click();
   await expect(page.getByText('Synthetic EUR wallet', { exact: true })).toBeVisible();
+  await page.getByRole('link', { name: 'Ledgers' }).click();
   await expect(
     page.getByRole('form', { name: 'Book settings' }).getByRole('combobox', { name: 'Base currency', exact: true }),
   ).toHaveValue('EUR');
@@ -110,6 +117,7 @@ test('household owner can add, update and remove a member with scoped role enfor
     expect(ownerEntry.status()).toBe(201);
     expect((await bookEntries(other, bookId)).status()).toBe(403);
 
+    await page.getByRole('link', { name: 'Members & subjects' }).click();
     const members = page.getByRole('article', { name: 'Book members' });
     const add = members.getByRole('form', { name: 'Add member' });
     await add.getByLabel('Member account UID').fill(otherUid);
@@ -127,13 +135,17 @@ test('household owner can add, update and remove a member with scoped role enfor
       accessibility.violations.filter((violation) => violation.impact === 'serious' || violation.impact === 'critical'),
     ).toEqual([]);
     await other.reload();
+    await other.getByRole('link', { name: 'Ledgers' }).click();
     await expect(
       other.getByRole('form', { name: 'Book settings' }).getByRole('combobox', { name: 'Book', exact: true }),
     ).toHaveValue(bookId);
+    await other.getByRole('link', { name: 'Members & subjects' }).click();
     await expect(
       other.getByRole('article', { name: 'Book members' }).getByRole('button', { name: 'Add member' }),
     ).toHaveCount(0);
+    await other.getByRole('link', { name: 'Ledgers' }).click();
     await expect(other.getByRole('form', { name: 'Book settings' }).getByLabel('Book name')).toBeDisabled();
+    await other.getByRole('link', { name: 'Accounts', exact: true }).click();
     for (const button of await other.getByRole('button', { name: 'Set up default accounts', exact: true }).all())
       await expect(button).toBeDisabled();
     const valid = await ownerEntry.json();
@@ -163,7 +175,7 @@ test('household owner can add, update and remove a member with scoped role enfor
     await page.goto('/home');
     await expect(page.getByRole('region', { name: 'Transactions' }).getByText('Synthetic member record')).toBeVisible();
 
-    await page.goto('/accounts');
+    await page.goto('/accounts?section=members');
     const row = page
       .getByRole('article', { name: 'Book members' })
       .getByRole('listitem')
@@ -176,6 +188,7 @@ test('household owner can add, update and remove a member with scoped role enfor
     await expect(row).toHaveCount(0);
     expect((await bookEntries(other, bookId)).status()).toBe(403);
     await other.reload();
+    await other.getByRole('link', { name: 'Ledgers' }).click();
     await expect(
       other
         .getByRole('form', { name: 'Book settings' })

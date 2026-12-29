@@ -1,7 +1,7 @@
 import { ChevronDown, CreditCard, Globe2, Landmark, PiggyBank, TrendingUp } from 'lucide-react';
 import { type FormEvent, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useNavigate } from 'react-router';
+import { Link, useNavigate, useSearchParams } from 'react-router';
 import { useBook } from '@/contexts/BookContext';
 import { useNotice } from '@/contexts/NoticeContext';
 import {
@@ -50,6 +50,9 @@ type AccountSection = {
 export function AccountsView() {
   const { t } = useTranslation();
   const navigate = useNavigate();
+  const [params] = useSearchParams();
+  const section =
+    params.get('section') === 'ledgers' ? 'ledgers' : params.get('section') === 'members' ? 'members' : 'accounts';
   const { books, selectedBook, selectedBookId, setSelectedBookId, bookCurrency, displayCurrency } = useBook();
   const { notifyError, notifyStatus } = useNotice();
   const accountsQuery = useAccountsQuery();
@@ -235,154 +238,174 @@ export function AccountsView() {
 
   return (
     <section className="tabPanel accountPanel" aria-label={t('mobile.nav.accounts')}>
-      <section className="accountHero" aria-label={t('mobile.accounts.netAssets')}>
-        <div>
-          <span>{t('mobile.accounts.netAssets')}</span>
-          <strong>
-            {balanceLoading
-              ? t('mobile.accounts.balanceLoading')
-              : balanceError && net.native.length === 0
-                ? '—'
-                : formatBalanceSummary(net, displayCurrencyCode, t)}
-          </strong>
-        </div>
-        <small>{t('mobile.accounts.balanceScope')}</small>
-        {balanceError ? (
-          <p className="accountBalanceNote" role="alert">
-            {t('mobile.accounts.balanceLoadFailed')}{' '}
-            <button
-              type="button"
-              onClick={() => {
-                void accountsQuery.refetch();
-                void balanceQuery.refetch();
-              }}
-            >
-              {t('mobile.accounts.retryBalance')}
-            </button>
-          </p>
-        ) : balancesReady && net.incomplete > 0 ? (
-          <small className="accountBalanceNote">{t('mobile.accounts.balancePartial', { count: net.incomplete })}</small>
-        ) : balancesReady && net.converted === undefined ? (
-          <small className="accountBalanceNote">{t('mobile.accounts.balanceNativeOnly')}</small>
-        ) : balancesReady &&
-          net.native.some((amount) => amount.currency !== displayCurrencyCode && amount.cents !== 0) ? (
-          <small className="accountBalanceNote">{t('mobile.accounts.balanceEstimated')}</small>
-        ) : null}
-        <footer>
-          <span>
-            {t('mobile.accounts.totalAssets', {
-              amount: balancesReady ? formatBalanceSummary(assets, displayCurrencyCode, t) : '—',
-            })}
-          </span>
-          <span>
-            {t('mobile.accounts.totalLiabilities', {
-              amount: balancesReady ? formatBalanceSummary(liabilities, displayCurrencyCode, t) : '—',
-            })}
-          </span>
-        </footer>
-      </section>
-      <div className="accountSectionList">
-        <div className="accountListHeader">
-          <h2>{t('mobile.accounts.heading')}</h2>
-          <button
-            className="mobilePrimaryButton accountPrepareButton"
-            data-empty={accounts.length === 0}
-            type="button"
-            disabled={isBusy || !canWrite}
-            onClick={onPrepareAccount}
+      <nav className="accountSubnav" aria-label={t('mobile.accounts.sectionNavigation')}>
+        {(['accounts', 'ledgers', 'members'] as const).map((item) => (
+          <Link
+            key={item}
+            to={item === 'accounts' ? '/accounts' : '/accounts?section=' + item}
+            aria-current={section === item ? 'page' : undefined}
           >
-            {t('mobile.accounts.prepareAccount')}
-          </button>
-        </div>
-        <div className="accountGroupList">
-          {sections.map((section) => (
-            <AccountSectionView
-              key={section.id}
-              currencyCode={displayCurrencyCode}
-              balanceLoading={balanceLoading}
-              balanceError={balanceError}
-              onOpenAccount={onOpenAccount}
-              onToggle={handleToggleSection}
-              section={section}
-            />
-          ))}
-        </div>
-        <BookSubjectsView key={'subjects:' + (selectedBook?.id ?? 'none')} book={selectedBook} />
-        <BookMembersView key={selectedBook?.id ?? 'no-book'} book={selectedBook} />
-      </div>
-
-      <div className="accountPrimaryColumn">
-        <BookSettingsView
-          key={selectedBook?.id ?? 'empty-book-settings'}
-          books={books}
-          currencyCode={bookCurrencyCode}
-          isBusy={isBusy}
-          onUpdateBookCurrency={onUpdateBookCurrency}
-          onUpdateBookName={onUpdateBookName}
-          selectedBook={selectedBook}
-          selectedBookId={selectedBookId}
-          setSelectedBookId={setSelectedBookId}
-        />
-
-        <CreateBookForm defaultCurrency={displayCurrencyCode} isBusy={isBusy} createBook={createBook} />
-
-        <AccountGroupSettingsView
-          key={primaryGroup?.id ?? 'empty-account-group-settings'}
-          group={primaryGroup}
-          isBusy={isBusy}
-          onUpdateAccountGroupName={onUpdateAccountGroupName}
-        />
-
-        <form
-          className="accountCreateForm"
-          aria-label={t('mobile.accounts.createAccount')}
-          onSubmit={handleCreateSubmit}
-        >
-          <h2 className="accountFormTitle">{t('mobile.accounts.createAccount')}</h2>
-          <label>
-            <span>{t('mobile.accounts.accountName')}</span>
-            <input
-              value={accountName}
-              onChange={(event) => setAccountName(event.target.value)}
-              placeholder={t('mobile.accounts.accountNamePlaceholder')}
-              maxLength={80}
-            />
-          </label>
-          <label>
-            <span>{t('mobile.accounts.type')}</span>
-            <select value={accountType} onChange={(event) => setAccountType(event.target.value)}>
-              <option value="cash">{t('mobile.accounts.types.cash')}</option>
-              <option value="credit_card">{t('mobile.accounts.types.creditCard')}</option>
-              <option value="savings">{t('mobile.accounts.types.savings')}</option>
-              <option value="loan">{t('mobile.accounts.types.loan')}</option>
-              <option value="payment_platform">{t('mobile.accounts.types.paymentPlatform')}</option>
-              <option value="investment">{t('mobile.accounts.types.investment')}</option>
-            </select>
-          </label>
-          <label>
-            <span>{t('mobile.accounts.currency')}</span>
-            <select value={accountCurrency} onChange={(event) => setAccountCurrency(event.target.value)}>
-              {supportedCurrencies.map((currency) => (
-                <option key={currency} value={currency}>
-                  {currency}
-                </option>
+            {t('mobile.accounts.tabs.' + item)}
+          </Link>
+        ))}
+      </nav>
+      {section === 'accounts' ? (
+        <>
+          <section className="accountHero" aria-label={t('mobile.accounts.netAssets')}>
+            <div>
+              <span>{t('mobile.accounts.netAssets')}</span>
+              <strong>
+                {balanceLoading
+                  ? t('mobile.accounts.balanceLoading')
+                  : balanceError && net.native.length === 0
+                    ? '—'
+                    : formatBalanceSummary(net, displayCurrencyCode, t)}
+              </strong>
+            </div>
+            <small>{t('mobile.accounts.balanceScope')}</small>
+            {balanceError ? (
+              <p className="accountBalanceNote" role="alert">
+                {t('mobile.accounts.balanceLoadFailed')}{' '}
+                <button
+                  type="button"
+                  onClick={() => {
+                    void accountsQuery.refetch();
+                    void balanceQuery.refetch();
+                  }}
+                >
+                  {t('mobile.accounts.retryBalance')}
+                </button>
+              </p>
+            ) : balancesReady && net.incomplete > 0 ? (
+              <small className="accountBalanceNote">
+                {t('mobile.accounts.balancePartial', { count: net.incomplete })}
+              </small>
+            ) : balancesReady && net.converted === undefined ? (
+              <small className="accountBalanceNote">{t('mobile.accounts.balanceNativeOnly')}</small>
+            ) : balancesReady &&
+              net.native.some((amount) => amount.currency !== displayCurrencyCode && amount.cents !== 0) ? (
+              <small className="accountBalanceNote">{t('mobile.accounts.balanceEstimated')}</small>
+            ) : null}
+            <footer>
+              <span>
+                {t('mobile.accounts.totalAssets', {
+                  amount: balancesReady ? formatBalanceSummary(assets, displayCurrencyCode, t) : '—',
+                })}
+              </span>
+              <span>
+                {t('mobile.accounts.totalLiabilities', {
+                  amount: balancesReady ? formatBalanceSummary(liabilities, displayCurrencyCode, t) : '—',
+                })}
+              </span>
+            </footer>
+          </section>
+          <div className="accountSectionList">
+            <div className="accountListHeader">
+              <h2>{t('mobile.accounts.heading')}</h2>
+              <button
+                className="mobilePrimaryButton accountPrepareButton"
+                data-empty={accounts.length === 0}
+                type="button"
+                disabled={isBusy || !canWrite}
+                onClick={onPrepareAccount}
+              >
+                {t('mobile.accounts.prepareAccount')}
+              </button>
+            </div>
+            <div className="accountGroupList">
+              {sections.map((section) => (
+                <AccountSectionView
+                  key={section.id}
+                  currencyCode={displayCurrencyCode}
+                  balanceLoading={balanceLoading}
+                  balanceError={balanceError}
+                  onOpenAccount={onOpenAccount}
+                  onToggle={handleToggleSection}
+                  section={section}
+                />
               ))}
-            </select>
-          </label>
-          <label>
-            <span>{t('mobile.accounts.openingBalance')}</span>
-            <input
-              inputMode="decimal"
-              value={openingBalance}
-              onChange={(event) => setOpeningBalance(event.target.value)}
-              placeholder="0.00"
+            </div>
+          </div>
+          <div className="accountPrimaryColumn">
+            <form
+              className="accountCreateForm"
+              aria-label={t('mobile.accounts.createAccount')}
+              onSubmit={handleCreateSubmit}
+            >
+              <h2 className="accountFormTitle">{t('mobile.accounts.createAccount')}</h2>
+              <label>
+                <span>{t('mobile.accounts.accountName')}</span>
+                <input
+                  value={accountName}
+                  onChange={(event) => setAccountName(event.target.value)}
+                  placeholder={t('mobile.accounts.accountNamePlaceholder')}
+                  maxLength={80}
+                />
+              </label>
+              <label>
+                <span>{t('mobile.accounts.type')}</span>
+                <select value={accountType} onChange={(event) => setAccountType(event.target.value)}>
+                  <option value="cash">{t('mobile.accounts.types.cash')}</option>
+                  <option value="credit_card">{t('mobile.accounts.types.creditCard')}</option>
+                  <option value="savings">{t('mobile.accounts.types.savings')}</option>
+                  <option value="loan">{t('mobile.accounts.types.loan')}</option>
+                  <option value="payment_platform">{t('mobile.accounts.types.paymentPlatform')}</option>
+                  <option value="investment">{t('mobile.accounts.types.investment')}</option>
+                </select>
+              </label>
+              <label>
+                <span>{t('mobile.accounts.currency')}</span>
+                <select value={accountCurrency} onChange={(event) => setAccountCurrency(event.target.value)}>
+                  {supportedCurrencies.map((currency) => (
+                    <option key={currency} value={currency}>
+                      {currency}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                <span>{t('mobile.accounts.openingBalance')}</span>
+                <input
+                  inputMode="decimal"
+                  value={openingBalance}
+                  onChange={(event) => setOpeningBalance(event.target.value)}
+                  placeholder="0.00"
+                />
+              </label>
+              <button type="submit" disabled={!canCreateAccount}>
+                {t('mobile.accounts.createAccount')}
+              </button>
+            </form>
+            <AccountGroupSettingsView
+              key={primaryGroup?.id ?? 'empty-account-group-settings'}
+              group={primaryGroup}
+              isBusy={isBusy}
+              onUpdateAccountGroupName={onUpdateAccountGroupName}
             />
-          </label>
-          <button type="submit" disabled={!canCreateAccount}>
-            {t('mobile.accounts.createAccount')}
-          </button>
-        </form>
-      </div>
+          </div>
+        </>
+      ) : section === 'ledgers' ? (
+        <div className="accountSettingsPane">
+          <BookSettingsView
+            key={selectedBook?.id ?? 'empty-book-settings'}
+            books={books}
+            currencyCode={bookCurrencyCode}
+            isBusy={isBusy}
+            onUpdateBookCurrency={onUpdateBookCurrency}
+            onUpdateBookName={onUpdateBookName}
+            selectedBook={selectedBook}
+            selectedBookId={selectedBookId}
+            setSelectedBookId={setSelectedBookId}
+          />
+
+          <CreateBookForm defaultCurrency={displayCurrencyCode} isBusy={isBusy} createBook={createBook} />
+        </div>
+      ) : (
+        <div className="accountSettingsPane">
+          <BookMembersView key={selectedBook?.id ?? 'no-book'} book={selectedBook} />
+          <BookSubjectsView key={'subjects:' + (selectedBook?.id ?? 'none')} book={selectedBook} />
+        </div>
+      )}
     </section>
   );
 }

@@ -1,0 +1,36 @@
+import { expect, test } from '@playwright/test';
+import { registerAndSignIn } from './helpers';
+
+test('Accounts has independent deep-linkable subpages', async ({ page }) => {
+  await registerAndSignIn(page, 'account-tabs');
+  await page.goto('/accounts');
+  const nav = page.getByRole('navigation', { name: 'Account sections' });
+  const accounts = page.getByRole('region', { name: 'Net assets' });
+  const ledger = page.getByRole('form', { name: 'Book settings' });
+  const members = page.getByRole('article', { name: 'Book members' });
+  const subjects = page.getByRole('article', { name: 'Bookkeeping subjects' });
+  await page.getByRole('button', { name: 'Set up default accounts' }).click();
+  await expect(page.getByText('Default accounts ready.')).toBeVisible();
+  await expect(accounts).toBeVisible();
+  await expect(ledger).toHaveCount(0);
+  await expect(members).toHaveCount(0);
+  await nav.getByRole('link', { name: 'Ledgers' }).click();
+  await expect(page).toHaveURL(/section=ledgers$/);
+  await expect(nav.getByRole('link', { name: 'Ledgers' })).toHaveAttribute('aria-current', 'page');
+  await expect(ledger).toBeVisible();
+  await expect(accounts).toHaveCount(0);
+  await expect(members).toHaveCount(0);
+  await nav.getByRole('link', { name: 'Members & subjects' }).click();
+  await expect(page).toHaveURL(/section=members$/);
+  await expect(members).toBeVisible();
+  await expect(subjects).toBeVisible();
+  await expect(ledger).toHaveCount(0);
+  await page.reload();
+  await expect(members).toBeVisible();
+  await page.goBack();
+  await expect(ledger).toBeVisible();
+  await nav.getByRole('link', { name: 'Accounts', exact: true }).click();
+  await expect(accounts).toBeVisible();
+  await expect(nav.getByRole('link', { name: 'Accounts', exact: true })).toHaveAttribute('aria-current', 'page');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+});

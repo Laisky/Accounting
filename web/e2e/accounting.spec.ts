@@ -352,7 +352,9 @@ test('authenticated user uses the mobile accounting tabs', async ({ page }) => {
   await expect(page).toHaveURL(/\/accounts$/);
   await page.locator('button.mobilePrimaryButton', { hasText: 'Set up default accounts' }).click();
   await expect(page.getByText('Default accounts ready.')).toBeVisible();
+  await page.getByRole('link', { name: 'Members & subjects' }).click();
   await expect(page.getByRole('article', { name: 'Book members' })).toBeVisible();
+  await page.getByRole('link', { name: 'Accounts', exact: true }).click();
   await page.getByLabel('Account name').fill('Travel wallet');
   await page.getByLabel('Opening balance').fill('123.45');
   await page.getByRole('button', { name: 'Create account' }).click();
@@ -360,6 +362,7 @@ test('authenticated user uses the mobile accounting tabs', async ({ page }) => {
   await expect(page.getByText('Travel wallet')).toBeVisible();
   await expect(page.getByRole('listitem').filter({ hasText: 'Travel wallet' }).getByText('$123.45')).toBeVisible();
   await expect(nav).toBeInViewport();
+  await page.getByRole('link', { name: 'Ledgers' }).click();
   await page.getByLabel('Base currency').selectOption('EUR');
   await expect(page.getByText('Base currency updated.')).toBeVisible();
   await page.getByLabel('Base currency').selectOption('USD');
@@ -373,6 +376,7 @@ test('authenticated user uses the mobile accounting tabs', async ({ page }) => {
   await expect(
     page.getByRole('form', { name: 'Book settings' }).getByRole('textbox', { name: 'Book name', exact: true }),
   ).toHaveValue('Household 2026');
+  await page.getByRole('link', { name: 'Accounts', exact: true }).click();
   await page.getByLabel('Account group name').fill('Daily Wallets');
   await page.getByRole('button', { name: 'Save group' }).click();
   await expect(page.getByText('Account group updated.')).toBeVisible();

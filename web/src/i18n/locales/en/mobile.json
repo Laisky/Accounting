@@ -35,6 +35,12 @@
       "movementUnavailable": "Historical currency movement unavailable"
     },
     "accounts": {
+      "sectionNavigation": "Account sections",
+      "tabs": {
+        "accounts": "Accounts",
+        "ledgers": "Ledgers",
+        "members": "Members & subjects"
+      },
       "accountName": "Account name",
       "accountNamePlaceholder": "Travel wallet",
       "baseCurrency": "Base currency",

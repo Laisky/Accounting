@@ -22,6 +22,7 @@ test('manage an unlinked household subject, record independent actors and preser
   const ownerId = (await (await page.request.get('/api/v1/auth/session')).json()).actor.userId;
   await page.goto('/accounts');
   await page.getByRole('button', { name: 'Set up default accounts' }).click();
+  await page.getByRole('link', { name: 'Members & subjects' }).click();
   const section = page.getByRole('article', { name: 'Bookkeeping subjects' });
   await expect(section).toBeVisible();
   const ownerSubject = section.getByRole('region', { name: 'Me', exact: true });
@@ -50,7 +51,7 @@ test('manage an unlinked household subject, record independent actors and preser
     const other = await otherContext.newPage();
     await registerAndSignIn(other, 'subject-member');
     const otherId = (await (await other.request.get('/api/v1/auth/session')).json()).actor.userId;
-    await page.goto('/accounts');
+    await page.goto('/accounts?section=members');
     const add = page.getByRole('form', { name: 'Add member' });
     await add.getByLabel('Member account UID').fill(otherId);
     await add.getByLabel('Display name (optional)').fill('Synthetic member');
@@ -77,9 +78,10 @@ test('manage an unlinked household subject, record independent actors and preser
           ).linkedMemberUserId,
       )
       .toBeUndefined();
-    await other.goto('/accounts');
+    await other.goto('/accounts?section=members');
     await expect(other.getByRole('article', { name: 'Bookkeeping subjects' })).toBeVisible();
     await expect(other.getByRole('button', { name: 'Add subject' })).toHaveCount(0);
+    await other.getByRole('link', { name: 'Accounts', exact: true }).click();
     const account = other.getByRole('form', { name: 'Create account' });
     await account.getByLabel('Account name').fill('Synthetic member wallet');
     await account.getByRole('button', { name: 'Create account' }).click();
@@ -92,7 +94,7 @@ test('manage an unlinked household subject, record independent actors and preser
         .map((entry: { creatorUserId: string }) => entry.creatorUserId)
         .sort(),
     ).toEqual([ownerId, otherId].sort());
-    await page.goto('/accounts');
+    await page.goto('/accounts?section=members');
     await row.getByRole('button', { name: 'Archive subject' }).click();
     await page
       .getByRole('dialog', { name: 'Archive subject' })

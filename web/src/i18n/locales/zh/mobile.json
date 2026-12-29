@@ -35,6 +35,12 @@
       "movementUnavailable": "缺少历史汇率，暂无法计算资金变动"
     },
     "accounts": {
+      "sectionNavigation": "账户页面导航",
+      "tabs": {
+        "accounts": "账户",
+        "ledgers": "账本",
+        "members": "成员与记账主体"
+      },
       "accountName": "账户名称",
       "accountNamePlaceholder": "旅行钱包",
       "baseCurrency": "账本币种",
