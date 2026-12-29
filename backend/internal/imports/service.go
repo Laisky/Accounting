@@ -150,7 +150,12 @@ func (s *Service) FinalizeApplied(ctx context.Context, request MarkAppliedReques
 	}
 	entryIDs := normalizeAppliedEntryIDs(request.EntryIDs)
 	if len(entryIDs) == 0 {
-		return Batch{}, errors.Wrap(ErrInvalidInput, "applied entry ids are required")
+		// A distinct overlapping file can contain no new rows. A verified
+		// duplicate is a successful no-op, not a stuck applying batch.
+		duplicate := slices.ContainsFunc(request.SkippedRows, func(row AppliedSkippedRow) bool { return row.Reason == DuplicateSourceRowReason })
+		if !duplicate {
+			return Batch{}, errors.Wrap(ErrInvalidInput, "applied entry ids are required")
+		}
 	}
 	request.BatchID = strings.TrimSpace(request.BatchID)
 	request.BookID = strings.TrimSpace(request.BookID)

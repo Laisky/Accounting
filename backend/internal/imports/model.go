@@ -83,6 +83,9 @@ type Batch struct {
 	UpdatedAt          time.Time           `json:"updatedAt"`
 }
 
+// DuplicateSourceRowReason identifies a safely skipped source identity.
+const DuplicateSourceRowReason = "source row already imported"
+
 // AppliedSkippedRow contains a row skipped during import apply and its stable reason.
 type AppliedSkippedRow struct {
 	RowNumber int    `json:"rowNumber"`

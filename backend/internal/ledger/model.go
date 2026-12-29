@@ -16,6 +16,9 @@ var ErrInvalidInput = errors.New("ledger input is invalid")
 // ErrNotFound indicates that a ledger resource does not exist.
 var ErrNotFound = errors.New("ledger resource not found")
 
+// ErrImportDuplicate indicates the source row is already applied to this book.
+var ErrImportDuplicate = errors.New("import source row already recorded")
+
 // Role identifies a user's permissions inside a book.
 type Role string
 
@@ -294,6 +297,8 @@ type Entry struct {
 
 // CreateEntryRequest contains validated actor intent for creating a book entry.
 type CreateEntryRequest struct {
+	// ImportIdentity is internal trusted source identity, not part of the public entry API.
+	ImportIdentity        string
 	Actor                 Actor
 	BookID                string
 	CreatorUserID         string

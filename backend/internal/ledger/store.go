@@ -23,6 +23,8 @@ type Store interface {
 	Entry(ctx context.Context, bookID string, entryID string) (Entry, error)
 	Entries(ctx context.Context, bookID string) ([]Entry, error)
 	CreateEntry(ctx context.Context, entry Entry) (Entry, error)
+	CreateImportedEntry(ctx context.Context, entry Entry, identity string) (Entry, error)
+	ExistingImportKeys(ctx context.Context, bookID string, identities []string) (map[string]bool, error)
 	UpdateEntry(ctx context.Context, entry Entry) (Entry, error)
 	DeleteEntry(ctx context.Context, bookID string, entryID string) error
 	Categories(ctx context.Context, bookID string) ([]Category, error)
@@ -48,6 +50,7 @@ type MemoryStore struct {
 	groups     []AccountGroup
 	accounts   []Account
 	rates      []ExchangeRate
+	importKeys map[string]map[string]bool
 }
 
 // NewMemoryStore receives seed data and returns an in-memory Store implementation.
@@ -73,6 +76,7 @@ func NewMemoryStore(data SeedData) *MemoryStore {
 		groups:     slices.Clone(data.Groups),
 		accounts:   cloneAccounts(data.Accounts),
 		rates:      cloneExchangeRates(data.Rates),
+		importKeys: make(map[string]map[string]bool),
 	}
 }
 
@@ -357,7 +361,39 @@ func (s *MemoryStore) Entries(_ context.Context, bookID string) ([]Entry, error)
 func (s *MemoryStore) CreateEntry(_ context.Context, entry Entry) (Entry, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	return s.createEntry(entry)
+}
 
+func (s *MemoryStore) ExistingImportKeys(_ context.Context, bookID string, identities []string) (map[string]bool, error) {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	result := make(map[string]bool)
+	for _, identity := range identities {
+		if s.importKeys[bookID][identity] {
+			result[identity] = true
+		}
+	}
+	return result, nil
+}
+
+func (s *MemoryStore) CreateImportedEntry(_ context.Context, entry Entry, identity string) (Entry, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.importKeys[entry.BookID] == nil {
+		s.importKeys[entry.BookID] = make(map[string]bool)
+	}
+	if s.importKeys[entry.BookID][identity] {
+		return Entry{}, ErrImportDuplicate
+	}
+	result, err := s.createEntry(entry)
+	if err != nil {
+		return Entry{}, err
+	}
+	s.importKeys[entry.BookID][identity] = true
+	return result, nil
+}
+
+func (s *MemoryStore) createEntry(entry Entry) (Entry, error) {
 	entryID, err := normalizeEntryID(entry.ID)
 	if err != nil {
 		return Entry{}, err

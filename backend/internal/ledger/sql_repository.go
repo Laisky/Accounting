@@ -219,6 +219,57 @@ func (s *SQLRepository) Entries(ctx context.Context, bookID string) ([]Entry, er
 // CreateEntry receives an entry and stores it together with its balanced double-entry postings
 // in one transaction, so a posting failure rolls back the entry and the external result is unchanged.
 func (s *SQLRepository) CreateEntry(ctx context.Context, entry Entry) (Entry, error) {
+	return s.createEntry(ctx, entry, "")
+}
+
+// ExistingImportKeys checks only the requested source identities in bounded indexed queries.
+func (s *SQLRepository) ExistingImportKeys(ctx context.Context, bookID string, identities []string) (map[string]bool, error) {
+	var blocked bool
+	if err := s.db.SQLDB().QueryRowContext(ctx, storage.Rebind(s.dialect, `SELECT EXISTS (SELECT 1 FROM import_batches WHERE applied_book_id=? AND identity_backfilled=-1)`), bookID).Scan(&blocked); err != nil {
+		return nil, errors.Wrap(err, "check legacy import identity state")
+	}
+	if blocked {
+		return nil, errors.Wrap(ErrInvalidInput, "legacy import history needs reconciliation")
+	}
+	result := make(map[string]bool)
+	for start := 0; start < len(identities); start += 256 {
+		end := min(start+256, len(identities))
+		args := make([]any, 1, end-start+1)
+		args[0] = bookID
+		for _, key := range identities[start:end] {
+			args = append(args, key)
+		}
+		query := storage.Rebind(s.dialect, `SELECT source_identity FROM import_entry_keys WHERE book_id = ? AND source_identity IN (`+strings.Repeat("?,", end-start-1)+`?)`)
+		if err := func() error {
+			rows, err := s.db.SQLDB().QueryContext(ctx, query, args...) //nolint:gosec // fixed columns and placeholders; all values parameterized
+			if err != nil {
+				return errors.Wrap(err, "query existing import identities")
+			}
+			defer func() { _ = rows.Close() }()
+			for rows.Next() {
+				var identity string
+				if err := rows.Scan(&identity); err != nil {
+					return errors.Wrap(err, "scan import identity")
+				}
+				result[identity] = true
+			}
+			if err := rows.Err(); err != nil {
+				return errors.Wrap(err, "iterate import identities")
+			}
+			return nil
+		}(); err != nil {
+			return nil, err
+		}
+	}
+	return result, nil
+}
+
+// CreateImportedEntry persists a source claim, entry, and balanced postings atomically.
+func (s *SQLRepository) CreateImportedEntry(ctx context.Context, entry Entry, identity string) (Entry, error) {
+	return s.createEntry(ctx, entry, identity)
+}
+
+func (s *SQLRepository) createEntry(ctx context.Context, entry Entry, identity string) (Entry, error) {
 	entryID, err := normalizeEntryID(entry.ID)
 	if err != nil {
 		return Entry{}, err
@@ -226,6 +277,19 @@ func (s *SQLRepository) CreateEntry(ctx context.Context, entry Entry) (Entry, er
 	entry.ID = entryID
 	entry = cloneEntry(entry)
 	if err := s.db.WithTx(ctx, func(tx storage.DBTX) error {
+		if identity != "" {
+			result, err := tx.ExecContext(ctx, storage.Rebind(s.dialect, `INSERT INTO import_entry_keys (book_id, source_identity) VALUES (?, ?) ON CONFLICT (book_id, source_identity) DO NOTHING`), entry.BookID, identity)
+			if err != nil {
+				return errors.Wrap(err, "claim import source row")
+			}
+			affected, err := result.RowsAffected()
+			if err != nil {
+				return errors.Wrap(err, "read import claim result")
+			}
+			if affected == 0 {
+				return ErrImportDuplicate
+			}
+		}
 		if err := s.insertEntry(ctx, tx, entry); err != nil {
 			return err
 		}

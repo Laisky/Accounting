@@ -57,6 +57,15 @@ func (s *Service) ListEntries(ctx context.Context, request ListEntriesRequest) (
 	}, nil
 }
 
+// ExistingImportKeys authorizes an import writer before checking book-local source identities.
+func (s *Service) ExistingImportKeys(ctx context.Context, actor Actor, bookID string, identities []string) (map[string]bool, error) {
+	member, err := s.store.Member(ctx, bookID, actor.UserID)
+	if err != nil || member.Role == RoleViewer {
+		return nil, errors.Wrap(ErrAccessDenied, "authorize import identities")
+	}
+	return s.store.ExistingImportKeys(ctx, bookID, identities)
+}
+
 // CreateEntry receives an actor request, enforces book policy, validates input, and stores an entry.
 func (s *Service) CreateEntry(ctx context.Context, request CreateEntryRequest) (Entry, error) {
 	if request.Actor.UserID == "" {
@@ -136,7 +145,12 @@ func (s *Service) CreateEntry(ctx context.Context, request CreateEntryRequest) (
 		UpdatedAt:             now,
 	}
 
-	created, err := s.store.CreateEntry(ctx, entry)
+	var created Entry
+	if request.ImportIdentity != "" {
+		created, err = s.store.CreateImportedEntry(ctx, entry, request.ImportIdentity)
+	} else {
+		created, err = s.store.CreateEntry(ctx, entry)
+	}
 	if err != nil {
 		return Entry{}, errors.Wrap(err, "create entry")
 	}

@@ -2,11 +2,13 @@ package httpserver
 
 import (
 	"context"
+	"hash/fnv"
 	"io"
 	"math"
 	"net/http"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/Laisky/errors/v2"
@@ -23,6 +25,19 @@ import (
 
 const maxImportUploadBytes = 6 * 1024 * 1024
 const wacaiImportAccountGroupName = "Wacai Import"
+
+// A fixed stripe array serializes same-book import reference resolution inside
+// this instance without an unbounded per-book lock map. Durable SQL source claims
+// remain the authoritative cross-instance entry deduplication guard.
+var wacaiImportLocks [64]sync.Mutex
+
+func lockWacaiBook(bookID string) func() {
+	h := fnv.New32a()
+	_, _ = h.Write([]byte(bookID))
+	lock := &wacaiImportLocks[h.Sum32()%uint32(len(wacaiImportLocks))]
+	lock.Lock()
+	return lock.Unlock
+}
 
 // registerImportRoutes receives an API group and registers protected import endpoints.
 func registerImportRoutes(api *gin.RouterGroup, importService *importsvc.Service, ledgerService *ledger.Service, authService *auth.Service, auditService *audit.Service) {
@@ -246,18 +261,46 @@ type importSkippedRow struct {
 
 // commitWacaiBatch receives a parsed Wacai batch and creates ledger entries for mappable rows.
 func commitWacaiBatch(ctx context.Context, ledgerService *ledger.Service, authService *auth.Service, actor ledger.Actor, actorEmail string, bookID string, batch importsvc.Batch, memberMappings map[string]string) (importCommitResponse, error) {
-	creators, err := resolveWacaiMemberMappings(ctx, authService, ledgerService, actor, actorEmail, bookID, batch.Rows, memberMappings)
+	unlock := lockWacaiBook(bookID)
+	defer unlock()
+	identities := importsvc.WacaiRowIdentities(batch.Rows)
+	keys := make([]string, 0, len(identities))
+	for _, key := range identities {
+		keys = append(keys, key)
+	}
+	existing, err := ledgerService.ExistingImportKeys(ctx, actor, bookID, keys)
 	if err != nil {
 		return importCommitResponse{}, err
 	}
-	accounts, categories, err := ensureWacaiImportReferences(ctx, ledgerService, actor, bookID, batch.Rows)
+	candidates := make([]importsvc.PreviewRow, 0, len(batch.Rows))
+	for _, row := range batch.Rows {
+		if !existing[identities[row.RowNumber]] {
+			candidates = append(candidates, row)
+		}
+	}
+	creators, err := resolveWacaiMemberMappings(ctx, authService, ledgerService, actor, actorEmail, bookID, candidates, memberMappings)
+	if err != nil {
+		return importCommitResponse{}, err
+	}
+	accounts, categories, err := ensureWacaiImportReferences(ctx, ledgerService, actor, bookID, candidates)
 	if err != nil {
 		return importCommitResponse{}, err
 	}
 
 	response := importCommitResponse{BatchID: batch.ID, BookID: bookID, Status: "applied", Entries: []ledger.Entry{}}
+	duplicateCount := 0
 	for _, row := range batch.Rows {
-		entry, skipped, err := commitWacaiRow(ctx, ledgerService, actor, bookID, creators[row.RowNumber], row, accounts, categories)
+		if existing[identities[row.RowNumber]] {
+			response.SkippedRows = append(response.SkippedRows, importSkippedRow{RowNumber: row.RowNumber, Reason: importsvc.DuplicateSourceRowReason})
+			duplicateCount++
+			continue
+		}
+		entry, skipped, err := commitWacaiRow(ctx, ledgerService, actor, bookID, creators[row.RowNumber], identities[row.RowNumber], row, accounts, categories)
+		if errors.Is(err, ledger.ErrImportDuplicate) {
+			response.SkippedRows = append(response.SkippedRows, importSkippedRow{RowNumber: row.RowNumber, Reason: importsvc.DuplicateSourceRowReason})
+			duplicateCount++
+			continue
+		}
 		if err != nil {
 			return importCommitResponse{}, err
 		}
@@ -270,7 +313,7 @@ func commitWacaiBatch(ctx context.Context, ledgerService *ledger.Service, authSe
 
 	response.ImportedCount = len(response.Entries)
 	response.SkippedCount = len(response.SkippedRows)
-	if response.ImportedCount == 0 {
+	if response.ImportedCount == 0 && duplicateCount == 0 {
 		return importCommitResponse{}, errors.Wrap(ledger.ErrInvalidInput, "no import rows could be committed")
 	}
 
@@ -283,6 +326,9 @@ func appliedWacaiBatch(ctx context.Context, ledgerService *ledger.Service, actor
 		return importCommitResponse{}, errors.Wrap(ledger.ErrInvalidInput, "import batch already applied to another book")
 	}
 
+	if _, err := ledgerService.GetBook(ctx, ledger.GetBookRequest{Actor: actor, BookID: bookID}); err != nil {
+		return importCommitResponse{}, err
+	}
 	entries, err := importEntriesByIDs(ctx, ledgerService, actor, bookID, batch.AppliedEntryIDs)
 	if err != nil {
 		return importCommitResponse{}, err
@@ -416,7 +462,7 @@ func ensureWacaiImportReferences(ctx context.Context, ledgerService *ledger.Serv
 }
 
 // commitWacaiRow receives one preview row and creates a ledger entry when all references map cleanly.
-func commitWacaiRow(ctx context.Context, ledgerService *ledger.Service, actor ledger.Actor, bookID string, creatorUserID string, row importsvc.PreviewRow, accounts []ledger.Account, categories []ledger.Category) (ledger.Entry, *importSkippedRow, error) {
+func commitWacaiRow(ctx context.Context, ledgerService *ledger.Service, actor ledger.Actor, bookID string, creatorUserID string, sourceIdentity string, row importsvc.PreviewRow, accounts []ledger.Account, categories []ledger.Category) (ledger.Entry, *importSkippedRow, error) {
 	if len(row.Errors) > 0 {
 		return ledger.Entry{}, &importSkippedRow{RowNumber: row.RowNumber, Reason: strings.Join(row.Errors, "; ")}, nil
 	}
@@ -453,6 +499,7 @@ func commitWacaiRow(ctx context.Context, ledgerService *ledger.Service, actor le
 	}
 
 	entry, err := ledgerService.CreateEntry(ctx, ledger.CreateEntryRequest{
+		ImportIdentity:       sourceIdentity,
 		Actor:                actor,
 		BookID:               bookID,
 		CreatorUserID:        creatorUserID,

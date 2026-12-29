@@ -27,7 +27,11 @@ func NewSQLRepository(db *storage.DB) (*SQLRepository, error) {
 	if db == nil || db.SQLDB() == nil {
 		return nil, errors.WithStack(errors.New("storage database is nil"))
 	}
-	return &SQLRepository{db: db, dialect: db.Dialect()}, nil
+	repo := &SQLRepository{db: db, dialect: db.Dialect()}
+	if err := repo.backfillWacaiIdentities(context.Background()); err != nil {
+		return nil, errors.Wrap(err, "backfill Wacai source identities")
+	}
+	return repo, nil
 }
 
 // SaveBatch receives an import batch and upserts it along with its preview rows in one transaction.
@@ -165,7 +169,7 @@ func (s *SQLRepository) FinalizeApplied(ctx context.Context, request MarkApplied
 		return Batch{}, errors.Wrap(err, "encode applied skipped rows")
 	}
 	now := time.Now().UTC()
-	query := storage.Rebind(s.dialect, `UPDATE import_batches SET status = 'applied', applied_book_id = ?, applied_entry_ids = ?, applied_skipped_rows = ?, applied_at = ?, updated_at = ? WHERE id = ? AND user_id = ? AND status = 'applying'`)
+	query := storage.Rebind(s.dialect, `UPDATE import_batches SET status = 'applied', identity_backfilled = 1, applied_book_id = ?, applied_entry_ids = ?, applied_skipped_rows = ?, applied_at = ?, updated_at = ? WHERE id = ? AND user_id = ? AND status = 'applying'`)
 	res, err := s.db.SQLDB().ExecContext(ctx, query, nullString(request.BookID), string(entryIDs), string(skipped), now, now, request.BatchID, request.Actor.UserID) //nolint:gosec // static query; every value is parameterized
 	if err != nil {
 		return Batch{}, errors.Wrap(err, "finalize import batch")
