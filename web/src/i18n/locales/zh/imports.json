@@ -152,6 +152,32 @@
       "automatic": "自动创建不关联成员的对象",
       "forSource": "{{name}} 对应的记账对象",
       "unspecified": "未指定记账对象"
+    },
+    "review": {
+      "accountChoices": "待核对账户",
+      "amountIssues": "金额问题",
+      "imported": "已导入",
+      "skipped": "已跳过",
+      "fileDetails": "文件预览和详情",
+      "sourceIssues": "需要核对原始账单",
+      "sourceExplanation": "这些账单暂时无法安全导入。请核对原始账单，修正后重新上传。目前尚未修改金额或账单。",
+      "reviewedAccounts": "已核对账户组（{{count}}）",
+      "reviewedTransfers": "已核对转账（{{count}}）",
+      "outgoing": "转出",
+      "incoming": "转入",
+      "replaceFile": "选择修正后的文件",
+      "reason": {
+        "invalid_amount": "金额缺失或无效",
+        "distinct_transfer_legs": "转账金额需要核对",
+        "legacy_identity_conflict": "与已有账单冲突",
+        "unknown": "账单需要核对"
+      },
+      "action": {
+        "invalid_amount": "请核对原始账单的实际金额和收支方向，修正文件后重新上传。",
+        "distinct_transfer_legs": "请核对原始转账双方的金额、币种和手续费，修正原文件。不要把差额直接当成手续费。",
+        "legacy_identity_conflict": "请对照原始记录与现有账本，核对差异后重新上传。",
+        "unknown": "请核对下列原始账单，修正文件后重新上传。"
+      }
     }
   }
 }

@@ -152,6 +152,32 @@
       "automatic": "Créer automatiquement un sujet non associé",
       "forSource": "Sujet pour {{name}}",
       "unspecified": "Sujet non spécifié"
+    },
+    "review": {
+      "accountChoices": "Comptes à vérifier",
+      "amountIssues": "Montants à vérifier",
+      "imported": "Importées",
+      "skipped": "Ignorées",
+      "fileDetails": "Aperçu et détails du fichier",
+      "sourceIssues": "Transactions à corriger à la source",
+      "sourceExplanation": "Ces transactions ne peuvent pas être importées en l’état. Vérifiez les données d’origine et téléversez un fichier corrigé. Aucun montant ni aucune transaction n’a été modifié.",
+      "reviewedAccounts": "Groupes de comptes vérifiés ({{count}})",
+      "reviewedTransfers": "Virements vérifiés ({{count}})",
+      "outgoing": "Sortie",
+      "incoming": "Entrée",
+      "replaceFile": "Choisir le fichier corrigé",
+      "reason": {
+        "invalid_amount": "Montant manquant ou invalide",
+        "distinct_transfer_legs": "Montants du virement à corriger",
+        "legacy_identity_conflict": "Transaction existante contradictoire",
+        "unknown": "Transaction à corriger"
+      },
+      "action": {
+        "invalid_amount": "Vérifiez le montant réel et le sens de la transaction, puis corrigez et téléversez à nouveau le fichier.",
+        "distinct_transfer_legs": "Vérifiez les montants, devises et frais des deux côtés du virement. Ne supposez pas que l’écart représente des frais.",
+        "legacy_identity_conflict": "Comparez la transaction d’origine au registre existant et résolvez la différence avant un nouveau téléversement.",
+        "unknown": "Vérifiez les transactions d’origine indiquées avant de téléverser un fichier corrigé."
+      }
     }
   }
 }

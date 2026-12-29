@@ -161,6 +161,10 @@ for (const locale of ['en', 'zh'] as const) {
       });
       await expect(checklist.getByRole('button')).toHaveCount(2);
       const subjectLabel = locale === 'zh' ? 'Synthetic member 对应的记账对象' : 'Subject for Synthetic member';
+      await page
+        .locator('summary')
+        .filter({ hasText: locale === 'zh' ? /^记账对象$/ : /^Bookkeeping subjects$/ })
+        .click();
       await expect(page.getByRole('combobox', { name: subjectLabel })).toHaveValue('');
       await expect(account).toBeVisible();
       const commit = checklist.getByRole('button', { name: locale === 'zh' ? '导入' : 'Import', exact: true });

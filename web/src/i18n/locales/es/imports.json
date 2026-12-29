@@ -152,6 +152,32 @@
       "automatic": "Crear sujeto sin vincular automáticamente",
       "forSource": "Sujeto de {{name}}",
       "unspecified": "Sujeto no especificado"
+    },
+    "review": {
+      "accountChoices": "Cuentas por revisar",
+      "amountIssues": "Importes por revisar",
+      "imported": "Importadas",
+      "skipped": "Omitidas",
+      "fileDetails": "Vista previa y detalles del archivo",
+      "sourceIssues": "Transacciones que requieren corregir el origen",
+      "sourceExplanation": "Estas transacciones no se pueden importar tal como están. Comprueba los registros originales y sube un archivo corregido. No se han modificado importes ni transacciones.",
+      "reviewedAccounts": "Grupos de cuentas revisados ({{count}})",
+      "reviewedTransfers": "Transferencias revisadas ({{count}})",
+      "outgoing": "Salida",
+      "incoming": "Entrada",
+      "replaceFile": "Elegir archivo corregido",
+      "reason": {
+        "invalid_amount": "Importe ausente o no válido",
+        "distinct_transfer_legs": "Importes de transferencia por corregir",
+        "legacy_identity_conflict": "Conflicto con una transacción existente",
+        "unknown": "Transacción por corregir"
+      },
+      "action": {
+        "invalid_amount": "Comprueba el importe real y el sentido de la transacción, corrige el archivo y vuelve a subirlo.",
+        "distinct_transfer_legs": "Comprueba ambos importes, divisas y comisiones de la transferencia. No supongas que la diferencia es una comisión.",
+        "legacy_identity_conflict": "Compara el registro original con el libro existente y resuelve la diferencia antes de volver a subir el archivo.",
+        "unknown": "Comprueba las transacciones originales indicadas antes de subir el archivo corregido."
+      }
     }
   }
 }

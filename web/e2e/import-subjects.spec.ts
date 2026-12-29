@@ -50,6 +50,10 @@ test('Wacai source subjects import without users, remain stable across overlappi
     });
     await page.getByRole('button', { name: 'Upload', exact: true }).click();
     await expect(page.getByText('File uploaded. Review before importing.')).toBeVisible();
+    await page
+      .locator('summary')
+      .filter({ hasText: /^Bookkeeping subjects$/ })
+      .click();
   }
 
   await upload('shared-first.csv', firstRow);

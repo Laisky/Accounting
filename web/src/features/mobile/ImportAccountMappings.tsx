@@ -12,24 +12,30 @@ type Props = {
 export function ImportAccountMappings({ plan, mappings, onChange }: Props) {
   const { t } = useTranslation();
   if (!plan.requirements.length) return null;
+  const unresolved = plan.requirements.filter((requirement) => requirement.unresolvedCount > 0);
+  const reviewed = plan.requirements.filter((requirement) => requirement.unresolvedCount === 0);
+  const renderGroup = (requirement: Requirement) => (
+    <MappingGroup key={requirement.key} requirement={requirement} plan={plan} mappings={mappings} onChange={onChange} />
+  );
   return (
     <section
       id="import-accounts"
       tabIndex={-1}
-      className="mobileImportMemberMappings"
+      className="importReviewSection"
       aria-label={t('imports.accountMapping.title')}
     >
-      <h3>{t('imports.accountMapping.title')}</h3>
-      <p>{t('imports.accountMapping.explanation')}</p>
-      {plan.requirements.map((requirement) => (
-        <MappingGroup
-          key={requirement.key}
-          requirement={requirement}
-          plan={plan}
-          mappings={mappings}
-          onChange={onChange}
-        />
-      ))}
+      <div className="importReviewSectionHeader">
+        <h3>{t('imports.accountMapping.title')}</h3>
+        <strong>{unresolved.reduce((count, item) => count + item.unresolvedCount, 0)}</strong>
+      </div>
+      {unresolved.length ? <p>{t('imports.accountMapping.explanation')}</p> : null}
+      {unresolved.map(renderGroup)}
+      {reviewed.length ? (
+        <details className="importDisclosure">
+          <summary>{t('imports.review.reviewedAccounts', { count: reviewed.length })}</summary>
+          {reviewed.map(renderGroup)}
+        </details>
+      ) : null}
     </section>
   );
 }
@@ -79,27 +85,36 @@ function MappingGroup({ requirement, plan, mappings, onChange }: Props & { requi
           {options}
         </select>
       </label>
-      <details>
+      <details className="importDisclosure">
         <summary>{t('imports.accountMapping.rowOverrides')}</summary>
         <p>
           {t('imports.accountMapping.rows')}: {requirement.rowNumbers.slice(0, 8).join(', ')}
           {requirement.rowNumbers.length > 8 ? '…' : ''}
         </p>
-        <input
-          type="number"
-          min="1"
-          aria-label={t('imports.accountMapping.rowNumber')}
-          value={rowNumber}
-          onChange={(event) => setRowNumber(event.target.value)}
-        />
-        <select
-          value={rowChoice}
-          aria-label={t('imports.accountMapping.rowAccount')}
-          onChange={(event) => setRowChoice(event.target.value)}
-        >
-          {options}
-        </select>
+        <div className="importReviewFieldGrid">
+          <label>
+            {t('imports.accountMapping.rowNumber')}
+            <input
+              type="number"
+              min="1"
+              aria-label={t('imports.accountMapping.rowNumber')}
+              value={rowNumber}
+              onChange={(event) => setRowNumber(event.target.value)}
+            />
+          </label>
+          <label>
+            {t('imports.accountMapping.rowAccount')}
+            <select
+              value={rowChoice}
+              aria-label={t('imports.accountMapping.rowAccount')}
+              onChange={(event) => setRowChoice(event.target.value)}
+            >
+              {options}
+            </select>
+          </label>
+        </div>
         <button
+          className="mobileSecondaryButton"
           type="button"
           disabled={!rowInGroup || !rowChoice}
           onClick={() => {

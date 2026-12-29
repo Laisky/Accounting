@@ -8,6 +8,7 @@ export function jumpToImportSection(id: string) {
   const target = document.getElementById(id);
   if (!target) return;
   target.scrollIntoView?.({ block: 'start', behavior: 'instant' });
+  if (target instanceof HTMLDetailsElement) target.open = true;
   const field =
     target.querySelector<HTMLElement>('[data-import-required="true"]') ??
     target.querySelector<HTMLElement>('input:not([disabled]), select:not([disabled]), summary, button:not([disabled])');
@@ -25,6 +26,7 @@ export function ImportReviewChecklist({
   working,
   onRetry,
   children,
+  counts,
 }: {
   batchId: string;
   items: ImportReviewItem[];
@@ -35,6 +37,7 @@ export function ImportReviewChecklist({
   working: boolean;
   onRetry: () => void;
   children: ReactNode;
+  counts: { label: string; value: number | undefined }[];
 }) {
   const { t } = useTranslation();
   const summaryRef = useRef<HTMLElement | null>(null);
@@ -78,6 +81,14 @@ export function ImportReviewChecklist({
         </div>
       </div>
       {message ? <p role="status">{message}</p> : null}
+      <dl className="importReviewCounts">
+        {counts.map(({ label, value }) => (
+          <div key={label}>
+            <dt>{label}</dt>
+            <dd>{value === undefined ? '—' : value}</dd>
+          </div>
+        ))}
+      </dl>
       {items.length ? (
         <ul>
           {items.map((item) => (

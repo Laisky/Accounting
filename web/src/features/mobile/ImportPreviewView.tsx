@@ -10,13 +10,13 @@ import {
   type ImportApplyResponse,
   type ImportPreviewBatch,
   type ImportTransferLegMappings,
-  type ImportAccountPlan,
 } from '@/lib/api/imports';
 import { type BookListItem, type BookSubject } from '@/lib/api/ledger';
 import { apiErrorMessage } from '@/lib/apiErrorMessage';
 import './import-preview.css';
 import { ImportAccountMappings } from './ImportAccountMappings';
 import { ImportTransferReviews } from './ImportTransferReviews';
+import { ImportMonetaryReview } from './ImportMonetaryReview';
 import { ImportReviewChecklist, jumpToImportSection, type ImportReviewItem } from './ImportReviewChecklist';
 
 type ImportStage = 'empty' | 'ready' | 'staging' | 'staged' | 'applying' | 'applied' | 'failed';
@@ -91,6 +91,20 @@ export function ImportPreviewView({
   });
   const activePlan = hasAccountMappings || hasTransferMappings ? reviewedPlan : baselinePlan;
   const accountPlanReady = activePlan.isSuccess && !activePlan.isFetching && activePlan.data.unresolvedCount === 0;
+  const currentPlan = activePlan.isSuccess && !activePlan.isFetching ? activePlan.data : undefined;
+  const monetaryRows = currentPlan?.monetaryReviewRows ?? [];
+  const accountsToReview = currentPlan?.requirements.reduce((count, item) => count + item.unresolvedCount, 0);
+  const transferReviews = [
+    ...new Map(
+      [...(baselinePlan.data?.transferReviews ?? []), ...(activePlan.data?.transferReviews ?? [])].map((row) => [
+        row.rowNumber,
+        row,
+      ]),
+    ).values(),
+  ];
+  const actionableTransferRows = new Set(transferReviews.map((review) => review.rowNumber));
+  const unresolvedTransferCount = monetaryRows.filter((row) => actionableTransferRows.has(row)).length;
+  const sourceCorrectionRows = monetaryRows.filter((row) => !actionableTransferRows.has(row));
   const reviewItems: ImportReviewItem[] = [];
   if (previewBatch && stage === 'staged') {
     if (!selectedBookId) reviewItems.push({ target: 'import-destination', label: t('imports.checklist.destination') });
@@ -99,24 +113,21 @@ export function ImportPreviewView({
         target: 'import-rows',
         label: t('imports.checklist.fileErrors', { count: previewBatch.errorCount }),
       });
-    if (activePlan.isSuccess && !activePlan.isFetching) {
-      const plan = activePlan.data;
-      const accounts = plan.requirements.reduce((count, requirement) => count + requirement.unresolvedCount, 0);
-      const monetaryRows = plan.monetaryReviewRows ?? [];
-      const transfers = monetaryRows.filter(
-        (row) => plan.monetaryReviewReasons?.[String(row)] === 'distinct_transfer_legs',
-      ).length;
-      const amounts = monetaryRows.length - transfers;
-      if (accounts)
-        reviewItems.push({ target: 'import-accounts', label: t('imports.checklist.accounts', { count: accounts }) });
-      if (transfers)
-        reviewItems.push({
-          target: plan.transferReviews?.length ? 'import-transfers' : 'import-amounts',
-          label: t('imports.checklist.transfers', { count: transfers }),
-        });
-      if (amounts)
-        reviewItems.push({ target: 'import-amounts', label: t('imports.checklist.amounts', { count: amounts }) });
-    }
+    if (accountsToReview)
+      reviewItems.push({
+        target: 'import-accounts',
+        label: t('imports.checklist.accounts', { count: accountsToReview }),
+      });
+    if (unresolvedTransferCount)
+      reviewItems.push({
+        target: 'import-transfers',
+        label: t('imports.checklist.transfers', { count: unresolvedTransferCount }),
+      });
+    if (sourceCorrectionRows.length)
+      reviewItems.push({
+        target: 'import-amounts',
+        label: t('imports.checklist.amounts', { count: sourceCorrectionRows.length }),
+      });
   }
   const readyToImport = Boolean(
     previewBatch && selectedBookId && previewBatch.errorCount === 0 && accountPlanReady && stage === 'staged',
@@ -136,6 +147,8 @@ export function ImportPreviewView({
     setPreviewBatch(null);
     setApplyResult(null);
     setSubjectReview({ scope: '', mappings: {} });
+    setAccountReview({ scope: '', mappings: {} });
+    setTransferReview({ scope: '', mappings: {} });
     setError('');
     setStage(file ? 'ready' : 'empty');
   }
@@ -146,6 +159,8 @@ export function ImportPreviewView({
     setPreviewBatch(null);
     setApplyResult(null);
     setSubjectReview({ scope: '', mappings: {} });
+    setAccountReview({ scope: '', mappings: {} });
+    setTransferReview({ scope: '', mappings: {} });
     setError('');
     setStage('empty');
     if (inputRef.current) {
@@ -167,6 +182,8 @@ export function ImportPreviewView({
       setPreviewBatch(batch);
       setApplyResult(null);
       setSubjectReview({ scope: '', mappings: {} });
+      setAccountReview({ scope: '', mappings: {} });
+      setTransferReview({ scope: '', mappings: {} });
       setStage('staged');
     } catch (err) {
       setPreviewBatch(null);
@@ -249,6 +266,19 @@ export function ImportPreviewView({
           completed={stage === 'applied'}
           working={stage === 'applying'}
           onRetry={() => void activePlan.refetch()}
+          counts={
+            applyResult
+              ? [
+                  { label: t('imports.facts.rows'), value: previewBatch.totalRows ?? previewBatch.rows.length },
+                  { label: t('imports.review.imported'), value: applyResult.importedCount },
+                  { label: t('imports.review.skipped'), value: applyResult.skippedCount },
+                ]
+              : [
+                  { label: t('imports.facts.rows'), value: previewBatch.totalRows ?? previewBatch.rows.length },
+                  { label: t('imports.review.accountChoices'), value: accountsToReview },
+                  { label: t('imports.review.amountIssues'), value: currentPlan ? monetaryRows.length : undefined },
+                ]
+          }
         >
           {stage !== 'applied' ? (
             <button className="mobilePrimaryButton" type="button" disabled={!readyToImport} onClick={handleApplyImport}>
@@ -271,7 +301,11 @@ export function ImportPreviewView({
         </ImportReviewChecklist>
       ) : null}
 
-      <label className={`mobileImportDrop ${selectedFile ? 'mobileImportDropReady' : ''}`}>
+      <label
+        id="import-file"
+        tabIndex={-1}
+        className={`mobileImportDrop ${selectedFile ? 'mobileImportDropReady' : ''}`}
+      >
         <input
           ref={inputRef}
           type="file"
@@ -340,14 +374,6 @@ export function ImportPreviewView({
             ))}
           </div>
 
-          <DetectedValues batch={previewBatch} />
-          <SubjectMappings
-            mappings={subjectMappings}
-            sourceNames={sourceSubjects}
-            subjects={subjects}
-            disabled={!selectedBookId || stage !== 'staged'}
-            onChange={handleSubjectMappingChange}
-          />
           {planEnabled && baselinePlan.data ? (
             <ImportAccountMappings
               plan={activePlan.data ?? baselinePlan.data}
@@ -355,17 +381,12 @@ export function ImportPreviewView({
               onChange={handleAccountMappingChange}
             />
           ) : null}
-          {planEnabled && (baselinePlan.data || activePlan.data) ? (
+          {planEnabled && transferReviews.length ? (
             <ImportTransferReviews
               key={accountScope}
-              reviews={[
-                ...new Map(
-                  [...(baselinePlan.data?.transferReviews ?? []), ...(activePlan.data?.transferReviews ?? [])].map(
-                    (row) => [row.rowNumber, row],
-                  ),
-                ).values(),
-              ]}
+              reviews={transferReviews}
               mappings={transferLegMappings}
+              unresolvedRows={currentPlan ? monetaryRows : undefined}
               onChange={(row, value) => {
                 const mappings = { ...transferLegMappings };
                 if (value) mappings[String(row)] = value;
@@ -374,21 +395,35 @@ export function ImportPreviewView({
               }}
             />
           ) : null}
-          {planEnabled && activePlan.isFetching ? <p>{t('imports.accountMapping.checking')}</p> : null}
-          {planEnabled && activePlan.isError ? (
-            <p className="mobileImportMessage mobileImportMessageError">{t('imports.accountMapping.error')}</p>
+          {planEnabled && currentPlan && sourceCorrectionRows.length ? (
+            <ImportMonetaryReview
+              key={accountScope}
+              plan={currentPlan}
+              rows={sourceCorrectionRows}
+              sample={previewBatch.rows}
+              onReplace={() => inputRef.current?.click()}
+            />
           ) : null}
-          {planEnabled && activePlan.data && activePlan.data.unresolvedCount > 0 ? (
-            <p className="mobileImportMessage mobileImportMessageWarning">
-              {t('imports.accountMapping.unresolved', { count: activePlan.data.unresolvedCount })}
-            </p>
-          ) : null}
-          {planEnabled && activePlan.data && (activePlan.data.monetaryReviewRows?.length || 0) > 0 ? (
-            <MonetaryReviewSummary key={accountScope} plan={activePlan.data} />
-          ) : null}
-          <div id="import-rows" tabIndex={-1}>
-            <PreviewRows batch={previewBatch} />
-          </div>
+          <details className="importDisclosure">
+            <summary>{t('imports.subjectMapping.title')}</summary>
+            <SubjectMappings
+              mappings={subjectMappings}
+              sourceNames={sourceSubjects}
+              subjects={subjects}
+              disabled={!selectedBookId || stage !== 'staged'}
+              onChange={handleSubjectMappingChange}
+            />
+          </details>
+          <details
+            id="import-rows"
+            tabIndex={-1}
+            className="importDisclosure"
+            open={previewBatch.errorCount > 0 || undefined}
+          >
+            <summary>{t('imports.review.fileDetails')}</summary>
+            <DetectedValues batch={previewBatch} />
+            <PreviewRows key={previewBatch.id} batch={previewBatch} />
+          </details>
           {stage === 'staged' ? (
             <button
               className="mobileSecondaryButton"
@@ -631,51 +666,6 @@ function usePreviewMetrics(batch: ImportPreviewBatch | null): PreviewMetric[] {
       { label: t('imports.preview.errors'), value: batch.errorCount },
     ];
   }, [batch, t]);
-}
-
-function MonetaryReviewSummary({ plan }: { plan: ImportAccountPlan }) {
-  const { t } = useTranslation();
-  const [page, setPage] = useState(0);
-  const rows = plan.monetaryReviewRows ?? [];
-  const totalPages = Math.max(1, Math.ceil(rows.length / 10));
-  const current = Math.min(page, totalPages - 1);
-  return (
-    <section id="import-amounts" tabIndex={-1} className="mobileImportMessage mobileImportMessageError">
-      <p>{t('imports.accountMapping.monetaryReview', { count: rows.length, rows: rows.slice(0, 12).join(', ') })}</p>
-      <details>
-        <summary>{t('imports.accountMapping.reviewDetails')}</summary>
-        <ul>
-          {rows.slice(current * 10, current * 10 + 10).map((row) => (
-            <li key={row}>
-              {t('imports.transferReview.row', { row })}:{' '}
-              {t('imports.accountMapping.' + (plan.monetaryReviewReasons?.[String(row)] ?? 'invalid_amount'))}
-            </li>
-          ))}
-        </ul>
-        {totalPages > 1 ? (
-          <div>
-            <button
-              type="button"
-              aria-label={t('imports.preview.previousRows')}
-              disabled={current === 0}
-              onClick={() => setPage(current - 1)}
-            >
-              ‹
-            </button>{' '}
-            {current + 1}/{totalPages}{' '}
-            <button
-              type="button"
-              aria-label={t('imports.preview.nextRows')}
-              disabled={current >= totalPages - 1}
-              onClick={() => setPage(current + 1)}
-            >
-              ›
-            </button>
-          </div>
-        ) : null}
-      </details>
-    </section>
-  );
 }
 
 // The backend detected list covers primary source labels beyond the bounded row sample.

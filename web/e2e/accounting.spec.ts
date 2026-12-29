@@ -468,6 +468,7 @@ test('authenticated user uses the mobile accounting tabs', async ({ page }) => {
   await page.getByRole('button', { name: 'Upload', exact: true }).click();
   await expect(page.getByText('File uploaded. Review before importing.')).toBeVisible();
   await expect(page.getByLabel('Import preview summary').getByText('Transactions', { exact: true })).toBeVisible();
+  await page.getByText('File preview and details', { exact: true }).click();
   await expect(page.getByLabel('Detected import values').getByText('Cash')).toBeVisible();
   await expect(page.getByLabel('Detected import values').getByText('Dining')).toBeVisible();
   await expect(page.getByLabel('Import row diagnostics').getByText('Import lunch')).toBeVisible();

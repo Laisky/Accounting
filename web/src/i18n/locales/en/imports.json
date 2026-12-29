@@ -152,6 +152,32 @@
       "automatic": "Create unlinked subject automatically",
       "forSource": "Subject for {{name}}",
       "unspecified": "Unspecified source subject"
+    },
+    "review": {
+      "accountChoices": "Account choices to review",
+      "amountIssues": "Amount issues",
+      "imported": "Imported",
+      "skipped": "Skipped",
+      "fileDetails": "File preview and details",
+      "sourceIssues": "Transactions needing source correction",
+      "sourceExplanation": "These transactions cannot be imported safely as written. Check the original records and upload a corrected file. No money or transactions have been changed.",
+      "reviewedAccounts": "Reviewed account groups ({{count}})",
+      "reviewedTransfers": "Reviewed transfers ({{count}})",
+      "outgoing": "Money out",
+      "incoming": "Money in",
+      "replaceFile": "Choose corrected file",
+      "reason": {
+        "invalid_amount": "Missing or invalid amount",
+        "distinct_transfer_legs": "Transfer amounts need correction",
+        "legacy_identity_conflict": "Conflicting transaction already exists",
+        "unknown": "Transaction needs correction"
+      },
+      "action": {
+        "invalid_amount": "Check the original transaction amount and direction. Correct the file using the actual amount, then upload it again.",
+        "distinct_transfer_legs": "Check both original transfer amounts, their currencies and any fee. Correct the original file; do not assume the difference is a fee.",
+        "legacy_identity_conflict": "Compare the original record with your existing ledger. Resolve the difference before uploading again.",
+        "unknown": "Check the listed original transactions before uploading a corrected file."
+      }
     }
   }
 }

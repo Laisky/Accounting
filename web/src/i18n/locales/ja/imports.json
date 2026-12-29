@@ -152,6 +152,32 @@
       "automatic": "未関連付けの対象を自動作成",
       "forSource": "{{name}} の記帳対象",
       "unspecified": "未指定の記帳対象"
+    },
+    "review": {
+      "accountChoices": "確認が必要な口座",
+      "amountIssues": "金額の問題",
+      "imported": "取込済み",
+      "skipped": "スキップ",
+      "fileDetails": "ファイルのプレビューと詳細",
+      "sourceIssues": "元の取引の修正が必要",
+      "sourceExplanation": "これらの取引はそのまま安全に取り込めません。元の明細を確認し、修正したファイルをアップロードしてください。金額や取引はまだ変更されていません。",
+      "reviewedAccounts": "確認済みの口座グループ（{{count}}）",
+      "reviewedTransfers": "確認済みの振替（{{count}}）",
+      "outgoing": "出金",
+      "incoming": "入金",
+      "replaceFile": "修正したファイルを選択",
+      "reason": {
+        "invalid_amount": "金額が未入力または無効",
+        "distinct_transfer_legs": "振替金額の修正が必要",
+        "legacy_identity_conflict": "既存の取引と競合",
+        "unknown": "取引の修正が必要"
+      },
+      "action": {
+        "invalid_amount": "元の取引の実際の金額と収支区分を確認し、修正したファイルを再度アップロードしてください。",
+        "distinct_transfer_legs": "振替元・先の金額と通貨、手数料を確認してください。差額を手数料と決めつけないでください。",
+        "legacy_identity_conflict": "元の明細と既存の帳簿を照合し、相違を解消してから再度アップロードしてください。",
+        "unknown": "下記の元の取引を確認してから修正したファイルをアップロードしてください。"
+      }
     }
   }
 }

@@ -411,3 +411,226 @@
 .importReviewChecklist li button svg {
   color: var(--accent);
 }
+
+/* Import review is a vertical workflow: summaries first, then actionable cards.
+   Never fit a long diagnostic list and remediation controls into a flex message. */
+.importReviewSection,
+.importDisclosure {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+  padding: var(--space-4);
+  background: var(--surface-raised);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  scroll-margin-block-start: 12px;
+}
+
+.importReviewSectionHeader {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+}
+
+.importReviewSection h3,
+.importReviewSection p,
+.importDisclosure p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.importReviewSection h3 {
+  font-size: 1rem;
+  color: var(--ink);
+}
+
+.importReviewSectionHeader > strong {
+  font-variant-numeric: tabular-nums;
+  color: var(--accent);
+}
+
+.importReviewSection p {
+  color: var(--ink-muted);
+  font-size: 0.875rem;
+}
+
+.importReviewCounts {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  margin: 0;
+}
+
+.importReviewCounts > div {
+  display: grid;
+  align-content: start;
+  gap: 4px;
+  min-width: 0;
+  padding: 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+}
+
+.importReviewCounts dt {
+  font-size: 0.76rem;
+  color: var(--ink-muted);
+  overflow-wrap: anywhere;
+}
+
+.importReviewCounts dd {
+  margin: 0;
+  color: var(--ink);
+  font-size: 1.125rem;
+  font-weight: var(--font-weight-bold);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.importDisclosure > summary,
+.importIssueGroup > summary {
+  cursor: pointer;
+  min-height: var(--tap-target);
+  color: var(--ink);
+  font-weight: var(--font-weight-semibold);
+  padding-block: 8px;
+  overflow-wrap: anywhere;
+}
+
+.importDisclosure > :not(summary) {
+  margin-top: 12px;
+}
+
+.importReviewSection .importDisclosure {
+  padding: 8px 12px;
+  background: var(--surface);
+}
+
+.mobileImportMappingGroup,
+.importIssueGroup {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+  padding: 12px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+}
+
+.mobileImportMappingGroup label,
+.importReviewFieldGrid {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  color: var(--ink);
+  font-size: 0.875rem;
+}
+
+.mobileImportMappingGroup label > span {
+  color: var(--ink-muted);
+}
+
+.mobileImportMappingGroup select,
+.mobileImportMappingGroup input:not([type='checkbox']) {
+  width: 100%;
+  min-width: 0;
+  min-height: var(--tap-target);
+  padding: 0 10px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--surface-raised);
+  color: var(--ink);
+  font: inherit;
+}
+
+.mobileImportMappingGroup input[type='checkbox'] {
+  accent-color: var(--accent);
+  width: 18px;
+  height: 18px;
+  margin: 0;
+}
+
+.mobileImportMappingGroup label.importReviewCheckbox {
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr);
+  align-items: center;
+  min-height: var(--tap-target);
+}
+
+.importTransferLegs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.importTransferLegs > div {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+  padding: 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  overflow-wrap: anywhere;
+}
+
+.importTransferLegs small,
+.importIssueRows small {
+  color: var(--ink-muted);
+}
+
+.importTransferLegs b,
+.importIssueRows b {
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.importReviewPagination {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  gap: 8px;
+  align-items: center;
+}
+
+.importReviewPagination button {
+  min-width: 0;
+  white-space: normal;
+}
+
+.importIssueGroup summary span {
+  margin-inline-start: 10px;
+  color: var(--accent);
+  font-variant-numeric: tabular-nums;
+}
+
+.importIssueRows {
+  list-style: none;
+  display: grid;
+  margin: 0;
+  padding: 0;
+}
+
+.importIssueRows li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, auto);
+  gap: 8px;
+  padding: 10px 0;
+  border-block-start: 1px solid var(--border);
+  align-items: center;
+  overflow-wrap: anywhere;
+}
+
+.importIssueRows li > div {
+  min-width: 0;
+  display: grid;
+  gap: 3px;
+}
+
+@media (min-width: 720px) {
+  .importReviewFieldGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .mobileImportMappingGroup > button {
+    justify-self: start;
+  }
+}

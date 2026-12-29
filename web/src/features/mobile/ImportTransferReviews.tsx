@@ -6,6 +6,7 @@ type Legs = ImportTransferLegMappings[string];
 type Props = {
   reviews: Review[];
   mappings: ImportTransferLegMappings;
+  unresolvedRows?: number[];
   onChange: (row: number, legs: Legs | null) => void;
 };
 function exactCents(value: string): number | null {
@@ -14,49 +15,65 @@ function exactCents(value: string): number | null {
   const cents = Number(whole) * 100 + Number(fraction.padEnd(2, '0'));
   return Number.isSafeInteger(cents) && cents > 0 ? cents : null;
 }
-export function ImportTransferReviews({ reviews, mappings, onChange }: Props) {
+export function ImportTransferReviews({ reviews, mappings, onChange, unresolvedRows }: Props) {
   const { t } = useTranslation();
   const [page, setPage] = useState(0);
   if (!reviews.length) return null;
-  const pageCount = Math.ceil(reviews.length / 10);
+  const unresolved = reviews.filter((review) =>
+    unresolvedRows ? unresolvedRows.includes(review.rowNumber) : !mappings[String(review.rowNumber)],
+  );
+  const reviewed = reviews.filter((review) => !unresolved.includes(review));
+  const pageCount = Math.max(1, Math.ceil(unresolved.length / 10));
   const current = Math.min(page, pageCount - 1);
+  const renderRow = (review: Review) => (
+    <ReviewRow
+      key={review.rowNumber}
+      review={review}
+      value={mappings[String(review.rowNumber)]}
+      onChange={(legs) => onChange(review.rowNumber, legs)}
+    />
+  );
   return (
     <section
       id="import-transfers"
       tabIndex={-1}
-      className="mobileImportMemberMappings"
+      className="importReviewSection"
       aria-label={t('imports.transferReview.title')}
     >
-      <h3>{t('imports.transferReview.title')}</h3>
-      <p>{t('imports.transferReview.explanation')}</p>
-      {reviews.slice(current * 10, current * 10 + 10).map((review) => (
-        <ReviewRow
-          key={review.rowNumber}
-          review={review}
-          value={mappings[String(review.rowNumber)]}
-          onChange={(legs) => onChange(review.rowNumber, legs)}
-        />
-      ))}
+      <div className="importReviewSectionHeader">
+        <h3>{t('imports.transferReview.title')}</h3>
+        <strong>{unresolved.length}</strong>
+      </div>
+      {unresolved.length ? <p>{t('imports.transferReview.explanation')}</p> : null}
+      {unresolved.slice(current * 10, current * 10 + 10).map(renderRow)}
       {pageCount > 1 ? (
-        <div>
+        <div className="importReviewPagination">
           <button
+            className="mobileSecondaryButton"
             type="button"
-            aria-label={t('imports.preview.previousRows')}
             disabled={current === 0}
             onClick={() => setPage(current - 1)}
           >
-            ‹
-          </button>{' '}
-          {current + 1}/{pageCount}{' '}
+            {t('imports.preview.previousRows')}
+          </button>
+          <span>
+            {current + 1}/{pageCount}
+          </span>
           <button
+            className="mobileSecondaryButton"
             type="button"
-            aria-label={t('imports.preview.nextRows')}
             disabled={current >= pageCount - 1}
             onClick={() => setPage(current + 1)}
           >
-            ›
+            {t('imports.preview.nextRows')}
           </button>
         </div>
+      ) : null}
+      {reviewed.length ? (
+        <details className="importDisclosure">
+          <summary>{t('imports.review.reviewedTransfers', { count: reviewed.length })}</summary>
+          {reviewed.map(renderRow)}
+        </details>
       ) : null}
     </section>
   );
@@ -96,14 +113,27 @@ function ReviewRow({
   return (
     <div className="mobileImportMappingGroup">
       <strong>{t('imports.transferReview.row', { row: review.rowNumber })}</strong>
-      <p>
-        {review.sourceName} · {number(review.sourceAmountCents)} {review.sourceCurrency} → {review.destinationName} ·{' '}
-        {number(review.destinationAmountCents)}
-      </p>
+      <div className="importTransferLegs">
+        <div>
+          <small>{t('imports.review.outgoing')}</small>
+          <strong>{review.sourceName}</strong>
+          <b>
+            {number(review.sourceAmountCents)} {review.sourceCurrency}
+          </b>
+        </div>
+        <div>
+          <small>{t('imports.review.incoming')}</small>
+          <strong>{review.destinationName}</strong>
+          <b>
+            {number(review.destinationAmountCents)} {destinationCurrency || '—'}
+          </b>
+        </div>
+      </div>
       <label>
         {t('imports.transferReview.destinationCurrency')}
         <select
           value={destinationCurrency}
+          data-import-required={!destinationCurrency}
           onChange={(e) => {
             setDestinationCurrency(e.target.value as Legs['destinationCurrency'] | '');
             invalidate();
@@ -122,6 +152,7 @@ function ReviewRow({
           {t('imports.transferReview.reportingAmount', { currency: review.reportingCurrency })}
           <input
             value={valuation}
+            data-import-required={!reportingCents}
             inputMode="decimal"
             onChange={(e) => {
               setValuation(e.target.value);
@@ -130,9 +161,10 @@ function ReviewRow({
           />
         </label>
       ) : null}
-      <label>
+      <label className="importReviewCheckbox">
         <input
           type="checkbox"
+          data-import-required={!confirmed}
           checked={confirmed}
           onChange={(e) => {
             setConfirmed(e.target.checked);
@@ -146,7 +178,8 @@ function ReviewRow({
       ) : null}
       <button
         type="button"
-        disabled={!valid}
+        className="mobileSecondaryButton"
+        disabled={!valid || Boolean(value)}
         onClick={() =>
           onChange({
             sourceAmountCents: review.sourceAmountCents,
