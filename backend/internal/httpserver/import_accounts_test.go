@@ -888,7 +888,7 @@ func TestWacaiTransferAttributionFullAndOverlappingOrders(t *testing.T) {
 				require.Equal(t, expected, rec.Code, rec.Body.String())
 				return rec.Body.Bytes()
 			}
-			getPlan := func(batch importsvc.Batch, candidates, already int) wacaiAccountPlan {
+			getPlan := func(batch importsvc.Batch, candidates, already int) {
 				t.Helper()
 				var plan wacaiAccountPlan
 				require.NoError(t, json.Unmarshal(call(batch, "account-plan", http.StatusOK), &plan))
@@ -896,9 +896,8 @@ func TestWacaiTransferAttributionFullAndOverlappingOrders(t *testing.T) {
 				require.Equal(t, already, plan.AlreadyImportedCount)
 				require.Zero(t, plan.AutomaticTransferCount)
 				require.Zero(t, plan.UnresolvedCount)
-				return plan
 			}
-			apply := func(batch importsvc.Batch, expected, imported, skipped, newly int, replayed bool) importCommitResponse {
+			apply := func(batch importsvc.Batch, expected, imported, skipped, newly int, replayed bool) {
 				t.Helper()
 				var result importCommitResponse
 				require.NoError(t, json.Unmarshal(call(batch, "apply", expected), &result))
@@ -907,7 +906,6 @@ func TestWacaiTransferAttributionFullAndOverlappingOrders(t *testing.T) {
 				require.Equal(t, newly, result.NewlyImportedCount)
 				require.Equal(t, replayed, result.Replayed)
 				require.Zero(t, result.AutomaticTransferCount)
-				return result
 			}
 			var initial, complete importsvc.Batch
 			switch mode {
