@@ -185,6 +185,12 @@ func registerImportRoutes(api *gin.RouterGroup, importService *importsvc.Service
 			respondAPIMessage(c, http.StatusBadRequest, "import batch has row errors")
 			return
 		}
+		if len(batch.Rows) == 0 {
+			// A valid header-only export is a preview/no-action result, never
+			// an apply claim, reference write, or empty commit.
+			respondAPIMessage(c, http.StatusBadRequest, "empty import has no source rows")
+			return
+		}
 		if importsvc.PossiblyTruncatedPreview(batch) && batch.Status != importsvc.BatchStatusApplied {
 			respondAPIMessage(c, http.StatusConflict, "legacy preview may be incomplete; stage the original file again")
 			return
@@ -355,6 +361,8 @@ type importCommitResponse struct {
 	BookID                 string             `json:"bookId"`
 	Status                 string             `json:"status"`
 	ImportedCount          int                `json:"importedCount"`
+	NewlyImportedCount     int                `json:"newlyImportedCount"`
+	Replayed               bool               `json:"replayed"`
 	SkippedCount           int                `json:"skippedCount"`
 	Entries                []ledger.Entry     `json:"entries"`
 	SkippedRows            []importSkippedRow `json:"skippedRows,omitempty"`
@@ -540,6 +548,7 @@ func commitWacaiBatch(ctx context.Context, ledgerService *ledger.Service, actor 
 		}
 	}
 	response.ImportedCount = len(response.Entries)
+	response.NewlyImportedCount = response.ImportedCount
 	response.SkippedCount = len(response.SkippedRows)
 	response.countSourceClassifications()
 	if response.ImportedCount == 0 && response.SkippedCount == 0 {
@@ -567,9 +576,12 @@ func appliedWacaiBatch(ctx context.Context, ledgerService *ledger.Service, actor
 		BookID:        bookID,
 		Status:        string(importsvc.BatchStatusApplied),
 		ImportedCount: len(batch.AppliedEntryIDs),
-		SkippedCount:  len(batch.AppliedSkippedRows),
-		Entries:       entries,
-		SkippedRows:   importSkippedRowsFromService(batch.AppliedSkippedRows),
+		Replayed:      true,
+		// The immutable original commit summary is replayed without new writes.
+		NewlyImportedCount: 0,
+		SkippedCount:       len(batch.AppliedSkippedRows),
+		Entries:            entries,
+		SkippedRows:        importSkippedRowsFromService(batch.AppliedSkippedRows),
 	}
 	response.countSourceClassifications()
 	return response, nil

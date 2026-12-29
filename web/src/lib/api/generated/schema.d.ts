@@ -2745,7 +2745,10 @@ export interface components {
         groupName: string;
       }[];
       unresolvedCount: number;
+      /** @description Source rows without a durable claim in the selected ledger. */
       candidateCount: number;
+      /** @description Source rows already covered by a durable claim in the selected ledger, including distinct overlapping exports. */
+      alreadyImportedCount: number;
       automaticRefundCount: number;
       informationalZeroCount: number;
       automaticTransferCount: number;
@@ -2816,6 +2819,10 @@ export interface components {
       status: string;
       importedCount: number;
       skippedCount: number;
+      /** @description True when returning the original saved result from an already-applied exact batch; no new writes. */
+      replayed: boolean;
+      /** @description Number of entries newly inserted by this request, always zero on replay. Historical importedCount/skippedCount remain the original saved summary on replay. */
+      newlyImportedCount: number;
       automaticRefundCount: number;
       informationalZeroCount: number;
       automaticTransferCount: number;

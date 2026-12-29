@@ -225,3 +225,38 @@ func TestWacaiSubjectProjectionPreservesPersistedIdentity(t *testing.T) {
 	require.Equal(t, "Explicit subject", second.Rows[0].Member)
 	require.Empty(t, second.Rows[1].Member)
 }
+
+// TestWacaiHeaderOnlyExportsRequireValidSchema covers the legitimate zero-row
+// source without accepting empty or malformed headers in CSV or XLSX.
+func TestWacaiHeaderOnlyExportsRequireValidSchema(t *testing.T) {
+	service := NewService(NewMemoryStore())
+	ctx := context.Background()
+	actor := Actor{UserID: "synthetic-empty"}
+	testCases := []struct {
+		name  string
+		data  []byte
+		valid bool
+	}{
+		{"empty.csv", []byte("date,type,amount,currency,account\n"), true},
+		{"invalid.csv", []byte("date,account\n"), false},
+		{"blank.csv", []byte("\n"), false},
+		{"empty.xlsx", syntheticWacaiXLSXRecords(t, [][]string{{"date", "type", "amount", "currency", "account"}}), true},
+		{"invalid.xlsx", syntheticWacaiXLSXRecords(t, [][]string{{"date", "account"}}), false},
+		{"blank.xlsx", syntheticWacaiXLSXRecords(t, nil), false},
+	}
+	for _, tc := range testCases {
+		t.Run(tc.name, func(t *testing.T) {
+			batch, err := service.PreviewWacaiFile(ctx, PreviewRequest{Actor: actor, Filename: tc.name, Data: tc.data})
+			if !tc.valid {
+				require.ErrorIs(t, err, ErrInvalidInput)
+				return
+			}
+			require.NoError(t, err)
+			require.Empty(t, batch.Rows)
+			require.Zero(t, batch.ErrorCount)
+			require.Zero(t, batch.WarningCount)
+			require.Equal(t, BatchStatusPreview, batch.Status)
+			require.Empty(t, batch.DetectedSchema.Missing)
+		})
+	}
+}

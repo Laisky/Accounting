@@ -41,9 +41,8 @@ movement.
 
 Wacai transfer records can contain independently entered native amounts on
 each side. A complete opposite-sign pair whose debit equals the headline is
-preserved exactly. An unambiguous explicit currency marker in the destination
-account label can establish its native currency; multiple/conflicting markers or
-inconsistent account evidence require targeted confirmation. The original
+preserved exactly. Only an unambiguous explicit source currency marker in the destination
+account label can automatically establish a different native currency; multiple/conflicting markers require targeted confirmation. Equal-side unmarked transfers retain the original single source currency. Unequal unmarked sides require deliberate review. A same-name account created by an earlier partial import must never change native interpretation; account identities remain distinct by scope and currency. The original
 source amount, account labels and row identity remain immutable. Unequal
 automatic native transfers are unclassified, not guessed fees or exchange
 rates. A known matching native reporting currency provides exact valuation
