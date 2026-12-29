@@ -6,7 +6,7 @@ export type NativeBalance = {
   unresolvedLegs?: number;
 };
 
-export type NativeTotal = {
+type NativeTotal = {
   currency: string;
   cents: number;
 };
