@@ -1,4 +1,4 @@
-import { ChevronDown, Eye } from 'lucide-react';
+import { CircleUserRound } from 'lucide-react';
 import { type FormEvent, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ConfirmDialog } from '@/components/ui';
@@ -43,6 +43,7 @@ export function CreateBookForm({
 
   return (
     <form className="accountCreateForm" aria-label={t('mobile.accounts.createBook')} onSubmit={handleSubmit}>
+      <h2 className="accountFormTitle">{t('mobile.accounts.createBook')}</h2>
       <label>
         <span>{t('mobile.accounts.newBookName')}</span>
         <input maxLength={120} value={name} onChange={(event) => setName(event.target.value)} disabled={isBusy} />
@@ -116,12 +117,10 @@ export function BookMembersView({ book }: { book?: BookListItem }) {
 
   return (
     <article className="accountSection accountSectionOpen" aria-label={t('mobile.accounts.bookMembers')}>
-      <header className="accountSectionHeader">
+      <header className="accountSectionHeader bookMemberHeader">
         <span>
           {t('mobile.accounts.bookMembers')} <small>({members.length})</small>
         </span>
-        <strong>{members.length}</strong>
-        <ChevronDown size={18} />
       </header>
       {query.isError ? (
         <p className="bookMemberHint" role="alert">
@@ -133,11 +132,11 @@ export function BookMembersView({ book }: { book?: BookListItem }) {
           members.map((member) => (
             <li key={`${member.bookId}:${member.userId}`}>
               <span className="accountRowIcon">
-                <Eye size={20} />
+                <CircleUserRound size={20} />
               </span>
               <div>
                 <strong>{member.displayName || member.userId}</strong>
-                <small>{member.userId}</small>
+                {member.displayName && member.displayName !== member.userId ? <small>{member.userId}</small> : null}
               </div>
               <b>{t('mobile.accounts.roles.' + member.role, { defaultValue: member.role })}</b>
               {canManage && member.role !== 'owner' && member.userId !== actor.userId ? (
@@ -157,6 +156,7 @@ export function BookMembersView({ book }: { book?: BookListItem }) {
       </ul>
       {canManage ? (
         <form className="accountCreateForm" aria-label={t('mobile.accounts.addMember')} onSubmit={addMember}>
+          <h2 className="accountFormTitle">{t('mobile.accounts.addMember')}</h2>
           <label>
             <span>{t('mobile.accounts.memberUid')}</span>
             <input value={uid} onChange={(event) => setUid(event.target.value)} disabled={busy} maxLength={128} />

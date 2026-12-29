@@ -2,36 +2,38 @@
   display: grid;
   gap: 10px;
   padding: 18px 16px 22px;
-  background: var(--tone-98p5-0p004-180);
+  background: var(--surface-raised);
 }
 
 .categoryManager .emptyState {
-  color: var(--ink-on-light-muted);
+  color: var(--ink-muted);
 }
 
 .categoryCreateForm,
 .categoryEditList li {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(104px, 0.48fr);
-  gap: 10px;
-  padding: 12px;
-  border-radius: 12px;
-  background: var(--tone-100-0-0);
-  box-shadow: 0 10px 24px var(--tone-60-0p03-220-a10);
+  grid-template-columns: minmax(0, 1fr) minmax(122px, 0.65fr);
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface-raised);
+  box-shadow: none;
 }
 
 .categoryCreateForm label,
 .categoryEditList label {
-  display: grid;
-  gap: 6px;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  gap: var(--space-1);
 }
 
 .categoryCreateForm span,
 .categoryEditList span {
-  color: var(--ink-on-light-muted);
+  color: var(--ink-muted);
   font-size: 0.68rem;
-  font-weight: 860;
-  text-transform: uppercase;
+  font-weight: var(--font-weight-medium);
 }
 
 .categoryCreateForm input,
@@ -39,23 +41,25 @@
 .categoryEditList input,
 .categoryEditList select {
   min-width: 0;
-  min-height: 38px;
+  min-height: var(--tap-target);
+  margin-top: auto;
   padding: 0 10px;
-  border: 1px solid var(--tone-86-0p015-185);
+  border: 1px solid var(--border-strong);
   border-radius: 8px;
-  background: var(--tone-99-0p002-180);
-  color: var(--tone-20-0p035-235);
-  font-weight: 780;
+  background: var(--surface-raised);
+  color: var(--ink);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-medium);
 }
 
 .categoryCreateForm button {
   grid-column: 1 / -1;
-  min-height: 40px;
+  min-height: var(--tap-target);
   border-radius: 8px;
-  background: var(--tone-24-0p035-235);
-  color: var(--tone-99-0p002-180);
+  background: var(--accent);
+  color: var(--accent-ink);
   cursor: pointer;
-  font-weight: 900;
+  font-weight: var(--font-weight-semibold);
 }
 
 .categoryCreateForm button:disabled {
@@ -76,6 +80,13 @@
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 8px;
+}
+
+.categoryEditorActions button {
+  min-width: 0;
+  padding-inline: var(--space-2);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
 }
 
 .categoryArchived {

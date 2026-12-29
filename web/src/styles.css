@@ -28,6 +28,15 @@ button {
   border: 0;
 }
 
+:where(button, input, select, textarea, a):focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+:where(button, input, select, textarea):disabled {
+  cursor: not-allowed;
+}
+
 .shell {
   min-height: 100vh;
   padding: clamp(20px, 4vw, 48px);

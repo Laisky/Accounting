@@ -8,10 +8,10 @@
   place-items: center;
   min-height: 150px;
   padding: 22px 18px;
-  border: 1px dashed var(--tone-74-0p055-190);
+  border: 1px dashed var(--border-strong);
   border-radius: 12px;
-  background: var(--tone-99-0p006-180);
-  color: var(--tone-26-0p04-230);
+  background: var(--surface-raised);
+  color: var(--ink);
   text-align: center;
   cursor: pointer;
 }
@@ -25,26 +25,26 @@
 }
 
 .mobileImportDrop svg {
-  color: var(--tone-57-0p11-190);
+  color: var(--accent);
 }
 
 .mobileImportDrop strong {
   font-size: 1rem;
-  font-weight: 890;
+  font-weight: var(--font-weight-semibold);
   overflow-wrap: anywhere;
 }
 
 .mobileImportDrop span,
 .mobileImportEmpty span,
 .mobileImportRows small {
-  color: var(--tone-61-0p026-230);
+  color: var(--ink-muted);
   font-size: 0.84rem;
-  font-weight: 760;
+  font-weight: var(--font-weight-medium);
 }
 
 .mobileImportDropReady {
-  border-color: var(--tone-64-0p12-165);
-  background: var(--tone-96-0p024-165);
+  border-color: var(--selection-border);
+  background: var(--selection);
 }
 
 .mobileImportActions {
@@ -63,7 +63,7 @@
   background: var(--tone-95-0p032-165);
   color: var(--tone-34-0p09-160);
   font-size: 0.86rem;
-  font-weight: 830;
+  font-weight: var(--font-weight-semibold);
 }
 
 .mobileImportMessageError {
@@ -92,9 +92,10 @@
 .mobileImportMemberMappings {
   display: grid;
   gap: 8px;
-  padding: 12px;
-  border-radius: 12px;
-  background: var(--tone-100-0-0);
+  padding: var(--space-4);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface-raised);
 }
 
 .mobileImportDestination {
@@ -118,17 +119,17 @@
 
 .mobileImportMetrics span,
 .mobileImportDetected span {
-  color: var(--tone-58-0p025-230);
+  color: var(--ink-muted);
   font-size: 0.72rem;
-  font-weight: 860;
+  font-weight: var(--font-weight-semibold);
   text-transform: uppercase;
 }
 
 .mobileImportMetrics strong,
 .mobileImportDetected strong {
-  color: var(--tone-22-0p034-235);
+  color: var(--ink);
   font-size: 0.95rem;
-  font-weight: 860;
+  font-weight: var(--font-weight-semibold);
   overflow-wrap: anywhere;
 }
 
@@ -141,23 +142,23 @@
 }
 
 .mobileImportSectionHeader span {
-  color: var(--tone-22-0p034-235);
+  color: var(--ink);
   font-size: 0.96rem;
-  font-weight: 880;
+  font-weight: var(--font-weight-semibold);
 }
 
 .mobileImportSectionHeader strong {
-  color: var(--tone-56-0p095-165);
+  color: var(--accent);
   font-size: 0.78rem;
-  font-weight: 860;
+  font-weight: var(--font-weight-semibold);
   white-space: nowrap;
 }
 
 .mobileImportMemberMappings p {
   margin: 0;
-  color: var(--tone-48-0p03-230);
+  color: var(--ink-muted);
   font-size: 0.82rem;
-  font-weight: 720;
+  font-weight: var(--font-weight-regular);
 }
 
 .mobileImportDestination label,
@@ -169,9 +170,9 @@
 
 .mobileImportDestination label > span,
 .mobileImportCreateBook label > span {
-  color: var(--tone-58-0p025-230);
+  color: var(--ink-muted);
   font-size: 0.72rem;
-  font-weight: 860;
+  font-weight: var(--font-weight-semibold);
   text-transform: uppercase;
 }
 
@@ -179,15 +180,15 @@
 .mobileImportCreateBook input {
   width: 100%;
   min-width: 0;
-  height: 38px;
+  min-height: var(--tap-target);
   padding: 0 10px;
-  border: 1px solid var(--tone-88-0p013-220);
+  border: 1px solid var(--border-strong);
   border-radius: 8px;
-  background: var(--tone-98-0p004-220);
-  color: var(--tone-22-0p034-235);
+  background: var(--surface-raised);
+  color: var(--ink);
   font: inherit;
   font-size: 0.88rem;
-  font-weight: 760;
+  font-weight: var(--font-weight-medium);
 }
 
 .mobileImportDestination select:focus,
@@ -217,7 +218,7 @@
 }
 
 .mobileImportMappingRow span {
-  color: var(--tone-30-0p04-235);
+  color: var(--ink);
   font-size: 0.86rem;
   font-weight: 840;
   overflow-wrap: anywhere;
@@ -226,15 +227,15 @@
 .mobileImportMappingRow input {
   width: 100%;
   min-width: 0;
-  height: 38px;
+  min-height: var(--tap-target);
   padding: 0 10px;
-  border: 1px solid var(--tone-88-0p013-220);
+  border: 1px solid var(--border-strong);
   border-radius: 8px;
-  background: var(--tone-98-0p004-220);
-  color: var(--tone-22-0p034-235);
+  background: var(--surface-raised);
+  color: var(--ink);
   font: inherit;
   font-size: 0.88rem;
-  font-weight: 720;
+  font-weight: var(--font-weight-regular);
 }
 
 .mobileImportMappingRow input:focus {
@@ -244,9 +245,9 @@
 
 .mobileImportMappingRow small {
   grid-column: 2;
-  color: var(--tone-56-0p04-220);
+  color: var(--ink-muted);
   font-size: 0.75rem;
-  font-weight: 720;
+  font-weight: var(--font-weight-regular);
   overflow-wrap: anywhere;
 }
 
@@ -257,7 +258,7 @@
   justify-content: center;
   min-height: 80px;
   border-radius: 12px;
-  background: var(--tone-100-0-0);
+  background: var(--surface-raised);
 }
 
 .mobileImportRows {
@@ -266,7 +267,7 @@
   margin: 0;
   list-style: none;
   border-radius: 12px;
-  background: var(--tone-100-0-0);
+  background: var(--surface-raised);
 }
 
 .mobileImportRows li {
@@ -290,19 +291,19 @@
 }
 
 .mobileImportRows span {
-  color: var(--tone-62-0p025-230);
+  color: var(--ink-muted);
   font-size: 0.76rem;
   font-weight: 810;
 }
 
 .mobileImportRows strong {
-  color: var(--tone-23-0p034-235);
+  color: var(--ink);
   font-size: 0.98rem;
   overflow-wrap: anywhere;
 }
 
 .mobileImportRows b {
-  color: var(--tone-20-0p035-235);
+  color: var(--ink);
   font-size: 0.94rem;
   font-weight: 870;
   white-space: nowrap;
@@ -315,9 +316,9 @@
 .mobileImportRows p {
   grid-column: 1 / -1;
   margin: 0;
-  color: var(--tone-46-0p03-230);
+  color: var(--ink-muted);
   font-size: 0.8rem;
-  font-weight: 760;
+  font-weight: var(--font-weight-medium);
   overflow-wrap: anywhere;
 }
 
