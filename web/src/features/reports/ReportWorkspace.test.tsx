@@ -24,6 +24,7 @@ const fixtures = vi.hoisted(() => {
     name: 'Cash',
     type: 'cash',
     currency: 'USD',
+    currencies: ['USD'],
     sharedBookIds: ['book-1'],
     openingBalanceCents: 0,
     createdAt: '2026-07-01T00:00:00Z',

@@ -69,6 +69,13 @@ func registerAccountCategoryRoutes(api *gin.RouterGroup, ledgerService *ledger.S
 			respondLedgerError(c, log, err)
 			return
 		}
+		recordAuditEvent(c, auditService, audit.RecordRequest{
+			ActorID:    actor.UserID,
+			ActorEmail: actor.Email,
+			Action:     audit.ActionAccountCurrenciesUpdated,
+			TargetType: "account",
+			TargetID:   account.ID,
+		})
 		c.JSON(http.StatusOK, account)
 	})
 	api.GET("/books/:bookID/categories/:categoryID/account-usage", RequireSession(), func(c *gin.Context) {

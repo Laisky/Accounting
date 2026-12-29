@@ -103,7 +103,7 @@ The core product model is user-centered bookkeeping:
 - Accounts are personal to a user by default. A book entry can reference an account owned by the entry creator without making that account visible to every book member unless the user explicitly shares or exposes it through an aggregate view.
 - Book owners and administrators can remove a book share from an account. Removing a book member does not implicitly unshare accounts owned by that user; account visibility changes must be explicit and audited.
 - Accounts can be grouped by user-defined groups such as cash, savings, credit cards, loans, investments, payment platforms, stored-value cards, and receivables.
-- Accounts must carry currency. Entries must carry transaction currency, account currency, book reporting currency, and exchange-rate metadata when they differ.
+- Accounts have an immutable default currency, one or more enabled native currencies, and a separate native balance for each currency. The opening balance is denominated only in the default currency. Enabled currencies are extended without deleting historical currency balances. Entries carry transaction currency, selected enabled account currency, book reporting currency, and exchange-rate metadata when they differ. Explicit transfers preserve independent source and destination account/currency/amount legs; the same physical account may exchange between distinct enabled native currencies, but a same-account same-currency transfer is invalid. Native balances are never summed without explicit reporting valuation. Category account suggestions count non-informational entries for the exact active category in the current book, visible accounts only, capped at ten with stable account-ID tie breaking.
 - The webapp is the primary interface. CLI workflows should support administration, diagnostics, import automation, and future batch operations.
 
 ## Import Compatibility
@@ -361,6 +361,9 @@ Initial endpoints:
 | `GET` | `/api/v1/books/{bookID}/ledger/summary` | Authenticated book-scoped summary using explicit membership policy and optional UTC `start_date` / `end_date` day filters. |
 | `GET` | `/api/v1/accounts` | Authenticated paginated list of personal accounts owned by the current user. |
 | `POST` | `/api/v1/accounts` | Authenticated personal account creation with server-controlled id, owner, and timestamps. |
+| `PATCH` | `/api/v1/accounts/{accountID}/currencies` | Extend the owning user’s enabled native currency set while retaining historical currencies. |
+| `GET` | `/api/v1/accounts/balances` | Owner-scoped native balance rows, one per enabled account currency. |
+| `GET` | `/api/v1/books/{bookID}/categories/{categoryID}/account-usage` | At most ten visible source accounts ranked by exact category usage. |
 | `DELETE` | `/api/v1/accounts/{accountID}/shares/{bookID}` | Authenticated account unshare for book owners and administrators. |
 | `GET` | `/api/v1/accounts/groups` | Authenticated paginated list of personal account groups owned by the current user. |
 | `POST` | `/api/v1/accounts/groups` | Authenticated personal account group creation with server-controlled id, owner, and timestamps. |
