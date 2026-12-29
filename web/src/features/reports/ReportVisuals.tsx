@@ -501,9 +501,7 @@ function TrendChart({ rows, currencyCode }: { rows: TrendBucket[]; currencyCode:
 
         {isActive && activeRow ? (
           <div className="trendTooltip" style={{ left: `${tooltipLeft}%` }} aria-hidden="true">
-            <span className="trendTooltipPeriod" title={activeRow.id}>
-              {activeRow.label}
-            </span>
+            <span className="trendTooltipPeriod">{activeRow.id}</span>
             {visibleSeries.map((item) => (
               <span className={`trendTooltipRow trendTooltipRow-${item.id}`} key={item.id}>
                 <em>{item.label}</em>

@@ -285,6 +285,10 @@ describe('ReportWorkspace', () => {
     // The scrubber announces every series at the active period.
     expect(slider).toHaveAttribute('aria-valuetext', expect.stringContaining('Income'));
     expect(slider).toHaveAttribute('aria-valuetext', expect.stringContaining('Balance'));
+    fireEvent.focus(slider);
+    fireEvent.keyDown(slider, { key: 'Home' });
+    expect(container.querySelector('.trendTooltipPeriod')).toHaveTextContent('2026-07-01');
+    expect(slider).toHaveAttribute('aria-valuetext', expect.stringContaining('2026-07-01'));
 
     // Legend buttons toggle each line's visibility.
     const incomeToggle = within(panel).getByRole('button', { name: 'Income' });
