@@ -2737,6 +2737,8 @@ export interface components {
       direction: 'income' | 'expense';
       sortOrder: number;
       archived: boolean;
+      /** @description Derived stable localization identity for canonical category paths. */
+      catalogKey?: string;
       rawSourceName?: string;
       /** Format: date-time */
       createdAt: string;

@@ -124,7 +124,7 @@ export function CategoryManager({
             <p className="emptyState">{t('mobile.categories.notFound')}</p>
           ) : (
             <CategoryEditor
-              key={mode === 'create' ? 'create' : categoryId}
+              key={mode === 'create' ? 'create' : categoryId + ':' + category?.name}
               category={mode === 'edit' ? category : undefined}
               categories={categories}
               defaultDirection={defaultDirection}
@@ -307,7 +307,7 @@ function CategoryEditor({
       await onUpdateCategory(category.id, {
         archived: draft.archived,
         direction: draft.direction,
-        name: draft.name.trim(),
+        ...(draft.name.trim() !== category.name ? { name: draft.name.trim() } : {}),
         parentId: draft.parentId,
       });
     } else if (

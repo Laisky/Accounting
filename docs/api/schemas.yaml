@@ -521,6 +521,9 @@ Category:
     direction: { type: string, enum: [income, expense] }
     sortOrder: { type: integer }
     archived: { type: boolean }
+    catalogKey:
+      type: string
+      description: Derived stable localization identity for canonical category paths.
     rawSourceName: { type: string }
     createdAt: { type: string, format: date-time }
     updatedAt: { type: string, format: date-time }

@@ -214,6 +214,7 @@ func (s *Service) ListCategories(ctx context.Context, request ListCategoriesRequ
 		return Page[Category]{}, errors.Wrap(err, "load categories")
 	}
 
+	annotateCategoryCatalogKeys(categories)
 	return paginate(categories, request.Page, request.PageSize), nil
 }
 

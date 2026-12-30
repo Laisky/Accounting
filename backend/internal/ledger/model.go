@@ -128,6 +128,7 @@ type Category struct {
 	Direction     CategoryDirection `json:"direction"`
 	SortOrder     int               `json:"sortOrder"`
 	Archived      bool              `json:"archived"`
+	CatalogKey    string            `json:"catalogKey,omitempty"`
 	RawSourceName string            `json:"rawSourceName,omitempty"`
 	CreatedAt     time.Time         `json:"createdAt"`
 	UpdatedAt     time.Time         `json:"updatedAt"`

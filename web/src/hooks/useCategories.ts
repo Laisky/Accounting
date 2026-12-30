@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   createCategory,
@@ -13,10 +14,17 @@ import { queryKeys } from './queryKeys';
 
 // useCategoriesQuery loads a book's categories through the shared Query cache.
 export function useCategoriesQuery(bookId: string | undefined) {
+  const { t } = useTranslation();
   return useQuery({
     enabled: Boolean(bookId),
     queryFn: () => fetchCategories(bookId ?? ''),
     queryKey: queryKeys.categories.list(bookId ?? 'none'),
+    select: (categories) =>
+      categories.map((category) =>
+        category.catalogKey
+          ? { ...category, name: t(`categoryCatalog.${category.catalogKey}`, { defaultValue: category.name }) }
+          : category,
+      ),
   });
 }
 
