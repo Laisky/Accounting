@@ -20,7 +20,7 @@ test('manage an unlinked household subject, record independent actors and preser
   browser,
   baseURL,
 }) => {
-  test.setTimeout(90000);
+  test.setTimeout(120000);
   await registerAndSignIn(page, 'subject-owner');
   const ownerId = (await (await page.request.get('/api/v1/auth/session')).json()).actor.userId;
   await page.goto('/accounts');

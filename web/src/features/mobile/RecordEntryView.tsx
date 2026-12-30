@@ -724,7 +724,13 @@ export function RecordEntryView() {
           </div>
         ) : categorySheetMode === 'select' && !categoryBookReady ? (
           <p className="emptyState">
-            {t(categoryBookLoading ? 'mobile.categories.loading' : 'mobile.categories.forbidden')}
+            {t(
+              categoryBookLoading
+                ? 'mobile.categories.loading'
+                : categoryBookId
+                  ? 'mobile.categories.forbidden'
+                  : 'common.noBookYet',
+            )}
           </p>
         ) : categorySheetMode === 'select' ? (
           <CategorySheet

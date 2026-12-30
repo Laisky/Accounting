@@ -60,6 +60,19 @@ test('Record fields avoid native select menus, show single-value currency and pr
   // The category grid may scroll, but the whole transaction-details group
   // must fit with the keypad, with every field's label and value unclipped.
   await page.setViewportSize({ width: isMobile ? 390 : 1440, height: isMobile ? 760 : 900 });
+  if (isMobile) {
+    // The visualViewport listener updates the CSS app height on the next frame.
+    await expect
+      .poll(() =>
+        page.evaluate(() =>
+          Math.abs(
+            Number.parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--app-viewport-height')) -
+              window.innerHeight,
+          ),
+        ),
+      )
+      .toBeLessThanOrEqual(1);
+  }
   const layout = await page.locator('.recordComposer').evaluate((composer) => {
     const bounds = (node: Element) => node.getBoundingClientRect();
     const details = composer.querySelector('.recordFields')!;

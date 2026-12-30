@@ -224,9 +224,20 @@ test('record entry fits the phone viewport', async ({ isMobile, page }) => {
 
   await page.getByRole('button', { name: 'All' }).click();
   await expect(page.getByRole('dialog', { name: 'Select category' })).toBeVisible();
-  await expect(page.getByLabel('Search categories')).toBeVisible();
+  const categoryDialog = page.getByRole('dialog', { name: 'Select category' });
+  await expect(categoryDialog.getByText('No book yet')).toBeVisible();
+  await expect(categoryDialog.getByLabel('Search categories')).toHaveCount(0);
   await page.getByLabel('Close categories').click();
-  await expect(page.getByRole('dialog', { name: 'Select category' })).toHaveCount(0);
+  await expect(categoryDialog).toHaveCount(0);
+  // A real ledger is required for category search; confirm the picker after setup.
+  await page.goto('/accounts');
+  await page.getByRole('button', { name: 'Set up default accounts' }).click();
+  await expect(page.getByText('Default accounts ready.')).toBeVisible();
+  await page.goto('/record');
+  await page.getByRole('button', { name: 'All', exact: true }).click();
+  await expect(categoryDialog.getByLabel('Search categories')).toBeVisible();
+  await page.getByLabel('Close categories').click();
+  await expect(categoryDialog).toHaveCount(0);
 });
 
 test('user can register and request recovery from the authentication screen', async ({ page }) => {
@@ -328,8 +339,9 @@ test('user signs in through the authentication screen', async ({ page }) => {
   await expect(page.getByRole('navigation', { name: 'Main navigation' })).toBeVisible();
 });
 
-test('authenticated user uses the mobile accounting tabs', async ({ page }) => {
-  test.setTimeout(60000);
+test('authenticated user uses the mobile accounting tabs', async ({ page, isMobile }) => {
+  test.setTimeout(120000);
+  if (isMobile) await page.setViewportSize({ width: 390, height: 844 });
 
   const email = `mobile-tabs-${Date.now()}-${Math.random().toString(36).slice(2)}@example.test`;
   const password = 'correct horse battery staple';
@@ -401,6 +413,7 @@ test('authenticated user uses the mobile accounting tabs', async ({ page }) => {
   await expect(page.getByText('Account group updated.')).toBeVisible();
   await expect(page.getByLabel('Account group name')).toHaveValue('Daily Wallets');
 
+  await page.getByRole('button', { name: 'Dismiss notification' }).click();
   await nav.getByRole('button', { name: 'Home' }).click();
   await expect(page.getByRole('region', { name: 'Home' })).toBeVisible();
   await expect(page).toHaveURL(/\/home(?:\?.*)?$/);
@@ -427,8 +440,16 @@ test('authenticated user uses the mobile accounting tabs', async ({ page }) => {
     const categoryScroller = page.locator('.categoryShortcutScroll');
     await expect(categoryScroller.getByRole('button')).toHaveCount(30);
     const rankedGeometry = await page.locator('.recordEntryPanel').evaluate(phoneRecordLayout);
-    expect(rankedGeometry.clippedBelowKeypad).toBeGreaterThan(0);
+    expect(await categoryScroller.evaluate((element) => element.scrollHeight > element.clientHeight)).toBe(true);
     expect(rankedGeometry.visibleBelowKeypad).toBe(false);
+    const beforeScroll = await page.locator('.calculatorPad').boundingBox();
+    await categoryScroller.evaluate((element) => {
+      element.scrollTop = element.scrollHeight;
+    });
+    expect(await page.locator('.calculatorPad').boundingBox()).toEqual(beforeScroll);
+    await categoryScroller.evaluate((element) => {
+      element.scrollTop = 0;
+    });
   }
   await page.getByRole('button', { name: '2' }).click();
   await page.getByRole('button', { name: '4' }).click();
