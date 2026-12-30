@@ -384,6 +384,7 @@ export function RecordEntryView() {
                 key={shortcut.category.id}
                 type="button"
                 className={selectedCategory?.id === shortcut.category.id ? 'categoryShortcutActive' : ''}
+                title={shortcut.category.name}
                 onClick={() => applyCategoryPreference(shortcut.category)}
               >
                 <span>{categoryIcon(shortcut.category.name)}</span>

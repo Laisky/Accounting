@@ -36,7 +36,8 @@ test('Record shows the ledger-wide top 30 categories, scrolls independently and 
     return { id: (await r.json()).id as string, name };
   };
   const cats = [];
-  for (let i = 0; i < 35; i++) cats.push(await createCategory(book, 'Popular ' + i, 'expense', i));
+  for (let i = 0; i < 35; i++)
+    cats.push(await createCategory(book, 'Popular ' + i + (i % 2 ? ' 自由学习' : ' gyp'), 'expense', i));
   const income = await createCategory(book, 'Salary test', 'income', 0);
   const outside = await createCategory(other, 'Other test', 'expense', 0);
   const add = async (b: string, s: string, id: string, type: string, n: number, old: boolean) => {
@@ -77,10 +78,52 @@ test('Record shows the ledger-wide top 30 categories, scrolls independently and 
   await expect(buttons.nth(0)).toHaveText(/Popular 34/);
   await expect(buttons.nth(1)).toHaveText(/Popular 32/);
   await expect(buttons.nth(2)).toHaveText(/Popular 33/);
-  const metrics = await scroller.evaluate((e) => ({ height: e.clientHeight, scroll: e.scrollHeight }));
-  expect(metrics.height).toBeLessThanOrEqual(isMobile ? 162 : 218);
-  expect(metrics.height).toBeGreaterThanOrEqual(112);
-  if (isMobile) expect(metrics.scroll).toBeGreaterThan(metrics.height);
+  await expect(buttons.nth(0)).toHaveAttribute('title', cats[34]!.name);
+  async function expectCompleteLabelsAndBoundedRows() {
+    const metrics = await scroller.evaluate((e) => {
+      const style = getComputedStyle(e);
+      const rowHeight = Number.parseFloat(style.gridAutoRows);
+      const gap = Number.parseFloat(style.rowGap);
+      const rows = Array.from(e.querySelectorAll('button')).map((button) => {
+        const label = button.querySelector('b')!;
+        const range = document.createRange();
+        range.selectNodeContents(label);
+        const text = range.getBoundingClientRect();
+        const target = button.getBoundingClientRect();
+        const box = label.getBoundingClientRect();
+        return {
+          text: label.textContent,
+          labelHeight: box.height,
+          lineHeight: Number.parseFloat(getComputedStyle(label).lineHeight),
+          labelBottom: box.bottom,
+          textBottom: text.bottom,
+          textTop: text.top,
+          labelTop: box.top,
+          buttonBottom: target.bottom,
+        };
+      });
+      return { height: e.clientHeight, scroll: e.scrollHeight, rowHeight, gap, rows };
+    });
+    const visibleRows = (metrics.height + metrics.gap) / (metrics.rowHeight + metrics.gap);
+    expect(visibleRows).toBeLessThanOrEqual((isMobile ? 3 : 4) + 0.05);
+    expect(visibleRows).toBeGreaterThanOrEqual((isMobile ? 3 : 4) - 0.05);
+    if (isMobile) expect(metrics.scroll).toBeGreaterThan(metrics.height);
+    for (const row of metrics.rows) {
+      expect.soft(row.labelHeight + 1, 'complete line box: ' + row.text).toBeGreaterThanOrEqual(row.lineHeight);
+      expect.soft(row.textBottom, 'unclipped glyphs: ' + row.text).toBeLessThanOrEqual(row.labelBottom + 1);
+      expect.soft(row.textTop + 1, 'top glyphs: ' + row.text).toBeGreaterThanOrEqual(row.labelTop);
+      expect.soft(row.labelBottom, 'label inside button: ' + row.text).toBeLessThanOrEqual(row.buttonBottom + 1);
+    }
+  }
+  await expectCompleteLabelsAndBoundedRows();
+  // Enlarge the user's text independently of viewport width; fixed pixel rows must not crop it.
+  await page.evaluate(() => {
+    document.documentElement.style.fontSize = '200%';
+  });
+  await expectCompleteLabelsAndBoundedRows();
+  await page.evaluate(() => {
+    document.documentElement.style.fontSize = '';
+  });
   await buttons.last().click();
   await expect(page.getByRole('region', { name: 'Selected category' })).toContainText(
     (await buttons.last().innerText()).trim().split('\n').at(-1)!,
