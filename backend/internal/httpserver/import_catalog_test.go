@@ -25,6 +25,8 @@ func TestExpandedWacaiCatalogue(t *testing.T) {
 		{"医教/幼儿教育", "Work & Study/Early Childhood Education", ledger.CategoryDirectionExpense},
 		{"生意/运营费", "Business Expenses/Operating Expenses", ledger.CategoryDirectionExpense},
 		{"兼职外快", "Work Income/Freelance", ledger.CategoryDirectionIncome},
+		{"Drinks & Fruit", "Food & Dining/Drinks & Fruit", ledger.CategoryDirectionExpense},
+		{"Stationery & Toys", "Shopping/Stationery & Toys", ledger.CategoryDirectionExpense},
 	} {
 		t.Run(tc.source, func(t *testing.T) {
 			path := wacaiCategoryPath(categories, tc.source, tc.direction)
