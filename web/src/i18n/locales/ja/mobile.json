@@ -142,6 +142,18 @@
       "total": "合計 {{amount}}"
     },
     "categories": {
+      "edit": "カテゴリを編集",
+      "editNamed": "{{name}} を編集",
+      "expand": "{{name}} を展開",
+      "collapse": "{{name}} を折りたたむ",
+      "back": "カテゴリに戻る",
+      "parent": "親カテゴリ",
+      "noParent": "最上位カテゴリ",
+      "archived": "アーカイブ済み",
+      "notFound": "この帳簿にカテゴリが見つかりません。",
+      "forbidden": "この帳簿ではカテゴリ管理を利用できません。",
+      "loading": "カテゴリを読み込み中…",
+      "directionLocked": "サブカテゴリがあるカテゴリは取引の種類を変更できません。",
       "archive": "Archive",
       "create": "Create category",
       "direction": "Direction",

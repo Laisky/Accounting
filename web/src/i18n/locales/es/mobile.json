@@ -142,6 +142,18 @@
       "total": "Total {{amount}}"
     },
     "categories": {
+      "edit": "Editar categoría",
+      "editNamed": "Editar {{name}}",
+      "expand": "Expandir {{name}}",
+      "collapse": "Contraer {{name}}",
+      "back": "Volver a las categorías",
+      "parent": "Categoría superior",
+      "noParent": "Categoría principal",
+      "archived": "Archivada",
+      "notFound": "No se encontró la categoría en este libro.",
+      "forbidden": "La gestión de categorías no está disponible para este libro.",
+      "loading": "Cargando categorías…",
+      "directionLocked": "Una categoría con subcategorías no puede cambiar el tipo de transacción.",
       "archive": "Archive",
       "create": "Create category",
       "direction": "Direction",

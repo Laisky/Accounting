@@ -340,9 +340,13 @@ describe('App', () => {
     const reopenedSheet = await screen.findByRole('dialog', { name: 'Select category' });
     fireEvent.click(within(reopenedSheet).getByText('Manage categories'));
     const manager = await screen.findByRole('dialog', { name: 'Manage categories' });
-    const diningRow = within(manager).getByLabelText('Name for Dining').closest('li') as HTMLElement;
-    fireEvent.change(within(diningRow).getByLabelText('Name for Dining'), { target: { value: 'Meals' } });
-    fireEvent.click(within(diningRow).getByRole('button', { name: 'Save category' }));
+    expect(within(manager).queryByLabelText('Name for Dining')).not.toBeInTheDocument();
+    expect(within(manager).queryByRole('button', { name: 'Edit Dining' })).not.toBeInTheDocument();
+    fireEvent.click(within(manager).getByRole('button', { name: 'Expand Food' }));
+    fireEvent.click(within(manager).getByRole('button', { name: 'Edit Dining' }));
+    const editor = await screen.findByRole('dialog', { name: 'Edit category' });
+    fireEvent.change(within(editor).getByLabelText('Name for Dining'), { target: { value: 'Meals' } });
+    fireEvent.click(within(editor).getByRole('button', { name: 'Save category' }));
 
     expect(await screen.findByText('Category updated.')).toBeInTheDocument();
     expect(fetch).toHaveBeenCalledWith('/api/v1/books/book-1/categories/category-1', {
@@ -381,11 +385,14 @@ describe('App', () => {
     expect(await openRecordTab()).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Manage categories' }));
     await waitFor(() => expect(screen.getByRole('region', { name: 'Categories' })).toBeInTheDocument());
-    fireEvent.change(screen.getByLabelText('Category name'), { target: { value: 'Fuel' } });
     fireEvent.click(screen.getByRole('button', { name: 'Create category' }));
+    const create = await screen.findByRole('dialog', { name: 'Create category' });
+    fireEvent.change(within(create).getByLabelText('Category name'), { target: { value: 'Fuel' } });
+    fireEvent.click(within(create).getByRole('button', { name: 'Create category' }));
 
     expect(await screen.findByText('Category created.')).toBeInTheDocument();
-    expect(await screen.findByLabelText('Name for Fuel')).toBeInTheDocument();
+    const manager = await screen.findByRole('dialog', { name: 'Manage categories' });
+    expect(await within(manager).findByRole('button', { name: 'Edit Fuel' })).toBeInTheDocument();
     expect(fetch).toHaveBeenCalledWith('/api/v1/books/book-1/categories', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -397,9 +404,10 @@ describe('App', () => {
       body: expect.stringContaining('"direction":"expense"'),
     });
 
-    const fuelRow = screen.getByLabelText('Name for Fuel').closest('li') as HTMLElement;
-    fireEvent.change(within(fuelRow).getByLabelText('Name for Fuel'), { target: { value: 'Road fuel' } });
-    fireEvent.click(within(fuelRow).getByRole('button', { name: 'Save category' }));
+    fireEvent.click(within(manager).getByRole('button', { name: 'Edit Fuel' }));
+    const fuelEditor = await screen.findByRole('dialog', { name: 'Edit category' });
+    fireEvent.change(within(fuelEditor).getByLabelText('Name for Fuel'), { target: { value: 'Road fuel' } });
+    fireEvent.click(within(fuelEditor).getByRole('button', { name: 'Save category' }));
 
     expect(await screen.findByText('Category updated.')).toBeInTheDocument();
     expect(fetch).toHaveBeenCalledWith('/api/v1/books/book-1/categories/category-created', {
@@ -408,13 +416,12 @@ describe('App', () => {
       body: expect.stringContaining('"name":"Road fuel"'),
     });
 
-    const renamedRow = await screen.findByLabelText('Name for Road fuel');
-    const row = renamedRow.closest('li') as HTMLElement;
-    fireEvent.click(within(row).getByRole('button', { name: 'Archive' }));
-    fireEvent.click(within(row).getByRole('button', { name: 'Save category' }));
+    await within(fuelEditor).findByLabelText('Name for Road fuel');
+    fireEvent.click(within(fuelEditor).getByRole('button', { name: 'Archive' }));
+    fireEvent.click(within(fuelEditor).getByRole('button', { name: 'Save category' }));
 
     expect(await screen.findByText('Category updated.')).toBeInTheDocument();
-    expect(within(row).getByRole('button', { name: 'Restore' })).toBeInTheDocument();
+    expect(within(fuelEditor).getByRole('button', { name: 'Restore' })).toBeInTheDocument();
     expect(fetch).toHaveBeenCalledWith('/api/v1/books/book-1/categories/category-created', {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },

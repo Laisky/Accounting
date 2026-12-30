@@ -2,7 +2,7 @@ import { Camera, ChevronDown, List, Search, Settings2 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
-import { useNavigate } from 'react-router';
+import { useLocation, useNavigate, useSearchParams } from 'react-router';
 import { localInputTimestamp } from '@/lib/timestamp';
 import { useBook } from '@/contexts/BookContext';
 import { useNotice } from '@/contexts/NoticeContext';
@@ -78,7 +78,17 @@ const recordTypes: Array<{ id: RecordType; entryType: string }> = [
 export function RecordEntryView() {
   const { t } = useTranslation();
   const navigate = useNavigate();
-  const { books, selectedBook, selectedBookId, setSelectedBookId, bookCurrency, canManageCategories } = useBook();
+  const categoryLocation = useLocation();
+  const [categoryParams, setCategoryParams] = useSearchParams();
+  const {
+    books,
+    selectedBook,
+    selectedBookId,
+    setSelectedBookId,
+    bookCurrency,
+    canManageCategories,
+    isFoundationLoading,
+  } = useBook();
   const { notifyError, notifyStatus } = useNotice();
   const allAccounts = useAccountsQuery().data;
   const accounts = useMemo(
@@ -86,7 +96,8 @@ export function RecordEntryView() {
     [allAccounts, selectedBook],
   );
   const activeSubjects = (useBookSubjectsQuery(selectedBook?.id).data ?? []).filter((subject) => !subject.archived);
-  const categories = useCategoriesQuery(selectedBook?.id).data ?? [];
+  const categoriesQuery = useCategoriesQuery(selectedBook?.id);
+  const categories = categoriesQuery.data ?? [];
   const recentEntries = useRecentEntriesQuery(selectedBook?.id).data?.entries ?? [];
   const createEntryMutation = useCreateEntryMutation();
   const createCategoryMutation = useCreateCategoryMutation();
@@ -138,29 +149,33 @@ export function RecordEntryView() {
 
   // onCreateCategory adds a category to the selected book.
   async function onCreateCategory(input: CategoryCreateInput) {
-    if (!selectedBook) {
+    if (!selectedBook || !canManageCategories || !categoryBookReady) {
       notifyError(t('mobile.error.categoryCreateFailed'));
-      return;
+      return false;
     }
     try {
       await createCategoryMutation.mutateAsync({ bookId: selectedBook.id, input });
       notifyStatus(t('mobile.status.categoryCreated'));
+      return true;
     } catch {
       notifyError(t('mobile.error.categoryCreateFailed'));
+      return false;
     }
   }
 
   // onUpdateCategory patches a category in the selected book.
   async function onUpdateCategory(categoryId: string, input: CategoryUpdateInput) {
-    if (!selectedBook) {
+    if (!selectedBook || !canManageCategories || !categoryBookReady) {
       notifyError(t('mobile.error.categoryUpdateFailed'));
-      return;
+      return false;
     }
     try {
       await updateCategoryMutation.mutateAsync({ bookId: selectedBook.id, categoryId, input });
       notifyStatus(t('mobile.status.categoryUpdated'));
+      return true;
     } catch {
       notifyError(t('mobile.error.categoryUpdateFailed'));
+      return false;
     }
   }
   const [recordType, setRecordType] = useState<RecordType>('expense');
@@ -191,12 +206,70 @@ export function RecordEntryView() {
   const [amountExpression, setAmountExpression] = useState('0');
   const [note, setNote] = useState('');
   const [occurredAt, setOccurredAt] = useState(() => toDateTimeLocalValue(new Date()));
-  const [categorySheetMode, setCategorySheetMode] = useState<'select' | 'manage' | null>(null);
+  const rawCategoryMode = categoryParams.get('categories');
+  const categorySheetMode =
+    rawCategoryMode === 'select' ||
+    rawCategoryMode === 'manage' ||
+    rawCategoryMode === 'edit' ||
+    rawCategoryMode === 'create'
+      ? rawCategoryMode
+      : null;
+  const categoryId = categoryParams.get('categoryId') ?? '';
+  const categoryBookId = categoryParams.get('categoryBook') || selectedBookId;
+  const categoryBook = books.find((book) => book.id === categoryBookId);
+  const categoryBookReady = Boolean(categoryBook) && categoryBookId === selectedBookId;
+  const categoryBookLoading =
+    isFoundationLoading || (Boolean(categoryBook) && !categoryBookReady) || categoriesQuery.isLoading;
+
+  // Restore the ledger named by a shared category-dialog URL before exposing its contents or mutations.
+  useEffect(() => {
+    if (categorySheetMode && categoryBook && categoryBookId !== selectedBookId) setSelectedBookId(categoryBookId);
+  }, [categorySheetMode, categoryBook, categoryBookId, selectedBookId, setSelectedBookId]);
+
+  const setCategorySheetMode = useCallback(
+    (mode: 'select' | 'manage' | 'edit' | 'create' | null, id = '', replace = false) => {
+      setCategoryParams(
+        (current) => {
+          const next = new URLSearchParams(current);
+          if (mode) {
+            next.set('categories', mode);
+            next.delete('account');
+            if (categoryBookId) next.set('categoryBook', categoryBookId);
+            if (mode === 'edit' && id) next.set('categoryId', id);
+            else next.delete('categoryId');
+          } else {
+            next.delete('categories');
+            next.delete('categoryId');
+            next.delete('categoryBook');
+          }
+          return next;
+        },
+        {
+          replace,
+          state: {
+            ...(categoryLocation.state ?? {}),
+            categoryFromManage: categorySheetMode === 'manage' && (mode === 'edit' || mode === 'create'),
+          },
+        },
+      );
+    },
+    [setCategoryParams, categoryBookId, categoryLocation.state, categorySheetMode],
+  );
+  const closeCategorySheetAction = useRef<() => void>(() => undefined);
+  useEffect(() => {
+    closeCategorySheetAction.current = () => setCategorySheetMode(null, '', true);
+  }, [setCategorySheetMode]);
+  const closeCategorySheet = useCallback(() => closeCategorySheetAction.current(), []);
+  const backToCategoryManager = useCallback(() => {
+    if (categoryLocation.state?.categoryFromManage) navigate(-1);
+    else setCategorySheetMode('manage', '', true);
+  }, [categoryLocation.state, navigate, setCategorySheetMode]);
   const managerRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    if (categorySheetMode === 'manage') managerRef.current?.querySelector<HTMLInputElement>('input')?.focus();
-  }, [categorySheetMode]);
-  const closeCategorySheet = useCallback(() => setCategorySheetMode(null), [setCategorySheetMode]);
+    if (categorySheetMode && categorySheetMode !== 'select' && !categoryBookLoading) {
+      managerRef.current?.querySelector<HTMLInputElement>('input')?.focus();
+    }
+  }, [categorySheetMode, categoryId, categoryBookLoading]);
 
   const visibleCategories = useMemo(() => filterCategories(categories, recordType), [categories, recordType]);
   const parentCategoryIds = useMemo(() => categoryParentIds(categories), [categories]);
@@ -615,23 +688,39 @@ export function RecordEntryView() {
       <Sheet
         open={categorySheetMode !== null}
         title={t(
-          categorySheetMode === 'manage' ? 'mobile.record.manageCategories' : 'mobile.record.categorySheetTitle',
+          categorySheetMode === 'edit'
+            ? 'mobile.categories.edit'
+            : categorySheetMode === 'create'
+              ? 'mobile.categories.create'
+              : categorySheetMode === 'manage'
+                ? 'mobile.record.manageCategories'
+                : 'mobile.record.categorySheetTitle',
         )}
         closeLabel={t('mobile.record.closeCategories')}
         onClose={closeCategorySheet}
       >
-        {categorySheetMode === 'manage' ? (
+        {categorySheetMode && categorySheetMode !== 'select' ? (
           <div className="recordCategoryManager" ref={managerRef}>
             <CategoryManager
-              key={categoryCreateDirection}
-              canManageCategories={canManageCategories}
-              categories={categories}
+              key={categoryBookId}
+              canManageCategories={canManageCategories && categoryBookReady}
+              categories={categoryBookReady ? categories : []}
               defaultDirection={categoryCreateDirection}
               isBusy={isBusy}
+              isLoading={categoryBookLoading}
+              mode={categorySheetMode}
+              categoryId={categoryId}
+              onBack={backToCategoryManager}
+              onEdit={(id) => setCategorySheetMode('edit', id)}
+              onCreate={() => setCategorySheetMode('create')}
               onCreateCategory={onCreateCategory}
               onUpdateCategory={onUpdateCategory}
             />
           </div>
+        ) : categorySheetMode === 'select' && !categoryBookReady ? (
+          <p className="emptyState">
+            {t(categoryBookLoading ? 'mobile.categories.loading' : 'mobile.categories.forbidden')}
+          </p>
         ) : categorySheetMode === 'select' ? (
           <CategorySheet
             canManageCategories={canManageCategories}

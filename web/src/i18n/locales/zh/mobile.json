@@ -142,6 +142,18 @@
       "total": "合计 {{amount}}"
     },
     "categories": {
+      "edit": "编辑分类",
+      "editNamed": "编辑 {{name}}",
+      "expand": "展开 {{name}}",
+      "collapse": "折叠 {{name}}",
+      "back": "返回分类",
+      "parent": "上级分类",
+      "noParent": "一级分类",
+      "archived": "已归档",
+      "notFound": "此账本中未找到分类。",
+      "forbidden": "无法管理此账本的分类。",
+      "loading": "正在加载分类…",
+      "directionLocked": "包含子分类的分类不能更改收支类型。",
       "archive": "停用",
       "create": "新建分类",
       "direction": "收支类型",

@@ -142,6 +142,18 @@
       "total": "Total {{amount}}"
     },
     "categories": {
+      "edit": "Edit category",
+      "editNamed": "Edit {{name}}",
+      "expand": "Expand {{name}}",
+      "collapse": "Collapse {{name}}",
+      "back": "Back to categories",
+      "parent": "Parent category",
+      "noParent": "Top-level category",
+      "archived": "Archived",
+      "notFound": "Category not found in this ledger.",
+      "forbidden": "Category management is not available for this ledger.",
+      "loading": "Loading categories…",
+      "directionLocked": "A category with subcategories cannot change transaction type.",
       "archive": "Archive",
       "create": "Create category",
       "direction": "Transaction type",
