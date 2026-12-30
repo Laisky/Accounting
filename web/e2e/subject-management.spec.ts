@@ -71,7 +71,16 @@ test('manage an unlinked household subject, record independent actors and preser
           ).linkedMemberUserId,
       )
       .toBe(otherId);
-    await row.getByLabel('Linked member (optional)').selectOption('');
+    // The API poll can observe the committed update before the browser has
+    // settled its mutation and remounted the row with the new saved baseline.
+    const linkedMember = row.getByLabel('Linked member (optional)');
+    await expect(page.getByText('Subject updated.', { exact: true })).toBeVisible();
+    await expect(row.locator('.bookMemberHint')).toHaveText('Synthetic member');
+    await expect(linkedMember).toHaveValue(otherId);
+    await expect(linkedMember).toBeEnabled();
+    await linkedMember.selectOption('');
+    await expect(linkedMember).toHaveValue('');
+    await expect(row.getByRole('button', { name: 'Save subject' })).toBeEnabled();
     await row.getByRole('button', { name: 'Save subject' }).click();
     await expect
       .poll(
