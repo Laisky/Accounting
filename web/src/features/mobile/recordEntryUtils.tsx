@@ -11,6 +11,11 @@ import {
   ParkingCircle,
   PiggyBank,
   Smartphone,
+  ShoppingBasket,
+  GraduationCap,
+  HeartPulse,
+  Plane,
+  Coffee,
   Trash2,
   Utensils,
 } from 'lucide-react';
@@ -28,6 +33,7 @@ type CategoryShortcut = {
 type CategoryGroup = {
   id: string;
   title: string;
+  iconKey?: string;
   categories: Category[];
 };
 
@@ -110,7 +116,12 @@ export function buildCategoryGroups(
     const parent = category.parentId ? parentById.get(category.parentId) : undefined;
     const groupId = parent ? `parent-${parent.id}` : `direction-${category.direction}`;
     const title = parent?.name ?? categoryDirectionLabel(category.direction, t);
-    const group: CategoryGroup = groups.get(groupId) ?? { id: groupId, title, categories: [] };
+    const group: CategoryGroup = groups.get(groupId) ?? {
+      id: groupId,
+      title,
+      iconKey: parent?.catalogKey ?? parent?.name ?? category.direction,
+      categories: [],
+    };
     group.categories.push(category);
     groups.set(groupId, group);
   }
@@ -191,7 +202,19 @@ export function categoryIcon(value: string): ReactNode {
   if (normalized.includes('borrow') || normalized.includes('loan')) {
     return <PiggyBank size={22} />;
   }
-  if (normalized.includes('lunch') || normalized.includes('dining') || normalized.includes('dinner')) {
+  if (normalized.includes('groceries') || normalized.includes('fruit') || normalized.includes('shopping')) {
+    return <ShoppingBasket size={22} />;
+  }
+  if (normalized.includes('coffee') || normalized.includes('drinks')) {
+    return <Coffee size={22} />;
+  }
+  if (
+    normalized.includes('food') ||
+    normalized.includes('breakfast') ||
+    normalized.includes('lunch') ||
+    normalized.includes('dining') ||
+    normalized.includes('dinner')
+  ) {
     return <Utensils size={22} />;
   }
   if (normalized.includes('fuel') || normalized.includes('gas')) {
@@ -214,6 +237,20 @@ export function categoryIcon(value: string): ReactNode {
   }
   if (normalized.includes('gift')) {
     return <Gift size={22} />;
+  }
+  if (
+    normalized.includes('school') ||
+    normalized.includes('study') ||
+    normalized.includes('tuition') ||
+    normalized.includes('education')
+  ) {
+    return <GraduationCap size={22} />;
+  }
+  if (normalized.includes('health') || normalized.includes('medical') || normalized.includes('pharmacy')) {
+    return <HeartPulse size={22} />;
+  }
+  if (normalized.includes('travel') || normalized.includes('air-travel')) {
+    return <Plane size={22} />;
   }
   if (normalized.includes('transport') || normalized.includes('car')) {
     return <Car size={22} />;

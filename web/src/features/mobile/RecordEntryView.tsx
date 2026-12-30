@@ -483,7 +483,7 @@ export function RecordEntryView() {
         </div>
 
         <section className="selectedCategoryCard" aria-label={t('mobile.record.selectedCategory')}>
-          <span>{categoryIcon(selectedCategory?.name ?? recordType)}</span>
+          <span>{categoryIcon(selectedCategory?.catalogKey ?? selectedCategory?.name ?? recordType)}</span>
           <strong>{selectedCategory?.name ?? t('mobile.record.categoryFallback')}</strong>
           <b>{formatMoney(amountCents, transferCurrency)}</b>
         </section>
@@ -498,7 +498,7 @@ export function RecordEntryView() {
                 title={shortcut.category.name}
                 onClick={() => applyCategoryPreference(shortcut.category)}
               >
-                <span>{categoryIcon(shortcut.category.name)}</span>
+                <span>{categoryIcon(shortcut.category.catalogKey ?? shortcut.category.name)}</span>
                 <b>{shortcut.category.name}</b>
               </button>
             ))}
@@ -818,7 +818,7 @@ function CategorySheet({
           groups.map((group) => (
             <details className="categorySheetGroup" key={group.id} open>
               <summary>
-                <span>{categoryIcon(group.title)}</span>
+                <span>{categoryIcon(group.iconKey ?? group.title)}</span>
                 <b>{group.title}</b>
                 <ChevronDown className="categorySheetChevron" size={18} aria-hidden="true" />
               </summary>
@@ -834,7 +834,7 @@ function CategorySheet({
                     }
                     onClick={() => onSelectCategory(category)}
                   >
-                    <span>{categoryIcon(category.name)}</span>
+                    <span>{categoryIcon(category.catalogKey ?? category.name)}</span>
                     <b>{category.name}</b>
                   </button>
                 ))}
