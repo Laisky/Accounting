@@ -1,4 +1,4 @@
-import { ArrowDownLeft, ArrowUpRight, ChevronDown } from 'lucide-react';
+import { ArrowDownLeft, ArrowUpRight, ChevronDown, Pencil } from 'lucide-react';
 import {
   type KeyboardEvent as ReactKeyboardEvent,
   type PointerEvent as ReactPointerEvent,
@@ -25,6 +25,7 @@ type AccountTransactionsViewProps = {
   error?: string;
   isLoading: boolean;
   subjects: BookSubject[];
+  onEditAccount?: () => void;
   onOpenEntry?: (entryId: string) => void;
 };
 
@@ -55,6 +56,7 @@ export function AccountTransactionsView({
   isLoading,
   subjects,
   onOpenEntry,
+  onEditAccount,
 }: AccountTransactionsViewProps) {
   const { t } = useTranslation();
   const [expandedMonthIds, setExpandedMonthIds] = useState<ReadonlySet<string>>(() => new Set());
@@ -109,6 +111,13 @@ export function AccountTransactionsView({
       className="tabPanel accountTransactionsPanel"
       aria-label={t('mobile.accountDetail.label', { name: account.name })}
     >
+      {onEditAccount ? (
+        <div className="accountDetailActions">
+          <button type="button" className="accountCurrenciesEdit" onClick={onEditAccount}>
+            <Pencil size={16} aria-hidden="true" /> {t('mobile.accounts.editAccount')}
+          </button>
+        </div>
+      ) : null}
       <section className="accountBalanceHero" aria-label={t('mobile.accountDetail.summary')}>
         {currencies.length > 1 ? (
           <div className="accountCurrencyChoices" role="group" aria-label={t('mobile.accountDetail.currencyBalances')}>

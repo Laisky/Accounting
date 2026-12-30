@@ -48,6 +48,7 @@ type Store interface {
 	UpdateAccountGroup(ctx context.Context, group AccountGroup) (AccountGroup, error)
 	Accounts(ctx context.Context) ([]Account, error)
 	AccountBalances(ctx context.Context, userID string) ([]AccountBalance, error)
+	PatchAccountSettings(ctx context.Context, request AccountSettingsRequest) error
 	EnableAccountCurrencies(ctx context.Context, userID, accountID string, currencies []string) error
 	CategoryAccountUsage(ctx context.Context, userID, bookID, categoryID string) ([]AccountUsage, error)
 	CreateAccount(ctx context.Context, account Account) (Account, error)

@@ -34,12 +34,12 @@ describe('Account native currency controls', () => {
       headers: { 'Content-Type': 'application/json' },
       body: expect.stringContaining('"currencies":["USD","CAD"]'),
     });
-    const edit = screen.getByRole('button', { name: 'Edit currencies for Global wallet' });
+    const edit = screen.getByRole('button', { name: 'Edit Global wallet' });
     fireEvent.click(edit);
-    const dialog = await screen.findByRole('dialog', { name: 'Edit currencies for Global wallet' });
-    expect(within(dialog).getByRole('button', { name: 'Save currencies' })).toBeDisabled();
+    const dialog = await screen.findByRole('dialog', { name: 'Edit Global wallet' });
+    expect(within(dialog).getByRole('button', { name: 'Save account' })).toBeDisabled();
     expect(within(dialog).queryByRole('button', { name: 'Remove CAD' })).not.toBeInTheDocument();
-    expect(within(dialog).getByText('Default currency: USD')).toBeInTheDocument();
+    expect(within(dialog).getByText(/Default currency: USD/)).toBeInTheDocument();
     fireEvent.change(within(dialog).getByRole('combobox', { name: 'Additional currencies' }), {
       target: { value: 'EUR' },
     });
@@ -48,20 +48,20 @@ describe('Account native currency controls', () => {
     const original = vi.mocked(fetch).getMockImplementation() as typeof fetch;
     let fail = true;
     vi.mocked(fetch).mockImplementation(async (...args) => {
-      if (String(args[0]).endsWith('/account-created/currencies') && fail) {
+      if (String(args[0]).endsWith('/account-created') && fail) {
         fail = false;
         return new Response('{}', { status: 500 });
       }
       return original(...args);
     });
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Save currencies' }));
-    expect(await within(dialog).findByRole('alert')).toHaveTextContent('Currencies could not be updated.');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Save account' }));
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent('Account could not be updated.');
     expect(within(dialog).getByRole('button', { name: 'Remove EUR' })).toBeInTheDocument();
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Save currencies' }));
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Save account' }));
     await waitFor(() => expect(dialog).not.toBeInTheDocument());
-    expect(await screen.findByText('Currencies updated.')).toBeInTheDocument();
+    expect(await screen.findByText('Account updated.')).toBeInTheDocument();
     await waitFor(() => expect(open).toHaveTextContent('EUR€0.00'));
-    expect(fetch).toHaveBeenCalledWith('/api/v1/accounts/account-created/currencies', {
+    expect(fetch).toHaveBeenCalledWith('/api/v1/accounts/account-created', {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ currencies: ['USD', 'CAD', 'EUR'] }),

@@ -1,8 +1,10 @@
 import { useNavigate, useParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { useBook } from '@/contexts/BookContext';
+import { AccountSettingsSheet } from '@/features/mobile/AccountSettingsSheet';
 import { AccountTransactionsView } from '@/features/mobile/AccountTransactionsView';
 import { useAccountBalancesQuery, useAccountsQuery } from '@/hooks/useAccounts';
+import { useAccountEditorRoute } from '@/hooks/useAccountEditorRoute';
 import { useBookSubjectsQuery } from '@/hooks/useBookSubjects';
 import { useCategoriesQuery } from '@/hooks/useCategories';
 import { useAccountEntries } from '@/hooks/useEntries';
@@ -13,6 +15,7 @@ function AccountTransactionsRoute() {
   const navigate = useNavigate();
   const params = useParams();
   const accountId = params.accountId ?? null;
+  const { editingId, openEditor, closeEditor } = useAccountEditorRoute();
   const { selectedBook } = useBook();
   const account = useAccountsQuery().data?.find((item) => item.id === accountId);
   const balances = useAccountBalancesQuery().data?.filter((item) => item.accountId === accountId) ?? [];
@@ -21,16 +24,22 @@ function AccountTransactionsRoute() {
   const { entries, isError, isLoading } = useAccountEntries(selectedBook?.id, accountId);
 
   return (
-    <AccountTransactionsView
-      account={account}
-      balances={balances}
-      categories={categories}
-      entries={entries}
-      error={isError ? t('mobile.accountDetail.error') : undefined}
-      isLoading={isLoading}
-      subjects={subjects}
-      onOpenEntry={(entryId) => navigate(`/entries/${encodeURIComponent(entryId)}`)}
-    />
+    <>
+      <AccountTransactionsView
+        account={account}
+        balances={balances}
+        categories={categories}
+        entries={entries}
+        error={isError ? t('mobile.accountDetail.error') : undefined}
+        isLoading={isLoading}
+        subjects={subjects}
+        onEditAccount={account && selectedBook?.role !== 'viewer' ? () => openEditor(account.id) : undefined}
+        onOpenEntry={(entryId) => navigate(`/entries/${encodeURIComponent(entryId)}`)}
+      />
+      {account && selectedBook?.role !== 'viewer' && account.id === editingId ? (
+        <AccountSettingsSheet key={account.id} account={account} onClose={closeEditor} />
+      ) : null}
+    </>
   );
 }
 

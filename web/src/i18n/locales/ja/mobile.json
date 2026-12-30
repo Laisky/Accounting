@@ -41,12 +41,8 @@
       "selectCurrency": "通貨を選択",
       "addCurrency": "通貨を追加",
       "removeCurrency": "{{currency}} を削除",
-      "editCurrencies": "{{name}} の通貨を編集",
-      "defaultCurrencyHint": "既定通貨：{{currency}}",
+      "defaultCurrencyHint": "既定通貨：{{currency}}（開始残高を保持するため固定）。",
       "currencyHistoryHint": "過去の取引で使われている可能性がある通貨は削除できません。",
-      "saveCurrencies": "通貨を保存",
-      "currenciesUpdated": "通貨を更新しました。",
-      "currenciesFailed": "通貨を更新できませんでした。",
       "tabs": {
         "accounts": "口座",
         "ledgers": "帳簿",
@@ -130,7 +126,13 @@
       "unassignedHint": "元の記録に口座の記載なし",
       "unassignedGroup": "未割り当て口座",
       "balanceUnavailable": "不明",
-      "balanceScope": "現在アクセスできる帳簿全体"
+      "balanceScope": "現在アクセスできる帳簿全体",
+      "editAccount": "口座を編集",
+      "editAccountNamed": "{{name}} を編集",
+      "accountGroup": "口座グループ",
+      "saveAccount": "口座を保存",
+      "accountUpdated": "口座を更新しました。",
+      "accountUpdateFailed": "口座を更新できませんでした。"
     },
     "budget": {
       "meter": "{{total}} 中 {{spent}} を支出（{{percent}}%）",

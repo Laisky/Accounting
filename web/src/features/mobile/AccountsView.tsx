@@ -1,8 +1,7 @@
-import { ChevronDown, CreditCard, Globe2, Landmark, PiggyBank, TrendingUp } from 'lucide-react';
-import { type FormEvent, useCallback, useMemo, useState } from 'react';
+import { ChevronDown, CreditCard, Globe2, Landmark, Pencil, PiggyBank, TrendingUp } from 'lucide-react';
+import { type FormEvent, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate, useSearchParams } from 'react-router';
-import { Sheet } from '@/components/ui';
 import { enabledAccountCurrencies } from '@/lib/accountCurrencies';
 import { useBook } from '@/contexts/BookContext';
 import { useNotice } from '@/contexts/NoticeContext';
@@ -14,15 +13,16 @@ import {
   useCreateAccountGroupMutation,
   useCreateAccountMutation,
   useUpdateAccountGroupMutation,
-  useUpdateAccountCurrenciesMutation,
 } from '@/hooks/useAccounts';
 import { useCreateBookMutation, useUpdateBookMutation } from '@/hooks/useBooks';
 import { usePrepareStarterAccount } from '@/hooks/usePrepareStarterAccount';
+import { useAccountEditorRoute } from '@/hooks/useAccountEditorRoute';
 import { type Account, type AccountGroup, type BookListItem } from '@/lib/api/ledger';
 import { buildRateIndex, formatMoney, supportedCurrencies } from '@/lib/money';
 import { CreateBookForm, BookMembersView } from './BookManagement';
 import { BookSubjectsView } from './BookSubjectsView';
 import { summarizeAccountBalances, type BalanceSummary, type NativeBalance } from './account-balance-summary';
+import { AccountSettingsSheet, CurrencyChoices } from './AccountSettingsSheet';
 import './accounts.css';
 
 export type AccountCreateInput = {
@@ -106,7 +106,6 @@ export function AccountsView() {
   const createGroup = useCreateAccountGroupMutation();
   const createAccountMutation = useCreateAccountMutation();
   const updateGroup = useUpdateAccountGroupMutation();
-  const updateCurrencies = useUpdateAccountCurrenciesMutation();
   const updateBookMutation = useUpdateBookMutation();
   const starter = usePrepareStarterAccount();
   const bookCurrencyCode = bookCurrency;
@@ -116,7 +115,6 @@ export function AccountsView() {
     createGroup.isPending ||
     createAccountMutation.isPending ||
     updateGroup.isPending ||
-    updateCurrencies.isPending ||
     updateBookMutation.isPending ||
     starter.isPending;
 
@@ -125,8 +123,8 @@ export function AccountsView() {
   const [accountCurrency, setAccountCurrency] = useState(bookCurrency);
   const [openingBalance, setOpeningBalance] = useState('');
   const [extraCurrencies, setExtraCurrencies] = useState<string[]>([]);
-  const [editing, setEditing] = useState<Account | null>(null);
-  const closeEdit = useCallback(() => setEditing(null), []);
+  const { editingId, openEditor, closeEditor } = useAccountEditorRoute();
+  const editing = accountsQuery.data?.find((account) => account.id === editingId);
   const [expandedSectionIds, setExpandedSectionIds] = useState<ReadonlySet<string>>(() => new Set(['cash']));
   const primaryGroup = groups[0];
 
@@ -349,7 +347,7 @@ export function AccountsView() {
                   balanceLoading={balanceLoading}
                   balanceError={balanceError}
                   onOpenAccount={onOpenAccount}
-                  onEditAccount={canWrite ? setEditing : undefined}
+                  onEditAccount={canWrite ? (account) => openEditor(account.id) : undefined}
                   onToggle={handleToggleSection}
                   section={section}
                 />
@@ -421,16 +419,8 @@ export function AccountsView() {
               onUpdateAccountGroupName={onUpdateAccountGroupName}
             />
           </div>
-          {editing ? (
-            <AccountCurrenciesSheet
-              account={editing}
-              onClose={closeEdit}
-              onSave={async (currencies) => {
-                await updateCurrencies.mutateAsync({ accountId: editing.id, currencies });
-                notifyStatus(t('mobile.accounts.currenciesUpdated'));
-                closeEdit();
-              }}
-            />
+          {canWrite && editing ? (
+            <AccountSettingsSheet key={editing.id} account={editing} onClose={closeEditor} />
           ) : null}
         </>
       ) : section === 'ledgers' ? (
@@ -461,117 +451,6 @@ export function AccountsView() {
 
 function accountBalanceKey(accountId: string, currency: string) {
   return accountId + ':' + currency;
-}
-
-function CurrencyChoices({
-  defaultCurrency,
-  selected,
-  locked = [],
-  onChange,
-}: {
-  defaultCurrency: string;
-  selected: string[];
-  locked?: string[];
-  onChange: (currencies: string[]) => void;
-}) {
-  const { t } = useTranslation();
-  const [choice, setChoice] = useState('');
-  const remaining = supportedCurrencies.filter((code) => code !== defaultCurrency && !selected.includes(code));
-  return (
-    <fieldset className="accountCurrencyChoices">
-      <legend>{t('mobile.accounts.additionalCurrencies')}</legend>
-      {selected
-        .filter((code) => code !== defaultCurrency)
-        .map((code) => (
-          <span key={code} className="accountCurrencyChip">
-            {code}
-            {!locked.includes(code) ? (
-              <button
-                type="button"
-                onClick={() => onChange(selected.filter((currency) => currency !== code))}
-                aria-label={t('mobile.accounts.removeCurrency', { currency: code })}
-              >
-                ×
-              </button>
-            ) : null}
-          </span>
-        ))}
-      <div className="accountCurrencyAdd">
-        <select
-          value={choice}
-          onChange={(event) => setChoice(event.target.value)}
-          aria-label={t('mobile.accounts.additionalCurrencies')}
-        >
-          <option value="">{t('mobile.accounts.selectCurrency')}</option>
-          {remaining.map((code) => (
-            <option key={code} value={code}>
-              {code}
-            </option>
-          ))}
-        </select>
-        <button
-          type="button"
-          disabled={!remaining.some((code) => code === choice)}
-          onClick={() => {
-            onChange([...selected, choice]);
-            setChoice('');
-          }}
-        >
-          {t('mobile.accounts.addCurrency')}
-        </button>
-      </div>
-    </fieldset>
-  );
-}
-
-function AccountCurrenciesSheet({
-  account,
-  onClose,
-  onSave,
-}: {
-  account: Account;
-  onClose: () => void;
-  onSave: (currencies: string[]) => Promise<void>;
-}) {
-  const { t } = useTranslation();
-  const current = enabledAccountCurrencies(account);
-  const [currencies, setCurrencies] = useState(current);
-  const [busy, setBusy] = useState(false);
-  const [failed, setFailed] = useState(false);
-  const changed = currencies.length > current.length;
-  return (
-    <Sheet open title={t('mobile.accounts.editCurrencies', { name: account.name })} onClose={onClose}>
-      <form
-        className="accountCreateForm"
-        onSubmit={async (event) => {
-          event.preventDefault();
-          if (!changed || busy) return;
-          setBusy(true);
-          setFailed(false);
-          try {
-            await onSave(currencies);
-          } catch {
-            setFailed(true);
-          } finally {
-            setBusy(false);
-          }
-        }}
-      >
-        <p>{t('mobile.accounts.defaultCurrencyHint', { currency: account.currency })}</p>
-        <CurrencyChoices
-          defaultCurrency={account.currency}
-          selected={currencies}
-          locked={current}
-          onChange={setCurrencies}
-        />
-        <p>{t('mobile.accounts.currencyHistoryHint')}</p>
-        {failed ? <p role="alert">{t('mobile.accounts.currenciesFailed')}</p> : null}
-        <button type="submit" disabled={!changed || busy}>
-          {t('mobile.accounts.saveCurrencies')}
-        </button>
-      </form>
-    </Sheet>
-  );
 }
 
 // AccountGroupSettingsView receives the primary group and returns an editable group settings form.
@@ -794,8 +673,13 @@ function AccountSectionView({
                   </span>
                 </button>
                 {onEditAccount && !account.isUnassigned ? (
-                  <button className="accountCurrenciesEdit" type="button" onClick={() => onEditAccount(account)}>
-                    {t('mobile.accounts.editCurrencies', { name: account.displayName })}
+                  <button
+                    className="accountCurrenciesEdit"
+                    type="button"
+                    aria-label={t('mobile.accounts.editAccountNamed', { name: account.displayName })}
+                    onClick={() => onEditAccount(account)}
+                  >
+                    <Pencil size={16} aria-hidden="true" /> {t('mobile.accounts.editAccount')}
                   </button>
                 ) : null}
               </li>

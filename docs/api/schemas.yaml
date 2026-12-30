@@ -479,6 +479,20 @@ AccountCreateRequest:
       type: array
       items: { type: string }
     openingBalanceCents: { type: integer }
+AccountSettingsUpdateRequest:
+  type: object
+  minProperties: 1
+  additionalProperties: false
+  properties:
+    name: { type: string, minLength: 1, maxLength: 120 }
+    type: { type: string, enum: [cash, savings, credit_card, loan, payment_platform, investment] }
+    groupId: { type: string, minLength: 1 }
+    currencies:
+      type: array
+      items: { type: string }
+      minItems: 1
+      maxItems: 64
+      description: Complete enabled currency set; existing currencies are retained.
 AccountCurrenciesUpdateRequest:
   type: object
   required: [currencies]

@@ -41,12 +41,8 @@
       "selectCurrency": "选择币种",
       "addCurrency": "添加币种",
       "removeCurrency": "移除 {{currency}}",
-      "editCurrencies": "编辑 {{name}} 的币种",
-      "defaultCurrencyHint": "默认币种：{{currency}}",
+      "defaultCurrencyHint": "默认币种：{{currency}}（固定以保留原始期初余额）。",
       "currencyHistoryHint": "历史交易可能使用已有币种，因此不能移除。",
-      "saveCurrencies": "保存币种",
-      "currenciesUpdated": "币种已更新。",
-      "currenciesFailed": "币种更新失败。",
       "tabs": {
         "accounts": "账户",
         "ledgers": "账本",
@@ -130,7 +126,13 @@
       "unassignedHint": "原始记录未填写账户",
       "unassignedGroup": "未分配账户",
       "balanceUnavailable": "无法确定",
-      "balanceScope": "你有权查看的全部账本"
+      "balanceScope": "你有权查看的全部账本",
+      "editAccount": "编辑账户",
+      "editAccountNamed": "编辑 {{name}}",
+      "accountGroup": "账户分组",
+      "saveAccount": "保存账户",
+      "accountUpdated": "账户已更新。",
+      "accountUpdateFailed": "无法更新账户。"
     },
     "budget": {
       "meter": "已支出 {{spent}}／{{total}}（{{percent}}%）",

@@ -41,12 +41,8 @@
       "selectCurrency": "Select currency",
       "addCurrency": "Add currency",
       "removeCurrency": "Remove {{currency}}",
-      "editCurrencies": "Edit currencies for {{name}}",
-      "defaultCurrencyHint": "Default currency: {{currency}}",
+      "defaultCurrencyHint": "Default currency: {{currency}} (fixed to preserve the original opening balance).",
       "currencyHistoryHint": "Existing currencies cannot be removed while historical transactions may use them.",
-      "saveCurrencies": "Save currencies",
-      "currenciesUpdated": "Currencies updated.",
-      "currenciesFailed": "Currencies could not be updated.",
       "tabs": {
         "accounts": "Accounts",
         "ledgers": "Ledgers",
@@ -130,7 +126,13 @@
       "unassignedHint": "No source account recorded",
       "unassignedGroup": "Unassigned accounts",
       "balanceUnavailable": "Unavailable",
-      "balanceScope": "Across all ledgers you can access"
+      "balanceScope": "Across all ledgers you can access",
+      "editAccount": "Edit account",
+      "editAccountNamed": "Edit {{name}}",
+      "accountGroup": "Account group",
+      "saveAccount": "Save account",
+      "accountUpdated": "Account updated.",
+      "accountUpdateFailed": "Account could not be updated."
     },
     "budget": {
       "meter": "Spent {{spent}} of {{total}} ({{percent}}%)",

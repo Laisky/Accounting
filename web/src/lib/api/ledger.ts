@@ -296,12 +296,12 @@ export async function deleteEntry(bookId: string, entryId: string): Promise<void
   });
 }
 
-// updateAccountCurrencies extends a personal account's enabled native currencies.
-export async function updateAccountCurrencies(accountId: string, currencies: string[]): Promise<Account> {
-  return apiRequest<Account>(`/api/v1/accounts/${encodeURIComponent(accountId)}/currencies`, {
-    method: 'PATCH',
-    body: { currencies },
-  });
+// updateAccountSettings atomically updates owned settings and extends native currencies.
+export async function updateAccountSettings(
+  accountId: string,
+  input: Schemas['AccountSettingsUpdateRequest'],
+): Promise<Account> {
+  return apiRequest<Account>(`/api/v1/accounts/${encodeURIComponent(accountId)}`, { method: 'PATCH', body: input });
 }
 
 export type AccountUsage = Schemas['AccountUsage'];

@@ -41,12 +41,8 @@
       "selectCurrency": "Choisir une devise",
       "addCurrency": "Ajouter une devise",
       "removeCurrency": "Retirer {{currency}}",
-      "editCurrencies": "Modifier les devises de {{name}}",
-      "defaultCurrencyHint": "Devise par défaut : {{currency}}",
+      "defaultCurrencyHint": "Devise par défaut : {{currency}} (fixe pour préserver le solde initial).",
       "currencyHistoryHint": "Les devises existantes peuvent être utilisées par des opérations passées et ne peuvent pas être retirées.",
-      "saveCurrencies": "Enregistrer les devises",
-      "currenciesUpdated": "Devises mises à jour.",
-      "currenciesFailed": "Impossible de mettre à jour les devises.",
       "tabs": {
         "accounts": "Comptes",
         "ledgers": "Livres",
@@ -130,7 +126,13 @@
       "unassignedHint": "Aucun compte source renseigné",
       "unassignedGroup": "Comptes non attribués",
       "balanceUnavailable": "Indisponible",
-      "balanceScope": "Dans vos registres actuellement accessibles"
+      "balanceScope": "Dans vos registres actuellement accessibles",
+      "editAccount": "Modifier le compte",
+      "editAccountNamed": "Modifier {{name}}",
+      "accountGroup": "Groupe de comptes",
+      "saveAccount": "Enregistrer le compte",
+      "accountUpdated": "Compte mis à jour.",
+      "accountUpdateFailed": "Impossible de mettre à jour le compte."
     },
     "budget": {
       "meter": "Dépensé {{spent}} sur {{total}} ({{percent}} %)",

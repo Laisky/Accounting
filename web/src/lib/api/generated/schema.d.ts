@@ -1726,6 +1726,49 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/accounts/{accountID}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    /** @description Atomically update an owned account name, type, group and enabled native currencies without changing historical balances. */
+    patch: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          accountID: string;
+        };
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          'application/json': components['schemas']['AccountSettingsUpdateRequest'];
+        };
+      };
+      responses: {
+        /** @description Updated account */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': components['schemas']['Account'];
+          };
+        };
+        default: components['responses']['Error'];
+      };
+    };
+    trace?: never;
+  };
   '/accounts/{accountID}/currencies': {
     parameters: {
       query?: never;
@@ -2668,6 +2711,14 @@ export interface components {
       currencies?: string[];
       sharedBookIds: string[];
       openingBalanceCents?: number;
+    };
+    AccountSettingsUpdateRequest: {
+      name?: string;
+      /** @enum {string} */
+      type?: 'cash' | 'savings' | 'credit_card' | 'loan' | 'payment_platform' | 'investment';
+      groupId?: string;
+      /** @description Complete enabled currency set; existing currencies are retained. */
+      currencies?: string[];
     };
     AccountCurrenciesUpdateRequest: {
       /** @description Complete enabled currency set, preserving existing currencies. */

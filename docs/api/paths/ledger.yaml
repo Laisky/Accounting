@@ -808,6 +808,24 @@
             schema: { $ref: "../openapi.yaml#/components/schemas/ImportApplyResponse" }
       default: { $ref: "../openapi.yaml#/components/responses/Error" }
 
+/accounts/{accountID}:
+  patch:
+    tags: [ledger]
+    description: Atomically update an owned account name, type, group and enabled native currencies without changing historical balances.
+    parameters:
+      - { name: accountID, in: path, required: true, schema: { type: string } }
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema: { $ref: "../openapi.yaml#/components/schemas/AccountSettingsUpdateRequest" }
+    responses:
+      "200":
+        description: Updated account
+        content:
+          application/json:
+            schema: { $ref: "../openapi.yaml#/components/schemas/Account" }
+      default: { $ref: "../openapi.yaml#/components/responses/Error" }
 /accounts/{accountID}/currencies:
   patch:
     tags: [ledger]

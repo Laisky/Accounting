@@ -361,6 +361,7 @@ Initial endpoints:
 | `GET` | `/api/v1/books/{bookID}/ledger/summary` | Authenticated book-scoped summary using explicit membership policy and optional UTC `start_date` / `end_date` day filters. |
 | `GET` | `/api/v1/accounts` | Authenticated paginated list of personal accounts owned by the current user. |
 | `POST` | `/api/v1/accounts` | Authenticated personal account creation with server-controlled id, owner, and timestamps. |
+| `PATCH` | `/api/v1/accounts/{accountID}` | Owner-only atomic account name, type, group and additive currency settings update; immutable default currency, original opening balance, shares and transactions are preserved. |
 | `PATCH` | `/api/v1/accounts/{accountID}/currencies` | Extend the owning user’s enabled native currency set while retaining historical currencies. |
 | `GET` | `/api/v1/accounts/balances` | Owner-scoped native balance rows, one per enabled account currency. |
 | `GET` | `/api/v1/books/{bookID}/categories/{categoryID}/account-usage` | At most ten visible source accounts ranked by exact category usage. |

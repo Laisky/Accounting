@@ -148,6 +148,7 @@ components:
     AccountBalance: { $ref: "./schemas.yaml#/AccountBalance" }
     AccountList: { $ref: "./schemas.yaml#/AccountList" }
     AccountCreateRequest: { $ref: "./schemas.yaml#/AccountCreateRequest" }
+    AccountSettingsUpdateRequest: { $ref: "./schemas.yaml#/AccountSettingsUpdateRequest" }
     AccountCurrenciesUpdateRequest: { $ref: "./schemas.yaml#/AccountCurrenciesUpdateRequest" }
     AccountUsage: { $ref: "./schemas.yaml#/AccountUsage" }
     Category: { $ref: "./schemas.yaml#/Category" }
@@ -221,6 +222,7 @@ paths:
     { $ref: "./paths/ledger.yaml#/~1accounts~1groups~1{groupID}" }
   /accounts/balances: { $ref: "./paths/ledger.yaml#/~1accounts~1balances" }
   /accounts: { $ref: "./paths/ledger.yaml#/~1accounts" }
+  /accounts/{accountID}: { $ref: "./paths/ledger.yaml#/~1accounts~1{accountID}" }
   /accounts/{accountID}/currencies:
     { $ref: "./paths/ledger.yaml#/~1accounts~1{accountID}~1currencies" }
   /books/{bookID}/categories/{categoryID}/account-usage:

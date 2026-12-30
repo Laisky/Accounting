@@ -77,6 +77,8 @@ const (
 	ActionAccountGroupUpdated Action = "account_group.updated"
 	// ActionAccountCreated records a personal account creation.
 	ActionAccountCreated Action = "account.created"
+	// ActionAccountUpdated records changes to owned account settings.
+	ActionAccountUpdated Action = "account.updated"
 	// ActionAccountCurrenciesUpdated records an owned account currency settings change.
 	ActionAccountCurrenciesUpdated Action = "account.currencies_updated"
 	// ActionAccountUnshared records removal of an account share from a book.

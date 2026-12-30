@@ -110,6 +110,42 @@ func TestAccountCurrencyAndCategoryUsage(t *testing.T) {
 				{AccountID: a.ID, Currency: "CNY"},
 				{AccountID: b.ID, Currency: "CAD", KnownBalanceCents: 100},
 			}, balances)
+			// Account settings edits must preserve all native balances, ownership and sharing.
+			renamed := "  Renamed wallet  "
+			kind := AccountTypeSavings
+			newGroup, err := svc.CreateAccountGroup(ctx, CreateAccountGroupRequest{Actor: actor, Name: "Savings"})
+			require.NoError(t, err)
+			otherGroup, err := svc.CreateAccountGroup(ctx, CreateAccountGroupRequest{Actor: outsider, Name: "Other owner"})
+			require.NoError(t, err)
+			requestSettings := AccountSettingsRequest{Actor: outsider, AccountID: a.ID, Name: &renamed}
+			_, err = svc.UpdateAccountSettings(ctx, requestSettings)
+			require.ErrorIs(t, err, ErrAccessDenied)
+			requestSettings.Actor = actor
+			requestSettings.GroupID = &otherGroup.ID
+			_, err = svc.UpdateAccountSettings(ctx, requestSettings)
+			require.ErrorIs(t, err, ErrAccessDenied)
+			requestSettings.GroupID = &newGroup.ID
+			requestSettings.Type = &kind
+			requestSettings.Currencies = []string{"USD", "CAD"}
+			_, err = svc.UpdateAccountSettings(ctx, requestSettings)
+			require.ErrorIs(t, err, ErrInvalidInput)
+			unchanged, err := svc.accountByID(ctx, a.ID)
+			require.NoError(t, err)
+			require.Equal(t, a.Name, unchanged.Name)
+			require.Equal(t, a.GroupID, unchanged.GroupID)
+			requestSettings.Currencies = []string{"USD", "CAD", "CNY", "EUR"}
+			patched, err := svc.UpdateAccountSettings(ctx, requestSettings)
+			require.NoError(t, err)
+			require.Equal(t, "Renamed wallet", patched.Name)
+			require.Equal(t, kind, patched.Type)
+			require.Equal(t, newGroup.ID, patched.GroupID)
+			require.Equal(t, a.Currency, patched.Currency)
+			require.Equal(t, a.OpeningBalance, patched.OpeningBalance)
+			require.Equal(t, a.SharedBookIDs, patched.SharedBookIDs)
+			require.Equal(t, []string{"CAD", "CNY", "EUR", "USD"}, patched.Currencies)
+			afterEdit, err := svc.AccountBalances(ctx, actor)
+			require.NoError(t, err)
+			require.ElementsMatch(t, append(balances, AccountBalance{AccountID: a.ID, Currency: "EUR"}), afterEdit)
 			// An exact category count is bounded and isolated to one book.
 			for i := 0; i < 12; i++ {
 				account, err := svc.CreateAccount(ctx, CreateAccountRequest{Actor: actor, GroupID: group.ID, Name: fmt.Sprint(i), Type: AccountTypeCash, Currency: "CAD"})

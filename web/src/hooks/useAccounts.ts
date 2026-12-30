@@ -8,7 +8,7 @@ import {
   fetchExchangeRates,
   fetchLedgerSummary,
   updateAccountGroup,
-  updateAccountCurrencies,
+  updateAccountSettings,
   type Account,
   type AccountGroup,
   type AccountGroupUpdateInput,
@@ -95,12 +95,17 @@ export function useUpdateAccountGroupMutation() {
   });
 }
 
-// useUpdateAccountCurrenciesMutation adds enabled currencies and refreshes native balances.
-export function useUpdateAccountCurrenciesMutation() {
+// useUpdateAccountSettingsMutation updates account settings and refreshes native balances.
+export function useUpdateAccountSettingsMutation() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: ({ accountId, currencies }: { accountId: string; currencies: string[] }) =>
-      updateAccountCurrencies(accountId, currencies),
+    mutationFn: ({
+      accountId,
+      input,
+    }: {
+      accountId: string;
+      input: components['schemas']['AccountSettingsUpdateRequest'];
+    }) => updateAccountSettings(accountId, input),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ['accounts'] });
       void queryClient.invalidateQueries({ queryKey: queryKeys.ledger.summary() });

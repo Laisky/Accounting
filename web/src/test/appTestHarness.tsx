@@ -279,13 +279,18 @@ export function ledgerResponse(url: string, init?: RequestInit): Response | null
       ),
     );
   }
-  if (pathname === '/api/v1/accounts/account-created/currencies' && init?.method === 'PATCH') {
-    const body = JSON.parse(String(init.body ?? '{}')) as { currencies: string[] };
+  if (pathname === '/api/v1/accounts/account-created' && init?.method === 'PATCH') {
+    const body = JSON.parse(String(init.body ?? '{}')) as {
+      name?: string;
+      type?: string;
+      groupId?: string;
+      currencies?: string[];
+    };
     const account = createdAccounts.find((item) => item.id === 'account-created');
-    if (!account || !account.currencies.every((currency) => body.currencies.includes(currency))) {
+    if (!account || (body.currencies && !account.currencies.every((currency) => body.currencies?.includes(currency)))) {
       return new Response('{}', { status: 400 });
     }
-    const updated = { ...account, currencies: body.currencies };
+    const updated = { ...account, ...body, currencies: body.currencies ?? account.currencies };
     createdAccounts = createdAccounts.map((item) => (item.id === updated.id ? updated : item));
     return response(updated);
   }
