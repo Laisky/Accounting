@@ -79,7 +79,7 @@ test('Record shows the ledger-wide top 30 categories, scrolls independently and 
   await expect(buttons.nth(1)).toHaveText(/Popular 32/);
   await expect(buttons.nth(2)).toHaveText(/Popular 33/);
   await expect(buttons.nth(0)).toHaveAttribute('title', cats[34]!.name);
-  async function expectCompleteLabelsAndBoundedRows() {
+  async function expectCompleteLabelsAndBoundedRows(enlarged = false) {
     const metrics = await scroller.evaluate((e) => {
       const style = getComputedStyle(e);
       const rowHeight = Number.parseFloat(style.gridAutoRows);
@@ -106,7 +106,7 @@ test('Record shows the ledger-wide top 30 categories, scrolls independently and 
     });
     const visibleRows = (metrics.height + metrics.gap) / (metrics.rowHeight + metrics.gap);
     expect(visibleRows).toBeLessThanOrEqual((isMobile ? 3 : 4) + 0.05);
-    expect(visibleRows).toBeGreaterThanOrEqual((isMobile ? 3 : 4) - 0.05);
+    expect(visibleRows).toBeGreaterThanOrEqual(enlarged && isMobile ? 0.95 : (isMobile ? 3 : 4) - 0.05);
     if (isMobile) expect(metrics.scroll).toBeGreaterThan(metrics.height);
     for (const row of metrics.rows) {
       expect.soft(row.labelHeight + 1, 'complete line box: ' + row.text).toBeGreaterThanOrEqual(row.lineHeight);
@@ -120,7 +120,7 @@ test('Record shows the ledger-wide top 30 categories, scrolls independently and 
   await page.evaluate(() => {
     document.documentElement.style.fontSize = '200%';
   });
-  await expectCompleteLabelsAndBoundedRows();
+  await expectCompleteLabelsAndBoundedRows(true);
   await page.evaluate(() => {
     document.documentElement.style.fontSize = '';
   });

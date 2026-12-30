@@ -1,32 +1,49 @@
-/* Compact, consistently labelled transaction details. Choice sheets are shared
-   dialogs with a bounded desktop surface and a touch-friendly mobile layout. */
+/* One calm transaction-details surface. These controls have their own
+   intrinsic height; only categories surrender space when the viewport shrinks. */
 .recordFieldChips.recordFields {
+  display: grid;
+  flex: none;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-2);
+  gap: 0;
+  min-width: 0;
+  margin: 2px 12px 8px;
+  border: 1px solid var(--record-border);
+  border-radius: var(--radius-sm);
+  background: var(--record-surface);
 }
 
 .recordFields > .recordField {
   display: grid;
+  grid-template-rows: max-content minmax(20px, auto);
   align-content: center;
-  gap: 3px;
+  gap: 2px;
   min-width: 0;
-  min-height: 56px;
-  padding: var(--space-2);
-  border: 1px solid var(--record-border);
-  border-radius: var(--radius-sm);
+  min-height: 48px;
+  padding: 5px 10px;
+  border: 0;
+  border-radius: 0;
   background: var(--record-surface);
   color: var(--record-ink);
-  text-align: left;
-  box-shadow: none;
+  text-align: start;
+  box-shadow: inset -1px -1px 0 var(--record-border);
+}
+
+.recordFields > .recordField:first-child {
+  border-start-start-radius: calc(var(--radius-sm) - 1px);
+  border-start-end-radius: calc(var(--radius-sm) - 1px);
+}
+
+.recordFields > .recordField:last-child {
+  border-end-end-radius: calc(var(--radius-sm) - 1px);
 }
 
 .recordFields .recordFieldLabel {
   color: var(--record-muted);
   font-size: var(--font-size-xs);
-  font-weight: 600;
-  line-height: 1.25;
-  text-transform: none;
-  white-space: nowrap;
+  font-weight: 500;
+  line-height: 1.35;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 .recordFields .recordFieldValue,
@@ -38,14 +55,13 @@
   color: var(--record-ink);
   font-size: var(--font-size-sm);
   font-weight: 600;
-  text-transform: none;
   line-height: 1.35;
+  min-width: 0;
 }
 
 .recordFields .recordFieldText {
   display: block;
   flex: 1 1 auto;
-  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -61,26 +77,47 @@
 }
 
 .recordFields .recordFieldTrigger:hover {
-  border-color: var(--record-muted);
+  background: var(--selection);
+}
+
+.recordFields .recordFieldTrigger:focus-visible,
+.recordFields .recordField input:focus-visible {
+  outline: 2px solid var(--selection-border);
+  outline-offset: -2px;
 }
 
 .recordFields .recordFieldStatic {
-  background: transparent;
+  color: var(--record-muted);
 }
 
 .recordFields .recordDateField {
   grid-column: 1 / -1;
 }
 
-.recordFields .recordField input {
+.recordFields .recordField input:not([type='checkbox']) {
+  display: block;
+  width: 100%;
   min-width: 0;
-  min-height: 28px;
+  min-height: 24px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--record-ink);
   font-size: var(--font-size-sm);
   font-weight: 600;
+  line-height: 1.35;
 }
 
-.recordFields .recordFieldCheck .recordFieldLabel {
-  white-space: normal;
+.recordFields .recordFieldCheck {
+  grid-column: 1 / -1;
+  grid-template-columns: 24px minmax(0, 1fr);
+  grid-template-rows: auto;
+  align-items: center;
+}
+
+.recordFields .recordFieldCheck input {
+  width: 18px;
+  height: 18px;
 }
 
 .recordChoiceOptions {
@@ -119,7 +156,7 @@
   color: var(--selection-ink);
 }
 
-@media (min-width: 780px) {
+@media (min-width: 560px) {
   .recordFieldChips.recordFields {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
@@ -127,8 +164,18 @@
   .recordFields .recordDateField {
     grid-column: auto;
   }
+}
 
+@media (min-width: 780px) {
   .ui-sheet:has(.recordChoiceOptions) {
     width: min(380px, calc(100vw - 48px));
+  }
+}
+
+/* At expanded widths all five ordinary transaction fields fit on one line.
+   The relative threshold deliberately falls back to three at enlarged text. */
+@container appMain (min-width: 52rem) {
+  .recordFieldChips.recordFields {
+    grid-template-columns: minmax(220px, 1.3fr) repeat(4, minmax(0, 1fr));
   }
 }
