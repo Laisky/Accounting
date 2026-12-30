@@ -1,0 +1,7 @@
+# Transaction entry controls
+
+The Record composer uses visible, concise labels and a consistent two-column field layout on phones and three-column layout on large viewports. The date field on narrow screens has the full row and preserves the browser's locale-aware date/time editor plus the existing UTC timestamp metadata. One available currency is displayed without a fictitious selection affordance; source and destination currencies remain independent.
+
+Simple selectable fields use the shared focus-trapping dialog: a bottom sheet on mobile, a compact bounded desktop chooser, a full-text option list, selected-state check, Escape and focus restoration. Account choice retains grouped and searchable accounts and category-scoped frequent accounts. Reserved Wacai importer placeholders remain accessible for historical context but never outrank ordinary eligible accounts for automatic account selection. Their displayed names are localized without rewriting persistence.
+
+The interaction adopts [Apple's picker guidance](https://developer.apple.com/design/human-interface-guidelines/pickers), [Carbon's dropdown guidance](https://www.carbondesignsystem.com/building-blocks/core/components/dropdown/guidelines), [WAI-ARIA dialog pattern](https://www.w3.org/WAI/ARIA/apg/patterns/dialog-modal/) and WCAG 2.2 target-size guidance. Transient simple value choosers do not constitute navigation destinations.

@@ -21,3 +21,19 @@ export async function defaultSubjectId(page: Page, bookId: string): Promise<stri
   expect(subject?.id).toBeTruthy();
   return subject.id;
 }
+
+// Record's small field choice lists are accessible sheets rather than native select elements.
+export async function chooseRecordField(page: Page, label: string, value: string) {
+  const trigger = page
+    .getByRole('group', { name: 'Transaction details' })
+    .getByRole('button', { name: label, exact: true });
+  if (await trigger.count()) {
+    await trigger.click();
+    await page
+      .getByRole('dialog', { name: label, exact: true })
+      .getByRole('button', { name: value, exact: true })
+      .click();
+  } else {
+    await expect(page.locator('.recordFields [aria-label="' + label + '"]')).toContainText(value);
+  }
+}

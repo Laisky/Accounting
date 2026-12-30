@@ -7,7 +7,7 @@ import { useLocation, useNavigate, useSearchParams } from 'react-router';
 import { localInputTimestamp } from '@/lib/timestamp';
 import { useBook } from '@/contexts/BookContext';
 import { useNotice } from '@/contexts/NoticeContext';
-import { useAccountsQuery } from '@/hooks/useAccounts';
+import { useAccountGroupsQuery, useAccountsQuery } from '@/hooks/useAccounts';
 import { useBookSubjectsQuery } from '@/hooks/useBookSubjects';
 import {
   useCategoriesQuery,
@@ -27,9 +27,12 @@ import { formatMoney } from '@/lib/money';
 import { Sheet } from '@/components/ui/Sheet';
 import { enabledAccountCurrencies } from '@/lib/accountCurrencies';
 import { RecordAccountPicker } from './RecordAccountPicker';
+import { RecordChoiceField } from './RecordChoiceField';
+import { assignedAccountsFirst, recordAccountName } from './recordAccountLabels';
 import { CategoryManager } from './CategoryManager';
 import { categoryDirection } from './mobile-workspace-utils';
 import './record-entry.css';
+import './record-fields.css';
 import './record-category-sheet.css';
 
 import {
@@ -97,6 +100,10 @@ export function RecordEntryView() {
     () => (allAccounts ?? []).filter((account) => !selectedBook || account.sharedBookIds?.includes(selectedBook.id)),
     [allAccounts, selectedBook],
   );
+  const accountGroups = useAccountGroupsQuery().data;
+  const preferredAccounts = assignedAccountsFirst(accounts, accountGroups);
+  const displayAccount = (account: (typeof accounts)[number] | undefined) =>
+    account ? recordAccountName(account, accountGroups, t) : '—';
   const activeSubjects = (useBookSubjectsQuery(selectedBook?.id).data ?? []).filter((subject) => !subject.archived);
   const categoriesQuery = useCategoriesQuery(selectedBook?.id);
   const categories = categoriesQuery.data ?? [];
@@ -110,7 +117,7 @@ export function RecordEntryView() {
 
   // onCreateEntry posts the composed draft, seeding a fallback category when one is not chosen.
   async function onCreateEntry(input: RecordEntryInput) {
-    const account = accounts.find((item) => item.id === input.accountId) ?? accounts[0];
+    const account = accounts.find((item) => item.id === input.accountId);
     if (!selectedBook || !account) {
       notifyError(t('mobile.error.createAccountBeforeRecording'));
       return;
@@ -318,7 +325,7 @@ export function RecordEntryView() {
   const manualAccount =
     sourceBookId === selectedBookId ? accounts.find((account) => account.id === accountId) : undefined;
   const selectedAccount =
-    manualAccount ?? accounts.find((account) => account.id === preference?.accountId) ?? accounts[0];
+    manualAccount ?? preferredAccounts.find((account) => account.id === preference?.accountId) ?? preferredAccounts[0];
   const sourceCurrencies = enabledAccountCurrencies(selectedAccount);
   const preferredCurrency = manualAccount ? currency : preference?.currency;
   const transferCurrency =
@@ -334,10 +341,11 @@ export function RecordEntryView() {
     destinationBookId === selectedBookId
       ? eligibleDestinations.find((account) => account.id === destinationAccountId)
       : undefined;
+  const preferredDestinations = assignedAccountsFirst(eligibleDestinations, accountGroups);
   const destinationAccount =
     manualDestination ??
-    eligibleDestinations.find((account) => account.id !== selectedAccount?.id) ??
-    eligibleDestinations[0];
+    preferredDestinations.find((account) => account.id !== selectedAccount?.id) ??
+    preferredDestinations[0];
   const destinationCurrencies = enabledAccountCurrencies(destinationAccount).filter(
     (item) => destinationAccount?.id !== selectedAccount?.id || item !== transferCurrency,
   );
@@ -528,9 +536,9 @@ export function RecordEntryView() {
           <Camera size={24} />
         </label>
 
-        <div className="recordFieldChips" role="group" aria-label={t('mobile.record.fields')}>
-          <label>
-            <span>{t('mobile.record.time')}</span>
+        <div className="recordFieldChips recordFields" role="group" aria-label={t('mobile.record.fields')}>
+          <label className="recordField recordDateField">
+            <span className="recordFieldLabel">{t('mobile.record.time')}</span>
             <input
               aria-label={t('mobile.record.time')}
               type="datetime-local"
@@ -542,127 +550,94 @@ export function RecordEntryView() {
           </label>
           <button
             type="button"
-            className="recordAccountTrigger"
+            className="recordField recordFieldTrigger"
             aria-label={t('mobile.record.account')}
-            aria-description={selectedAccount?.name}
+            aria-description={displayAccount(selectedAccount)}
             aria-haspopup="dialog"
+            aria-expanded={accountPickerMode === 'source'}
             onClick={() => setAccountPickerMode('source')}
           >
-            <span>{t('mobile.record.account')}</span>
-            <strong>
-              {selectedAccount?.name ?? '—'}
-              <ChevronDown size={15} aria-hidden="true" />
-            </strong>
+            <span className="recordFieldLabel">{t('mobile.record.account')}</span>
+            <span className="recordFieldValue">
+              <span className="recordFieldText" title={displayAccount(selectedAccount)}>
+                {displayAccount(selectedAccount)}
+              </span>
+              <ChevronDown size={16} aria-hidden="true" />
+            </span>
           </button>
-          <label>
-            <span>{t('mobile.record.book')}</span>
-            <select
-              aria-label={t('mobile.record.book')}
-              value={selectedBookId}
-              onChange={(event) => setSelectedBookId(event.target.value)}
-              disabled={!books.length}
-            >
-              {books.length ? (
-                books.map((book) => (
-                  <option key={book.id} value={book.id}>
-                    {book.name}
-                  </option>
-                ))
-              ) : (
-                <option>{t('common.noBookYet')}</option>
-              )}
-            </select>
-          </label>
-          <label>
-            <span>{t('mobile.record.subject')}</span>
-            <select
-              aria-label={t('mobile.record.subject')}
-              value={selectedSubjectId}
-              disabled={!activeSubjects.length}
-              onChange={(event) => setSubjectSelection({ bookId: selectedBookId, subjectId: event.target.value })}
-            >
-              <option value="">{t(activeSubjects.length ? 'mobile.subjects.choose' : 'mobile.subjects.empty')}</option>
-              {activeSubjects.map((subject) => (
-                <option key={subject.id} value={subject.id}>
-                  {subject.name}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label>
-            <span>{t(isTransfer ? 'mobile.record.sourceCurrency' : 'mobile.record.currency')}</span>
-            <select
-              aria-label={t(isTransfer ? 'mobile.record.sourceCurrency' : 'mobile.record.currency')}
-              value={transferCurrency}
-              disabled={!sourceCurrencies.length}
-              onChange={(event) => {
-                if (selectedAccount) setAccountId(selectedAccount.id);
-                setSourceBookId(selectedBookId);
-                setCurrency(event.target.value);
-                setDestinationAmount('');
-                setReportingAmount('');
-                setConfirmedTransferKey('');
-              }}
-            >
-              {sourceCurrencies.map((item) => (
-                <option key={item} value={item}>
-                  {item}
-                </option>
-              ))}
-            </select>
-          </label>
+          <RecordChoiceField
+            label={t('mobile.record.book')}
+            value={selectedBookId}
+            choices={books.map((book) => ({ value: book.id, label: book.name }))}
+            placeholder={t('common.noBookYet')}
+            onChange={setSelectedBookId}
+          />
+          <RecordChoiceField
+            label={t('mobile.record.subject')}
+            value={selectedSubjectId}
+            choices={activeSubjects.map((subject) => ({ value: subject.id, label: subject.name }))}
+            placeholder={t(activeSubjects.length ? 'mobile.subjects.choose' : 'mobile.subjects.empty')}
+            onChange={(value) => setSubjectSelection({ bookId: selectedBookId, subjectId: value })}
+          />
+          <RecordChoiceField
+            label={t(isTransfer ? 'mobile.record.sourceCurrency' : 'mobile.record.currency')}
+            value={transferCurrency}
+            choices={sourceCurrencies.map((item) => ({ value: item, label: item }))}
+            onChange={(value) => {
+              if (selectedAccount) setAccountId(selectedAccount.id);
+              setSourceBookId(selectedBookId);
+              setCurrency(value);
+              setDestinationAmount('');
+              setReportingAmount('');
+              setConfirmedTransferKey('');
+            }}
+          />
           {isTransfer ? (
             <>
               <button
                 type="button"
-                className="recordAccountTrigger"
+                className="recordField recordFieldTrigger"
                 aria-label={t('mobile.record.destination')}
-                aria-description={destinationAccount?.name}
+                aria-description={displayAccount(destinationAccount)}
                 aria-haspopup="dialog"
+                aria-expanded={accountPickerMode === 'destination'}
                 onClick={() => setAccountPickerMode('destination')}
               >
-                <span>{t('mobile.record.destination')}</span>
-                <strong>
-                  {destinationAccount?.name ?? '—'}
-                  <ChevronDown size={15} aria-hidden="true" />
-                </strong>
+                <span className="recordFieldLabel">{t('mobile.record.destination')}</span>
+                <span className="recordFieldValue">
+                  <span className="recordFieldText" title={displayAccount(destinationAccount)}>
+                    {displayAccount(destinationAccount)}
+                  </span>
+                  <ChevronDown size={16} aria-hidden="true" />
+                </span>
               </button>
-              <label>
-                <span>{t('mobile.record.destinationCurrency')}</span>
-                <select
-                  aria-label={t('mobile.record.destinationCurrency')}
-                  value={destinationCurrency}
-                  disabled={!destinationCurrencies.length}
-                  onChange={(event) => {
-                    if (destinationAccount) setDestinationAccountId(destinationAccount.id);
-                    setDestinationBookId(selectedBookId);
-                    setDestinationCurrencyChoice(event.target.value);
-                    setDestinationAmount('');
-                    setReportingAmount('');
-                    setConfirmedTransferKey('');
-                  }}
-                >
-                  {destinationCurrencies.map((item) => (
-                    <option key={item} value={item}>
-                      {item}
-                    </option>
-                  ))}
-                </select>
-              </label>
+              <RecordChoiceField
+                label={t('mobile.record.destinationCurrency')}
+                value={destinationCurrency}
+                choices={destinationCurrencies.map((item) => ({ value: item, label: item }))}
+                onChange={(value) => {
+                  if (destinationAccount) setDestinationAccountId(destinationAccount.id);
+                  setDestinationBookId(selectedBookId);
+                  setDestinationCurrencyChoice(value);
+                  setDestinationAmount('');
+                  setReportingAmount('');
+                  setConfirmedTransferKey('');
+                }}
+              />
             </>
           ) : null}
           {isFXTransfer || needsReportingAmount ? (
             <>
               {isFXTransfer ? (
                 <>
-                  <label>
-                    <span>
+                  <label className="recordField">
+                    <span className="recordFieldLabel">
                       {t('mobile.record.transferSourceAmount')} ({transferCurrency})
                     </span>
                     <output>{formatMoney(amountCents, transferCurrency)}</output>
                   </label>
-                  <label>
-                    <span>
+                  <label className="recordField">
+                    <span className="recordFieldLabel">
                       {t('mobile.record.transferDestinationAmount')} ({destinationCurrency})
                     </span>
                     <input
@@ -678,8 +653,8 @@ export function RecordEntryView() {
                 </>
               ) : null}
               {needsReportingAmount ? (
-                <label>
-                  <span>
+                <label className="recordField">
+                  <span className="recordFieldLabel">
                     {t('mobile.record.transferReportingAmount')} ({selectedBookCurrency})
                   </span>
                   <input
@@ -694,13 +669,13 @@ export function RecordEntryView() {
                 </label>
               ) : null}
               {isFXTransfer ? (
-                <label>
+                <label className="recordField recordFieldCheck">
                   <input
                     type="checkbox"
                     checked={noTransferFee}
                     onChange={(event) => setConfirmedTransferKey(event.target.checked ? transferKey : '')}
                   />
-                  <span>{t('mobile.record.transferNoFee')}</span>
+                  <span className="recordFieldLabel">{t('mobile.record.transferNoFee')}</span>
                 </label>
               ) : null}
             </>
@@ -772,6 +747,7 @@ export function RecordEntryView() {
           <RecordAccountPicker
             accounts={accountPickerMode === 'destination' ? eligibleDestinations : accounts}
             usage={usage}
+            displayName={displayAccount}
             selectedId={accountPickerMode === 'destination' ? destinationAccount?.id : selectedAccount?.id}
             onSelect={(account) => {
               if (accountPickerMode === 'destination') {

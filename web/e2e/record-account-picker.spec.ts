@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { defaultSubjectId, registerAndSignIn } from './helpers';
+import { chooseRecordField, defaultSubjectId, registerAndSignIn } from './helpers';
 
 test('Record chooses one multi-currency account identity, searches by currency and posts independent native legs', async ({
   page,
@@ -111,30 +111,32 @@ test('Record chooses one multi-currency account identity, searches by currency a
       await openRecord();
     }
     await choose('Account', 'Multi wallet');
-    const selector = page.getByLabel('Currency', { exact: true });
-    await expect(selector.locator('option')).toHaveCount(2);
-    await selector.selectOption(currency);
-    await expect(selector).toHaveValue(currency);
+    const selector = page.locator('.recordFields [aria-label="Currency"]');
+    await page.getByRole('button', { name: 'Currency', exact: true }).click();
+    const currencyPicker = page.getByRole('dialog', { name: 'Currency', exact: true });
+    await expect(currencyPicker.locator('.recordChoiceOption')).toHaveCount(2);
+    await currencyPicker.getByRole('button', { name: currency, exact: true }).click();
+    await expect(selector).toContainText(currency);
     if (releaseRanking) {
       releaseRanking();
       await expect(page.locator('.categoryShortcutScroll').getByRole('button').first()).toContainText(
         'Wallet usage fixture',
       );
       await page.unroute(rankPattern);
-      await expect(selector).toHaveValue(currency);
+      await expect(selector).toContainText(currency);
       await page.getByRole('combobox', { name: 'Switch book' }).selectOption(secondBook);
-      await expect(selector).toHaveValue('CNY');
+      await expect(selector).toContainText('CNY');
       await page.getByRole('combobox', { name: 'Switch book' }).selectOption(book);
-      await expect(selector).toHaveValue('USD');
+      await expect(selector).toContainText('USD');
     }
     await page.getByRole('button', { name: 'All', exact: true }).click();
     const categories = page.getByRole('dialog', { name: 'Select category' });
     await categories.getByRole('textbox', { name: 'Search categories' }).fill('Wallet usage fixture');
     await categories.getByRole('button', { name: /Wallet usage fixture/ }).click();
-    await expect(selector).toHaveValue(currency);
+    await expect(selector).toContainText(currency);
     await page.getByRole('button', { name: '5', exact: true }).click();
     await page.getByPlaceholder('Add a note...').fill('Native ' + currency);
-    await expect(selector).toHaveValue(currency);
+    await expect(selector).toContainText(currency);
     await page.getByRole('button', { name: 'Save', exact: true }).click();
     await expect(page.getByText('Transaction saved.')).toBeVisible();
     await openRecord();
@@ -142,8 +144,8 @@ test('Record chooses one multi-currency account identity, searches by currency a
   await page.getByRole('tab', { name: 'Transfer', exact: true }).click();
   await choose('Account', 'Multi wallet');
   await choose('To account', 'Travel wallet');
-  await page.getByLabel('Source currency', { exact: true }).selectOption('CAD');
-  await page.getByLabel('Destination currency', { exact: true }).selectOption('USD');
+  await chooseRecordField(page, 'Source currency', 'CAD');
+  await chooseRecordField(page, 'Destination currency', 'USD');
   await page.getByRole('button', { name: '7', exact: true }).click();
   await page.getByRole('button', { name: '2', exact: true }).click();
   await page.getByLabel('Incoming amount', { exact: true }).fill('50');
@@ -155,9 +157,9 @@ test('Record chooses one multi-currency account identity, searches by currency a
   await page.getByRole('tab', { name: 'Transfer', exact: true }).click();
   await choose('Account', 'Multi wallet');
   await choose('To account', 'Multi wallet');
-  await page.getByLabel('Source currency', { exact: true }).selectOption('CAD');
-  await expect(page.getByLabel('Destination currency', { exact: true })).toHaveValue('USD');
-  await expect(page.getByLabel('Destination currency', { exact: true }).locator('option')).toHaveCount(1);
+  await chooseRecordField(page, 'Source currency', 'CAD');
+  await expect(page.locator('.recordFields [aria-label="Destination currency"]')).toContainText('USD');
+  await expect(page.getByRole('button', { name: 'Destination currency', exact: true })).toHaveCount(0);
   await page.getByRole('button', { name: '8', exact: true }).click();
   await page.getByLabel('Incoming amount', { exact: true }).fill('6');
   await page.getByRole('checkbox', { name: /I confirm these amounts/ }).check();

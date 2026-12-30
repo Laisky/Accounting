@@ -265,9 +265,8 @@ test('record attribution and currency are visible without horizontal scrolling o
   await expect(management.getByRole('region', { name: 'Household expenses' })).toBeVisible();
   await page.goto('/record');
   const fields = page.locator('.recordFieldChips');
-  const subject = fields.getByRole('combobox', { name: 'Subject', exact: true });
-  await expect(subject.locator('option').filter({ hasText: 'Household expenses' })).toBeAttached();
-  await expect(subject).toHaveValue('');
+  const subject = fields.getByRole('button', { name: 'Subject', exact: true });
+  await expect(subject).toContainText('Choose a subject');
   for (const width of [320, 390, 840, 1440]) {
     await page.setViewportSize({ width, height: width > 390 ? 900 : 844 });
     const geometry = await fields.evaluate((el) => {
@@ -289,8 +288,12 @@ test('record attribution and currency are visible without horizontal scrolling o
     expect(geometry.allVisible).toBe(true);
   }
   await page.setViewportSize({ width: 390, height: 844 });
-  await subject.selectOption({ label: 'Household expenses' });
-  await expect(subject).toHaveValue(/.+/);
+  await subject.click();
+  await page
+    .getByRole('dialog', { name: 'Subject', exact: true })
+    .getByRole('button', { name: 'Household expenses', exact: true })
+    .click();
+  await expect(subject).toContainText('Household expenses');
   await page.getByRole('button', { name: '1', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Save', exact: true })).toBeEnabled();
 });

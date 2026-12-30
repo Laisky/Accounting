@@ -21,18 +21,20 @@ export function RecordAccountPicker({
   usage,
   selectedId,
   onSelect,
+  displayName = (account: Account) => account.name,
 }: {
   accounts: Account[];
   usage: Usage[];
   selectedId?: string;
   onSelect: (account: Account) => void;
+  displayName?: (account: Account) => string;
 }) {
   const { t } = useTranslation();
   const [query, setQuery] = useState('');
   const match = query.trim().toLocaleLowerCase();
   const visible = accounts.filter((account) =>
     [
-      account.name,
+      displayName(account),
       ...enabledAccountCurrencies(account),
       t('mobile.accounts.types.' + (classKeys[account.type] ?? 'cash')),
     ].some((value) => value.toLocaleLowerCase().includes(match)),
@@ -65,7 +67,7 @@ export function RecordAccountPicker({
             aria-pressed={account.id === selectedId}
           >
             <span>
-              <strong>{account.name}</strong>
+              <strong>{displayName(account)}</strong>
               <small>{enabledAccountCurrencies(account).join(' · ')}</small>
             </span>
             {account.id === selectedId ? <Check size={18} aria-hidden="true" /> : null}
@@ -95,7 +97,7 @@ export function RecordAccountPicker({
               ? [
                   renderGroup(
                     type === 'other' ? t('mobile.record.otherAccounts') : t('mobile.accounts.types.' + type),
-                    items.sort((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id)),
+                    items.sort((a, b) => displayName(a).localeCompare(displayName(b)) || a.id.localeCompare(b.id)),
                   ),
                 ]
               : [];

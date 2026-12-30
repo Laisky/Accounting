@@ -33,7 +33,7 @@ test('explicit cross-currency transfer requires both amounts and fee review and 
   }
   await page.goto('/record');
   await page.getByRole('tab', { name: 'Transfer' }).click();
-  await page.getByLabel('Book', { exact: true }).selectOption(book.id);
+  await page.getByRole('combobox', { name: 'Switch book' }).selectOption(book.id);
   await page.getByRole('button', { name: 'Account', exact: true }).click();
   await page
     .getByRole('dialog', { name: 'Account', exact: true })

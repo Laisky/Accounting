@@ -1,11 +1,14 @@
 import { expect, test, type Page } from '@playwright/test';
 import { registerAndSignIn } from './helpers';
 
-async function record(page: Page, subjectId: string, note: string) {
+async function record(page: Page, subjectName: string, note: string) {
   await page.goto('/record');
-  const subject = page.getByRole('combobox', { name: 'Subject', exact: true });
-  await expect(subject.locator('option[value="' + subjectId + '"]')).toBeAttached();
-  await subject.selectOption(subjectId);
+  const subject = page.getByRole('button', { name: 'Subject', exact: true });
+  await subject.click();
+  await page
+    .getByRole('dialog', { name: 'Subject', exact: true })
+    .getByRole('button', { name: subjectName, exact: true })
+    .click();
   await page.getByRole('button', { name: '2', exact: true }).click();
   await page.getByPlaceholder('Add a note...').fill(note);
   await page.getByRole('button', { name: 'Save', exact: true }).click();
@@ -42,10 +45,10 @@ test('manage an unlinked household subject, record independent actors and preser
   );
   expect(subject.linkedMemberUserId).toBeUndefined();
   await page.goto('/record');
-  await expect(page.getByRole('combobox', { name: 'Subject', exact: true })).toHaveValue('');
+  await expect(page.getByRole('button', { name: 'Subject', exact: true })).toContainText('Choose a subject');
   await page.getByRole('button', { name: '2', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Save', exact: true })).toBeDisabled();
-  await record(page, subject.id, 'Synthetic shared owner expense');
+  await record(page, '家庭公共', 'Synthetic shared owner expense');
   const otherContext = await browser.newContext({ baseURL });
   try {
     const other = await otherContext.newPage();
@@ -102,9 +105,9 @@ test('manage an unlinked household subject, record independent actors and preser
       .click();
     await expect(row.getByText('Archived', { exact: true })).toBeVisible();
     await page.goto('/record');
-    await expect(
-      page.getByRole('combobox', { name: 'Subject', exact: true }).locator('option[value="' + subject.id + '"]'),
-    ).toHaveCount(0);
+    const remainingSubject = page.locator('.recordFields [aria-label="Subject"]');
+    await expect(remainingSubject).toContainText('Me');
+    await expect(remainingSubject).not.toContainText('家庭公共');
     await page.goto('/home');
     await expect(
       page.getByRole('region', { name: 'Transactions' }).getByText('家庭公共', { exact: false }).first(),
