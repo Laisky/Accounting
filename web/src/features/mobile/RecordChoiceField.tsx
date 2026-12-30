@@ -7,24 +7,24 @@ import { Sheet } from '@/components/ui/Sheet';
 
 type Choice = { value: string; label: string };
 
-export function RecordChoiceField({
-  label,
-  value,
-  choices,
-  placeholder = '—',
-  onChange,
-}: {
+type RecordChoiceProps = {
   label: string;
   value: string;
   choices: Choice[];
   placeholder?: string;
   onChange: (value: string) => void;
-}) {
+};
+
+export function RecordChoiceField(props: RecordChoiceProps) {
+  const { key } = useLocation();
+  // Remount the transient chooser on navigation; going Back must not reopen it.
+  return <RecordChoiceControl key={key} {...props} />;
+}
+
+function RecordChoiceControl({ label, value, choices, placeholder = '—', onChange }: RecordChoiceProps) {
   const { t } = useTranslation();
-  const location = useLocation();
-  const [openLocation, setOpenLocation] = useState<string | null>(null);
-  const open = openLocation === location.key;
-  const close = useCallback(() => setOpenLocation(null), []);
+  const [open, setOpen] = useState(false);
+  const close = useCallback(() => setOpen(false), []);
   const selected = choices.find((choice) => choice.value === value);
   const text = selected?.label ?? placeholder;
   const canChoose = choices.length > 1 || (choices.length === 1 && !selected);
@@ -47,7 +47,7 @@ export function RecordChoiceField({
         aria-description={text}
         aria-haspopup="dialog"
         aria-expanded={open}
-        onClick={() => setOpenLocation(location.key)}
+        onClick={() => setOpen(true)}
       >
         <span className="recordFieldLabel">{label}</span>
         <span className="recordFieldValue">
