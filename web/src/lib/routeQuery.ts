@@ -4,7 +4,7 @@ import { useLocation, useNavigate } from 'react-router';
 type QueryPatch = Record<string, string | null>;
 
 // Patch only owned URL parameters; preserve other route state and history context.
-export function patchRouteQuery(params: URLSearchParams, changes: QueryPatch): URLSearchParams {
+function patchRouteQuery(params: URLSearchParams, changes: QueryPatch): URLSearchParams {
   const next = new URLSearchParams(params);
   for (const [key, value] of Object.entries(changes)) {
     if (value === null) next.delete(key);
