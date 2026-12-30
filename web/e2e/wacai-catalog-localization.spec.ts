@@ -28,8 +28,12 @@ test('Wacai overlapping imports use canonical categories and localize without ch
   }
 
   const book = (await (await page.request.get('/api/v1/books')).json()).items[0];
-  const readEntries = async () =>
-    (await (await page.request.get(`/api/v1/books/${book.id}/entries?pageSize=100`)).json()).items;
+  const readEntries = async () => {
+    const response = await page.request.get(`/api/v1/books/${book.id}/entries?page_size=100`);
+    expect(response.ok()).toBeTruthy();
+    const data = await response.json();
+    return data.items ?? data.entries;
+  };
   const entries = await readEntries();
   expect(entries.filter((entry: { note: string }) => entry.note.startsWith('Synthetic '))).toHaveLength(2);
   await page.goto('/record');
