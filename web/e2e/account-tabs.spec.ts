@@ -52,14 +52,14 @@ test('create and edit one account with independent native currency balances', as
   await expect(native).toHaveCount(2);
   await expect(native.filter({ hasText: 'USD' })).toContainText('$123.45');
   await expect(native.filter({ hasText: 'CAD' })).toContainText('0.00');
-  await row.getByRole('button', { name: 'Edit currencies for Multi-currency wallet' }).click();
-  const dialog = page.getByRole('dialog', { name: 'Edit currencies for Multi-currency wallet' });
+  await row.getByRole('button', { name: 'Edit Multi-currency wallet' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Edit Multi-currency wallet' });
   await expect(dialog).toBeVisible();
   await expect(dialog.getByRole('button', { name: 'Remove CAD' })).toHaveCount(0);
   await dialog.getByLabel('Additional currencies', { exact: true }).selectOption('EUR');
   await dialog.getByRole('button', { name: 'Add currency' }).click();
-  await dialog.getByRole('button', { name: 'Save currencies' }).click();
-  await expect(page.getByText('Currencies updated.')).toBeVisible();
+  await dialog.getByRole('button', { name: 'Save account' }).click();
+  await expect(page.getByText('Account updated.')).toBeVisible();
   await expect(dialog).toHaveCount(0);
   await expect(native).toHaveCount(3);
   await expect(native.filter({ hasText: 'EUR' })).toContainText('0.00');
