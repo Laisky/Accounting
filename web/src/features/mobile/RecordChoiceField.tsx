@@ -2,6 +2,7 @@ import { Check, ChevronDown } from 'lucide-react';
 import { useCallback, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
+import { useLocation } from 'react-router';
 import { Sheet } from '@/components/ui/Sheet';
 
 type Choice = { value: string; label: string };
@@ -20,14 +21,16 @@ export function RecordChoiceField({
   onChange: (value: string) => void;
 }) {
   const { t } = useTranslation();
-  const [open, setOpen] = useState(false);
-  const close = useCallback(() => setOpen(false), []);
+  const location = useLocation();
+  const [openLocation, setOpenLocation] = useState<string | null>(null);
+  const open = openLocation === location.key;
+  const close = useCallback(() => setOpenLocation(null), []);
   const selected = choices.find((choice) => choice.value === value);
   const text = selected?.label ?? placeholder;
   const canChoose = choices.length > 1 || (choices.length === 1 && !selected);
   if (!canChoose) {
     return (
-      <div className="recordField recordFieldStatic" aria-label={label}>
+      <div className="recordField recordFieldStatic" role="group" aria-label={label}>
         <span className="recordFieldLabel">{label}</span>
         <span className="recordFieldValue" title={text}>
           {text}
@@ -44,7 +47,7 @@ export function RecordChoiceField({
         aria-description={text}
         aria-haspopup="dialog"
         aria-expanded={open}
-        onClick={() => setOpen(true)}
+        onClick={() => setOpenLocation(location.key)}
       >
         <span className="recordFieldLabel">{label}</span>
         <span className="recordFieldValue">
