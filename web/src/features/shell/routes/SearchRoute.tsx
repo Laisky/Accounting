@@ -1,4 +1,5 @@
-import { useLocation, useNavigate, useSearchParams } from 'react-router';
+import { useRouteQuery, withBook } from '@/lib/routeQuery';
+import { useLocation, useNavigate } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { useBook } from '@/contexts/BookContext';
 import { TransactionSearchView } from '@/features/mobile/TransactionSearchView';
@@ -12,7 +13,7 @@ function SearchRoute() {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const location = useLocation();
-  const [searchParams] = useSearchParams();
+  const { params: searchParams, patch } = useRouteQuery();
   const query = searchParams.get('query') ?? '';
   const { selectedBook } = useBook();
   const accounts = useAccountsQuery().data ?? [];
@@ -22,13 +23,12 @@ function SearchRoute() {
 
   // handleClose returns to the page that opened search, defaulting to home.
   function handleClose() {
-    navigate(returnToPath(location.state) ?? '/home');
+    navigate(returnToPath(location.state) ?? withBook('/home', selectedBook?.id));
   }
 
   // handleQueryChange keeps the search text in the URL so results are shareable and refresh-safe.
   function handleQueryChange(next: string) {
-    const search = next ? `?${new URLSearchParams({ query: next }).toString()}` : '';
-    navigate({ pathname: '/search', search }, { replace: true, state: location.state });
+    patch({ query: next || null, book: selectedBook?.id ?? null }, { replace: true });
   }
 
   return (
@@ -40,7 +40,7 @@ function SearchRoute() {
       isLoading={entriesQuery.isFetching || subjectsQuery.isLoading}
       subjects={subjectsQuery.data ?? []}
       onClose={handleClose}
-      onOpenEntry={(entryId) => navigate(`/entries/${encodeURIComponent(entryId)}`)}
+      onOpenEntry={(entryId) => navigate(withBook(`/entries/${encodeURIComponent(entryId)}`, selectedBook?.id))}
       onQueryChange={handleQueryChange}
       query={query}
     />
@@ -53,7 +53,12 @@ function returnToPath(state: unknown): string | null {
     return null;
   }
   const returnTo = (state as { returnTo?: unknown }).returnTo;
-  return typeof returnTo === 'string' && returnTo.startsWith('/') && !returnTo.startsWith('/search') ? returnTo : null;
+  return typeof returnTo === 'string' &&
+    returnTo.startsWith('/') &&
+    !returnTo.startsWith('//') &&
+    !returnTo.startsWith('/search')
+    ? returnTo
+    : null;
 }
 
 export default SearchRoute;

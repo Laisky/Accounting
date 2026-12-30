@@ -1,4 +1,5 @@
-import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useRouteQuery } from '@/lib/routeQuery';
+import { createContext, useContext, useCallback, useMemo, type ReactNode } from 'react';
 import { useExchangeRatesQuery } from '@/hooks/useAccounts';
 import { useBooksQuery } from '@/hooks/useBooks';
 import { useUserProfileQuery } from '@/hooks/useUserProfile';
@@ -28,20 +29,18 @@ export function BookProvider({ children }: BookProviderProps) {
   const booksQuery = useBooksQuery();
   const ratesQuery = useExchangeRatesQuery();
   const profileQuery = useUserProfileQuery();
-  const [selectedBookId, setSelectedBookId] = useState('');
+  const { params, patch } = useRouteQuery();
+  const requestedBookId = params.get('book');
+  const setSelectedBookId = useCallback(
+    (id: string) => {
+      patch({ book: id || null, subject: null });
+    },
+    [patch],
+  );
 
   const books = useMemo(() => booksQuery.data ?? [], [booksQuery.data]);
 
-  // Default to the first visible book, and never keep a selection that no longer exists.
-  useEffect(() => {
-    const first = books[0];
-    if (!first) {
-      return;
-    }
-    setSelectedBookId((current) => (current && books.some((book) => book.id === current) ? current : first.id));
-  }, [books]);
-
-  const selectedBook = books.find((book) => book.id === selectedBookId) ?? books[0];
+  const selectedBook = requestedBookId !== null ? books.find((book) => book.id === requestedBookId) : books[0];
   const bookCurrency = selectedBook?.reportingCurrency ?? 'USD';
   const baseCurrency = normalizeCurrencyCode(profileQuery.data?.baseCurrency || 'USD');
   const displayCurrency = baseCurrency || bookCurrency || 'USD';
@@ -60,7 +59,16 @@ export function BookProvider({ children }: BookProviderProps) {
       canManageCategories,
       isFoundationLoading: booksQuery.isLoading,
     }),
-    [books, selectedBook, bookCurrency, displayCurrency, rateIndex, canManageCategories, booksQuery.isLoading],
+    [
+      books,
+      selectedBook,
+      setSelectedBookId,
+      bookCurrency,
+      displayCurrency,
+      rateIndex,
+      canManageCategories,
+      booksQuery.isLoading,
+    ],
   );
 
   return <BookContext value={value}>{children}</BookContext>;

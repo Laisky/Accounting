@@ -1,10 +1,10 @@
+import { useRouteQuery, withBook } from '@/lib/routeQuery';
 import { useNavigate, useParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { useBook } from '@/contexts/BookContext';
 import { useNotice } from '@/contexts/NoticeContext';
 import { entryCanRecreate } from '@/features/mobile/entry-detail-utils';
 import { EntryDetailView } from '@/features/mobile/EntryDetailView';
-import { useShellOutlet } from '@/features/shell/shellOutlet';
 import { useAccountsQuery } from '@/hooks/useAccounts';
 import { useBookMembersQuery } from '@/hooks/useBookMembers';
 import { useBookSubjectsQuery } from '@/hooks/useBookSubjects';
@@ -24,7 +24,7 @@ function EntryDetailRoute() {
   const navigate = useNavigate();
   const params = useParams();
   const entryId = params.entryId ?? null;
-  const { entryEditorOpenSignal } = useShellOutlet();
+  const { params: queryParams, patch } = useRouteQuery();
   const { books, selectedBook } = useBook();
   const { notifyError, notifyStatus, notifyUndo } = useNotice();
   const accounts = useAccountsQuery().data ?? [];
@@ -98,7 +98,7 @@ function EntryDetailRoute() {
     }
     try {
       await deleteEntry.mutateAsync({ bookId, entryId: id });
-      navigate('/home');
+      navigate(withBook('/home', bookId));
       if (
         removed &&
         entryCanRecreate(removed) &&
@@ -118,7 +118,8 @@ function EntryDetailRoute() {
       accounts={accounts}
       books={books}
       categories={categories}
-      editorOpenSignal={entryEditorOpenSignal}
+      editorOpen={queryParams.get('edit') === '1'}
+      onEditorOpenChange={(open) => patch({ edit: open ? '1' : null, book: selectedBook?.id ?? null })}
       entry={entry}
       error={isError ? t('mobile.entryDetail.error') : undefined}
       isLoading={isLoading}

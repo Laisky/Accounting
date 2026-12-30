@@ -1,3 +1,4 @@
+import { withBook } from '@/lib/routeQuery';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router';
@@ -13,7 +14,7 @@ function MeRoute() {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const { actor, onLogout, runtimeConfig } = useSession();
-  const { displayCurrency } = useBook();
+  const { displayCurrency, selectedBookId } = useBook();
   const { meSection } = useShellChrome();
   const { notifyError, notifyStatus } = useNotice();
   const updateProfile = useUpdateUserProfileMutation();
@@ -46,11 +47,11 @@ function MeRoute() {
       isLoggingOut={isLoggingOut}
       isProfileSaving={updateProfile.isPending}
       meSection={meSection}
-      onBack={() => navigate('/me')}
+      onBack={() => navigate(withBook('/me', selectedBookId))}
       onLogout={handleLogout}
-      onOpenImports={() => navigate('/imports')}
-      onOpenProfile={() => navigate('/me/profile')}
-      onOpenSecurity={() => navigate('/me/security')}
+      onOpenImports={() => navigate(withBook('/imports', selectedBookId))}
+      onOpenProfile={() => navigate(withBook('/me/profile', selectedBookId))}
+      onOpenSecurity={() => navigate(withBook('/me/security', selectedBookId))}
       onUpdateBaseCurrency={handleUpdateBaseCurrency}
       runtimeConfig={runtimeConfig}
     />

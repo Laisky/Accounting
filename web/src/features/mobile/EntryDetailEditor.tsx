@@ -1,5 +1,5 @@
 import { Pencil, Trash2 } from 'lucide-react';
-import { type FormEvent, useEffect, useState } from 'react';
+import { type FormEvent, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Timestamp } from '@/components/Timestamp';
 import { localInputTimestamp, utcTimestamp } from '@/lib/timestamp';
@@ -26,7 +26,8 @@ type EntryDetailEditorProps = {
   entry: Entry;
   isBusy: boolean;
   reportingCurrency?: string;
-  openSignal?: number;
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
   onDeleteEntry: (entryId: string) => Promise<void>;
   onUpdateEntry: (entryId: string, input: EntryUpdateInput) => Promise<void>;
 };
@@ -40,12 +41,14 @@ export function EntryDetailEditor({
   entry,
   isBusy,
   reportingCurrency,
-  openSignal,
+  open,
+  onOpenChange,
   onDeleteEntry,
   onUpdateEntry,
 }: EntryDetailEditorProps) {
   const { t } = useTranslation();
-  const [isOpen, setIsOpen] = useState(false);
+  const [localOpen, setLocalOpen] = useState(false);
+  const isOpen = open ?? localOpen;
   const [isConfirmOpen, setIsConfirmOpen] = useState(false);
   const reporting = reportingCurrency || entry.bookReportingCurrency;
   const [original] = useState(() => buildDraft(entry, accounts, reporting));
@@ -98,12 +101,6 @@ export function EntryDetailEditor({
     (!monetaryChanged || (sourceValid && (!isTransfer || transferValid))) &&
     (draft.subjectId === entry.subjectId ||
       subjects.some((subject) => subject.id === draft.subjectId && !subject.archived));
-
-  useEffect(() => {
-    if (openSignal) {
-      queueMicrotask(() => setIsOpen(true));
-    }
-  }, [openSignal]);
 
   // handleSubmit receives a form event and patches editable transaction details.
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -176,7 +173,7 @@ export function EntryDetailEditor({
           className="mobileSecondaryButton"
           type="button"
           aria-expanded={isOpen}
-          onClick={() => setIsOpen((current) => !current)}
+          onClick={() => (onOpenChange ? onOpenChange(!isOpen) : setLocalOpen(!isOpen))}
         >
           {t('mobile.transactions.editDetails')}
         </button>

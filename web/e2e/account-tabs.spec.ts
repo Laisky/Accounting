@@ -15,13 +15,13 @@ test('Accounts has independent deep-linkable subpages', async ({ page }) => {
   await expect(ledger).toHaveCount(0);
   await expect(members).toHaveCount(0);
   await nav.getByRole('link', { name: 'Ledgers' }).click();
-  await expect(page).toHaveURL(/section=ledgers$/);
+  await expect(page).toHaveURL(/section=ledgers(?:&|$)/);
   await expect(nav.getByRole('link', { name: 'Ledgers' })).toHaveAttribute('aria-current', 'page');
   await expect(ledger).toBeVisible();
   await expect(accounts).toHaveCount(0);
   await expect(members).toHaveCount(0);
   await nav.getByRole('link', { name: 'Members & subjects' }).click();
-  await expect(page).toHaveURL(/section=members$/);
+  await expect(page).toHaveURL(/section=members(?:&|$)/);
   await expect(members).toBeVisible();
   await expect(subjects).toBeVisible();
   await expect(ledger).toHaveCount(0);

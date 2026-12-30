@@ -109,7 +109,7 @@ function AppRoutes() {
         <Route path="/accounts" element={<AccountsView />} />
         <Route path="/accounts/:accountId/transactions" element={<AccountTransactionsRoute />} />
         <Route path="/record" element={<RecordEntryView />} />
-        <Route path="/reports" element={<Navigate to={reportTabPath('category')} replace />} />
+        <Route path="/reports" element={<Navigate to={reportTabPath('category') + location.search} replace />} />
         <Route path="/reports/:dimension" element={<ReportsRoute />} />
         <Route path="/imports" element={<ImportsRoute />} />
         <Route path="/me" element={<MeRoute />} />
@@ -156,7 +156,13 @@ function authReturnPath(state: unknown): string | null {
   }
   const returnTo = (state as { returnTo?: unknown }).returnTo;
   const returnToPath = typeof returnTo === 'string' ? returnTo.split('?')[0] : undefined;
-  if (typeof returnTo !== 'string' || !returnTo.startsWith('/') || !returnToPath || authPaths.includes(returnToPath)) {
+  if (
+    typeof returnTo !== 'string' ||
+    !returnTo.startsWith('/') ||
+    returnTo.startsWith('//') ||
+    !returnToPath ||
+    authPaths.includes(returnToPath)
+  ) {
     return null;
   }
   return returnTo;

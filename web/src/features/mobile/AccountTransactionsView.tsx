@@ -27,6 +27,8 @@ type AccountTransactionsViewProps = {
   subjects: BookSubject[];
   onEditAccount?: () => void;
   onOpenEntry?: (entryId: string) => void;
+  routeCurrency?: string;
+  onCurrencyChange?: (currency: string) => void;
 };
 
 type BalancePoint = {
@@ -57,11 +59,14 @@ export function AccountTransactionsView({
   subjects,
   onOpenEntry,
   onEditAccount,
+  routeCurrency,
+  onCurrencyChange,
 }: AccountTransactionsViewProps) {
   const { t } = useTranslation();
   const [expandedMonthIds, setExpandedMonthIds] = useState<ReadonlySet<string>>(() => new Set());
   const currencies = enabledAccountCurrencies(account);
-  const [selectedCurrency, setSelectedCurrency] = useState('');
+  const [localCurrency, setSelectedCurrency] = useState('');
+  const selectedCurrency = routeCurrency ?? localCurrency;
   const currency = currencies.includes(selectedCurrency) ? selectedCurrency : (account?.currency ?? '');
   const nativeBalances = balances;
   const accountPoints = useMemo(
@@ -129,7 +134,8 @@ export function AccountTransactionsView({
                   type="button"
                   aria-pressed={code === currency}
                   onClick={() => {
-                    setSelectedCurrency(code);
+                    if (onCurrencyChange) onCurrencyChange(code);
+                    else setSelectedCurrency(code);
                     setExpandedMonthIds(new Set());
                   }}
                 >

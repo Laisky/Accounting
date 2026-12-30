@@ -150,11 +150,11 @@ test('two native transfer amounts remain intact on 320px and 390px history, sear
     await expect(transaction).toBeVisible();
     if (route.startsWith('/entries/')) {
       await transaction.click();
-      await expect(page).toHaveURL(new RegExp('/entries/' + entry.id + '$'));
+      await expect(page).toHaveURL(new RegExp('/entries/' + entry.id + '(?:[?].*)?$'));
     } else if (route.startsWith('/search')) {
       await page.locator('.mobileHeader').getByRole('button', { name: 'Search transactions' }).click();
       await page.getByRole('textbox', { name: 'Search transactions' }).fill(note);
-      await expect(page).toHaveURL(/\/search\?query=/);
+      await expect(page).toHaveURL(/\/search\?.*\bquery=/);
     }
     const amount = page.locator(scope + ' .nativeTransferAmount').first();
     await expect(amount).toBeVisible();

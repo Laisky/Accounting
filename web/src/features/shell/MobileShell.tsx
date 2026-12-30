@@ -1,3 +1,4 @@
+import { useRouteQuery, withBook } from '@/lib/routeQuery';
 import { Suspense, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Outlet, useLocation, useNavigate } from 'react-router';
@@ -73,15 +74,18 @@ function ShellFrame() {
   const entryTitle = entryDetailTitle(titleEntry, t('mobile.entryDetail.title'), t);
 
   const [isWorkspaceMenuOpen, setWorkspaceMenuOpen] = useState(false);
-  const [entryEditorOpenSignal, setEntryEditorOpenSignal] = useState(0);
+  const { params, patch } = useRouteQuery();
   const [processingLabel, setProcessingLabel] = useState('');
-  const [isShortcutsOpen, setShortcutsOpen] = useState(false);
+  const isShortcutsOpen = params.get('shortcuts') === '1';
+  function setShortcutsOpen(open: boolean) {
+    patch({ shortcuts: open ? '1' : null, book: selectedBook?.id ?? null });
+  }
   const contentRef = useRef<HTMLDivElement>(null);
 
   useGlobalShortcuts({
     onNewEntry: () => {
       closeMenu();
-      navigate('/record');
+      navigate(withBook('/record', selectedBook?.id));
     },
     onSearch: () => handleOpenSearch(),
     onShowHelp: () => setShortcutsOpen(true),
@@ -104,7 +108,7 @@ function ShellFrame() {
 
   function openTab(tab: MobileTab) {
     closeMenu();
-    navigate(mobileRoutes[tab]);
+    navigate(withBook(mobileRoutes[tab], selectedBook?.id));
   }
 
   function handleOpenSearch() {
@@ -112,20 +116,20 @@ function ShellFrame() {
     const search = searchQuery ? `?${new URLSearchParams({ query: searchQuery }).toString()}` : '';
     const returnTo =
       location.pathname === '/search' ? searchReturnTo(location.state) : location.pathname + location.search;
-    navigate({ pathname: '/search', search }, { state: returnTo ? { returnTo } : undefined });
+    navigate(withBook('/search' + search, selectedBook?.id), { state: returnTo ? { returnTo } : undefined });
   }
 
   function handleEditContext() {
     closeMenu();
     if (entryDetailId) {
-      setEntryEditorOpenSignal((current) => current + 1);
+      patch({ edit: '1', book: selectedBook?.id ?? null });
       return;
     }
 
-    navigate('/accounts?section=ledgers');
+    navigate(withBook('/accounts?section=ledgers', selectedBook?.id));
   }
 
-  const outletContext: ShellOutletContext = { entryEditorOpenSignal, setProcessing: setProcessingLabel };
+  const outletContext: ShellOutletContext = { setProcessing: setProcessingLabel };
 
   return (
     <main className={`mobileShell ${shellThemeClass}`.trim()}>
@@ -141,11 +145,11 @@ function ShellFrame() {
           isWorkspaceMenuOpen={isWorkspaceMenuOpen}
           onBackAccount={() => {
             closeMenu();
-            navigate('/accounts');
+            navigate(withBook('/accounts', selectedBook?.id));
           }}
           onBackEntry={() => {
             closeMenu();
-            navigate('/home');
+            navigate(withBook('/home', selectedBook?.id));
           }}
           onCloseWorkspaceMenu={closeMenu}
           onEditContext={handleEditContext}

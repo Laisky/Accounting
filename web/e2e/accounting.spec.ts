@@ -355,19 +355,19 @@ test('authenticated user uses the mobile accounting tabs', async ({ page }) => {
 
   await page.goto('/reports/trend');
   await expect(page.getByRole('region', { name: 'Reports' })).toBeVisible();
-  await expect(page).toHaveURL(/\/reports\/trend$/);
+  await expect(page).toHaveURL(/\/reports\/trend(?:\?.*)?$/);
   await page.goto('/accounts');
   await expect(page.getByRole('region', { name: 'Accounts', exact: true })).toBeVisible();
-  await expect(page).toHaveURL(/\/accounts$/);
+  await expect(page).toHaveURL(/\/accounts(?:\?.*)?$/);
   await page.goto('/');
   await expect(page.getByRole('region', { name: 'Home' })).toBeVisible();
-  await expect(page).toHaveURL(/\/home$/);
+  await expect(page).toHaveURL(/\/home(?:\?.*)?$/);
 
   const nav = page.getByRole('navigation', { name: 'Main navigation' });
   await expect(nav).toBeInViewport();
   await nav.getByRole('button', { name: 'Accounts' }).click();
   await expect(page.getByRole('region', { name: 'Accounts', exact: true })).toBeVisible();
-  await expect(page).toHaveURL(/\/accounts$/);
+  await expect(page).toHaveURL(/\/accounts(?:\?.*)?$/);
   await page.locator('button.mobilePrimaryButton', { hasText: 'Set up default accounts' }).click();
   await expect(page.getByText('Default accounts ready.')).toBeVisible();
   await page.getByRole('link', { name: 'Members & subjects' }).click();
@@ -403,9 +403,9 @@ test('authenticated user uses the mobile accounting tabs', async ({ page }) => {
 
   await nav.getByRole('button', { name: 'Home' }).click();
   await expect(page.getByRole('region', { name: 'Home' })).toBeVisible();
-  await expect(page).toHaveURL(/\/home$/);
+  await expect(page).toHaveURL(/\/home(?:\?.*)?$/);
   await nav.getByRole('button', { name: 'Record' }).click();
-  await expect(page).toHaveURL(/\/record$/);
+  await expect(page).toHaveURL(/\/record(?:\?.*)?$/);
   const expenseTab = page.getByRole('tab', { name: 'Expense' });
   await expect(expenseTab).toHaveAttribute('aria-selected', 'true');
   await expect(expenseTab).toBeInViewport();
@@ -449,12 +449,12 @@ test('authenticated user uses the mobile accounting tabs', async ({ page }) => {
   await page.getByPlaceholder('Add a note...').fill('Team lunch');
   await page.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(page.getByText('Transaction saved.')).toBeVisible();
-  await expect(page).toHaveURL(/\/home$/);
+  await expect(page).toHaveURL(/\/home(?:\?.*)?$/);
   await expect(page.getByRole('region', { name: 'Transactions' }).getByText('Team lunch')).toBeVisible();
 
   await page.goto('/reports/category');
   await expect(page.getByRole('region', { name: 'Reports' })).toBeVisible();
-  await expect(page).toHaveURL(/\/reports\/category$/);
+  await expect(page).toHaveURL(/\/reports\/category(?:\?.*)?$/);
   await page.getByRole('button', { name: 'Report filters' }).click();
   await expect(page.getByLabel('Active report filters').getByText('Total')).toBeVisible();
   await expect(page.getByText('$30.00', { exact: true })).toBeVisible();
@@ -481,10 +481,10 @@ test('authenticated user uses the mobile accounting tabs', async ({ page }) => {
 
   await page.goto('/me');
   await expect(page.getByRole('region', { name: 'Me' })).toBeVisible();
-  await expect(page).toHaveURL(/\/me$/);
+  await expect(page).toHaveURL(/\/me(?:\?.*)?$/);
   await page.getByRole('button', { name: 'Import' }).click();
   await expect(page.getByRole('region', { name: 'Import data' })).toBeVisible();
-  await expect(page).toHaveURL(/\/imports$/);
+  await expect(page).toHaveURL(/\/imports(?:\?.*)?$/);
   await page.getByLabel('Upload Wacai export file').setInputFiles({
     name: 'wacai.csv',
     mimeType: 'text/csv',

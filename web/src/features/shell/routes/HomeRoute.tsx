@@ -1,3 +1,4 @@
+import { withBook } from '@/lib/routeQuery';
 import { useNavigate } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { useBook } from '@/contexts/BookContext';
@@ -44,8 +45,8 @@ function HomeRoute() {
         if (feed.isFetchNextPageError) void feed.fetchNextPage({ cancelRefetch: false });
         else void feed.refetch();
       }}
-      onOpenEntry={(entryId) => navigate(`/entries/${encodeURIComponent(entryId)}`)}
-      onRecordEntry={() => navigate('/record')}
+      onOpenEntry={(entryId) => navigate(withBook(`/entries/${encodeURIComponent(entryId)}`, selectedBook?.id))}
+      onRecordEntry={() => navigate(withBook('/record', selectedBook?.id))}
       rateIndex={rateIndex}
       subjects={subjects}
       summary={summary}

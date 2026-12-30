@@ -2,7 +2,6 @@ import { useOutletContext } from 'react-router';
 
 // ShellOutletContext carries shell-owned UI state down to routed views without prop drilling.
 export type ShellOutletContext = {
-  entryEditorOpenSignal: number;
   setProcessing: (label: string) => void;
 };
 

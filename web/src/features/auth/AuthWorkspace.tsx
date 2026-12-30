@@ -62,13 +62,13 @@ export function AuthWorkspace({ runtimeConfig, onAuthenticated }: AuthWorkspaceP
     // pending email challenge). On a cold direct load that state is gone, so send the
     // visitor back to step one instead of a dead-end form.
     if (loginStep === 'totp' && !password) {
-      navigate('/login', { replace: true });
+      navigate('/login', { replace: true, state: location.state });
     } else if (verificationStep === 'confirm' && !email) {
-      navigate('/register', { replace: true });
+      navigate('/register', { replace: true, state: location.state });
     } else if (recoveryStep === 'confirm' && !email) {
-      navigate('/recover', { replace: true });
+      navigate('/recover', { replace: true, state: location.state });
     }
-  }, [loginStep, verificationStep, recoveryStep, password, email, navigate]);
+  }, [loginStep, verificationStep, recoveryStep, password, email, navigate, location.state]);
 
   // handleSubmit receives a form submit event and runs the selected authentication workflow.
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -105,7 +105,7 @@ export function AuthWorkspace({ runtimeConfig, onAuthenticated }: AuthWorkspaceP
         if (result.kind === 'totpRequired') {
           // Password verified and the account has TOTP enabled; advance to the code step.
           setStatus(t('auth.status.totpRequired'));
-          navigate('/login/totp');
+          navigate('/login/totp', { state: location.state });
           return;
         }
         onAuthenticated({
@@ -122,7 +122,7 @@ export function AuthWorkspace({ runtimeConfig, onAuthenticated }: AuthWorkspaceP
           setVerificationCode('');
           setPassword('');
           setStatus(t('auth.status.emailVerified'));
-          navigate('/login');
+          navigate('/login', { state: location.state });
           return;
         }
 
@@ -132,11 +132,11 @@ export function AuthWorkspace({ runtimeConfig, onAuthenticated }: AuthWorkspaceP
           await requestEmailVerification(email);
           setVerificationCode('');
           setStatus(t('auth.status.verificationRequested'));
-          navigate('/register/verify');
+          navigate('/register/verify', { state: location.state });
         } else {
           setStatus(t('auth.status.registrationComplete'));
           if (result.user.status === 'active') {
-            navigate('/login');
+            navigate('/login', { state: location.state });
           }
         }
         return;
@@ -145,7 +145,7 @@ export function AuthWorkspace({ runtimeConfig, onAuthenticated }: AuthWorkspaceP
       if (recoveryStep === 'request') {
         await requestPasswordReset(email);
         setStatus(t('auth.status.resetRequested'));
-        navigate('/recover/confirm');
+        navigate('/recover/confirm', { state: location.state });
         return;
       }
 
@@ -154,7 +154,7 @@ export function AuthWorkspace({ runtimeConfig, onAuthenticated }: AuthWorkspaceP
       setResetCode('');
       setNewPassword('');
       setStatus(t('auth.status.passwordUpdated'));
-      navigate('/login');
+      navigate('/login', { state: location.state });
     } catch (err) {
       if (mode === 'login' && config.features.turnstileEnabled && config.turnstile.loginMode === 'after_failure') {
         setLoginTurnstileRequired(true);
@@ -208,7 +208,7 @@ export function AuthWorkspace({ runtimeConfig, onAuthenticated }: AuthWorkspaceP
     resetTurnstileChallenge();
     setError('');
     setStatus('');
-    navigate(next === 'login' ? '/login' : `/${next}`);
+    navigate(next === 'login' ? '/login' : `/${next}`, { state: location.state });
   }
 
   // resetLoginChallenge receives no parameters and routes back from a pending TOTP step after credentials change.
@@ -217,7 +217,7 @@ export function AuthWorkspace({ runtimeConfig, onAuthenticated }: AuthWorkspaceP
       setTOTPCode('');
       setStatus('');
       setError('');
-      navigate('/login');
+      navigate('/login', { state: location.state });
     }
   }
 

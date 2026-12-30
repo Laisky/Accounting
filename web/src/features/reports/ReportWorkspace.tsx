@@ -1,3 +1,4 @@
+import { useRouteQuery, withBook } from '@/lib/routeQuery';
 import { ChevronLeft, ChevronRight, Filter } from 'lucide-react';
 import type { KeyboardEvent } from 'react';
 import { useMemo, useState } from 'react';
@@ -50,13 +51,14 @@ type ReportWorkspaceProps = {
 export function ReportWorkspace({ activeTab, baseCurrency, bookId, onBookChange }: ReportWorkspaceProps) {
   const { t } = useTranslation();
   const navigate = useNavigate();
-  const [selectedBookId, setSelectedBookId] = useState('');
-  const [subjectScope, setSubjectScope] = useState({ bookId: '', subjectId: '' });
-  const [flowFilter, setFlowFilter] = useState<FlowFilter>('all');
-  const [timeMode, setTimeMode] = useState<TimeMode>('month');
-  const [cursorDate, setCursorDate] = useState(() => startOfMonth(new Date()));
+  const { params, patch } = useRouteQuery();
+  const flowParam = params.get('flow');
+  const flowFilter: FlowFilter = flowParam === 'income' || flowParam === 'expense' ? flowParam : 'all';
+  const timeMode: TimeMode = params.get('time') === 'year' ? 'year' : 'month';
+  const periodParam = params.get('period');
+  const cursorDate = useMemo(() => parseReportPeriod(periodParam, timeMode), [periodParam, timeMode]);
   const [isExpanded, setIsExpanded] = useState(false);
-  const [isFilterOpen, setIsFilterOpen] = useState(false);
+  const isFilterOpen = params.get('filters') === '1';
 
   const booksQuery = useBooksQuery();
   const accountsQuery = useAccountsQuery();
@@ -64,7 +66,10 @@ export function ReportWorkspace({ activeTab, baseCurrency, bookId, onBookChange 
   const books = useMemo(() => booksQuery.data ?? [], [booksQuery.data]);
   const accounts = useMemo(() => accountsQuery.data ?? [], [accountsQuery.data]);
   const rates = useMemo(() => ratesQuery.data ?? [], [ratesQuery.data]);
-  const effectiveBookId = bookId ?? (selectedBookId || books[0]?.id || '');
+  const requestedBookId = params.get('book');
+  const effectiveBookId =
+    bookId ??
+    (requestedBookId === null ? books[0]?.id || '' : (books.find((book) => book.id === requestedBookId)?.id ?? ''));
   const [periodStart, periodEnd] = periodBounds(cursorDate, timeMode);
   const categoriesQuery = useCategoriesQuery(effectiveBookId);
   const entriesQuery = usePeriodEntriesQuery(effectiveBookId, periodStart.toISOString(), periodEnd.toISOString());
@@ -81,12 +86,15 @@ export function ReportWorkspace({ activeTab, baseCurrency, bookId, onBookChange 
   const subjectsQuery = useBookSubjectsQuery(effectiveBookId);
   const categories = useMemo(() => categoriesQuery.data ?? [], [categoriesQuery.data]);
   const subjects = useMemo(() => subjectsQuery.data ?? [], [subjectsQuery.data]);
-  const selectedSubjectId = subjectScope.bookId === effectiveBookId ? subjectScope.subjectId : '';
+  const requestedSubjectId = params.get('subject');
+  const selectedSubjectId = subjects.some((subject) => subject.id === requestedSubjectId)
+    ? (requestedSubjectId ?? '')
+    : '';
   const entries = useMemo(
     () => (entriesQuery.data ?? []).filter((entry) => !selectedSubjectId || entry.subjectId === selectedSubjectId),
     [entriesQuery.data, selectedSubjectId],
   );
-  const selectedBook = books.find((book) => book.id === effectiveBookId) ?? books[0];
+  const selectedBook = books.find((book) => book.id === effectiveBookId);
   const reportCurrency = baseCurrency ?? selectedBook?.reportingCurrency ?? 'USD';
   const filteredEntries = useMemo(
     () => filterEntries(entries, flowFilter, timeMode, cursorDate),
@@ -217,21 +225,19 @@ export function ReportWorkspace({ activeTab, baseCurrency, bookId, onBookChange 
 
   // handleTimeStep receives a direction and moves the report cursor by month or year.
   function handleTimeStep(direction: -1 | 1) {
-    setCursorDate((current) => {
-      const next = new Date(current);
-      if (timeMode === 'year') {
-        next.setUTCFullYear(next.getUTCFullYear() + direction);
-        return startOfYear(next);
-      }
-      next.setUTCMonth(next.getUTCMonth() + direction);
-      return startOfMonth(next);
-    });
+    const next = new Date(cursorDate);
+    if (timeMode === 'year') next.setUTCFullYear(next.getUTCFullYear() + direction);
+    else next.setUTCMonth(next.getUTCMonth() + direction);
+    patch({ period: encodeReportPeriod(next, timeMode), time: timeMode, book: effectiveBookId });
   }
 
-  // handleModeChange receives a time mode and normalizes the report cursor to that period.
   function handleModeChange(nextMode: TimeMode) {
-    setTimeMode(nextMode);
-    setCursorDate((current) => (nextMode === 'year' ? startOfYear(current) : startOfMonth(current)));
+    patch({ time: nextMode, period: encodeReportPeriod(cursorDate, nextMode), book: effectiveBookId });
+  }
+
+  function openTab(tab: ReportTab) {
+    void navigate(withBook(reportTabPath(tab) + (params.size ? '?' + params.toString() : ''), effectiveBookId));
+    setIsExpanded(false);
   }
 
   // handleTabKeyDown receives a keyboard event and moves focus through report tabs.
@@ -255,7 +261,7 @@ export function ReportWorkspace({ activeTab, baseCurrency, bookId, onBookChange 
     if (!nextTab) {
       return;
     }
-    navigate(reportTabPath(nextTab.id));
+    openTab(nextTab.id);
     setIsExpanded(false);
     window.requestAnimationFrame(() => document.getElementById(`report-tab-${nextTab.id}`)?.focus());
   }
@@ -273,8 +279,7 @@ export function ReportWorkspace({ activeTab, baseCurrency, bookId, onBookChange 
             value={selectedBook?.id ?? ''}
             onChange={(event) => {
               if (onBookChange) onBookChange(event.target.value);
-              else setSelectedBookId(event.target.value);
-              setSubjectScope({ bookId: event.target.value, subjectId: '' });
+              else patch({ book: event.target.value, subject: null });
               setIsExpanded(false);
             }}
             disabled={!books.length}
@@ -295,7 +300,7 @@ export function ReportWorkspace({ activeTab, baseCurrency, bookId, onBookChange 
             aria-expanded={isFilterOpen}
             aria-controls="report-filter-panel"
             aria-label={t('reports.a11y.filters')}
-            onClick={() => setIsFilterOpen((current) => !current)}
+            onClick={() => patch({ filters: isFilterOpen ? null : '1', book: effectiveBookId })}
           >
             <Filter size={18} />
           </button>
@@ -343,7 +348,7 @@ export function ReportWorkspace({ activeTab, baseCurrency, bookId, onBookChange 
           value={selectedSubjectId}
           disabled={!subjects.length || subjectsQuery.isError}
           onChange={(event) => {
-            setSubjectScope({ bookId: effectiveBookId, subjectId: event.target.value });
+            patch({ subject: event.target.value || null, book: effectiveBookId });
             setIsExpanded(false);
           }}
         >
@@ -361,7 +366,7 @@ export function ReportWorkspace({ activeTab, baseCurrency, bookId, onBookChange 
               type="button"
               className={flowFilter === filter ? 'reportSegmentActive' : ''}
               onClick={() => {
-                setFlowFilter(filter);
+                patch({ flow: filter, book: effectiveBookId });
                 setIsExpanded(false);
               }}
             >
@@ -409,7 +414,7 @@ export function ReportWorkspace({ activeTab, baseCurrency, bookId, onBookChange 
             tabIndex={activeTab === tab.id ? 0 : -1}
             onKeyDown={(event) => handleTabKeyDown(event, index)}
             onClick={() => {
-              navigate(reportTabPath(tab.id));
+              openTab(tab.id);
               setIsExpanded(false);
             }}
           >
@@ -427,7 +432,7 @@ export function ReportWorkspace({ activeTab, baseCurrency, bookId, onBookChange 
               className="mobileSecondaryButton"
               type="button"
               onClick={() => {
-                setCursorDate(latestPeriod);
+                patch({ period: encodeReportPeriod(latestPeriod, timeMode), time: timeMode, book: effectiveBookId });
                 setIsExpanded(false);
               }}
             >
@@ -521,4 +526,17 @@ export function ReportWorkspace({ activeTab, baseCurrency, bookId, onBookChange 
       )}
     </section>
   );
+}
+
+// Strict user-controlled calendar values avoid invalid Date objects and unbounded queries.
+function parseReportPeriod(value: string | null, mode: TimeMode): Date {
+  if (mode === 'year' ? /^\d{4}$/.test(value ?? '') : /^\d{4}-(0[1-9]|1[0-2])$/.test(value ?? '')) {
+    const year = Number(value?.slice(0, 4));
+    if (year >= 100 && year <= 9998) return new Date(value + (mode === 'year' ? '-01-01' : '-01') + 'T00:00:00Z');
+  }
+  return mode === 'year' ? startOfYear(new Date()) : startOfMonth(new Date());
+}
+
+function encodeReportPeriod(value: Date, mode: TimeMode): string {
+  return value.toISOString().slice(0, mode === 'year' ? 4 : 7);
 }

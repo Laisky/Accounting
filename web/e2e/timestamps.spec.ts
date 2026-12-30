@@ -58,7 +58,7 @@ test('full UTC hover timestamps survive localized date displays and precise meta
   await expect(page.locator('.dayGroup header [title]').first()).toHaveAttribute('title', actual.slice(0, 10));
   await expect(homeTime).not.toHaveText(actual);
   await row.click();
-  await expect(page).toHaveURL(new RegExp('/entries/' + entry.id + '$'));
+  await expect(page).toHaveURL(new RegExp('/entries/' + entry.id + '(?:[?].*)?$'));
   const detailTime = page.locator('.entryDetailCard time').first();
   await expect(detailTime).toHaveAttribute('title', actual);
   await expect(detailTime).toHaveAttribute('tabindex', '0');

@@ -23,7 +23,8 @@ type EntryDetailViewProps = {
   books: BookListItem[];
   categories: Category[];
   entry?: Entry;
-  editorOpenSignal?: number;
+  editorOpen?: boolean;
+  onEditorOpenChange?: (open: boolean) => void;
   error?: string;
   isLoading: boolean;
   isSaving: boolean;
@@ -43,7 +44,8 @@ export function EntryDetailView({
   accounts,
   books,
   categories,
-  editorOpenSignal,
+  editorOpen,
+  onEditorOpenChange,
   entry,
   error,
   isLoading,
@@ -198,7 +200,8 @@ export function EntryDetailView({
           subjects={subjects}
           isBusy={isSaving}
           reportingCurrency={book?.reportingCurrency ?? entry.bookReportingCurrency}
-          openSignal={editorOpenSignal}
+          open={editorOpen}
+          onOpenChange={onEditorOpenChange}
           onDeleteEntry={onDeleteEntry}
           onUpdateEntry={onUpdateEntry}
         />

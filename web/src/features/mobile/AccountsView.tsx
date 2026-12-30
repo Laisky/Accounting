@@ -17,6 +17,7 @@ import {
 import { useCreateBookMutation, useUpdateBookMutation } from '@/hooks/useBooks';
 import { usePrepareStarterAccount } from '@/hooks/usePrepareStarterAccount';
 import { useAccountEditorRoute } from '@/hooks/useAccountEditorRoute';
+import { withBook } from '@/lib/routeQuery';
 import { type Account, type AccountGroup, type BookListItem } from '@/lib/api/ledger';
 import { buildRateIndex, formatMoney, supportedCurrencies } from '@/lib/money';
 import { CreateBookForm, BookMembersView } from './BookManagement';
@@ -123,14 +124,14 @@ export function AccountsView() {
   const [accountCurrency, setAccountCurrency] = useState(bookCurrency);
   const [openingBalance, setOpeningBalance] = useState('');
   const [extraCurrencies, setExtraCurrencies] = useState<string[]>([]);
-  const { editingId, openEditor, closeEditor } = useAccountEditorRoute();
+  const { editingId, openEditor, closeEditor } = useAccountEditorRoute(selectedBookId);
   const editing = accountsQuery.data?.find((account) => account.id === editingId);
   const [expandedSectionIds, setExpandedSectionIds] = useState<ReadonlySet<string>>(() => new Set(['cash']));
   const primaryGroup = groups[0];
 
   // onOpenAccount navigates to an account's transaction detail route.
   function onOpenAccount(accountId: string) {
-    navigate(`/accounts/${encodeURIComponent(accountId)}/transactions`);
+    navigate(withBook(`/accounts/${encodeURIComponent(accountId)}/transactions`, selectedBookId));
   }
 
   // onPrepareAccount bootstraps a starter book, group, and cash account for an empty ledger.
@@ -269,7 +270,7 @@ export function AccountsView() {
         {(['accounts', 'ledgers', 'members'] as const).map((item) => (
           <Link
             key={item}
-            to={item === 'accounts' ? '/accounts' : '/accounts?section=' + item}
+            to={withBook(item === 'accounts' ? '/accounts' : '/accounts?section=' + item, selectedBookId)}
             aria-current={section === item ? 'page' : undefined}
           >
             {t('mobile.accounts.tabs.' + item)}

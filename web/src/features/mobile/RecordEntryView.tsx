@@ -1,3 +1,4 @@
+import { useRouteQuery, withBook } from '@/lib/routeQuery';
 import { Camera, ChevronDown, List, Search, Settings2 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
@@ -78,6 +79,7 @@ const recordTypes: Array<{ id: RecordType; entryType: string }> = [
 export function RecordEntryView() {
   const { t } = useTranslation();
   const navigate = useNavigate();
+  const { params, patch } = useRouteQuery();
   const categoryLocation = useLocation();
   const [categoryParams, setCategoryParams] = useSearchParams();
   const {
@@ -141,7 +143,7 @@ export function RecordEntryView() {
         },
       });
       notifyStatus(t('common.status.entryPosted'));
-      navigate('/home');
+      navigate(withBook('/home', selectedBook.id));
     } catch {
       notifyError(t('mobile.error.entryFailed'));
     }
@@ -178,7 +180,17 @@ export function RecordEntryView() {
       return false;
     }
   }
-  const [recordType, setRecordType] = useState<RecordType>('expense');
+  const recordType = recordTypes.find((type) => type.id === params.get('type'))?.id ?? 'expense';
+  function setRecordType(type: RecordType) {
+    patch({
+      type,
+      account: null,
+      categories: null,
+      categoryId: null,
+      categoryBook: null,
+      book: selectedBookId || null,
+    });
+  }
   const rankedCategories = useCategoryShortcutsQuery(
     selectedBook?.id,
     recordType === 'transfer' ? 'all' : recordType === 'expense' ? 'expense' : 'income',
@@ -201,7 +213,21 @@ export function RecordEntryView() {
         : '';
   const [currency, setCurrency] = useState('');
   const [destinationCurrencyChoice, setDestinationCurrencyChoice] = useState('');
-  const [accountPickerMode, setAccountPickerMode] = useState<'source' | 'destination' | null>(null);
+  const accountPickerParam = params.get('account');
+  const accountPickerMode =
+    accountPickerParam === 'source' || (accountPickerParam === 'destination' && recordType === 'transfer')
+      ? accountPickerParam
+      : null;
+  const setAccountPickerMode = useCallback(
+    (mode: 'source' | 'destination' | null) => {
+      patch(
+        mode
+          ? { account: mode, categories: null, categoryId: null, categoryBook: null, book: selectedBookId || null }
+          : { account: null },
+      );
+    },
+    [patch, selectedBookId],
+  );
   const closeAccountPicker = useCallback(() => setAccountPickerMode(null), [setAccountPickerMode]);
   const [amountExpression, setAmountExpression] = useState('0');
   const [note, setNote] = useState('');
@@ -223,8 +249,9 @@ export function RecordEntryView() {
 
   // Restore the ledger named by a shared category-dialog URL before exposing its contents or mutations.
   useEffect(() => {
-    if (categorySheetMode && categoryBook && categoryBookId !== selectedBookId) setSelectedBookId(categoryBookId);
-  }, [categorySheetMode, categoryBook, categoryBookId, selectedBookId, setSelectedBookId]);
+    if (categorySheetMode && categoryBook && categoryBookId !== selectedBookId)
+      patch({ book: categoryBookId }, { replace: true });
+  }, [categorySheetMode, categoryBook, categoryBookId, selectedBookId, patch]);
 
   const setCategorySheetMode = useCallback(
     (mode: 'select' | 'manage' | 'edit' | 'create' | null, id = '', replace = false) => {
@@ -234,7 +261,10 @@ export function RecordEntryView() {
           if (mode) {
             next.set('categories', mode);
             next.delete('account');
-            if (categoryBookId) next.set('categoryBook', categoryBookId);
+            if (categoryBookId) {
+              next.set('categoryBook', categoryBookId);
+              next.set('book', categoryBookId);
+            }
             if (mode === 'edit' && id) next.set('categoryId', id);
             else next.delete('categoryId');
           } else {
