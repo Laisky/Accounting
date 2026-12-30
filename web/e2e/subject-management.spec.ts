@@ -89,7 +89,7 @@ test('manage an unlinked household subject, record independent actors and preser
     await account.getByLabel('Account name').fill('Synthetic member wallet');
     await account.getByRole('button', { name: 'Create account' }).click();
     await expect(other.getByText('Account created.')).toBeVisible();
-    await record(other, subject.id, 'Synthetic shared member expense');
+    await record(other, '家庭公共', 'Synthetic shared member expense');
     const entries = (await (await page.request.get('/api/v1/books/' + bookId + '/entries')).json()).entries;
     expect(
       entries
