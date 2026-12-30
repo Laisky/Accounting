@@ -1,5 +1,5 @@
 import { Check, ChevronDown } from 'lucide-react';
-import { useCallback, useState } from 'react';
+import { useCallback, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import { useLocation } from 'react-router';
@@ -13,6 +13,8 @@ type RecordChoiceProps = {
   choices: Choice[];
   placeholder?: string;
   onChange: (value: string) => void;
+  icon?: ReactNode;
+  variant?: 'currency' | 'control';
 };
 
 export function RecordChoiceField(props: RecordChoiceProps) {
@@ -21,7 +23,15 @@ export function RecordChoiceField(props: RecordChoiceProps) {
   return <RecordChoiceControl key={key} {...props} />;
 }
 
-function RecordChoiceControl({ label, value, choices, placeholder = '—', onChange }: RecordChoiceProps) {
+function RecordChoiceControl({
+  label,
+  value,
+  choices,
+  placeholder = '—',
+  onChange,
+  icon,
+  variant = 'control',
+}: RecordChoiceProps) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const close = useCallback(() => setOpen(false), []);
@@ -30,8 +40,16 @@ function RecordChoiceControl({ label, value, choices, placeholder = '—', onCha
   const canChoose = choices.length > 1 || (choices.length === 1 && !selected);
   if (!canChoose) {
     return (
-      <div className="recordField recordFieldStatic" role="group" aria-label={label}>
-        <span className="recordFieldLabel">{label}</span>
+      <div
+        className={`recordField recordFieldStatic recordCompactChoice recordChoice-${variant}`}
+        role="group"
+        aria-label={label}
+      >
+        {icon ? (
+          <span className="recordFieldIcon" aria-hidden="true">
+            {icon}
+          </span>
+        ) : null}
         <span className="recordFieldValue" title={text}>
           {text}
         </span>
@@ -42,14 +60,18 @@ function RecordChoiceControl({ label, value, choices, placeholder = '—', onCha
     <>
       <button
         type="button"
-        className="recordField recordFieldTrigger"
+        className={`recordField recordFieldTrigger recordCompactChoice recordChoice-${variant}`}
         aria-label={label}
         aria-description={text}
         aria-haspopup="dialog"
         aria-expanded={open}
         onClick={() => setOpen(true)}
       >
-        <span className="recordFieldLabel">{label}</span>
+        {icon ? (
+          <span className="recordFieldIcon" aria-hidden="true">
+            {icon}
+          </span>
+        ) : null}
         <span className="recordFieldValue">
           <span className="recordFieldText" title={text}>
             {text}

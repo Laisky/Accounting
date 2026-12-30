@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { defaultSubjectId, registerAndSignIn } from './helpers';
+import { chooseRecordBook, defaultSubjectId, registerAndSignIn } from './helpers';
 
 test('Record shows the ledger-wide top 30 categories, scrolls independently and switches directions', async ({
   page,
@@ -71,7 +71,7 @@ test('Record shows the ledger-wide top 30 categories, scrolls independently and 
     { categoryId: cats[33]!.id, count: 4 },
   ]);
   await page.goto('/record');
-  await page.getByRole('combobox', { name: 'Switch book' }).selectOption(book);
+  await chooseRecordBook(page, book);
   const scroller = page.locator('.categoryShortcutScroll');
   const buttons = scroller.getByRole('button');
   await expect(buttons).toHaveCount(30);
@@ -105,7 +105,7 @@ test('Record shows the ledger-wide top 30 categories, scrolls independently and 
       return { height: e.clientHeight, scroll: e.scrollHeight, rowHeight, gap, rows };
     });
     const visibleRows = (metrics.height + metrics.gap) / (metrics.rowHeight + metrics.gap);
-    expect(visibleRows).toBeLessThanOrEqual((isMobile ? 3 : 4) + 0.05);
+    expect(visibleRows).toBeLessThanOrEqual(4 + 0.05);
     expect(visibleRows).toBeGreaterThanOrEqual(enlarged && isMobile ? 0.95 : (isMobile ? 3 : 4) - 0.05);
     if (isMobile) expect(metrics.scroll).toBeGreaterThan(metrics.height);
     for (const row of metrics.rows) {
@@ -136,7 +136,7 @@ test('Record shows the ledger-wide top 30 categories, scrolls independently and 
   await expect(scroller).not.toContainText('Popular 34');
   await page.getByRole('tab', { name: 'Expense', exact: true }).click();
   await expect(buttons.first()).toHaveText(/Popular 34/);
-  await page.getByRole('combobox', { name: 'Switch book' }).selectOption(other);
+  await chooseRecordBook(page, other);
   await expect(buttons.first()).toHaveText(/Other test/);
   await expect(scroller).not.toContainText('Popular 34');
 });

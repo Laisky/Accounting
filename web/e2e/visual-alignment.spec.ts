@@ -264,7 +264,7 @@ test('record attribution and currency are visible without horizontal scrolling o
   await form.getByRole('button', { name: 'Add subject' }).click();
   await expect(management.getByRole('region', { name: 'Household expenses' })).toBeVisible();
   await page.goto('/record');
-  const fields = page.locator('.recordFieldChips');
+  const fields = page.locator('.recordFields');
   const subject = fields.getByRole('button', { name: 'Subject', exact: true });
   await expect(subject).toContainText('Choose a subject');
   for (const width of [320, 390, 840, 1440]) {

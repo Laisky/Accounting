@@ -37,3 +37,25 @@ export async function chooseRecordField(page: Page, label: string, value: string
     await expect(page.locator('.recordFields [aria-label="' + label + '"]')).toContainText(value);
   }
 }
+
+// Record chooses the ledger through the compact accessible choice dialog.
+export async function chooseRecordBook(page: Page, bookId: string) {
+  const response = await page.request.get('/api/v1/books?page=1&page_size=50');
+  expect(response.ok()).toBeTruthy();
+  const { items } = await response.json();
+  const book = items.find((item: { id: string }) => item.id === bookId);
+  expect(book?.name).toBeTruthy();
+  const field = page.locator('.recordFields [aria-label="Switch book"]');
+  await expect(field).toBeVisible();
+  if (items.length > 1) {
+    const trigger = page.getByRole('button', { name: 'Switch book', exact: true });
+    await expect(trigger).toBeVisible();
+    await trigger.click();
+    await page
+      .getByRole('dialog', { name: 'Switch book', exact: true })
+      .getByRole('button', { name: book.name, exact: true })
+      .click();
+  } else {
+    await expect(field).toContainText(book.name);
+  }
+}

@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { defaultSubjectId, registerAndSignIn } from './helpers';
+import { chooseRecordBook, defaultSubjectId, registerAndSignIn } from './helpers';
 
 test('explicit cross-currency transfer requires both amounts and fee review and preserves both legs', async ({
   page,
@@ -33,7 +33,7 @@ test('explicit cross-currency transfer requires both amounts and fee review and 
   }
   await page.goto('/record');
   await page.getByRole('tab', { name: 'Transfer' }).click();
-  await page.getByRole('combobox', { name: 'Switch book' }).selectOption(book.id);
+  await chooseRecordBook(page, book.id);
   await page.getByRole('button', { name: 'Account', exact: true }).click();
   await page
     .getByRole('dialog', { name: 'Account', exact: true })

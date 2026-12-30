@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { chooseRecordField, defaultSubjectId, registerAndSignIn } from './helpers';
+import { chooseRecordBook, chooseRecordField, defaultSubjectId, registerAndSignIn } from './helpers';
 
 test('Record chooses one multi-currency account identity, searches by currency and posts independent native legs', async ({
   page,
@@ -75,7 +75,7 @@ test('Record chooses one multi-currency account identity, searches by currency a
   expect(usage[0]).toEqual({ accountId: main.id, count: 20 });
   const openRecord = async () => {
     await page.goto('/record');
-    await page.getByRole('combobox', { name: 'Switch book' }).selectOption(book);
+    await chooseRecordBook(page, book);
   };
   await openRecord();
   await page.getByRole('button', { name: 'Account', exact: true }).click();
@@ -124,9 +124,9 @@ test('Record chooses one multi-currency account identity, searches by currency a
       );
       await page.unroute(rankPattern);
       await expect(selector).toContainText(currency);
-      await page.getByRole('combobox', { name: 'Switch book' }).selectOption(secondBook);
+      await chooseRecordBook(page, secondBook);
       await expect(selector).toContainText('CNY');
-      await page.getByRole('combobox', { name: 'Switch book' }).selectOption(book);
+      await chooseRecordBook(page, book);
       await expect(selector).toContainText('USD');
     }
     await page.getByRole('button', { name: 'All', exact: true }).click();

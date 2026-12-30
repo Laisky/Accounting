@@ -266,6 +266,7 @@ describe('App', () => {
     fireEvent.click(screen.getByRole('button', { name: '+' }));
     fireEvent.click(screen.getByRole('button', { name: '6' }));
     fireEvent.click(screen.getByRole('button', { name: 'Apply calculation' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Use calculator result' }));
     fireEvent.change(screen.getByPlaceholderText('Add a note...'), { target: { value: 'Team lunch' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
 

@@ -1,10 +1,9 @@
 import { useRouteQuery, withBook } from '@/lib/routeQuery';
-import { Camera, ChevronDown, List, Search, Settings2 } from 'lucide-react';
+import { ArrowDown, ArrowLeftRight, FileText, Users } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { useLocation, useNavigate, useSearchParams } from 'react-router';
-import { localInputTimestamp } from '@/lib/timestamp';
 import { useBook } from '@/contexts/BookContext';
 import { useNotice } from '@/contexts/NoticeContext';
 import { useAccountGroupsQuery, useAccountsQuery } from '@/hooks/useAccounts';
@@ -23,37 +22,38 @@ import {
   type CategoryUpdateInput,
   type TransferLegs,
 } from '@/lib/api/ledger';
-import { formatMoney } from '@/lib/money';
 import { Sheet } from '@/components/ui/Sheet';
 import { enabledAccountCurrencies } from '@/lib/accountCurrencies';
 import { RecordAccountPicker } from './RecordAccountPicker';
 import { RecordChoiceField } from './RecordChoiceField';
+import { RecordAmountPad } from './RecordAmountPad';
+import { RecordAccountControl, RecordTopBar } from './RecordTopBar';
+import { RecordCategorySheet, RecordFrequentCategories } from './RecordCategoryChooser';
 import { assignedAccountsFirst, recordAccountName } from './recordAccountLabels';
 import { CategoryManager } from './CategoryManager';
 import { categoryDirection } from './mobile-workspace-utils';
+import './record-legacy.css';
 import './record-entry.css';
 import './record-fields.css';
 import './record-category-sheet.css';
+import './record-layout.css';
 
 import {
-  amountToCents,
-  appendAmountKey,
-  buildCategoryGroups,
+  appendRecordAmountKey,
   buildCategoryPreferences,
   buildCategoryShortcuts,
-  calculateExpression,
   categoryIcon,
   categoryParentIds,
   filterCategories,
-  formatAmountInput,
-  keyAriaLabel,
-  keyLabel,
+  isRecordAmountInput,
+  parseRecordAmount,
   toDateTimeLocalValue,
   toSafeISOString,
   type RecordType,
 } from './recordEntryUtils';
 
 type CategoryDirection = CategoryCreateInput['direction'];
+type AmountTarget = 'source' | 'destination' | 'reporting';
 
 export type RecordEntryInput = {
   type: string;
@@ -71,8 +71,8 @@ export type RecordEntryInput = {
 };
 
 const recordTypes: Array<{ id: RecordType; entryType: string }> = [
-  { id: 'income', entryType: 'income' },
   { id: 'expense', entryType: 'expense' },
+  { id: 'income', entryType: 'income' },
   { id: 'transfer', entryType: 'transfer' },
   { id: 'borrow', entryType: 'borrow' },
 ];
@@ -80,7 +80,7 @@ const recordTypes: Array<{ id: RecordType; entryType: string }> = [
 // RecordEntryView owns the mobile entry composer, fetching ledger context through hooks and
 // posting entries/categories through invalidating mutations.
 export function RecordEntryView() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const navigate = useNavigate();
   const { params, patch } = useRouteQuery();
   const categoryLocation = useLocation();
@@ -106,8 +106,9 @@ export function RecordEntryView() {
     account ? recordAccountName(account, accountGroups, t) : '—';
   const activeSubjects = (useBookSubjectsQuery(selectedBook?.id).data ?? []).filter((subject) => !subject.archived);
   const categoriesQuery = useCategoriesQuery(selectedBook?.id);
-  const categories = categoriesQuery.data ?? [];
-  const recentEntries = useRecentEntriesQuery(selectedBook?.id).data?.entries ?? [];
+  const categories = useMemo(() => categoriesQuery.data ?? [], [categoriesQuery.data]);
+  const recentEntriesQuery = useRecentEntriesQuery(selectedBook?.id);
+  const recentEntries = useMemo(() => recentEntriesQuery.data?.entries ?? [], [recentEntriesQuery.data]);
   const createEntryMutation = useCreateEntryMutation();
   const createCategoryMutation = useCreateCategoryMutation();
   const updateCategoryMutation = useUpdateCategoryMutation();
@@ -189,6 +190,7 @@ export function RecordEntryView() {
   }
   const recordType = recordTypes.find((type) => type.id === params.get('type'))?.id ?? 'expense';
   function setRecordType(type: RecordType) {
+    setActiveAmount('source');
     patch({
       type,
       account: null,
@@ -237,6 +239,7 @@ export function RecordEntryView() {
   );
   const closeAccountPicker = useCallback(() => setAccountPickerMode(null), [setAccountPickerMode]);
   const [amountExpression, setAmountExpression] = useState('0');
+  const [activeAmount, setActiveAmount] = useState<AmountTarget>('source');
   const [note, setNote] = useState('');
   const [occurredAt, setOccurredAt] = useState(() => toDateTimeLocalValue(new Date()));
   const rawCategoryMode = categoryParams.get('categories');
@@ -319,8 +322,8 @@ export function RecordEntryView() {
     [rankedCategories, selectableCategories],
   );
   const categoryPrefs = useMemo(() => buildCategoryPreferences(recentEntries), [recentEntries]);
-  const selectedCategory =
-    selectableCategories.find((category) => category.id === selectedCategoryId) ?? shortcuts[0]?.category;
+  const selectedCategory = recordType === 'transfer' ? undefined :
+    (selectableCategories.find((category) => category.id === selectedCategoryId) ?? shortcuts[0]?.category);
   const preference = selectedCategory ? categoryPrefs.get(selectedCategory.id) : undefined;
   const manualAccount =
     sourceBookId === selectedBookId ? accounts.find((account) => account.id === accountId) : undefined;
@@ -355,14 +358,14 @@ export function RecordEntryView() {
       : destinationCurrencies.includes(destinationAccount?.currency ?? '')
         ? destinationAccount!.currency
         : (destinationCurrencies[0] ?? '');
-  const amountCents = amountToCents(calculateExpression(amountExpression));
+  const amountCents = parseRecordAmount(amountExpression);
   const isTransfer = recordType === 'transfer';
   const isFXTransfer = isTransfer && Boolean(destinationAccount && transferCurrency !== destinationCurrency);
-  const parsedDestinationAmount = isFXTransfer ? parseTransferAmount(destinationAmount) : amountCents;
+  const parsedDestinationAmount = isFXTransfer ? parseRecordAmount(destinationAmount) : amountCents;
   const needsReportingAmount =
     isTransfer && transferCurrency !== selectedBookCurrency && destinationCurrency !== selectedBookCurrency;
   const parsedReportingAmount = needsReportingAmount
-    ? parseTransferAmount(reportingAmount)
+    ? parseRecordAmount(reportingAmount)
     : transferCurrency === selectedBookCurrency
       ? amountCents
       : parsedDestinationAmount;
@@ -406,22 +409,33 @@ export function RecordEntryView() {
     closeCategorySheet();
   }
 
-  // handleKeyPress receives one calculator key and updates the amount expression safely.
-  function handleKeyPress(key: string) {
+  const amountTarget: AmountTarget = !isTransfer || (activeAmount === 'reporting' && !needsReportingAmount) ? 'source' : activeAmount;
+  const amountTargetCurrency = amountTarget === 'destination' ? destinationCurrency : amountTarget === 'reporting' ? selectedBookCurrency : transferCurrency;
+  function readAmount(target: AmountTarget) {
+    return target === 'reporting' ? reportingAmount : target === 'destination' && isFXTransfer ? destinationAmount : amountExpression;
+  }
+  function writeAmount(target: AmountTarget, value: string) {
+    if (!isRecordAmountInput(value)) return;
     setConfirmedTransferKey('');
-    if (key === 'backspace') {
-      setAmountExpression((current) => (current.length > 1 ? current.slice(0, -1) : '0'));
-      return;
-    }
-    if (key === 'clear') {
-      setAmountExpression('0');
-      return;
-    }
-    if (key === '=') {
-      setAmountExpression(formatAmountInput(calculateExpression(amountExpression)));
-      return;
-    }
-    setAmountExpression((current) => appendAmountKey(current, key));
+    if (target === 'reporting') setReportingAmount(value);
+    else if (target === 'destination' && isFXTransfer) setDestinationAmount(value);
+    else setAmountExpression(value);
+  }
+  function handleKeyPress(key: string) {
+    writeAmount(amountTarget, appendRecordAmountKey(readAmount(amountTarget), key));
+  }
+  function swapTransfer() {
+    if (!selectedAccount || !destinationAccount || !destinationCurrency) return;
+    setSourceBookId(selectedBookId);
+    setDestinationBookId(selectedBookId);
+    setAccountId(destinationAccount.id);
+    setDestinationAccountId(selectedAccount.id);
+    setCurrency(destinationCurrency);
+    setDestinationCurrencyChoice(transferCurrency);
+    setAmountExpression(isFXTransfer ? destinationAmount || '0' : amountExpression);
+    setDestinationAmount(amountExpression);
+    setConfirmedTransferKey('');
+    setActiveAmount((current) => current === 'source' ? 'destination' : current === 'destination' ? 'source' : current);
   }
 
   // handleSave receives no parameters and posts the current entry draft.
@@ -463,231 +477,104 @@ export function RecordEntryView() {
     setNote('');
   }
 
+  const sourceCurrencyControl = <RecordChoiceField
+    variant="currency"
+    label={t(isTransfer ? 'mobile.record.sourceCurrency' : 'mobile.record.currency')}
+    value={transferCurrency}
+    choices={sourceCurrencies.map((item) => ({ value: item, label: item }))}
+    onChange={(value) => {
+      if (selectedAccount) setAccountId(selectedAccount.id);
+      setSourceBookId(selectedBookId);
+      setCurrency(value);
+      setReportingAmount('');
+      setConfirmedTransferKey('');
+    }}
+  />;
+  const destinationCurrencyControl = <RecordChoiceField
+    variant="currency"
+    label={t('mobile.record.destinationCurrency')}
+    value={destinationCurrency}
+    choices={destinationCurrencies.map((item) => ({ value: item, label: item }))}
+    onChange={(value) => {
+      if (destinationAccount) setDestinationAccountId(destinationAccount.id);
+      setDestinationBookId(selectedBookId);
+      setDestinationCurrencyChoice(value);
+      setDestinationAmount('');
+      setReportingAmount('');
+      setConfirmedTransferKey('');
+    }}
+  />;
+  const accountControl = (side: 'source' | 'destination') => <RecordAccountControl
+    name={displayAccount(side === 'source' ? selectedAccount : destinationAccount)}
+    label={t(side === 'source' ? 'mobile.record.account' : 'mobile.record.destination')}
+    expanded={accountPickerMode === side} onClick={() => setAccountPickerMode(side)} />;
+  const subjectControl = <RecordChoiceField
+    icon={<Users size={18} />}
+    label={t('mobile.record.subject')}
+    value={selectedSubjectId}
+    choices={activeSubjects.map((subject) => ({ value: subject.id, label: subject.name }))}
+    placeholder={t(activeSubjects.length ? 'mobile.subjects.choose' : 'mobile.subjects.empty')}
+    onChange={(value) => setSubjectSelection({ bookId: selectedBookId, subjectId: value })}
+  />;
+  const noteControl = <label className="noteLine"><FileText size={18} aria-hidden="true" /><input aria-label={t('common.note')} value={note}
+    placeholder={t('mobile.record.notePlaceholder')} onChange={(event) => setNote(event.target.value)} /></label>;
+  const amountControl = (target: AmountTarget, label: string) => <input
+    className={'recordAmountInput' + (amountTarget === target ? ' recordAmountActive' : '')} aria-label={label} type="text" inputMode="none" autoComplete="off"
+    value={readAmount(target)} placeholder="0.00" maxLength={16} onFocus={() => setActiveAmount(target)} onClick={() => setActiveAmount(target)}
+    onChange={(event) => writeAmount(target, event.target.value)} />;
+  const rate = amountCents > 0 && parsedDestinationAmount > 0
+    ? new Intl.NumberFormat(i18n.language, { maximumFractionDigits: 6, maximumSignificantDigits: 6 }).format(parsedDestinationAmount / amountCents)
+    : '';
+  const targetLabel = amountTarget === 'reporting' ? t('mobile.record.transferReportingAmount') :
+    isTransfer ? t(amountTarget === 'source' ? 'mobile.record.from' : 'mobile.record.to') : t('common.amount');
+
   return (
     <section className="tabPanel recordEntryPanel" aria-label={t('mobile.record.title')}>
       <div className="recordComposer">
-        <div className="recordHero" aria-hidden="true" />
-        <div className="recordTypeTabs" role="tablist" aria-label={t('mobile.record.typeLabel')}>
-          {recordTypes.map((type) => (
-            <button
-              key={type.id}
-              type="button"
-              role="tab"
-              aria-selected={recordType === type.id}
-              className={recordType === type.id ? 'recordTypeActive' : ''}
-              onClick={() => setRecordType(type.id)}
-            >
-              {t(`mobile.record.types.${type.id}`)}
-            </button>
-          ))}
-        </div>
-
-        <section className="selectedCategoryCard" aria-label={t('mobile.record.selectedCategory')}>
-          <span>{categoryIcon(selectedCategory?.catalogKey ?? selectedCategory?.name ?? recordType)}</span>
-          <strong>{selectedCategory?.name ?? t('mobile.record.categoryFallback')}</strong>
-          <b>{formatMoney(amountCents, transferCurrency)}</b>
-        </section>
-
-        <div className="categoryShortcutGrid" role="group" aria-label={t('mobile.record.categoryShortcuts')}>
-          <div className="categoryShortcutScroll" key={selectedBookId + recordType}>
-            {shortcuts.map((shortcut) => (
-              <button
-                key={shortcut.category.id}
-                type="button"
-                className={selectedCategory?.id === shortcut.category.id ? 'categoryShortcutActive' : ''}
-                title={shortcut.category.name}
-                onClick={() => applyCategoryPreference(shortcut.category)}
-              >
-                <span>{categoryIcon(shortcut.category.catalogKey ?? shortcut.category.name)}</span>
-                <b>{shortcut.category.name}</b>
-              </button>
-            ))}
+        <div className="recordFields" role="group" aria-label={t('mobile.record.fields')}>
+          <RecordTopBar books={books} bookId={selectedBookId} occurredAt={occurredAt}
+            onBookChange={(value) => { setActiveAmount('source'); setSelectedBookId(value); }} onDateChange={setOccurredAt} />
+          <div className="recordTypeTabs" role="tablist" aria-label={t('mobile.record.typeLabel')}>
+            {recordTypes.map((type) => <button key={type.id} type="button" role="tab" aria-selected={recordType === type.id}
+              className={recordType === type.id ? 'recordTypeActive' : ''} onClick={() => setRecordType(type.id)}>{t('mobile.record.types.' + type.id)}</button>)}
           </div>
-          <div className="categoryShortcutActions">
-            <button type="button" className="categoryAllShortcut" onClick={() => setCategorySheetMode('select')}>
-              <span>
-                <List size={20} />
-              </span>
-              <b>{t('mobile.record.allCategories')}</b>
-            </button>
-            {canManageCategories ? (
-              <button
-                type="button"
-                className="categoryAllShortcut categoryManageShortcut"
-                onClick={() => setCategorySheetMode('manage')}
-                title={t('mobile.record.manageCategories')}
-              >
-                <span>
-                  <Settings2 size={20} aria-hidden="true" />
-                </span>
-                <b>{t('mobile.record.manageCategories')}</b>
-              </button>
-            ) : null}
+          <div className={'recordGrid' + (isTransfer ? ' recordGridTransfer' : '')}>
+            {isTransfer ? (
+              <section className="recordTransferEntry">
+                <div className={'recordTransferLeg' + (amountTarget === 'source' ? ' recordLegActive' : '')}>
+                  <div className="recordLegContext"><strong>{t('mobile.record.from')}</strong>{accountControl('source')}</div>
+                  <div className="recordMoneyLine">{sourceCurrencyControl}{amountControl('source', t('mobile.record.transferSourceAmount'))}</div>
+                </div>
+                <div className="recordTransferFlow">
+                  <ArrowDown size={17} aria-hidden="true" />
+                  <span>{isFXTransfer ? (rate ? t('mobile.record.impliedRate', { source: transferCurrency, rate, destination: destinationCurrency }) : t('mobile.record.enterBothAmounts')) : t('mobile.record.sameCurrency')}</span>
+                  <button className="recordSwap" type="button" disabled={!selectedAccount || !destinationAccount} aria-label={t('mobile.record.swap')} onClick={swapTransfer}><ArrowLeftRight size={17} aria-hidden="true" />{t('mobile.record.swap')}</button>
+                </div>
+                <div className={'recordTransferLeg' + (amountTarget === 'destination' ? ' recordLegActive' : '')}>
+                  <div className="recordLegContext"><strong>{t('mobile.record.to')}</strong>{accountControl('destination')}</div>
+                  <div className="recordMoneyLine">{destinationCurrencyControl}{amountControl('destination', t('mobile.record.transferDestinationAmount'))}</div>
+                </div>
+                {needsReportingAmount ? <label className="recordReportingAmount"><span>{t('mobile.record.transferReportingAmount')} · {selectedBookCurrency}</span>{amountControl('reporting', t('mobile.record.transferReportingAmount'))}</label> : null}
+                {isFXTransfer ? <label className="recordFeeCheck"><input type="checkbox" checked={noTransferFee} onChange={(event) => setConfirmedTransferKey(event.target.checked ? transferKey : '')}/><span>{t('mobile.record.transferNoFee')}</span></label> : null}
+                <div className="recordTransferSubject">{subjectControl}</div>{noteControl}
+              </section>
+            ) : (
+              <>
+                <section className="selectedCategoryCard" aria-label={t('mobile.record.selectedCategory')}>
+                  <div className="recordSelectedCategory"><span>{categoryIcon(selectedCategory?.catalogKey ?? selectedCategory?.name ?? recordType)}</span><strong title={selectedCategory?.name}>{selectedCategory?.name ?? t('mobile.record.categoryFallback')}</strong></div>
+                  <div className="recordMoneyLine">{sourceCurrencyControl}{amountControl('source', t('common.amount'))}</div>
+                </section>
+                <RecordFrequentCategories shortcuts={shortcuts} selectedId={selectedCategory?.id} canManage={canManageCategories}
+                  scrollKey={selectedBookId + recordType} onSelect={applyCategoryPreference}
+                  onAll={() => setCategorySheetMode('select')} onManage={() => setCategorySheetMode('manage')} />
+                <div className="recordContext"><div className="recordContextChips">{accountControl('source')}{subjectControl}</div>{noteControl}</div>
+              </>
+            )}
+            <RecordAmountPad key={[selectedBookId, recordType, amountTarget, selectedAccount?.id, transferCurrency, destinationAccount?.id, destinationCurrency].join(':')}
+              value={readAmount(amountTarget)} target={targetLabel} currency={amountTargetCurrency} canSave={canSave && !isBusy}
+              onKeyPress={handleKeyPress} onApply={(value) => writeAmount(amountTarget, value)} onSave={handleSave} />
           </div>
         </div>
-
-        <label className="noteLine">
-          <input
-            aria-label={t('common.note')}
-            value={note}
-            placeholder={t('mobile.record.notePlaceholder')}
-            onChange={(event) => setNote(event.target.value)}
-          />
-          <Camera size={24} />
-        </label>
-
-        <div className="recordFieldChips recordFields" role="group" aria-label={t('mobile.record.fields')}>
-          <label className="recordField recordDateField">
-            <span className="recordFieldLabel">{t('mobile.record.time')}</span>
-            <input
-              aria-label={t('mobile.record.time')}
-              type="datetime-local"
-              title={localInputTimestamp(occurredAt)}
-              aria-description={localInputTimestamp(occurredAt)}
-              value={occurredAt}
-              onChange={(event) => setOccurredAt(event.target.value)}
-            />
-          </label>
-          <button
-            type="button"
-            className="recordField recordFieldTrigger"
-            aria-label={t('mobile.record.account')}
-            aria-description={displayAccount(selectedAccount)}
-            aria-haspopup="dialog"
-            aria-expanded={accountPickerMode === 'source'}
-            onClick={() => setAccountPickerMode('source')}
-          >
-            <span className="recordFieldLabel">{t('mobile.record.account')}</span>
-            <span className="recordFieldValue">
-              <span className="recordFieldText" title={displayAccount(selectedAccount)}>
-                {displayAccount(selectedAccount)}
-              </span>
-              <ChevronDown size={16} aria-hidden="true" />
-            </span>
-          </button>
-          <RecordChoiceField
-            label={t('mobile.record.book')}
-            value={selectedBookId}
-            choices={books.map((book) => ({ value: book.id, label: book.name }))}
-            placeholder={t('common.noBookYet')}
-            onChange={setSelectedBookId}
-          />
-          <RecordChoiceField
-            label={t('mobile.record.subject')}
-            value={selectedSubjectId}
-            choices={activeSubjects.map((subject) => ({ value: subject.id, label: subject.name }))}
-            placeholder={t(activeSubjects.length ? 'mobile.subjects.choose' : 'mobile.subjects.empty')}
-            onChange={(value) => setSubjectSelection({ bookId: selectedBookId, subjectId: value })}
-          />
-          <RecordChoiceField
-            label={t(isTransfer ? 'mobile.record.sourceCurrency' : 'mobile.record.currency')}
-            value={transferCurrency}
-            choices={sourceCurrencies.map((item) => ({ value: item, label: item }))}
-            onChange={(value) => {
-              if (selectedAccount) setAccountId(selectedAccount.id);
-              setSourceBookId(selectedBookId);
-              setCurrency(value);
-              setDestinationAmount('');
-              setReportingAmount('');
-              setConfirmedTransferKey('');
-            }}
-          />
-          {isTransfer ? (
-            <>
-              <button
-                type="button"
-                className="recordField recordFieldTrigger"
-                aria-label={t('mobile.record.destination')}
-                aria-description={displayAccount(destinationAccount)}
-                aria-haspopup="dialog"
-                aria-expanded={accountPickerMode === 'destination'}
-                onClick={() => setAccountPickerMode('destination')}
-              >
-                <span className="recordFieldLabel">{t('mobile.record.destination')}</span>
-                <span className="recordFieldValue">
-                  <span className="recordFieldText" title={displayAccount(destinationAccount)}>
-                    {displayAccount(destinationAccount)}
-                  </span>
-                  <ChevronDown size={16} aria-hidden="true" />
-                </span>
-              </button>
-              <RecordChoiceField
-                label={t('mobile.record.destinationCurrency')}
-                value={destinationCurrency}
-                choices={destinationCurrencies.map((item) => ({ value: item, label: item }))}
-                onChange={(value) => {
-                  if (destinationAccount) setDestinationAccountId(destinationAccount.id);
-                  setDestinationBookId(selectedBookId);
-                  setDestinationCurrencyChoice(value);
-                  setDestinationAmount('');
-                  setReportingAmount('');
-                  setConfirmedTransferKey('');
-                }}
-              />
-            </>
-          ) : null}
-          {isFXTransfer || needsReportingAmount ? (
-            <>
-              {isFXTransfer ? (
-                <>
-                  <label className="recordField">
-                    <span className="recordFieldLabel">
-                      {t('mobile.record.transferSourceAmount')} ({transferCurrency})
-                    </span>
-                    <output>{formatMoney(amountCents, transferCurrency)}</output>
-                  </label>
-                  <label className="recordField">
-                    <span className="recordFieldLabel">
-                      {t('mobile.record.transferDestinationAmount')} ({destinationCurrency})
-                    </span>
-                    <input
-                      aria-label={t('mobile.record.transferDestinationAmount')}
-                      inputMode="decimal"
-                      value={destinationAmount}
-                      onChange={(event) => {
-                        setDestinationAmount(event.target.value);
-                        setConfirmedTransferKey('');
-                      }}
-                    />
-                  </label>
-                </>
-              ) : null}
-              {needsReportingAmount ? (
-                <label className="recordField">
-                  <span className="recordFieldLabel">
-                    {t('mobile.record.transferReportingAmount')} ({selectedBookCurrency})
-                  </span>
-                  <input
-                    aria-label={t('mobile.record.transferReportingAmount')}
-                    inputMode="decimal"
-                    value={reportingAmount}
-                    onChange={(event) => {
-                      setReportingAmount(event.target.value);
-                      setConfirmedTransferKey('');
-                    }}
-                  />
-                </label>
-              ) : null}
-              {isFXTransfer ? (
-                <label className="recordField recordFieldCheck">
-                  <input
-                    type="checkbox"
-                    checked={noTransferFee}
-                    onChange={(event) => setConfirmedTransferKey(event.target.checked ? transferKey : '')}
-                  />
-                  <span className="recordFieldLabel">{t('mobile.record.transferNoFee')}</span>
-                </label>
-              ) : null}
-            </>
-          ) : null}
-        </div>
-
-        <CalculatorPad
-          amountExpression={amountExpression}
-          canSave={canSave && !isBusy}
-          onKeyPress={handleKeyPress}
-          onSave={handleSave}
-        />
       </div>
 
       <Sheet
@@ -733,7 +620,7 @@ export function RecordEntryView() {
             )}
           </p>
         ) : categorySheetMode === 'select' ? (
-          <CategorySheet
+          <RecordCategorySheet
             canManageCategories={canManageCategories}
             categories={selectableCategories}
             selectedCategoryId={selectedCategory?.id ?? ''}
@@ -760,12 +647,12 @@ export function RecordEntryView() {
                 setDestinationBookId(selectedBookId);
                 setDestinationAccountId(account.id);
                 setDestinationCurrencyChoice(account.currency);
+                setDestinationAmount('');
               } else {
                 setSourceBookId(selectedBookId);
                 setAccountId(account.id);
                 setCurrency(account.currency);
               }
-              setDestinationAmount('');
               setReportingAmount('');
               setConfirmedTransferKey('');
               closeAccountPicker();
@@ -775,152 +662,4 @@ export function RecordEntryView() {
       </Sheet>
     </section>
   );
-}
-
-// CategorySheet shows selectable categories; administration is a separate dialog mode.
-function CategorySheet({
-  canManageCategories,
-  categories,
-  onManage,
-  onSelectCategory,
-  selectedCategoryId,
-  sourceCategories,
-}: {
-  canManageCategories: boolean;
-  categories: Category[];
-  onManage: () => void;
-  onSelectCategory: (category: Category) => void;
-  selectedCategoryId: string;
-  sourceCategories: Category[];
-}) {
-  const { t } = useTranslation();
-  const [query, setQuery] = useState('');
-  const normalizedQuery = query.trim().toLowerCase();
-  const visibleCategories = normalizedQuery
-    ? categories.filter((category) => category.name.toLowerCase().includes(normalizedQuery))
-    : categories;
-  const groups = buildCategoryGroups(visibleCategories, sourceCategories, t);
-
-  return (
-    <div className="categorySheet">
-      {canManageCategories ? (
-        <button type="button" className="mobileSecondaryButton categorySheetManageAction" onClick={onManage}>
-          <Settings2 size={18} aria-hidden="true" />
-          {t('mobile.record.manageCategories')}
-        </button>
-      ) : null}
-      <label className="categorySheetSearch">
-        <Search size={18} aria-hidden="true" />
-        <input
-          aria-label={t('mobile.record.searchCategories')}
-          placeholder={t('mobile.record.searchCategoriesPlaceholder')}
-          value={query}
-          onChange={(event) => setQuery(event.target.value)}
-        />
-      </label>
-
-      <div className="categorySheetBody">
-        {groups.length ? (
-          groups.map((group) => (
-            <details className="categorySheetGroup" key={group.id} open>
-              <summary>
-                <span>{categoryIcon(group.iconKey ?? group.title)}</span>
-                <b>{group.title}</b>
-                <ChevronDown className="categorySheetChevron" size={18} aria-hidden="true" />
-              </summary>
-              <div className="categorySheetList">
-                {group.categories.map((category) => (
-                  <button
-                    key={category.id}
-                    type="button"
-                    className={
-                      category.id === selectedCategoryId
-                        ? 'categorySheetItem categorySheetItemActive'
-                        : 'categorySheetItem'
-                    }
-                    onClick={() => onSelectCategory(category)}
-                  >
-                    <span>{categoryIcon(category.catalogKey ?? category.name)}</span>
-                    <b>{category.name}</b>
-                  </button>
-                ))}
-              </div>
-            </details>
-          ))
-        ) : (
-          <p className="categorySheetEmpty">{t('mobile.categories.empty')}</p>
-        )}
-      </div>
-    </div>
-  );
-}
-
-// CalculatorPad receives calculator state and returns the fixed-format keypad.
-function CalculatorPad({
-  amountExpression,
-  canSave,
-  onKeyPress,
-  onSave,
-}: {
-  amountExpression: string;
-  canSave: boolean;
-  onKeyPress: (key: string) => void;
-  onSave: () => void;
-}) {
-  const { t } = useTranslation();
-  const [isCalculatorOpen, setIsCalculatorOpen] = useState(false);
-  const keys = isCalculatorOpen
-    ? ['1', '2', '3', 'backspace', '4', '5', '6', '+', '7', '8', '9', '-', '0', '.', '*', '/', 'clear', '=']
-    : ['1', '2', '3', 'backspace', '4', '5', '6', 'calculator', '7', '8', '9', 'clear', '0', '.'];
-
-  function handlePadPress(key: string) {
-    if (key === 'calculator') {
-      setIsCalculatorOpen(true);
-      return;
-    }
-    onKeyPress(key);
-  }
-
-  return (
-    <section className="calculatorPad" aria-label={t('mobile.record.calculator')}>
-      <div className="calculatorDisplay">
-        <output aria-label={t('common.amount')}>{amountExpression}</output>
-        {isCalculatorOpen ? (
-          <button
-            type="button"
-            aria-label={t('mobile.record.useCalculatorResult')}
-            onClick={() => {
-              onKeyPress('=');
-              setIsCalculatorOpen(false);
-            }}
-          >
-            {t('mobile.record.useResult')}
-          </button>
-        ) : null}
-      </div>
-      <div className={`calculatorGrid ${isCalculatorOpen ? 'calculatorGridOpen' : ''}`}>
-        {keys.map((key) => (
-          <button
-            key={key}
-            type="button"
-            aria-label={keyAriaLabel(key, t)}
-            className={key === 'calculator' ? 'calculatorToggleKey' : ''}
-            onClick={() => handlePadPress(key)}
-          >
-            {keyLabel(key)}
-          </button>
-        ))}
-        <button className="saveKey" type="button" disabled={!canSave} onClick={onSave}>
-          {t('mobile.record.save')}
-        </button>
-      </div>
-    </section>
-  );
-}
-
-function parseTransferAmount(value: string): number {
-  if (!/^\d+(?:\.\d{1,2})?$/.test(value.trim())) return 0;
-  const [major, minor = ''] = value.trim().split('.');
-  const cents = Number(major) * 100 + Number(minor.padEnd(2, '0'));
-  return Number.isSafeInteger(cents) && cents > 0 ? cents : 0;
 }

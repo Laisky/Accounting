@@ -141,10 +141,16 @@ export function MobileWorkspaceHeader({
   return (
     <header className="mobileHeader">
       <div>
-        <BookSwitcher books={books} onSelectBook={setSelectedBookId} selectedBook={selectedBook} />
-        <p>
-          <CalendarPeriod value={today.toISOString().slice(0, 10)}>{formatShortDate(today)}</CalendarPeriod>
-        </p>
+        {activeTab === 'record' ? (
+          <h2 className="recordChromeTitle">{t('mobile.nav.record')}</h2>
+        ) : (
+          <>
+            <BookSwitcher books={books} onSelectBook={setSelectedBookId} selectedBook={selectedBook} />
+            <p>
+              <CalendarPeriod value={today.toISOString().slice(0, 10)}>{formatShortDate(today)}</CalendarPeriod>
+            </p>
+          </>
+        )}
       </div>
       <div className="headerActions" aria-label={t('mobile.a11y.workspaceTools')}>
         <button type="button" aria-label={t('mobile.nav.accounts')} onClick={onOpenAccounts}>

@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { registerAndSignIn } from './helpers';
+import { chooseRecordBook, registerAndSignIn } from './helpers';
 
 test('Record fields avoid native select menus, show single-value currency and prefer assigned accounts', async ({
   page,
@@ -31,7 +31,7 @@ test('Record fields avoid native select menus, show single-value currency and pr
     expect(posted.status()).toBe(201);
   }
   await page.goto('/record');
-  await page.getByRole('combobox', { name: 'Switch book' }).selectOption(book.id);
+  await chooseRecordBook(page, book.id);
   const fields = page.getByRole('group', { name: 'Transaction details' });
   await expect(fields.locator('select')).toHaveCount(0);
   const account = fields.getByRole('button', { name: 'Account', exact: true });
@@ -55,6 +55,7 @@ test('Record fields avoid native select menus, show single-value currency and pr
   await currency.click();
   await choices.getByRole('button', { name: 'USD', exact: true }).click();
   await expect(currency).toContainText('USD');
+  await expect(fields.locator('.recordFieldLabel')).toHaveCount(0);
   const geometry = await fields.evaluate((node) => ({ client: node.clientWidth, scroll: node.scrollWidth }));
   expect(geometry.scroll).toBeLessThanOrEqual(geometry.client + 1);
   // The category grid may scroll, but the whole transaction-details group
@@ -87,16 +88,16 @@ test('Record fields avoid native select menus, show single-value currency and pr
     scroll.scrollTop = scroll.scrollHeight;
     const after = measure();
     const fields = Array.from(details.querySelectorAll('.recordField')).map((item) => {
-      const label = item.querySelector('.recordFieldLabel')!;
+      const label = item.getAttribute('aria-label');
       const value = item.querySelector('.recordFieldValue, input, output')!;
       const box = bounds(item);
-      const text = bounds(label);
+      const text = item.querySelector('.recordFieldText') ?? value;
       const val = bounds(value);
       return {
-        label: label.textContent,
-        labelHeight: text.height,
-        labelLine: parseFloat(getComputedStyle(label).lineHeight),
-        inside: text.top >= box.top - 1 && val.bottom <= box.bottom + 1,
+        label,
+        labelHeight: bounds(text).height,
+        labelLine: parseFloat(getComputedStyle(text).lineHeight) || 0,
+        inside: bounds(text).top >= box.top - 1 && val.bottom <= box.bottom + 1,
         visible: box.top >= 0 && box.bottom <= window.innerHeight,
       };
     });

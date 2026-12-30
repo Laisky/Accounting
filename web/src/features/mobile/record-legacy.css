@@ -1,0 +1,144 @@
+.recordAccountPicker {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.recordAccountPickerBody {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  min-height: 0;
+}
+
+.recordAccountPickerGroup {
+  display: grid;
+  gap: 0;
+}
+
+.recordAccountPickerGroup h3 {
+  font-size: var(--font-size-sm);
+  margin: var(--space-3) 0 var(--space-1);
+  color: var(--ink-muted);
+}
+
+.recordAccountPickerRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  min-height: 52px;
+  width: 100%;
+  padding: var(--space-2);
+  text-align: start;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface-raised);
+  color: var(--ink);
+}
+
+.recordAccountPickerRow span {
+  display: grid;
+  gap: var(--space-1);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.recordAccountPickerRow small {
+  color: var(--ink-muted);
+  font-size: var(--font-size-xs);
+}
+
+.recordAccountPickerRow[aria-pressed='true'] {
+  background: var(--surface-sunken);
+}
+
+.recordRecentList {
+  display: grid;
+  gap: 10px;
+  padding: 18px 16px 20px;
+  background: var(--record-bg);
+}
+
+.sectionTitle h2 {
+  margin: 0;
+  color: var(--record-ink);
+  font-size: 1.04rem;
+  font-weight: 900;
+}
+
+.recordRecentList ul {
+  display: grid;
+  gap: 10px;
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+
+.recordRecentList li {
+  display: grid;
+  gap: 12px;
+  padding: 12px;
+  border: 1px solid var(--record-border);
+  border-radius: var(--radius-md);
+  background: var(--record-surface);
+}
+
+.recordRecentSummary {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) auto;
+  gap: 12px;
+  align-items: center;
+}
+
+.recordRecentSummary div {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+
+.recordRecentSummary strong {
+  color: var(--record-ink);
+  font-size: 1rem;
+  overflow-wrap: anywhere;
+}
+
+.recordRecentSummary small {
+  color: var(--record-muted);
+  font-size: 0.78rem;
+  font-weight: 760;
+}
+
+.recordRecentSummary b {
+  color: var(--record-ink);
+  font-size: 0.98rem;
+  font-weight: 880;
+  white-space: nowrap;
+}
+
+.recordRecentActions {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+}
+
+.recordRecentActions label {
+  display: grid;
+  gap: 5px;
+}
+
+.recordRecentActions span {
+  color: var(--record-muted);
+  font-size: 0.72rem;
+  font-weight: 860;
+  text-transform: uppercase;
+}
+
+.recordRecentActions input {
+  min-height: 38px;
+  padding: 0 10px;
+  border: 1px solid var(--tone-86-0p015-185);
+  border-radius: 8px;
+  background: var(--record-surface);
+  color: var(--record-ink);
+  font-weight: 760;
+}

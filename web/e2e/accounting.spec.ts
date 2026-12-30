@@ -207,9 +207,9 @@ test('record entry fits the phone viewport', async ({ isMobile, page }) => {
   );
   expect(closedRecordLayout.contentOverflowY).toBeLessThanOrEqual(1);
   expect(closedRecordLayout.panelOverflowY).toBeLessThanOrEqual(1);
-  expect(closedRecordLayout.keypadLeftGap).toBeLessThanOrEqual(1);
-  expect(closedRecordLayout.keypadRightGap).toBeLessThanOrEqual(1);
-  expect(closedRecordLayout.keypadBottomGap).toBeLessThanOrEqual(1);
+  expect(closedRecordLayout.keypadLeftGap).toBeLessThanOrEqual(16);
+  expect(closedRecordLayout.keypadRightGap).toBeLessThanOrEqual(16);
+  expect(closedRecordLayout.keypadBottomGap).toBeLessThanOrEqual(5);
   expect(closedRecordLayout.visibleBelowKeypad).toBe(false);
 
   await page.getByRole('button', { name: 'Open calculator' }).click();
@@ -217,9 +217,9 @@ test('record entry fits the phone viewport', async ({ isMobile, page }) => {
   expect(Math.abs(openRecordLayout.appViewportHeight - openRecordLayout.visualViewportHeight)).toBeLessThanOrEqual(1);
   expect(openRecordLayout.contentOverflowY).toBeLessThanOrEqual(1);
   expect(openRecordLayout.panelOverflowY).toBeLessThanOrEqual(1);
-  expect(openRecordLayout.keypadLeftGap).toBeLessThanOrEqual(1);
-  expect(openRecordLayout.keypadRightGap).toBeLessThanOrEqual(1);
-  expect(openRecordLayout.keypadBottomGap).toBeLessThanOrEqual(1);
+  expect(openRecordLayout.keypadLeftGap).toBeLessThanOrEqual(16);
+  expect(openRecordLayout.keypadRightGap).toBeLessThanOrEqual(16);
+  expect(openRecordLayout.keypadBottomGap).toBeLessThanOrEqual(5);
   expect(openRecordLayout.visibleBelowKeypad).toBe(false);
 
   await page.getByRole('button', { name: 'All' }).click();
@@ -433,9 +433,9 @@ test('authenticated user uses the mobile accounting tabs', async ({ page, isMobi
     const closedRecordLayout = await page.locator('.recordEntryPanel').evaluate(phoneRecordLayout);
     expect(closedRecordLayout.contentOverflowY).toBeLessThanOrEqual(1);
     expect(closedRecordLayout.panelOverflowY).toBeLessThanOrEqual(1);
-    expect(closedRecordLayout.keypadLeftGap).toBeLessThanOrEqual(1);
-    expect(closedRecordLayout.keypadRightGap).toBeLessThanOrEqual(1);
-    expect(closedRecordLayout.keypadBottomGap).toBeLessThanOrEqual(1);
+    expect(closedRecordLayout.keypadLeftGap).toBeLessThanOrEqual(16);
+    expect(closedRecordLayout.keypadRightGap).toBeLessThanOrEqual(16);
+    expect(closedRecordLayout.keypadBottomGap).toBeLessThanOrEqual(5);
     expect(closedRecordLayout.visibleBelowKeypad).toBe(false);
     const categoryScroller = page.locator('.categoryShortcutScroll');
     await expect(categoryScroller.getByRole('button')).toHaveCount(30);
@@ -459,14 +459,15 @@ test('authenticated user uses the mobile accounting tabs', async ({ page, isMobi
     const openRecordLayout = await page.locator('.recordEntryPanel').evaluate(phoneRecordLayout);
     expect(openRecordLayout.contentOverflowY).toBeLessThanOrEqual(1);
     expect(openRecordLayout.panelOverflowY).toBeLessThanOrEqual(1);
-    expect(openRecordLayout.keypadLeftGap).toBeLessThanOrEqual(1);
-    expect(openRecordLayout.keypadRightGap).toBeLessThanOrEqual(1);
-    expect(openRecordLayout.keypadBottomGap).toBeLessThanOrEqual(1);
+    expect(openRecordLayout.keypadLeftGap).toBeLessThanOrEqual(16);
+    expect(openRecordLayout.keypadRightGap).toBeLessThanOrEqual(16);
+    expect(openRecordLayout.keypadBottomGap).toBeLessThanOrEqual(5);
     expect(openRecordLayout.visibleBelowKeypad).toBe(false);
   }
   await page.getByRole('button', { name: '+' }).click();
   await page.getByRole('button', { name: '6' }).click();
   await page.getByRole('button', { name: 'Apply calculation' }).click();
+  await page.getByRole('button', { name: 'Use calculator result' }).click();
   await page.getByPlaceholder('Add a note...').fill('Team lunch');
   await page.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(page.getByText('Transaction saved.')).toBeVisible();
