@@ -20,6 +20,28 @@ for (const theme of ['light', 'dark'] as const) {
     for (const view of VIEWS) {
       await page.goto(view.path);
       await expect(page.getByRole('region', { name: view.region })).toBeVisible();
+      if (view.path === '/record') {
+        const contrast = await page.locator('.recordChromeTitle').evaluate((heading) => {
+          const canvas = document.createElement('canvas');
+          canvas.width = canvas.height = 1;
+          const ctx = canvas.getContext('2d')!;
+          function luminance(color: string) {
+            ctx.clearRect(0, 0, 1, 1);
+            ctx.fillStyle = color;
+            ctx.fillRect(0, 0, 1, 1);
+            const rgb = Array.from(ctx.getImageData(0, 0, 1, 1).data.slice(0, 3), (channel) => {
+              const value = channel / 255;
+              return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
+            });
+            return 0.2126 * rgb[0]! + 0.7152 * rgb[1]! + 0.0722 * rgb[2]!;
+          }
+          const foreground = luminance(getComputedStyle(heading).color);
+          const background = luminance(getComputedStyle(heading.closest('header')!).backgroundColor);
+          return (Math.max(foreground, background) + 0.05) / (Math.min(foreground, background) + 0.05);
+        });
+        expect(contrast, 'Record header WCAG AA text contrast').toBeGreaterThanOrEqual(4.5);
+        console.log('Record heading contrast (' + theme + '): ' + contrast.toFixed(2) + ':1');
+      }
       const results = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
       const serious = results.violations.filter((v) => v.impact === 'serious' || v.impact === 'critical');
       failures.push(

@@ -182,8 +182,8 @@ export function RecordAmountPad({ value, target, currency, canSave, onKeyPress, 
               aria-label={t('mobile.record.openCalculator')}
               onClick={() => setExpression(value || '0')}
             >
-              <Calculator size={23} />
-              <span>{t('mobile.record.calculatorShort')}</span>
+              <Calculator size={23} aria-hidden="true" />
+              <span>{t('mobile.record.calculator')}</span>
             </button>
           </div>
           <button className="recordSaveKey" type="button" disabled={!canSave} onClick={onSave}>

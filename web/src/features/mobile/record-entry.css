@@ -20,6 +20,7 @@
 }
 
 .recordChromeTitle {
+  color: inherit;
   font-size: 1.15rem;
   font-weight: 700;
   margin: 0;
@@ -558,6 +559,11 @@
 }
 
 .calculatorToggleKey span {
+  max-width: 100%;
+  padding-inline: 2px;
+  text-align: center;
+  overflow-wrap: anywhere;
+  line-height: 1.15;
   font-size: 0.73rem;
   font-weight: 650;
 }

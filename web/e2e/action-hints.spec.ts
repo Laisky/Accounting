@@ -88,3 +88,48 @@ test('authenticated screen and portal controls have concise action hints', async
   await expect(close).toHaveCount(0);
   await expect(tooltip).toHaveCount(0);
 });
+
+test('calculator visible label fits small screens and matches the localized accessible action', async ({ page }) => {
+  await registerAndSignIn(page, 'calculator-label');
+  await page.setViewportSize({ width: 320, height: 700 });
+  await page.goto('/record');
+  await expect(page.locator('.calculatorToggleKey')).toBeVisible();
+  for (const [locale, label, name] of [
+    ['en', 'Calculator', 'Open calculator'],
+    ['zh', '计算器', '打开计算器'],
+    ['fr', 'Calculatrice', 'Ouvrir la calculatrice'],
+    ['es', 'Calculadora', 'Abrir calculadora'],
+    ['ja', '電卓', '電卓を開く'],
+  ] as const) {
+    await page.evaluate((language) => localStorage.setItem('i18nextLng', language), locale);
+    await page.goto('/record');
+    await expect(page.locator('html')).toHaveAttribute('lang', locale);
+    const calculator = page.locator('.calculatorToggleKey');
+    await expect(calculator).toHaveText(label);
+    await expect(calculator).toHaveAccessibleName(name);
+    expect(name.toLocaleLowerCase()).toContain(label.toLocaleLowerCase());
+    const geometry = await calculator.evaluate((button) => {
+      const text = button.querySelector('span')!;
+      const range = document.createRange();
+      range.selectNodeContents(text);
+      const box = button.getBoundingClientRect();
+      const glyphs = Array.from(range.getClientRects());
+      return {
+        allGlyphsInside: glyphs.every(
+          (rect) =>
+            rect.left >= box.left - 1 &&
+            rect.right <= box.right + 1 &&
+            rect.top >= box.top - 1 &&
+            rect.bottom <= box.bottom + 1,
+        ),
+        noPageOverflow: document.documentElement.scrollWidth <= innerWidth + 1,
+      };
+    });
+    expect(geometry).toEqual({ allGlyphsInside: true, noPageOverflow: true });
+    await page.keyboard.press('Tab');
+    await calculator.focus();
+    await expect(page.getByRole('tooltip')).toHaveText(name);
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('tooltip')).toHaveCount(0);
+  }
+});
