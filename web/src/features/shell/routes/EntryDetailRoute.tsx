@@ -1,9 +1,12 @@
 import { useRouteQuery, withBook } from '@/lib/routeQuery';
-import { useNavigate, useParams } from 'react-router';
+import { Navigate, useNavigate, useParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
+import { useSession } from '@/contexts/SessionContext';
 import { useBook } from '@/contexts/BookContext';
 import { useNotice } from '@/contexts/NoticeContext';
-import { entryCanRecreate } from '@/features/mobile/entry-detail-utils';
+import { canMutateEntry, entryCanRecreate } from '@/features/mobile/entry-detail-utils';
+import { RecordEntryView } from '@/features/mobile/RecordEntryView';
+import { useShellOutlet } from '../shellOutlet';
 import { EntryDetailView } from '@/features/mobile/EntryDetailView';
 import { useAccountsQuery } from '@/hooks/useAccounts';
 import { useBookMembersQuery } from '@/hooks/useBookMembers';
@@ -18,22 +21,30 @@ import {
 import type { Entry, EntryUpdateInput } from '@/lib/api/ledger';
 
 // EntryDetailRoute resolves one entry from the shared cache and runs entry mutations.
-function EntryDetailRoute() {
+function EntryDetailRoute({ editing = false }: { editing?: boolean } = {}) {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const params = useParams();
   const entryId = params.entryId ?? null;
-  const { params: queryParams, patch } = useRouteQuery();
+  const { params: queryParams } = useRouteQuery();
+  const { actor } = useSession();
+  const { registerEditExit } = useShellOutlet();
   const { books, selectedBook } = useBook();
   const { notifyError, notifyStatus, notifyUndo } = useNotice();
-  const accounts = useAccountsQuery().data ?? [];
-  const categories = useCategoriesQuery(selectedBook?.id).data ?? [];
-  const subjects = useBookSubjectsQuery(selectedBook?.id).data ?? [];
+  const accountsQuery = useAccountsQuery();
+  const accounts = accountsQuery.data ?? [];
+  const categoriesQuery = useCategoriesQuery(selectedBook?.id);
+  const categories = categoriesQuery.data ?? [];
+  const subjectsQuery = useBookSubjectsQuery(selectedBook?.id);
+  const subjects = subjectsQuery.data ?? [];
   const members = useBookMembersQuery(selectedBook?.id).data ?? [];
   const { entry, isError, isLoading } = useEntryDetail(selectedBook?.id, entryId);
   const updateEntry = useUpdateEntryMutation();
   const deleteEntry = useDeleteEntryMutation();
   const createEntry = useCreateEntryMutation();
+  const canEdit = canMutateEntry(selectedBook?.role, actor.userId, entry);
+  const detailPath = withBook('/entries/' + encodeURIComponent(entryId ?? ''), selectedBook?.id);
+  const editPath = withBook('/entries/' + encodeURIComponent(entryId ?? '') + '/edit', selectedBook?.id);
 
   // recreateEntry re-posts a just-deleted entry to satisfy the delete undo window (P5.5).
   // Backend soft-delete/restore is out of scope, so undo produces a fresh entry with the
@@ -75,13 +86,16 @@ function EntryDetailRoute() {
     const bookId = entry?.bookId ?? selectedBook?.id;
     if (!bookId) {
       notifyError(t('mobile.error.entryUpdateFailed'));
-      return;
+      return false;
     }
     try {
       await updateEntry.mutateAsync({ bookId, entryId: id, input });
       notifyStatus(t('mobile.status.entryUpdated'));
+      navigate(detailPath, { replace: true });
+      return true;
     } catch {
       notifyError(t('mobile.error.entryUpdateFailed'));
+      return false;
     }
   }
 
@@ -110,13 +124,36 @@ function EntryDetailRoute() {
     }
   }
 
+  if (!editing && queryParams.get('edit') === '1' && entry && canEdit) return <Navigate to={editPath} replace />;
+  if (editing && entry && !canEdit) return <Navigate to={detailPath} replace />;
+  if (
+    editing &&
+    entry &&
+    canEdit &&
+    !accountsQuery.isLoading &&
+    !categoriesQuery.isLoading &&
+    !subjectsQuery.isLoading
+  ) {
+    return (
+      <RecordEntryView
+        key={entry.id}
+        edit={{
+          entry,
+          busy: updateEntry.isPending,
+          onSave: (input) => handleUpdateEntry(entry.id, input),
+          onCancel: () => navigate(detailPath, { replace: true }),
+          registerExit: registerEditExit,
+        }}
+      />
+    );
+  }
   return (
     <EntryDetailView
       accounts={accounts}
       books={books}
       categories={categories}
-      editorOpen={queryParams.get('edit') === '1'}
-      onEditorOpenChange={(open) => patch({ edit: open ? '1' : null, book: selectedBook?.id ?? null })}
+      canEdit={canEdit}
+      onEdit={() => navigate(editPath)}
       entry={entry}
       error={isError ? t('mobile.entryDetail.error') : undefined}
       isLoading={isLoading}
@@ -124,7 +161,6 @@ function EntryDetailRoute() {
       members={members}
       subjects={subjects}
       onDeleteEntry={handleDeleteEntry}
-      onUpdateEntry={handleUpdateEntry}
     />
   );
 }

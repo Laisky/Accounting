@@ -39,3 +39,10 @@ export function entryCanRecreate(entry: Entry): boolean {
       ) !== null)
   );
 }
+
+// Mirrors server mutation policy; authorization is rechecked by the backend on Save/Delete.
+export function canMutateEntry(role: string | undefined, actorId: string, entry: Entry | undefined): boolean {
+  return Boolean(
+    entry && (role === 'owner' || role === 'administrator' || (role === 'member' && entry.creatorUserId === actorId)),
+  );
+}

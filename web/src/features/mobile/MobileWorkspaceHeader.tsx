@@ -55,7 +55,7 @@ export function MobileWorkspaceHeader({
   onToggleWorkspaceMenu,
 }: MobileWorkspaceHeaderProps) {
   const { t } = useTranslation();
-  const { accountDetailId, activeTab, entryDetailId, isSearchOpen } = useShellChrome();
+  const { accountDetailId, activeTab, entryDetailId, entryEditMode, isSearchOpen } = useShellChrome();
   const { books, selectedBook, setSelectedBookId } = useBook();
   const { setThemeMode, themeMode } = useThemeContext();
   const workspaceMenu = (
@@ -74,21 +74,27 @@ export function MobileWorkspaceHeader({
   if (entryDetailId) {
     return (
       <header className="mobileHeader accountHeader">
-        <button type="button" aria-label={t('mobile.entryDetail.back')} onClick={onBackEntry}>
+        <button
+          type="button"
+          aria-label={t(entryEditMode ? 'common.cancel' : 'mobile.entryDetail.back')}
+          onClick={onBackEntry}
+        >
           <ChevronLeft size={25} />
         </button>
-        <h1>{entryTitle}</h1>
-        <div className="headerActions" aria-label={t('mobile.a11y.workspaceTools')}>
-          <button
-            type="button"
-            aria-label={t('mobile.a11y.searchTransactions')}
-            aria-expanded={isSearchOpen}
-            onClick={onOpenSearch}
-          >
-            <Search size={22} />
-          </button>
-          {workspaceMenu}
-        </div>
+        <h1>{entryEditMode ? t('mobile.transactions.editDetails') : entryTitle}</h1>
+        {!entryEditMode ? (
+          <div className="headerActions" aria-label={t('mobile.a11y.workspaceTools')}>
+            <button
+              type="button"
+              aria-label={t('mobile.a11y.searchTransactions')}
+              aria-expanded={isSearchOpen}
+              onClick={onOpenSearch}
+            >
+              <Search size={22} />
+            </button>
+            {workspaceMenu}
+          </div>
+        ) : null}
       </header>
     );
   }

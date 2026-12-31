@@ -163,6 +163,18 @@ test('household owner can add, update and remove a member with scoped role enfor
     expect(deniedWrite.status()).toBe(403);
     await other.goto('/home');
     await expect(other.getByRole('region', { name: 'Transactions' }).getByText('Synthetic owner record')).toBeVisible();
+    const ownerDetail = '/entries/' + valid.id + '?book=' + bookId;
+    await other.goto('/entries/' + valid.id + '/edit?book=' + bookId);
+    await expect(other).toHaveURL(new RegExp('/entries/' + valid.id + '[?]book=' + bookId));
+    await expect(other.getByRole('button', { name: 'Edit details' })).toHaveCount(0);
+    await expect(other.getByRole('textbox', { name: 'Note', exact: true })).toHaveCount(0);
+    expect(
+      (
+        await other.request.patch('/api/v1/books/' + bookId + '/entries/' + valid.id, {
+          data: { note: 'Denied viewer change' },
+        })
+      ).status(),
+    ).toBe(403);
 
     await memberRow.getByRole('combobox', { name: 'Member role', exact: true }).selectOption('member');
     await memberRow.getByRole('button', { name: 'Save role' }).click();
@@ -170,6 +182,9 @@ test('household owner can add, update and remove a member with scoped role enfor
     await expect(memberRow.locator('b')).toHaveText('member');
     await other.goto('/accounts');
     await other.reload();
+    await other.goto(ownerDetail);
+    await expect(other.getByRole('button', { name: 'Edit details' })).toHaveCount(0);
+    await other.goto('/accounts');
     await createAccount(other, 'Synthetic member wallet', 'USD');
     expect((await createEntry(other, bookId, 'Synthetic member record')).status()).toBe(201);
     await page.goto('/home');

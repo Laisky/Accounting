@@ -394,6 +394,9 @@
       "entryRestored": "Registro restaurado."
     },
     "transactions": {
+      "historicalLocked": "Se conservan los importes históricos; puede editar la atribución, la fecha y las notas.",
+      "discardEdit": "¿Descartar los cambios?",
+      "discardEditBody": "Se perderán las modificaciones no guardadas.",
       "monthTotalPending": "Total de gastos mensuales pendiente.",
       "feedLoading": "Cargando transacciones…",
       "feedError": "No se pudieron cargar las transacciones.",

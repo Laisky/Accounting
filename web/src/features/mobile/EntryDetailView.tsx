@@ -1,5 +1,7 @@
 import { CalendarDays } from 'lucide-react';
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
+import { ConfirmDialog } from '@/components/ui';
+import { entryCanRecreate } from './entry-detail-utils';
 import { useTranslation } from 'react-i18next';
 import { EntityLink } from '@/components/EntityLink';
 import { Timestamp } from '@/components/Timestamp';
@@ -10,12 +12,10 @@ import {
   type BookSubject,
   type Category,
   type Entry,
-  type EntryUpdateInput,
 } from '@/lib/api/ledger';
 import { formatMoney } from '@/lib/money';
 import { enabledAccountCurrencies } from '@/lib/accountCurrencies';
 import { EntryNativeAmount } from './EntryNativeAmount';
-import { EntryDetailEditor } from './EntryDetailEditor';
 import { subjectName } from './subject-label';
 import './entry-detail.css';
 
@@ -24,15 +24,14 @@ type EntryDetailViewProps = {
   books: BookListItem[];
   categories: Category[];
   entry?: Entry;
-  editorOpen?: boolean;
-  onEditorOpenChange?: (open: boolean) => void;
+  canEdit?: boolean;
+  onEdit?: () => void;
   error?: string;
   isLoading: boolean;
   isSaving: boolean;
   members: BookMember[];
   subjects: BookSubject[];
   onDeleteEntry: (entryId: string) => Promise<void>;
-  onUpdateEntry: (entryId: string, input: EntryUpdateInput) => Promise<void>;
 };
 
 type DetailRow = {
@@ -45,8 +44,8 @@ export function EntryDetailView({
   accounts,
   books,
   categories,
-  editorOpen,
-  onEditorOpenChange,
+  canEdit = true,
+  onEdit,
   entry,
   error,
   isLoading,
@@ -54,9 +53,9 @@ export function EntryDetailView({
   members,
   subjects,
   onDeleteEntry,
-  onUpdateEntry,
 }: EntryDetailViewProps) {
   const { t } = useTranslation();
+  const [confirmDelete, setConfirmDelete] = useState(false);
 
   if (isLoading) {
     return (
@@ -133,7 +132,13 @@ export function EntryDetailView({
         t('mobile.entryDetail.noMerchant')
       ),
     },
-    { label: t('mobile.entryDetail.reimbursement'), value: t('mobile.entryDetail.notReimbursed') },
+    {
+      label: t('mobile.entryDetail.reimbursement'),
+      value:
+        entry.type === 'reimbursement'
+          ? t('mobile.transactions.types.reimbursement')
+          : t('mobile.entryDetail.notReimbursed'),
+    },
   ];
   if (entry.informational) {
     rows.push({ label: t('mobile.entryDetail.history'), value: t('mobile.transactions.informational') });
@@ -257,22 +262,41 @@ export function EntryDetailView({
         {entry.note || t('mobile.entryDetail.noNote')}
       </section>
 
-      <ul className="entryDetailEditorList">
-        <EntryDetailEditor
-          key={entry.id + ':' + entry.updatedAt}
-          account={account}
-          accounts={accounts}
-          categories={categories}
-          entry={entry}
-          subjects={subjects}
-          isBusy={isSaving}
-          reportingCurrency={book?.reportingCurrency ?? entry.bookReportingCurrency}
-          open={editorOpen}
-          onOpenChange={onEditorOpenChange}
-          onDeleteEntry={onDeleteEntry}
-          onUpdateEntry={onUpdateEntry}
-        />
-      </ul>
+      {canEdit ? (
+        <div className="entryDetailActions">
+          <button type="button" className="mobilePrimaryButton" disabled={isSaving} onClick={onEdit}>
+            {t('mobile.transactions.editDetails')}
+          </button>
+          <button
+            type="button"
+            className="mobileDangerButton"
+            disabled={isSaving}
+            onClick={() => setConfirmDelete(true)}
+          >
+            {t('mobile.transactions.deleteEntry')}
+          </button>
+          <ConfirmDialog
+            open={confirmDelete}
+            title={t('mobile.transactions.deleteConfirmTitle')}
+            description={t(
+              !entryCanRecreate(entry)
+                ? 'mobile.transactions.deleteHistoricalNoUndo'
+                : subjects.some((subject) => subject.id === entry.subjectId && !subject.archived)
+                  ? 'mobile.transactions.deleteConfirmBody'
+                  : 'mobile.transactions.deleteNoUndo',
+              { title },
+            )}
+            confirmLabel={t('mobile.transactions.deleteEntry')}
+            cancelLabel={t('common.cancel')}
+            destructive
+            onCancel={() => setConfirmDelete(false)}
+            onConfirm={() => {
+              setConfirmDelete(false);
+              void onDeleteEntry(entry.id);
+            }}
+          />
+        </div>
+      ) : null}
 
       <footer className="entryDetailAudit">
         {auditRows.map((row) => (

@@ -72,7 +72,9 @@ test('full UTC hover timestamps survive localized date displays and precise meta
   expect(await page.evaluate((v) => Math.floor(new Date(v).getTime() / 60000), localValue)).toBe(
     Math.floor(new Date(actual).getTime() / 60000),
   );
+  await page.getByRole('textbox', { name: 'Note', exact: true }).fill(note + ' ');
   await page.getByRole('button', { name: 'Save details' }).click();
+  await expect(page.getByRole('button', { name: 'Edit details' })).toBeVisible();
   const refreshed = await page.request.get('/api/v1/books/' + book.id + '/entries');
   const saved = (await refreshed.json()).entries.find((item: { id: string }) => item.id === entry.id);
   expect(saved.occurredAt).toBe(actual);

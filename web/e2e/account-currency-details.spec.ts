@@ -98,7 +98,18 @@ test('native account balances and same-account FX detail edits stay independent 
   await expect(page.getByRole('slider', { name: 'Ledger balance trend' })).toHaveAttribute('aria-valuetext', /214\.00/);
   await item.click();
   await page.getByRole('button', { name: 'Edit details' }).click();
-  const amount = page.getByLabel(/Amount for Synthetic convert cash/);
+  await expect(page.getByRole('button', { name: 'Save details' })).toBeDisabled();
+  await page.getByRole('textbox', { name: 'Note', exact: true }).fill('Synthetic convert cash ');
+  const metadataResponse = page.waitForResponse(
+    (response) => response.request().method() === 'PATCH' && response.url().endsWith('/entries/' + transfer.id),
+  );
+  await page.getByRole('button', { name: 'Save details' }).click();
+  const metadata = await metadataResponse;
+  expect(metadata.status()).toBe(200);
+  expect(metadata.request().postDataJSON()).toEqual({ note: 'Synthetic convert cash ' });
+  expect((await metadata.json()).transferLegs).toEqual(transfer.transferLegs);
+  await page.getByRole('button', { name: 'Edit details' }).click();
+  const amount = page.getByLabel('Outgoing amount');
   const incoming = page.getByLabel('Incoming amount');
   await amount.fill('20');
   await incoming.fill('28');
@@ -121,9 +132,8 @@ test('native account balances and same-account FX detail edits stay independent 
   // Review the updated transaction fresh, then deliberately swap the two independent currencies.
   await page.goto('/entries/' + transfer.id);
   await page.getByRole('button', { name: 'Edit details' }).click();
-  await page.getByLabel(/Currency for Synthetic convert cash/).selectOption('CAD');
-  await page.getByLabel('Destination currency').selectOption('USD');
-  await page.getByLabel(/Amount for Synthetic convert cash/).fill('30');
+  await page.getByRole('button', { name: 'Swap', exact: true }).click();
+  await page.getByLabel('Outgoing amount').fill('30');
   await page.getByLabel('Incoming amount').fill('20');
   await page.getByRole('checkbox', { name: /confirm these amounts/ }).check();
   const swappedResponse = page.waitForResponse(

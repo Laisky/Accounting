@@ -6,6 +6,7 @@ import {
   openRecordTab,
   renderApp,
   setCurrentCategories,
+  setEditFixture,
 } from './test/appTestHarness';
 
 describe('App', () => {
@@ -122,8 +123,8 @@ describe('App', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'More options' }));
     fireEvent.click(screen.getByRole('button', { name: 'Edit transaction' }));
-    const editor = await screen.findByRole('form', { name: 'Edit Lunch' });
-    fireEvent.change(within(editor).getByLabelText('Note for Lunch'), { target: { value: 'Dinner' } });
+    const editor = await screen.findByRole('region', { name: 'Edit details' });
+    fireEvent.change(within(editor).getByLabelText('Note'), { target: { value: 'Dinner' } });
     fireEvent.click(within(editor).getByRole('button', { name: 'Save details' }));
 
     expect(await screen.findByText('Transaction updated.')).toBeInTheDocument();
@@ -133,8 +134,49 @@ describe('App', () => {
       body: expect.stringContaining('"note":"Dinner"'),
     });
 
-    fireEvent.click(screen.getByRole('button', { name: 'Back to home' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Back to home' }));
     expect(await screen.findByRole('region', { name: 'Home' })).toBeInTheDocument();
+  });
+
+  it('preserves archived subject while saving metadata and permits reassignment to active subjects', async () => {
+    setEditFixture({}, [
+      { archived: true, name: 'Original archived' },
+      { id: 'subject-2', name: 'Active alternative' },
+      { id: 'subject-3', name: 'Other archived', archived: true },
+    ]);
+    renderApp('/entries/entry-1/edit');
+    const editor = await screen.findByRole('region', { name: 'Edit details' });
+    const subject = within(editor).getByRole('button', { name: 'Subject' });
+    expect(subject).toHaveTextContent('Original archived');
+    fireEvent.click(subject);
+    expect(screen.getByRole('dialog', { name: 'Subject' })).not.toHaveTextContent('Other archived');
+    fireEvent.click(screen.getByRole('button', { name: 'Original archived' }));
+    fireEvent.change(within(editor).getByLabelText('Note'), { target: { value: 'Metadata only' } });
+    fireEvent.click(within(editor).getByRole('button', { name: 'Save details' }));
+    await screen.findByRole('region', { name: 'Transaction details for Metadata only' });
+    const patch = vi.mocked(fetch).mock.calls.find(([, init]) => init?.method === 'PATCH')?.[1];
+    expect(JSON.parse(String(patch?.body))).toEqual({ note: 'Metadata only' });
+    fireEvent.click(screen.getByRole('button', { name: 'Edit details' }));
+    const next = await screen.findByRole('region', { name: 'Edit details' });
+    fireEvent.click(within(next).getByRole('button', { name: 'Subject' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Active alternative' }));
+    fireEvent.click(within(next).getByRole('button', { name: 'Save details' }));
+    await screen.findByRole('region', { name: 'Transaction details for Metadata only' });
+    const patches = vi.mocked(fetch).mock.calls.filter(([, init]) => init?.method === 'PATCH');
+    expect(JSON.parse(String(patches.at(-1)?.[1]?.body))).toEqual({ subjectId: 'subject-2' });
+  });
+
+  it('locks monetary fields on informational historical entry but allows metadata-only edit', async () => {
+    setEditFixture({ informational: true, amountCents: 0, accountId: '' });
+    renderApp('/entries/entry-1/edit');
+    const editor = await screen.findByRole('region', { name: 'Edit details' });
+    expect(within(editor).getByRole('textbox', { name: /^Amount$/ })).toBeDisabled();
+    expect(within(editor).queryByRole('button', { name: 'Open calculator' })).not.toBeInTheDocument();
+    fireEvent.change(within(editor).getByLabelText('Note'), { target: { value: 'Historical correction' } });
+    fireEvent.click(within(editor).getByRole('button', { name: 'Save details' }));
+    await screen.findByRole('region', { name: 'Transaction details for Historical correction' });
+    const patch = vi.mocked(fetch).mock.calls.find(([, init]) => init?.method === 'PATCH')?.[1];
+    expect(JSON.parse(String(patch?.body))).toEqual({ note: 'Historical correction' });
   });
 
   it('opens a bill detail URL directly even when the entry is outside the Home page', async () => {

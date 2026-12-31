@@ -120,6 +120,11 @@ const fixtureEntry = {
 };
 
 let currentEntry = fixtureEntry;
+
+export function setEditFixture(entry: Partial<typeof fixtureEntry>, subjects: Partial<typeof fixtureSubject>[] = []) {
+  currentEntry = { ...fixtureEntry, ...entry };
+  if (subjects.length) currentSubjects = subjects.map((subject) => ({ ...fixtureSubject, ...subject }));
+}
 let currentTotpEnabled = false;
 
 const fixtureCNYEntry = {

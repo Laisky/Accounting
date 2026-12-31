@@ -394,6 +394,9 @@
       "entryRestored": "Entry restored."
     },
     "transactions": {
+      "historicalLocked": "Historical monetary facts are preserved; you can edit attribution, date, and notes.",
+      "discardEdit": "Discard changes?",
+      "discardEditBody": "Your unsaved edits will be lost. No transaction changes have been saved.",
       "monthTotalPending": "Monthly spending total pending.",
       "feedLoading": "Loading transactions…",
       "feedError": "Transactions could not be loaded.",

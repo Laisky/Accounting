@@ -275,3 +275,14 @@
     padding-block: 3px;
   }
 }
+
+/* Editing has more contextual fields than creation. On desktop keep the
+   calculator beside the categories, with metadata below those categories. */
+@media (min-width: 1024px) {
+  .recordEditPanel .recordGrid:not(.recordGridTransfer) {
+    grid-template:
+      'categories amount' auto
+      'categories pad' auto
+      'context pad' auto / minmax(0, 1fr) minmax(300px, 380px);
+  }
+}

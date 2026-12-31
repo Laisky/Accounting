@@ -394,6 +394,9 @@
       "entryRestored": "记录已恢复。"
     },
     "transactions": {
+      "historicalLocked": "保留历史金额事实；可以编辑归属、日期及备注。",
+      "discardEdit": "放弃修改？",
+      "discardEditBody": "未保存的修改将丢失，交易尚未更改。",
       "monthTotalPending": "月度支出合计暂未取得。",
       "feedLoading": "正在加载交易…",
       "feedError": "无法加载交易。",

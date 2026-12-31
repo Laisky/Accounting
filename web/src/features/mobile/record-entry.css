@@ -650,3 +650,46 @@
   outline: 2px solid var(--focus);
   outline-offset: -2px;
 }
+
+.recordEditHeader,
+.entryDetailActions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.recordEditMeta {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+
+.recordEditMeta .noteLine span {
+  font-size: var(--font-size-sm);
+  color: var(--ink-muted);
+}
+
+.recordEditPanel .recordComposer {
+  overflow-y: auto;
+}
+
+.recordEditPanel .recordGrid {
+  height: auto;
+  min-height: 0;
+}
+
+/* A dedicated edit has extra metadata; scroll the composer instead of
+   compressing its independently scrollable category shortcuts to one row. */
+.recordEditPanel .recordFields {
+  height: auto;
+  flex: none;
+}
+
+.recordEditPanel .categoryShortcutGrid {
+  flex: none;
+}
+
+.recordEditPanel .calculatorToggleKey span {
+  font-size: 0.65rem;
+}

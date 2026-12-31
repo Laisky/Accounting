@@ -290,7 +290,7 @@
   }
 
   .mobileContent .entryDetailPanel > .entryDetailHero,
-  .mobileContent .entryDetailPanel > .entryDetailEditorList {
+  .mobileContent .entryDetailPanel > .entryDetailActions {
     grid-column: 1 / -1;
   }
 
@@ -318,7 +318,7 @@
     grid-row: 4;
   }
 
-  .mobileContent .entryDetailPanel > .entryDetailEditorList {
+  .mobileContent .entryDetailPanel > .entryDetailActions {
     grid-row: 5;
   }
 

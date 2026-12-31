@@ -394,6 +394,9 @@
       "entryRestored": "Écriture restaurée."
     },
     "transactions": {
+      "historicalLocked": "Les montants historiques sont conservés ; vous pouvez modifier l’attribution, la date et les notes.",
+      "discardEdit": "Abandonner les modifications ?",
+      "discardEditBody": "Les modifications non enregistrées seront perdues.",
       "monthTotalPending": "Total mensuel des dépenses en attente.",
       "feedLoading": "Chargement des transactions…",
       "feedError": "Impossible de charger les transactions.",

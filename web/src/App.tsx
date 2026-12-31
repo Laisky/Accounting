@@ -121,6 +121,7 @@ function AppRoutes() {
         <Route path="/me/security" element={<MeRoute />} />
         <Route path="/search" element={<SearchRoute />} />
         <Route path="/entries/:entryId" element={<EntryDetailRoute />} />
+        <Route path="/entries/:entryId/edit" element={<EntryDetailRoute editing />} />
       </Route>
       <Route
         path="*"

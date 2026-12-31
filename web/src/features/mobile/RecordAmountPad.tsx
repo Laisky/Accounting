@@ -8,6 +8,7 @@ type Props = {
   target: string;
   currency: string;
   canSave: boolean;
+  saveLabel?: string;
   onKeyPress: (key: string) => void;
   onApply: (value: string) => void;
   onSave: () => void;
@@ -43,7 +44,7 @@ const operatorHints: Record<string, string> = {
   '.': 'decimal',
 };
 
-export function RecordAmountPad({ value, target, currency, canSave, onKeyPress, onApply, onSave }: Props) {
+export function RecordAmountPad({ value, target, currency, canSave, saveLabel, onKeyPress, onApply, onSave }: Props) {
   const { t } = useTranslation();
   const [expression, setExpression] = useState<string | null>(null);
   const isOpen = expression !== null;
@@ -188,7 +189,7 @@ export function RecordAmountPad({ value, target, currency, canSave, onKeyPress, 
           </div>
           <button className="recordSaveKey" type="button" disabled={!canSave} onClick={onSave}>
             <Check size={17} aria-hidden="true" />
-            {t('mobile.record.save')}
+            {saveLabel ?? t('mobile.record.save')}
           </button>
         </>
       )}
