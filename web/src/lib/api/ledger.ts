@@ -54,10 +54,21 @@ export async function fetchBookMonthSummary(
   return apiRequest<LedgerSummary>(`/api/v1/books/${encodeURIComponent(bookId)}/ledger/summary?${params}`, { signal });
 }
 
-// fetchBooks receives no parameters, loads visible books, and returns role-aware book metadata.
-export async function fetchBooks(): Promise<BookListItem[]> {
-  const list = await apiRequest<Schemas['BookList']>('/api/v1/books?page=1&page_size=50');
-  return list.items;
+// Small reference lists are intentionally complete and share a cancellable cache.
+async function fetchReferencePages<T>(path: string, signal?: AbortSignal): Promise<T[]> {
+  const items: T[] = [];
+  for (let page = 1; ; page++) {
+    const response = await apiRequest<{ items: T[]; total: number }>(path + '?page=' + page + '&page_size=50', {
+      signal,
+    });
+    items.push(...response.items);
+    if (items.length >= response.total) return items;
+    if (!response.items.length) throw new Error('Incomplete reference list');
+  }
+}
+
+export async function fetchBooks(signal?: AbortSignal): Promise<BookListItem[]> {
+  return fetchReferencePages('/api/v1/books', signal);
 }
 
 // fetchExchangeRates receives no parameters and returns supported USD-relative exchange rates.
@@ -78,25 +89,13 @@ export async function updateBook(
   return apiRequest<BookListItem>(`/api/v1/books/${encodeURIComponent(bookId)}`, { method: 'PATCH', body: input });
 }
 
-// fetchBookMembers receives a book id and returns explicit members for that book.
-export async function fetchBookMembers(bookId: string): Promise<BookMember[]> {
-  const list = await apiRequest<Schemas['BookMemberList']>(
-    `/api/v1/books/${encodeURIComponent(bookId)}/members?page=1&page_size=50`,
-  );
-  return list.items;
+// Members and archived subjects remain available to label historical transactions.
+export async function fetchBookMembers(bookId: string, signal?: AbortSignal): Promise<BookMember[]> {
+  return fetchReferencePages('/api/v1/books/' + encodeURIComponent(bookId) + '/members', signal);
 }
 
-// fetchBookSubjects loads all active and archived subjects so historic transaction labels remain available.
-export async function fetchBookSubjects(bookId: string): Promise<BookSubject[]> {
-  const pageSize = 100;
-  const subjects: BookSubject[] = [];
-  for (let page = 1; ; page++) {
-    const result = await apiRequest<Schemas['BookSubjectList']>(
-      '/api/v1/books/' + encodeURIComponent(bookId) + '/subjects?page=' + page + '&page_size=' + pageSize,
-    );
-    subjects.push(...result.items);
-    if (subjects.length >= result.total || result.items.length === 0) return subjects;
-  }
+export async function fetchBookSubjects(bookId: string, signal?: AbortSignal): Promise<BookSubject[]> {
+  return fetchReferencePages('/api/v1/books/' + encodeURIComponent(bookId) + '/subjects', signal);
 }
 
 export async function createBookSubject(bookId: string, input: BookSubjectCreateInput): Promise<BookSubject> {
@@ -140,10 +139,9 @@ export async function removeBookMember(bookId: string, userId: string): Promise<
   });
 }
 
-// fetchAccountGroups receives no parameters and returns account groups owned by the actor.
-export async function fetchAccountGroups(): Promise<AccountGroup[]> {
-  const list = await apiRequest<Schemas['AccountGroupList']>('/api/v1/accounts/groups?page=1&page_size=50');
-  return list.items;
+// Complete actor-owned account group metadata drives local account pickers.
+export async function fetchAccountGroups(signal?: AbortSignal): Promise<AccountGroup[]> {
+  return fetchReferencePages('/api/v1/accounts/groups', signal);
 }
 
 // createAccountGroup receives a name and returns the created account group.
@@ -159,19 +157,9 @@ export async function updateAccountGroup(groupId: string, input: AccountGroupUpd
   });
 }
 
-// fetchAccounts loads every account page; totals and account selectors must never
-// silently omit accounts beyond the first server page.
-export async function fetchAccounts(): Promise<Account[]> {
-  const pageSize = 50;
-  const accounts = new Map<string, Account>();
-  let page = 1;
-  for (;;) {
-    const result = await apiRequest<Schemas['AccountList']>('/api/v1/accounts?page=' + page + '&page_size=' + pageSize);
-    for (const account of result.items) accounts.set(account.id, account);
-    if (result.items.length < pageSize || accounts.size >= result.total) break;
-    page++;
-  }
-  return [...accounts.values()];
+// Account selectors use complete actor-owned data, not one server page.
+export async function fetchAccounts(signal?: AbortSignal): Promise<Account[]> {
+  return fetchReferencePages('/api/v1/accounts', signal);
 }
 
 // createAccount receives account settings and returns the created personal account.
@@ -274,6 +262,18 @@ async function fetchEntryPages(
     if (entries.length >= list.total) return entries;
     if (!list.entries.length) throw new Error('Incomplete entry page');
   }
+}
+
+// Fetch one routed entry without enumerating the ledger.
+export async function fetchEntry(bookId: string, entryId: string, signal?: AbortSignal): Promise<Entry> {
+  return apiRequest<Entry>(`/api/v1/books/${encodeURIComponent(bookId)}/entries/${encodeURIComponent(entryId)}`, {
+    signal,
+  });
+}
+
+// Exact account running history needs all entries affecting that account, not other accounts in the book.
+export async function fetchAccountEntries(bookId: string, accountId: string, signal?: AbortSignal): Promise<Entry[]> {
+  return fetchEntryPages(bookId, { account_id: accountId }, signal);
 }
 
 // createEntry receives entry details and returns the stored book entry.

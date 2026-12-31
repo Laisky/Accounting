@@ -343,6 +343,20 @@ func registerRoutes(router *gin.Engine, cfg config.Config, ledgerService *ledger
 		c.JSON(http.StatusCreated, entry)
 	})
 
+	api.GET("/books/:bookID/entries/:entryID", RequireSession(), func(c *gin.Context) {
+		actor, ok := auth.ActorFromContext(c.Request.Context())
+		if !ok {
+			respondAPIMessage(c, http.StatusUnauthorized, "authentication required")
+			return
+		}
+		entry, err := ledgerService.GetEntry(c.Request.Context(), ledger.Actor{UserID: actor.UserID}, c.Param("bookID"), c.Param("entryID"))
+		if err != nil {
+			respondLedgerError(c, gmw.GetLogger(c), err)
+			return
+		}
+		c.JSON(http.StatusOK, entry)
+	})
+
 	api.PATCH("/books/:bookID/entries/:entryID", RequireSession(), func(c *gin.Context) {
 		log := gmw.GetLogger(c)
 

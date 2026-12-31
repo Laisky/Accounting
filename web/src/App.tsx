@@ -1,4 +1,6 @@
 import { lazy, useState } from 'react';
+import { QueryClientProvider } from '@tanstack/react-query';
+import { createQueryClient } from './lib/queryClient';
 import { useTranslation } from 'react-i18next';
 import { Navigate, Route, Routes, useLocation } from 'react-router';
 import { ThemeProvider } from './contexts/ThemeContext';
@@ -147,8 +149,25 @@ type ProtectedShellProps = {
 function ProtectedShell({ actor, onLogout, runtimeConfig, skipAuthReturn }: ProtectedShellProps) {
   return (
     <RequireAuth actor={actor} skipAuthReturn={skipAuthReturn}>
-      {actor ? <MobileShell actor={actor} onLogout={onLogout} runtimeConfig={runtimeConfig} /> : null}
+      {actor ? (
+        <ActorWorkspace key={actor.userId} actor={actor} onLogout={onLogout} runtimeConfig={runtimeConfig} />
+      ) : null}
     </RequireAuth>
+  );
+}
+
+// A fresh private cache per authenticated actor isolates all book/reference/transaction
+// queries, including late mutation responses from a previous workspace.
+function ActorWorkspace({
+  actor,
+  onLogout,
+  runtimeConfig,
+}: Omit<ProtectedShellProps, 'skipAuthReturn' | 'actor'> & { actor: AuthActor }) {
+  const [client] = useState(createQueryClient);
+  return (
+    <QueryClientProvider client={client}>
+      <MobileShell actor={actor} onLogout={onLogout} runtimeConfig={runtimeConfig} />
+    </QueryClientProvider>
   );
 }
 

@@ -423,6 +423,12 @@ export function ledgerResponse(url: string, init?: RequestInit): Response | null
     if (init?.method === 'DELETE') {
       return response({ status: 'ok' });
     }
+    if (pathname === '/api/v1/books/book-1/entries/' + currentEntry.id && !init?.method) {
+      return response(currentEntry);
+    }
+    if (pathname === '/api/v1/books/book-1/entries/' + fixtureCNYEntry.id && !init?.method) {
+      return response(fixtureCNYEntry);
+    }
     if (pathname === '/api/v1/books/book-1/entries' && !init?.method) {
       const { items: entries, ...page } = paginate(
         entryPeriod([currentEntry, fixtureCNYEntry], searchParams),

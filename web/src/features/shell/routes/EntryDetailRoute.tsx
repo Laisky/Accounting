@@ -13,7 +13,6 @@ import {
   useCreateEntryMutation,
   useDeleteEntryMutation,
   useEntryDetail,
-  useRecentEntriesQuery,
   useUpdateEntryMutation,
 } from '@/hooks/useEntries';
 import type { Entry, EntryUpdateInput } from '@/lib/api/ledger';
@@ -31,9 +30,7 @@ function EntryDetailRoute() {
   const categories = useCategoriesQuery(selectedBook?.id).data ?? [];
   const subjects = useBookSubjectsQuery(selectedBook?.id).data ?? [];
   const members = useBookMembersQuery(selectedBook?.id).data ?? [];
-  const recentEntries = useRecentEntriesQuery(selectedBook?.id).data?.entries ?? [];
-  const initialEntry = entryId ? recentEntries.find((entry) => entry.id === entryId) : undefined;
-  const { entry, isError, isLoading } = useEntryDetail(selectedBook?.id, entryId, initialEntry);
+  const { entry, isError, isLoading } = useEntryDetail(selectedBook?.id, entryId);
   const updateEntry = useUpdateEntryMutation();
   const deleteEntry = useDeleteEntryMutation();
   const createEntry = useCreateEntryMutation();

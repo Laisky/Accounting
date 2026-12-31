@@ -21,7 +21,8 @@ type AccountCreateRequest = components['schemas']['AccountCreateRequest'];
 // useAccountsQuery loads the actor-owned accounts through the shared Query cache.
 export function useAccountsQuery() {
   return useQuery({
-    queryFn: fetchAccounts,
+    queryFn: ({ signal }) => fetchAccounts(signal),
+    staleTime: 5 * 60_000,
     queryKey: queryKeys.accounts.list(),
   });
 }
@@ -34,7 +35,8 @@ export function useAccountBalancesQuery() {
 // useAccountGroupsQuery loads the actor-owned account groups through the shared Query cache.
 export function useAccountGroupsQuery() {
   return useQuery({
-    queryFn: fetchAccountGroups,
+    queryFn: ({ signal }) => fetchAccountGroups(signal),
+    staleTime: 5 * 60_000,
     queryKey: queryKeys.accounts.groups(),
   });
 }

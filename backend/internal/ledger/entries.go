@@ -39,6 +39,17 @@ func (s *Service) ListEntries(ctx context.Context, request ListEntriesRequest) (
 	return s.store.EntriesPage(ctx, request)
 }
 
+// GetEntry reads one entry within a book after checking active membership.
+func (s *Service) GetEntry(ctx context.Context, actor Actor, bookID, entryID string) (Entry, error) {
+	if actor.UserID == "" || bookID == "" || entryID == "" {
+		return Entry{}, errors.Wrap(ErrInvalidInput, "actor, book and entry identifiers are required")
+	}
+	if _, err := s.store.Member(ctx, bookID, actor.UserID); err != nil {
+		return Entry{}, errors.Wrap(ErrAccessDenied, "authorize entry read")
+	}
+	return s.store.Entry(ctx, bookID, entryID)
+}
+
 // ImportEntriesByIDs returns entries in their original batch order after a single authorized read.
 func (s *Service) ImportEntriesByIDs(ctx context.Context, actor Actor, bookID string, ids []string) ([]Entry, error) {
 	if _, err := s.store.Member(ctx, bookID, actor.UserID); err != nil {

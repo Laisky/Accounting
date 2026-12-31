@@ -15,7 +15,7 @@ import { MobileBottomNav } from '@/features/mobile/MobileBottomNav';
 import { MobileWorkspaceHeader } from '@/features/mobile/MobileWorkspaceHeader';
 import { mobileRoutes, type MobileTab } from '@/features/mobile/mobile-workspace-utils';
 import { useAccountsQuery } from '@/hooks/useAccounts';
-import { useAllEntriesQuery, useRecentEntriesQuery } from '@/hooks/useEntries';
+import { useEntryDetail } from '@/hooks/useEntries';
 import { useGlobalShortcuts } from '@/hooks/useGlobalShortcuts';
 import { usePrepareStarterAccount } from '@/hooks/usePrepareStarterAccount';
 import type { AuthActor } from '@/lib/api/auth';
@@ -63,14 +63,8 @@ function ShellFrame() {
     ? accountsQuery.data?.find((account) => account.id === accountDetailId)?.name
     : undefined;
 
-  // Resolve the header title from whichever entry cache already holds it: the recent feed
-  // that the home tab populated, then the shared full-ledger query for direct opens.
-  const recentEntriesQuery = useRecentEntriesQuery(selectedBook?.id);
-  const titleEntriesQuery = useAllEntriesQuery(selectedBook?.id, Boolean(entryDetailId));
-  const titleEntry = entryDetailId
-    ? (recentEntriesQuery.data?.entries.find((entry) => entry.id === entryDetailId) ??
-      titleEntriesQuery.data?.find((entry) => entry.id === entryDetailId))
-    : undefined;
+  // Header and routed detail share one exact row; ordinary routes never fetch a feed.
+  const { entry: titleEntry } = useEntryDetail(selectedBook?.id, entryDetailId ?? null);
   const entryTitle = entryDetailTitle(titleEntry, t('mobile.entryDetail.title'), t);
 
   const [isWorkspaceMenuOpen, setWorkspaceMenuOpen] = useState(false);

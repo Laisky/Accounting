@@ -1,10 +1,10 @@
-import { useMemo } from 'react';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { accountEntries } from '@/features/mobile/account-transaction-utils';
 import {
   createEntry,
   deleteEntry,
   fetchAllEntries,
+  fetchAccountEntries,
+  fetchEntry,
   fetchBookMonthSummary,
   fetchEntries,
   fetchPeriodEntries,
@@ -85,26 +85,33 @@ export function useBookMonthSummaryQuery(bookId: string | undefined) {
   });
 }
 
-// useAccountEntries derives an account's entries from the shared full-ledger query.
+// Account detail charts require the complete account-specific history for exact balances.
 export function useAccountEntries(bookId: string | undefined, accountId: string | null) {
-  const query = useAllEntriesQuery(bookId, Boolean(accountId));
-  const entries = useMemo(
-    () => (accountId ? accountEntries(accountId, query.data ?? []) : []),
-    [accountId, query.data],
-  );
-
-  return { entries, isError: query.isError, isLoading: query.isLoading };
+  const query = useQuery({
+    enabled: Boolean(bookId && accountId),
+    queryKey: [...queryKeys.entries.list(bookId ?? 'none', { accountId: accountId ?? '' }), 'account-history'],
+    queryFn: ({ signal }) => fetchAccountEntries(bookId ?? '', accountId ?? '', signal),
+  });
+  return { entries: query.data ?? [], isError: query.isError, isLoading: query.isLoading };
 }
 
-// useEntryDetail resolves one entry from route-provided data or the shared full-ledger query.
-export function useEntryDetail(bookId: string | undefined, entryId: string | null, initialEntry?: Entry) {
-  const query = useAllEntriesQuery(bookId, Boolean(entryId) && !initialEntry);
-  const resolved = useMemo(
-    () => initialEntry ?? query.data?.find((entry) => entry.id === entryId),
-    [entryId, initialEntry, query.data],
-  );
+// A direct entry route fetches only its own row, independently of Home feed pagination.
+export function useEntryDetail(bookId: string | undefined, entryId: string | null) {
+  const query = useQuery({
+    enabled: Boolean(bookId && entryId),
+    queryKey: queryKeys.entries.detail(bookId ?? 'none', entryId ?? ''),
+    queryFn: ({ signal }) => fetchEntry(bookId ?? '', entryId ?? '', signal),
+  });
+  return { entry: query.data, isError: query.isError, isLoading: query.isLoading };
+}
 
-  return { entry: resolved, isError: query.isError, isLoading: query.isLoading && !resolved };
+// Record's recent defaults must stay bounded regardless of Home's scroll history.
+export function useRecordRecentEntriesQuery(bookId: string | undefined) {
+  return useQuery({
+    enabled: Boolean(bookId),
+    queryKey: [...queryKeys.entries.recent(bookId ?? 'none', 20), 'record-preferences'],
+    queryFn: async ({ signal }) => (await fetchEntries(bookId ?? '', 20, undefined, signal)).entries,
+  });
 }
 
 // useCreateEntryMutation records an entry and refreshes entries, summary, and reports.

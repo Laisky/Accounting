@@ -5,7 +5,8 @@ import { queryKeys } from './queryKeys';
 // useBooksQuery loads the actor-visible books through the shared Query cache.
 export function useBooksQuery() {
   return useQuery({
-    queryFn: fetchBooks,
+    queryFn: ({ signal }) => fetchBooks(signal),
+    staleTime: 5 * 60_000,
     queryKey: queryKeys.books.list(),
   });
 }

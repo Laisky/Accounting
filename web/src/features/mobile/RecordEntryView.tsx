@@ -14,7 +14,7 @@ import {
   useCreateCategoryMutation,
   useUpdateCategoryMutation,
 } from '@/hooks/useCategories';
-import { useCreateEntryMutation, useRecentEntriesQuery } from '@/hooks/useEntries';
+import { useCreateEntryMutation, useRecordRecentEntriesQuery } from '@/hooks/useEntries';
 import { normalizeImeNumber, useImeInput } from '@/hooks/useImeInput';
 import {
   fetchCategoryAccountUsage,
@@ -139,8 +139,8 @@ export function RecordEntryView() {
   const activeSubjects = (useBookSubjectsQuery(selectedBook?.id).data ?? []).filter((subject) => !subject.archived);
   const categoriesQuery = useCategoriesQuery(selectedBook?.id);
   const categories = useMemo(() => categoriesQuery.data ?? [], [categoriesQuery.data]);
-  const recentEntriesQuery = useRecentEntriesQuery(selectedBook?.id);
-  const recentEntries = useMemo(() => recentEntriesQuery.data?.entries ?? [], [recentEntriesQuery.data]);
+  const recentEntriesQuery = useRecordRecentEntriesQuery(selectedBook?.id);
+  const recentEntries = useMemo(() => recentEntriesQuery.data ?? [], [recentEntriesQuery.data]);
   const createEntryMutation = useCreateEntryMutation();
   const createCategoryMutation = useCreateCategoryMutation();
   const updateCategoryMutation = useUpdateCategoryMutation();

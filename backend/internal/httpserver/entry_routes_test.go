@@ -439,3 +439,35 @@ func testPolicyEntry(entryID string, creatorUserID string, accountID string, now
 		UpdatedAt:             now,
 	}
 }
+
+func TestRegisterRoutesReadSingleEntry(t *testing.T) {
+	router, cfg := testEntryRouter(t, ledger.NewService(), "user-owner", "user-viewer", "user-stranger")
+	owner := loginSeededUser(t, router, cfg, "user-owner")
+	viewer := loginSeededUser(t, router, cfg, "user-viewer")
+	stranger := loginSeededUser(t, router, cfg, "user-stranger")
+	request := func(path string, cookie *http.Cookie, status int) *httptest.ResponseRecorder {
+		t.Helper()
+		req := httptest.NewRequest(http.MethodGet, path, nil)
+		if cookie != nil {
+			req.AddCookie(cookie)
+		}
+		rec := httptest.NewRecorder()
+		router.ServeHTTP(rec, req)
+		require.Equal(t, status, rec.Code, rec.Body.String())
+		return rec
+	}
+	listResponse := request("/api/v1/books/book-household/entries?page_size=1", owner, http.StatusOK)
+	var list ledger.EntryList
+	require.NoError(t, json.Unmarshal(listResponse.Body.Bytes(), &list))
+	require.Len(t, list.Entries, 1)
+	path := "/api/v1/books/book-household/entries/" + list.Entries[0].ID
+	for _, cookie := range []*http.Cookie{owner, viewer} {
+		rec := request(path, cookie, http.StatusOK)
+		var entry ledger.Entry
+		require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &entry))
+		require.Equal(t, list.Entries[0].ID, entry.ID)
+	}
+	request(path, stranger, http.StatusForbidden)
+	request(path, nil, http.StatusUnauthorized)
+	request("/api/v1/books/book-household/entries/missing", owner, http.StatusNotFound)
+}

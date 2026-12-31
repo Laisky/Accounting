@@ -13,7 +13,8 @@ import { queryKeys } from './queryKeys';
 export function useBookMembersQuery(bookId: string | undefined) {
   return useQuery({
     enabled: Boolean(bookId),
-    queryFn: () => fetchBookMembers(bookId ?? ''),
+    queryFn: ({ signal }) => fetchBookMembers(bookId ?? '', signal),
+    staleTime: 5 * 60_000,
     queryKey: queryKeys.books.members(bookId ?? 'none'),
   });
 }

@@ -674,6 +674,26 @@
         }
       default: { $ref: "../openapi.yaml#/components/responses/Error" }
 /books/{bookID}/entries/{entryID}:
+  get:
+    tags: [ledger]
+    parameters:
+      [
+        { $ref: "../openapi.yaml#/components/parameters/BookID" },
+        { $ref: "../openapi.yaml#/components/parameters/EntryID" },
+      ]
+    responses:
+      "200":
+        {
+          description: Entry visible in the selected book,
+          content:
+            {
+              application/json:
+                {
+                  schema: { $ref: "../openapi.yaml#/components/schemas/Entry" },
+                },
+            },
+        }
+      default: { $ref: "../openapi.yaml#/components/responses/Error" }
   patch:
     tags: [ledger]
     parameters:

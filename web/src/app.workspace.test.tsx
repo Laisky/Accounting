@@ -145,9 +145,10 @@ describe('App', () => {
       within(screen.getByRole('region', { name: 'Transaction summary' })).getByText('-CN¥100.00'),
     ).toBeInTheDocument();
     expect(screen.getByRole('region', { name: 'Source' })).toHaveTextContent('Manual entry');
-    expect(fetch).toHaveBeenCalledWith('/api/v1/books/book-1/entries?page=1&page_size=100', {
+    expect(fetch).toHaveBeenCalledWith('/api/v1/books/book-1/entries/entry-cny', {
       signal: expect.any(AbortSignal),
     });
+    expect(vi.mocked(fetch).mock.calls.some(([url]) => String(url).includes('/entries?'))).toBe(false);
   });
 
   it.each([
@@ -201,7 +202,9 @@ describe('App', () => {
     const membersPanel = await screen.findByRole('article', { name: 'Book members' });
     await waitFor(() => expect(membersPanel).toHaveTextContent('Person'));
     expect(membersPanel).toHaveTextContent('owner');
-    expect(fetch).toHaveBeenCalledWith('/api/v1/books/book-1/members?page=1&page_size=50');
+    expect(fetch).toHaveBeenCalledWith('/api/v1/books/book-1/members?page=1&page_size=50', {
+      signal: expect.any(AbortSignal),
+    });
 
     fireEvent.click(screen.getByRole('link', { name: 'Ledgers' }));
     fireEvent.change(screen.getByLabelText('Book name'), { target: { value: 'Household 2026' } });
@@ -384,7 +387,7 @@ describe('App', () => {
     renderApp();
 
     expect(await openRecordTab()).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Manage categories' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Manage categories' }));
     await waitFor(() => expect(screen.getByRole('region', { name: 'Categories' })).toBeInTheDocument());
     fireEvent.click(screen.getByRole('button', { name: 'Create category' }));
     const create = await screen.findByRole('dialog', { name: 'Create category' });
