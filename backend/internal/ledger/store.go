@@ -422,12 +422,30 @@ func (s *MemoryStore) Entries(_ context.Context, bookID string) ([]Entry, error)
 	return entries, nil
 }
 
+// entrySnapshot copies entry values under the lock, avoiding deep-cloning tags and
+// transfer legs for the entire ledger. Writes replace entries rather than mutate
+// their referenced values; callers clone the bounded returned page.
+func (s *MemoryStore) entrySnapshot(bookID string) []Entry {
+	s.mu.RLock()
+	entries := make([]Entry, 0)
+	for _, e := range s.entries {
+		if e.BookID == bookID {
+			entries = append(entries, e)
+		}
+	}
+	s.mu.RUnlock()
+	slices.SortFunc(entries, func(a, b Entry) int {
+		if cmp := a.OccurredAt.Compare(b.OccurredAt); cmp != 0 {
+			return cmp
+		}
+		return strings.Compare(a.ID, b.ID)
+	})
+	return entries
+}
+
 // EntriesPage returns one chronologically ordered page restricted to the requested half-open period.
 func (s *MemoryStore) EntriesPage(ctx context.Context, request ListEntriesRequest) (EntryList, error) {
-	entries, err := s.Entries(ctx, request.BookID)
-	if err != nil {
-		return EntryList{}, err
-	}
+	entries := s.entrySnapshot(request.BookID)
 	entries = slices.DeleteFunc(entries, func(entry Entry) bool {
 		return (!request.OccurredFrom.IsZero() && entry.OccurredAt.Before(request.OccurredFrom)) ||
 			(!request.OccurredBefore.IsZero() && !entry.OccurredAt.Before(request.OccurredBefore))
@@ -437,6 +455,24 @@ func (s *MemoryStore) EntriesPage(ctx context.Context, request ListEntriesReques
 			return e.AccountID != request.AccountID && e.DestinationAccountID != request.AccountID
 		})
 	}
+	categoryIDs := map[string]bool{request.CategoryID: true}
+	if request.CategoryID != "" {
+		categories, err := s.Categories(ctx, request.BookID)
+		if err != nil {
+			return EntryList{}, err
+		}
+		for _, c := range categories {
+			if c.ParentID == request.CategoryID {
+				categoryIDs[c.ID] = true
+			}
+		}
+	}
+	entries = slices.DeleteFunc(entries, func(e Entry) bool {
+		return (request.CategoryID != "" && !categoryIDs[e.CategoryID]) ||
+			(request.SubjectID != "" && e.SubjectID != request.SubjectID) ||
+			(request.Merchant != "" && e.Merchant != request.Merchant) ||
+			(request.Tag != "" && !slices.Contains(e.Tags, request.Tag))
+	})
 	if request.Query != "" {
 		accounts, err := s.Accounts(ctx)
 		if err != nil {
@@ -473,7 +509,7 @@ func (s *MemoryStore) EntriesPage(ctx context.Context, request ListEntriesReques
 			return !strings.Contains(strings.ToLower(strings.Join(fields, " ")), query)
 		})
 	}
-	if request.Query != "" || request.AccountID != "" {
+	if request.Query != "" || request.AccountID != "" || request.CategoryID != "" || request.SubjectID != "" || request.Merchant != "" || request.Tag != "" {
 		slices.Reverse(entries)
 	}
 	total := len(entries)
@@ -482,22 +518,19 @@ func (s *MemoryStore) EntriesPage(ctx context.Context, request ListEntriesReques
 		return EntryList{Entries: []Entry{}, Page: page, PageSize: size, Total: total}, nil
 	}
 	start := (page - 1) * size
-	return EntryList{Entries: entries[start:min(start+size, total)], Page: page, PageSize: size, Total: total}, nil
+	return EntryList{Entries: cloneEntries(entries[start:min(start+size, total)]), Page: page, PageSize: size, Total: total}, nil
 }
 
 // EntriesBefore returns a bounded newest-first page, using the same timestamp and ID ordering as SQL.
 func (s *MemoryStore) EntriesBefore(ctx context.Context, bookID string, before *EntryFeedPosition, limit int) ([]Entry, error) {
-	entries, err := s.Entries(ctx, bookID)
-	if err != nil {
-		return nil, errors.Wrap(err, "load entry feed")
-	}
+	entries := s.entrySnapshot(bookID)
 	result := make([]Entry, 0, min(limit, len(entries)))
 	for i := len(entries) - 1; i >= 0 && len(result) < limit; i-- {
 		entry := entries[i]
 		if before != nil && (entry.OccurredAt.After(before.OccurredAt) || (entry.OccurredAt.Equal(before.OccurredAt) && entry.ID >= before.ID)) {
 			continue
 		}
-		result = append(result, entry)
+		result = append(result, cloneEntry(entry))
 	}
 	return result, nil
 }

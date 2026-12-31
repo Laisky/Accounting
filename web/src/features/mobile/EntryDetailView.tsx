@@ -1,6 +1,7 @@
 import { CalendarDays } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
+import { EntityLink } from '@/components/EntityLink';
 import { Timestamp } from '@/components/Timestamp';
 import {
   type Account,
@@ -90,24 +91,48 @@ export function EntryDetailView({
     },
     {
       label: t('mobile.entryDetail.account'),
-      value: account
-        ? account.name +
-          (entry.type === 'transfer' && entry.transferLegs
+      value: account ? (
+        <EntityLink
+          kind="account"
+          value={account.id}
+          bookId={entry.bookId}
+          currency={entry.transferLegs?.sourceCurrency || entry.accountCurrency}
+        >
+          {account.name}
+          {entry.type === 'transfer' && entry.transferLegs
             ? ' · ' + entry.transferLegs.sourceCurrency
             : enabledAccountCurrencies(account).length > 1 && entry.accountCurrency
               ? ' · ' + entry.accountCurrency
-              : '')
-        : t(
-            entry.informational && !entry.accountId
-              ? 'mobile.transactions.noAccountRecorded'
-              : 'mobile.transactions.accountFallback',
-          ),
+              : ''}
+        </EntityLink>
+      ) : (
+        t(
+          entry.informational && !entry.accountId
+            ? 'mobile.transactions.noAccountRecorded'
+            : 'mobile.transactions.accountFallback',
+        )
+      ),
     },
     {
       label: t('mobile.entryDetail.subject'),
-      value: subjectName(entry.subjectId, subjects, t('mobile.subjects.unknown')),
+      value: subjects.some((subject) => subject.id === entry.subjectId) ? (
+        <EntityLink kind="subject" value={entry.subjectId} bookId={entry.bookId}>
+          {subjectName(entry.subjectId, subjects, t('mobile.subjects.unknown'))}
+        </EntityLink>
+      ) : (
+        t('mobile.subjects.unknown')
+      ),
     },
-    { label: t('mobile.entryDetail.merchant'), value: entry.merchant || t('mobile.entryDetail.noMerchant') },
+    {
+      label: t('mobile.entryDetail.merchant'),
+      value: entry.merchant ? (
+        <EntityLink kind="merchant" value={entry.merchant} bookId={entry.bookId}>
+          {entry.merchant}
+        </EntityLink>
+      ) : (
+        t('mobile.entryDetail.noMerchant')
+      ),
+    },
     { label: t('mobile.entryDetail.reimbursement'), value: t('mobile.entryDetail.notReimbursed') },
   ];
   if (entry.informational) {
@@ -120,9 +145,13 @@ export function EntryDetailView({
     const destination = accounts.find((item) => item.id === entry.destinationAccountId);
     rows.push({
       label: t('mobile.record.destination'),
-      value: destination
-        ? destination.name + (legs ? ' · ' + legs.destinationCurrency : '')
-        : t('mobile.transactions.accountFallback'),
+      value: destination ? (
+        <EntityLink kind="account" value={destination.id} bookId={entry.bookId} currency={legs?.destinationCurrency}>
+          {destination.name + (legs ? ' · ' + legs.destinationCurrency : '')}
+        </EntityLink>
+      ) : (
+        t('mobile.transactions.accountFallback')
+      ),
     });
   }
   if (legs) {
@@ -145,7 +174,16 @@ export function EntryDetailView({
     }
   }
   const auditRows: DetailRow[] = [
-    { label: t('mobile.entryDetail.book'), value: book?.name ?? entry.bookId },
+    {
+      label: t('mobile.entryDetail.book'),
+      value: book ? (
+        <EntityLink kind="book" value={book.id} bookId={entry.bookId}>
+          {book.name}
+        </EntityLink>
+      ) : (
+        entry.bookId
+      ),
+    },
     { label: t('mobile.entryDetail.creator'), value: memberName(entry.creatorUserId, members) },
     {
       label: t('mobile.entryDetail.recordedAt'),
@@ -165,7 +203,25 @@ export function EntryDetailView({
         </span>
         <div>
           <strong>{title}</strong>
-          <small>{categoryPath(category, parentCategory) || t('mobile.transactions.category')}</small>
+          <small>
+            {category ? (
+              <>
+                {parentCategory ? (
+                  <>
+                    <EntityLink kind="category" value={parentCategory.id} bookId={entry.bookId}>
+                      {parentCategory.name}
+                    </EntityLink>
+                    {' / '}
+                  </>
+                ) : null}
+                <EntityLink kind="category" value={category.id} bookId={entry.bookId}>
+                  {category.name}
+                </EntityLink>
+              </>
+            ) : (
+              t('mobile.transactions.category')
+            )}
+          </small>
         </div>
         <EntryNativeAmount entry={entry} />
       </section>
@@ -182,7 +238,18 @@ export function EntryDetailView({
       <section className="entryDetailCard" aria-label={t('mobile.entryDetail.source')}>
         <div className="entryDetailRow">
           <span>{t('mobile.entryDetail.source')}</span>
-          <strong>{entry.tags?.length ? entry.tags.join(', ') : t('mobile.entryDetail.manualSource')}</strong>
+          <strong>
+            {entry.tags?.length
+              ? entry.tags.map((tag, index) => (
+                  <span key={tag}>
+                    {index ? ', ' : ''}
+                    <EntityLink kind="tag" value={tag} bookId={entry.bookId}>
+                      {tag}
+                    </EntityLink>
+                  </span>
+                ))
+              : t('mobile.entryDetail.manualSource')}
+          </strong>
         </div>
       </section>
 

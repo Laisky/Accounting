@@ -386,6 +386,10 @@ type ListEntriesRequest struct {
 	OccurredBefore time.Time
 	Query          string
 	AccountID      string
+	CategoryID     string
+	SubjectID      string
+	Merchant       string
+	Tag            string
 }
 
 // EntryList contains one page of entries for a book.

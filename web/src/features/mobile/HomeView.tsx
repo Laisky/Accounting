@@ -7,7 +7,7 @@ import { utcTimestamp } from '@/lib/timestamp';
 import { type Account, type BookSubject, type Category, type Entry, type LedgerSummary } from '@/lib/api/ledger';
 import { convertEntryCashflowCents, entryCashflow, formatMoney } from '@/lib/money';
 import { EntryNativeAmount } from './EntryNativeAmount';
-import { subjectName } from './subject-label';
+import { EntryEntityLinks } from './EntryEntityLinks';
 
 type HomeViewProps = {
   accounts: Account[];
@@ -161,7 +161,6 @@ export function HomeView({
               <ul>
                 {group.entries.map((entry) => {
                   const category = categories.find((item) => item.id === entry.categoryId);
-                  const account = accounts.find((item) => item.id === entry.accountId);
                   const title = entry.note || entry.merchant || category?.name || t('mobile.transactions.category');
 
                   return (
@@ -180,17 +179,6 @@ export function HomeView({
                           <strong>{title}</strong>
                           <small>
                             <Timestamp value={entry.occurredAt}>{formatEntryTime(entry.occurredAt)}</Timestamp>{' '}
-                            {t('mobile.transactions.entryMeta', {
-                              account:
-                                account?.name ??
-                                t(
-                                  entry.informational && !entry.accountId
-                                    ? 'mobile.transactions.noAccountRecorded'
-                                    : 'mobile.transactions.accountFallback',
-                                ),
-                              book: bookName,
-                            })}{' '}
-                            / {subjectName(entry.subjectId, subjects, t('mobile.subjects.unknown'))}
                           </small>
                           {entry.informational ? <small>{t('mobile.transactions.informational')}</small> : null}
                           {entry.type === 'refund' ? <small>{t('mobile.transactions.expenseRefund')}</small> : null}
@@ -200,6 +188,13 @@ export function HomeView({
                         </div>
                         <EntryNativeAmount entry={entry} />
                       </button>
+                      <EntryEntityLinks
+                        entry={entry}
+                        accounts={accounts}
+                        categories={categories}
+                        subjects={subjects}
+                        bookName={bookName}
+                      />
                     </li>
                   );
                 })}

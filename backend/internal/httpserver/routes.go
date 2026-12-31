@@ -252,7 +252,7 @@ func registerRoutes(router *gin.Engine, cfg config.Config, ledgerService *ledger
 			return
 		}
 
-		pagination, ok := parseEntryPagination(c, "occurred_from", "occurred_before", "query", "account_id")
+		pagination, ok := parseEntryPagination(c, "occurred_from", "occurred_before", "query", "account_id", "category_id", "subject_id", "merchant", "tag")
 		if !ok {
 			return
 		}
@@ -277,6 +277,10 @@ func registerRoutes(router *gin.Engine, cfg config.Config, ledgerService *ledger
 			OccurredBefore: occurredBefore,
 			Query:          c.Query("query"),
 			AccountID:      c.Query("account_id"),
+			CategoryID:     c.Query("category_id"),
+			SubjectID:      c.Query("subject_id"),
+			Merchant:       c.Query("merchant"),
+			Tag:            c.Query("tag"),
 		})
 		if err != nil {
 			respondLedgerError(c, log, err)

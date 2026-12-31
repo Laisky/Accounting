@@ -1,5 +1,6 @@
 import { type FormEvent, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { EntityLink } from '@/components/EntityLink';
 import { ConfirmDialog } from '@/components/ui';
 import { useNotice } from '@/contexts/NoticeContext';
 import { useSession } from '@/contexts/SessionContext';
@@ -172,7 +173,11 @@ function SubjectRow({
   return (
     <section className="subjectRow" aria-label={subject.name}>
       <div className="subjectHeading">
-        <strong>{subject.name}</strong>
+        <strong>
+          <EntityLink kind="subject" value={subject.id} bookId={subject.bookId}>
+            {subject.name}
+          </EntityLink>
+        </strong>
         {subject.archived ? <small>{t('mobile.subjects.archived')}</small> : null}
       </div>
       <span className="bookMemberHint">

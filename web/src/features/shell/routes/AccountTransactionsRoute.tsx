@@ -21,7 +21,8 @@ function AccountTransactionsRoute() {
   const { selectedBook } = useBook();
   const { editingId, openEditor, closeEditor } = useAccountEditorRoute(selectedBook?.id);
   const { params: queryParams, patch } = useRouteQuery();
-  const account = useAccountsQuery().data?.find((item) => item.id === accountId);
+  const accounts = useAccountsQuery().data ?? [];
+  const account = accounts.find((item) => item.id === accountId);
   const balances = useAccountBalancesQuery().data?.filter((item) => item.accountId === accountId) ?? [];
   const categories = useCategoriesQuery(selectedBook?.id).data ?? [];
   const subjects = useBookSubjectsQuery(selectedBook?.id).data ?? [];
@@ -43,6 +44,7 @@ function AccountTransactionsRoute() {
       <AccountTransactionsView
         key={(selectedBook?.id ?? '') + (account?.id ?? '') + currency + monthPage}
         account={account}
+        accounts={accounts}
         balances={balances}
         categories={categories}
         entries={[]}

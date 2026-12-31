@@ -233,15 +233,22 @@ export async function fetchEntries(
   return apiRequest<EntryFeed>(`/api/v1/books/${encodeURIComponent(bookId)}/entry-feed?${query}`, { signal });
 }
 
+export type EntityFilters = { categoryId?: string; subjectId?: string; merchant?: string; tag?: string };
+
 export async function searchEntries(
   bookId: string,
   query: string,
   page: number,
   signal?: AbortSignal,
   accountId?: string,
+  filters: EntityFilters = {},
 ): Promise<EntryList> {
   const params = new URLSearchParams({ query, page: String(page), page_size: '50' });
   if (accountId) params.set('account_id', accountId);
+  if (filters.categoryId) params.set('category_id', filters.categoryId);
+  if (filters.subjectId) params.set('subject_id', filters.subjectId);
+  if (filters.merchant) params.set('merchant', filters.merchant);
+  if (filters.tag) params.set('tag', filters.tag);
   return apiRequest<EntryList>(`/api/v1/books/${encodeURIComponent(bookId)}/entries?${params}`, { signal });
 }
 

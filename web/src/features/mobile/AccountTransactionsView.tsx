@@ -21,11 +21,12 @@ import {
 import { formatMoney } from '@/lib/money';
 import { accountEntries, accountCurrencyMovement } from './account-transaction-utils';
 import { enabledAccountCurrencies } from '@/lib/accountCurrencies';
-import { subjectName } from './subject-label';
+import { EntryEntityLinks } from './EntryEntityLinks';
 import './account-transactions.css';
 
 type AccountTransactionsViewProps = {
   account?: Account;
+  accounts?: Account[];
   balances: AccountBalance[];
   categories: Category[];
   entries: Entry[];
@@ -62,6 +63,7 @@ type MonthGroup = {
 // AccountTransactionsView receives one account and returns its balance timeline plus monthly transactions.
 export function AccountTransactionsView({
   account,
+  accounts,
   balances,
   categories,
   entries,
@@ -267,6 +269,7 @@ export function AccountTransactionsView({
                     monthPage={historyMonthPage}
                     initial={history.month === month.id ? history : undefined}
                     categories={categories}
+                    accounts={accounts ?? [account]}
                     subjects={subjects}
                     movementKnown={movementKnown}
                     onOpenEntry={onOpenEntry}
@@ -275,6 +278,7 @@ export function AccountTransactionsView({
                   <HistoryRows
                     points={month.points}
                     categories={categories}
+                    accounts={accounts ?? [account]}
                     subjects={subjects}
                     currency={currency}
                     movementKnown={movementKnown}
@@ -318,6 +322,7 @@ export function AccountTransactionsView({
 }
 
 type HistoryRowsProps = {
+  accounts: Account[];
   points: BalancePoint[];
   categories: Category[];
   subjects: BookSubject[];
@@ -325,7 +330,15 @@ type HistoryRowsProps = {
   movementKnown: boolean;
   onOpenEntry?: (id: string) => void;
 };
-function HistoryRows({ points, categories, subjects, currency, movementKnown, onOpenEntry }: HistoryRowsProps) {
+function HistoryRows({
+  points,
+  accounts,
+  categories,
+  subjects,
+  currency,
+  movementKnown,
+  onOpenEntry,
+}: HistoryRowsProps) {
   const { t } = useTranslation();
   return (
     <ul className="accountTransactionList">
@@ -349,10 +362,6 @@ function HistoryRows({ points, categories, subjects, currency, movementKnown, on
               <strong>{entryTitle(point.entry, categories, t('mobile.transactions.accountFallback'))}</strong>
               <small>
                 <Timestamp value={point.entry.occurredAt}>{formatEntryTime(point.entry.occurredAt)}</Timestamp>
-                {' / '}
-                {t('mobile.accountDetail.entryMeta', {
-                  subject: subjectName(point.entry.subjectId, subjects, t('mobile.subjects.unknown')),
-                })}
               </small>
               {point.entry.informational ? <small>{t('mobile.transactions.informational')}</small> : null}
               {point.entry.type === 'refund' ? <small>{t('mobile.transactions.expenseRefund')}</small> : null}
@@ -371,6 +380,7 @@ function HistoryRows({ points, categories, subjects, currency, movementKnown, on
               ) : null}
             </b>
           </button>
+          <EntryEntityLinks entry={point.entry} accounts={accounts} categories={categories} subjects={subjects} />
         </li>
       ))}
     </ul>

@@ -1,0 +1,21 @@
+.entityLink {
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 0.16em;
+  overflow-wrap: anywhere;
+}
+
+.entityLink:hover,
+.entityLink:focus-visible {
+  text-decoration-thickness: 2px;
+}
+
+.entryEntityLinks {
+  display: flex;
+  grid-column: 1 / -1;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  align-items: center;
+  color: var(--ink-muted);
+  font-size: 0.82rem;
+}

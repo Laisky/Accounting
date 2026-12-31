@@ -360,6 +360,7 @@
       "sameCurrency": "同じ通貨"
     },
     "search": {
+      "clearFilters": "フィルターを解除",
       "previous": "前のページ",
       "submit": "検索",
       "close": "Close search",

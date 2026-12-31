@@ -5,6 +5,10 @@ export type PageQuery = {
 
 export type EntryQuery = PageQuery & {
   accountId?: string;
+  categoryId?: string;
+  subjectId?: string;
+  merchant?: string;
+  tag?: string;
   query?: string;
   revision?: number;
 };

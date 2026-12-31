@@ -38,9 +38,19 @@ func TestEntryFeedMemoryAndSQLite(t *testing.T) {
 			subjects, err := store.BookSubjects(ctx, book.ID)
 			require.NoError(t, err)
 			require.NotEmpty(t, subjects)
+			categories, err := store.Categories(ctx, book.ID)
+			require.NoError(t, err)
+			var leaf Category
+			for _, category := range categories {
+				if category.ParentID != "" && category.Direction == "expense" {
+					leaf = category
+					break
+				}
+			}
+			require.NotEmpty(t, leaf.ID)
 			now := time.Date(2026, 7, 7, 12, 0, 0, 123456789, time.UTC)
 			create := func(at time.Time) Entry {
-				e, err := svc.CreateEntry(ctx, CreateEntryRequest{Actor: actor, BookID: book.ID, SubjectID: subjects[0].ID, Type: EntryTypeExpense, AccountID: account.ID, AmountCents: 1, TransactionCurrency: "USD", OccurredAt: at, Note: "稀有% literal fixture"})
+				e, err := svc.CreateEntry(ctx, CreateEntryRequest{Actor: actor, BookID: book.ID, SubjectID: subjects[0].ID, Type: EntryTypeExpense, AccountID: account.ID, AmountCents: 1, TransactionCurrency: "USD", OccurredAt: at, Note: "稀有% literal fixture", Merchant: "Cafe", Tags: []string{"trip"}, CategoryID: leaf.ID})
 				require.NoError(t, err)
 				return e
 			}
@@ -73,6 +83,23 @@ func TestEntryFeedMemoryAndSQLite(t *testing.T) {
 			require.Zero(t, result.Total)
 			_, err = svc.ListEntries(ctx, ListEntriesRequest{Actor: Actor{UserID: "outsider"}, BookID: book.ID, Query: "literal"})
 			require.ErrorIs(t, err, ErrAccessDenied)
+			// Stable related-entity filters have exact semantics, including tag and merchant,
+			// and cannot be broadened by lookalike text or an unknown ID.
+			for _, request := range []ListEntriesRequest{
+				{CategoryID: leaf.ID}, {CategoryID: leaf.ParentID}, {SubjectID: subjects[0].ID}, {Merchant: "Cafe"}, {Tag: "trip"},
+			} {
+				request.Actor, request.BookID, request.PageSize = actor, book.ID, 5
+				result, err := svc.ListEntries(ctx, request)
+				require.NoError(t, err)
+				require.Equal(t, 65, result.Total)
+				require.Len(t, result.Entries, 5)
+			}
+			for _, request := range []ListEntriesRequest{{CategoryID: "wrong"}, {SubjectID: "wrong"}, {Merchant: "Caf"}, {Tag: "tri"}} {
+				request.Actor, request.BookID = actor, book.ID
+				result, err := svc.ListEntries(ctx, request)
+				require.NoError(t, err)
+				require.Zero(t, result.Total)
+			}
 			// A report period is half-open, complete and keeps equal timestamps stable.
 			from := now.Add(2 * time.Second)
 			before := now.Add(5 * time.Second)

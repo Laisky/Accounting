@@ -243,6 +243,29 @@ func (s *SQLRepository) EntriesPage(ctx context.Context, request ListEntriesRequ
 		args = append(args, request.AccountID, request.AccountID)
 		order = " ORDER BY e.occurred_at DESC, e.id DESC"
 	}
+	if request.CategoryID != "" {
+		filter += " AND (e.category_id = ? OR EXISTS (SELECT 1 FROM categories cc WHERE cc.book_id=e.book_id AND cc.id=e.category_id AND cc.parent_id=?))"
+		args = append(args, request.CategoryID, request.CategoryID)
+	}
+	if request.SubjectID != "" {
+		filter += " AND EXISTS (SELECT 1 FROM entry_subjects sx WHERE sx.book_id=e.book_id AND sx.entry_id=e.id AND sx.subject_id=?)"
+		args = append(args, request.SubjectID)
+	}
+	if request.Merchant != "" {
+		filter += " AND e.merchant = ?"
+		args = append(args, request.Merchant)
+	}
+	if request.Tag != "" {
+		if s.dialect == storage.DialectPostgres {
+			filter += " AND EXISTS (SELECT 1 FROM jsonb_array_elements_text(e.tags) AS tag(value) WHERE tag.value=?)"
+		} else {
+			filter += " AND EXISTS (SELECT 1 FROM json_each(e.tags) AS tag WHERE tag.value=?)"
+		}
+		args = append(args, request.Tag)
+	}
+	if request.CategoryID != "" || request.SubjectID != "" || request.Merchant != "" || request.Tag != "" {
+		order = " ORDER BY e.occurred_at DESC, e.id DESC"
+	}
 	if request.Query != "" {
 		pattern := "%" + strings.NewReplacer("!", "!!", "%", "!%", "_", "!_").Replace(strings.ToLower(request.Query)) + "%"
 		filter += ` AND (

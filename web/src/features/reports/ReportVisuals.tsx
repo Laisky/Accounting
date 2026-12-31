@@ -1,5 +1,6 @@
 import { ChevronDown, CircleDollarSign } from 'lucide-react';
 import {
+  type ReactNode,
   type KeyboardEvent as ReactKeyboardEvent,
   type PointerEvent as ReactPointerEvent,
   useId,
@@ -63,6 +64,7 @@ export function ReportBreakdownPanel({
   totalCents,
   visibleItems,
   isExpanded,
+  renderEntityLabel,
 }: {
   className?: string;
   currencyCode: string;
@@ -79,6 +81,7 @@ export function ReportBreakdownPanel({
   totalCents: number;
   visibleItems: RankedItem[];
   isExpanded: boolean;
+  renderEntityLabel?: (item: RankedItem) => ReactNode;
 }) {
   const { t } = useTranslation();
   // activeId is the segment/row highlighted across the donut and ranked list (hover or keyboard focus).
@@ -106,6 +109,7 @@ export function ReportBreakdownPanel({
           activeId={activeId}
           currencyCode={currencyCode}
           items={visibleItems}
+          renderEntityLabel={renderEntityLabel}
           onActivate={setActiveId}
           totalCents={totalCents}
         />
@@ -266,8 +270,10 @@ function RankedList({
   currencyCode,
   activeId,
   onActivate,
+  renderEntityLabel,
 }: {
   items: RankedItem[];
+  renderEntityLabel?: (item: RankedItem) => ReactNode;
   totalCents: number;
   currencyCode: string;
   activeId: string | null;
@@ -301,7 +307,7 @@ function RankedList({
             </span>
             <div className="rankMain">
               <div>
-                <strong>{item.label}</strong>
+                <strong>{renderEntityLabel ? renderEntityLabel(item) : item.label}</strong>
                 <b>{formatMoney(item.amountCents, currencyCode)}</b>
               </div>
               <div className="rankBar" aria-hidden="true">

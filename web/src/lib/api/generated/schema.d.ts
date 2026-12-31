@@ -2205,6 +2205,14 @@ export interface paths {
           page_size?: components['parameters']['PageSize'];
           /** @description Match source or destination account; newest first. */
           account_id?: string;
+          /** @description Exact category ID and its direct child categories within the selected book. */
+          category_id?: string;
+          /** @description Exact subject ID within the selected book. */
+          subject_id?: string;
+          /** @description Exact merchant name. */
+          merchant?: string;
+          /** @description Exact tag value. */
+          tag?: string;
           /** @description Literal transaction search; matching results newest first. */
           query?: string;
           /** @description Inclusive occurrence timestamp. */

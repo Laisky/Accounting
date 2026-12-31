@@ -8,7 +8,7 @@ import { Timestamp } from '@/components/Timestamp';
 import { utcTimestamp } from '@/lib/timestamp';
 import { type Account, type BookSubject, type Category, type Entry } from '@/lib/api/ledger';
 import { EntryNativeAmount } from './EntryNativeAmount';
-import { subjectName } from './subject-label';
+import { EntryEntityLinks } from './EntryEntityLinks';
 import './transaction-search.css';
 
 type TransactionSearchViewProps = {
@@ -24,6 +24,8 @@ type TransactionSearchViewProps = {
   query: string;
   title?: string;
   hasMore?: boolean;
+  filterLabels?: string[];
+  onClearFilters?: () => void;
   hasPrevious?: boolean;
   onPrevious?: () => void;
   onMore?: () => void;
@@ -44,6 +46,8 @@ export function TransactionSearchView({
   title,
   hasMore,
   hasPrevious,
+  filterLabels = [],
+  onClearFilters,
   onPrevious,
   onMore,
 }: TransactionSearchViewProps) {
@@ -86,6 +90,14 @@ export function TransactionSearchView({
         </Button>
       </form>
 
+      {filterLabels.length ? (
+        <div className="transactionSearchForm">
+          <span>{filterLabels.join(' · ')}</span>
+          <Button variant="secondary" size="sm" onClick={onClearFilters}>
+            {t('mobile.search.clearFilters')}
+          </Button>
+        </div>
+      ) : null}
       {error ? <p className="mobileSearchMessage mobileSearchMessageError">{error}</p> : null}
       {isLoading ? <p className="mobileSearchMessage">{t('mobile.search.loading')}</p> : null}
 
@@ -94,7 +106,6 @@ export function TransactionSearchView({
           <ul className="transactionSearchResults" aria-label={t('mobile.search.results')}>
             {results.map((entry) => {
               const title = entryTitle(entry, categories, t);
-              const account = accounts.find((item) => item.id === entry.accountId);
               return (
                 <li key={entry.id}>
                   <button
@@ -109,21 +120,9 @@ export function TransactionSearchView({
                       <span>
                         <Timestamp value={entry.occurredAt}>{formatEntryTime(entry.occurredAt)}</Timestamp>
                         {' / '}
-                        {t('mobile.search.resultMeta', {
-                          account:
-                            account?.name ??
-                            t(
-                              entry.informational && !entry.accountId
-                                ? 'mobile.transactions.noAccountRecorded'
-                                : 'mobile.transactions.accountFallback',
-                            ),
-
-                          type:
-                            entry.type === 'refund'
-                              ? t('mobile.transactions.expenseRefund')
-                              : transactionTypeLabel(entry.type, t),
-                        })}{' '}
-                        / {subjectName(entry.subjectId, subjects, t('mobile.subjects.unknown'))}
+                        {entry.type === 'refund'
+                          ? t('mobile.transactions.expenseRefund')
+                          : transactionTypeLabel(entry.type, t)}
                       </span>
                       {entry.informational ? <span>{t('mobile.transactions.informational')}</span> : null}
                       {entry.transferLegs?.valuationStatus === 'unknown' ? (
@@ -132,12 +131,15 @@ export function TransactionSearchView({
                     </div>
                     <EntryNativeAmount entry={entry} />
                   </button>
+                  <EntryEntityLinks entry={entry} accounts={accounts} categories={categories} subjects={subjects} />
                 </li>
               );
             })}
           </ul>
         ) : (
-          <p className="emptyState">{query ? t('mobile.search.noResults') : t('mobile.search.empty')}</p>
+          <p className="emptyState">
+            {query || filterLabels.length ? t('mobile.search.noResults') : t('mobile.search.empty')}
+          </p>
         )
       ) : null}
       {(hasMore || hasPrevious) && !isLoading && !error ? (

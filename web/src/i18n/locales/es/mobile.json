@@ -360,6 +360,7 @@
       "sameCurrency": "Misma moneda"
     },
     "search": {
+      "clearFilters": "Borrar filtros",
       "previous": "Página anterior",
       "submit": "Buscar",
       "close": "Close search",

@@ -14,6 +14,7 @@ import { useReportQuery, type ReportGroup, type ReportSection } from '@/lib/api/
 import { LoadingOverlay } from '@/components/LoadingOverlay';
 import { formatMoney } from '@/lib/money';
 import { ReportBreakdownPanel, TrendPanel, type RankedItem } from './ReportVisuals';
+import { EntityLink } from '@/components/EntityLink';
 
 import {
   buildDonutSegments,
@@ -174,6 +175,20 @@ export function ReportWorkspace({ activeTab, baseCurrency, bookId, onBookChange 
   const section = renderSection(flowFilter);
   const rankedItems = section.items;
   const visibleItems = isExpanded ? rankedItems : rankedItems.slice(0, 5);
+  function entityLabel(item: RankedItem, tab: ReportTab) {
+    const kind = tab === 'subcategory' ? 'category' : tab;
+    if (kind === 'trend' || !effectiveBookId) return item.label;
+    if (kind === 'category' && !categories.some((c) => c.id === item.id)) return item.label;
+    if (kind === 'subject' && !subjects.some((s) => s.id === item.id)) return item.label;
+    if (kind === 'account' && !accounts.some((a) => a.id === item.id)) return item.label;
+    if (kind === 'merchant' && item.id === 'no-merchant') return item.label;
+    if (kind === 'tag' && item.id === 'no-tag') return item.label;
+    return (
+      <EntityLink kind={kind} value={item.id} bookId={effectiveBookId}>
+        {item.label}
+      </EntityLink>
+    );
+  }
   const totalCents = section.totalCents;
   const entryCount = aggregate?.sections.find((item) => item.flow === flowFilter)?.count ?? 0;
   const conversionIssueCount = aggregate?.sections.find((item) => item.flow === flowFilter)?.conversionIssueCount ?? 0;
@@ -527,6 +542,7 @@ export function ReportWorkspace({ activeTab, baseCurrency, bookId, onBookChange 
                 isExpanded={isExpanded}
                 items={section.items}
                 groupCount={section.groupCount + (activeTab === 'subject' ? 1 : 0)}
+                renderEntityLabel={(item) => entityLabel(item, sectionReportTab)}
                 key={section.flow}
                 onToggleExpanded={toggleExpanded}
                 segments={section.segments}
@@ -545,6 +561,7 @@ export function ReportWorkspace({ activeTab, baseCurrency, bookId, onBookChange 
           isExpanded={isExpanded}
           items={subjectSingleItems}
           groupCount={subjectSingleSection.groupCount + 1}
+          renderEntityLabel={(item) => entityLabel(item, 'subject')}
           labelledBy={activeTabButtonId}
           onToggleExpanded={toggleExpanded}
           panelId={activeTabPanelId}
@@ -562,6 +579,7 @@ export function ReportWorkspace({ activeTab, baseCurrency, bookId, onBookChange 
           isExpanded={isExpanded}
           items={rankedItems}
           groupCount={section.groupCount}
+          renderEntityLabel={(item) => entityLabel(item, activeTab)}
           labelledBy={activeTabButtonId}
           onToggleExpanded={toggleExpanded}
           panelId={activeTabPanelId}
