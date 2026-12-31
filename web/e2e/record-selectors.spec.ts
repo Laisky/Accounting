@@ -38,12 +38,16 @@ test('Record fields avoid native select menus, show single-value currency and pr
   await expect(account).not.toContainText('Unassigned');
   await account.click();
   const picker = page.getByRole('dialog', { name: 'Account', exact: true });
+  const searchAccounts = picker.getByRole('textbox', { name: 'Search accounts' });
+  await searchAccounts.fill('Unassigned');
   await expect(picker.getByRole('button', { name: /Unassigned/ })).toBeVisible();
   await expect(picker).not.toContainText('Wacai Unspecified');
+  await searchAccounts.fill('A legitimate wallet');
   await picker.getByRole('button', { name: /A legitimate wallet/ }).click();
   await expect(fields.getByRole('button', { name: 'Currency', exact: true })).toHaveCount(0);
   await expect(fields.getByText('CAD', { exact: true })).toBeVisible();
   await account.click();
+  await searchAccounts.fill('Multi wallet');
   await picker.getByRole('button', { name: /Multi wallet/ }).click();
   const currency = fields.getByRole('button', { name: 'Currency', exact: true });
   await currency.click();
@@ -78,7 +82,7 @@ test('Record fields avoid native select menus, show single-value currency and pr
     const bounds = (node: Element) => node.getBoundingClientRect();
     const details = composer.querySelector('.recordFields')!;
     const keypad = composer.querySelector('.calculatorPad')!;
-    const scroll = composer.querySelector('.categoryShortcutScroll')!;
+    const scroll = composer.querySelector('.recordCategoryBrowserScroll')!;
     const measure = () => ({
       fields: bounds(details).top,
       keypad: bounds(keypad).top,
@@ -114,7 +118,9 @@ test('Record fields avoid native select menus, show single-value currency and pr
   });
   expect(layout.detailsScrollHeight).toBeLessThanOrEqual(layout.detailsHeight + 1);
   expect(layout.after).toEqual(layout.before);
-  expect(layout.keypadBottom).toBeLessThanOrEqual(layout.viewport + 1);
+  const save = page.getByRole('button', { name: 'Save', exact: true });
+  await save.scrollIntoViewIfNeeded();
+  await expect(save).toBeInViewport({ ratio: 1 });
   for (const field of layout.fields) {
     expect.soft(field.labelHeight + 1, field.label ?? 'label').toBeGreaterThanOrEqual(field.labelLine);
     expect.soft(field.inside, field.label ?? 'label').toBeTruthy();

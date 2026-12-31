@@ -33,7 +33,7 @@ import { RecordAccountPicker } from './RecordAccountPicker';
 import { RecordChoiceField } from './RecordChoiceField';
 import { RecordAmountPad } from './RecordAmountPad';
 import { RecordAccountControl, RecordTopBar } from './RecordTopBar';
-import { RecordCategorySheet, RecordFrequentCategories } from './RecordCategoryChooser';
+import { RecordCategoryBrowser } from './RecordCategoryChooser';
 import { assignedAccountsFirst, recordAccountName } from './recordAccountLabels';
 import { CategoryManager } from './CategoryManager';
 import { categoryDirection } from './mobile-workspace-utils';
@@ -219,7 +219,9 @@ export function RecordEntryView({ edit }: { edit?: EditConfig } = {}) {
   );
   const categoriesQuery = useCategoriesQuery(selectedBook?.id);
   const categories = useMemo(() => categoriesQuery.data ?? [], [categoriesQuery.data]);
-  const recentEntriesQuery = useRecordRecentEntriesQuery(edit ? undefined : selectedBook?.id);
+  const recentEntriesQuery = useRecordRecentEntriesQuery(
+    !edit || initial?.type === 'transfer' ? selectedBook?.id : undefined,
+  );
   const recentEntries = useMemo(() => recentEntriesQuery.data ?? [], [recentEntriesQuery.data]);
   const createEntryMutation = useCreateEntryMutation();
   const createCategoryMutation = useCreateCategoryMutation();
@@ -617,6 +619,17 @@ export function RecordEntryView({ edit }: { edit?: EditConfig } = {}) {
     queryFn: ({ signal }) => fetchCategoryAccountUsage(selectedBookId, selectedCategory?.id ?? '', signal),
   });
   const usage = usageQuery.data ?? [];
+  const transferAccountUsage = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const entry of recentEntries) {
+      const id = accountPickerMode === 'destination' ? entry.destinationAccountId : entry.accountId;
+      if (id && (accountPickerMode !== 'destination' || entry.type === 'transfer'))
+        counts.set(id, (counts.get(id) ?? 0) + 1);
+    }
+    return [...counts]
+      .map(([accountId, count]) => ({ accountId, count }))
+      .sort((a, b) => b.count - a.count || a.accountId.localeCompare(b.accountId));
+  }, [recentEntries, accountPickerMode]);
 
   // Preferences are derived only when the user has not selected an account in
   // this ledger. Query refetches never write into the manual currency choice.
@@ -959,13 +972,14 @@ export function RecordEntryView({ edit }: { edit?: EditConfig } = {}) {
                     {amountControl('source', t('common.amount'))}
                   </div>
                 </section>
-                <RecordFrequentCategories
+                <RecordCategoryBrowser
                   shortcuts={shortcuts}
                   selectedId={selectedCategory?.id}
                   canManage={canManageCategories}
-                  scrollKey={selectedBookId + recordType}
+                  key={selectedBookId + recordType}
+                  categories={selectableCategories}
+                  sourceCategories={categories}
                   onSelect={applyCategoryPreference}
-                  onAll={() => setCategorySheetMode('select')}
                   onManage={() => setCategorySheetMode('manage')}
                 />
                 <div className="recordContext">
@@ -1067,13 +1081,14 @@ export function RecordEntryView({ edit }: { edit?: EditConfig } = {}) {
             )}
           </p>
         ) : categorySheetMode === 'select' ? (
-          <RecordCategorySheet
-            canManageCategories={canManageCategories}
+          <RecordCategoryBrowser
+            canManage={canManageCategories}
             categories={selectableCategories}
-            selectedCategoryId={selectedCategory?.id ?? ''}
+            selectedId={selectedCategory?.id ?? ''}
             sourceCategories={categories}
+            shortcuts={shortcuts}
             onManage={() => setCategorySheetMode('manage')}
-            onSelectCategory={handleSheetCategorySelect}
+            onSelect={handleSheetCategorySelect}
           />
         ) : null}
       </Sheet>
@@ -1086,7 +1101,7 @@ export function RecordEntryView({ edit }: { edit?: EditConfig } = {}) {
         {accountPickerMode ? (
           <RecordAccountPicker
             accounts={accountPickerMode === 'destination' ? eligibleDestinations : accounts}
-            usage={usage}
+            usage={isTransfer ? transferAccountUsage : usage}
             displayName={displayAccount}
             selectedId={accountPickerMode === 'destination' ? destinationAccount?.id : selectedAccount?.id}
             onSelect={(account) => {

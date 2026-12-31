@@ -73,13 +73,14 @@ test('Record shows the ledger-wide top 30 categories, scrolls independently and 
   await page.goto('/record');
   await chooseRecordBook(page, book);
   const scroller = page.locator('.categoryShortcutScroll');
+  const browserScroll = page.locator('.recordCategoryBrowserScroll');
   const buttons = scroller.getByRole('button');
   await expect(buttons).toHaveCount(30);
   await expect(buttons.nth(0)).toHaveText(/Popular 34/);
   await expect(buttons.nth(1)).toHaveText(/Popular 32/);
   await expect(buttons.nth(2)).toHaveText(/Popular 33/);
   await expect(buttons.nth(0)).toHaveAttribute('data-action-hint', cats[34]!.name);
-  async function expectCompleteLabelsAndBoundedRows(enlarged = false) {
+  async function expectCompleteLabelsAndBoundedRows() {
     const metrics = await scroller.evaluate((e) => {
       const style = getComputedStyle(e);
       const rowHeight = Number.parseFloat(style.gridAutoRows);
@@ -104,10 +105,9 @@ test('Record shows the ledger-wide top 30 categories, scrolls independently and 
       });
       return { height: e.clientHeight, scroll: e.scrollHeight, rowHeight, gap, rows };
     });
-    const visibleRows = (metrics.height + metrics.gap) / (metrics.rowHeight + metrics.gap);
-    expect(visibleRows).toBeLessThanOrEqual(4 + 0.05);
-    expect(visibleRows).toBeGreaterThanOrEqual(enlarged && isMobile ? 0.95 : (isMobile ? 3 : 4) - 0.05);
-    if (isMobile) expect(metrics.scroll).toBeGreaterThan(metrics.height);
+    // The full frequent grid is now within the single scrollable grouped browser.
+    expect(metrics.height).toBeGreaterThan(0);
+    expect(await browserScroll.evaluate((e) => e.scrollHeight > e.clientHeight)).toBe(true);
     for (const row of metrics.rows) {
       expect.soft(row.labelHeight + 1, 'complete line box: ' + row.text).toBeGreaterThanOrEqual(row.lineHeight);
       expect.soft(row.textBottom, 'unclipped glyphs: ' + row.text).toBeLessThanOrEqual(row.labelBottom + 1);
@@ -120,7 +120,7 @@ test('Record shows the ledger-wide top 30 categories, scrolls independently and 
   await page.evaluate(() => {
     document.documentElement.style.fontSize = '200%';
   });
-  await expectCompleteLabelsAndBoundedRows(true);
+  await expectCompleteLabelsAndBoundedRows();
   await page.evaluate(() => {
     document.documentElement.style.fontSize = '';
   });
@@ -129,7 +129,7 @@ test('Record shows the ledger-wide top 30 categories, scrolls independently and 
     (await buttons.last().innerText()).trim().split('\n').at(-1)!,
   );
   await expect(page.locator('.calculatorPad')).toBeInViewport();
-  await expect(page.getByRole('button', { name: 'All', exact: true })).toBeInViewport();
+  await expect(page.getByRole('textbox', { name: 'Search categories' })).toBeInViewport();
   await expect(page.getByRole('button', { name: 'Manage categories', exact: true })).toBeInViewport();
   await page.getByRole('tab', { name: 'Income', exact: true }).click();
   await expect(buttons.first()).toHaveText(/Salary test/);

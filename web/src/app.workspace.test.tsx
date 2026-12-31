@@ -342,7 +342,7 @@ describe('App', () => {
     await waitFor(() => expect(screen.getByRole('region', { name: 'Transactions' })).toHaveTextContent('Team lunch'));
   });
 
-  it('opens grouped categories from the All record shortcut and edits a category there', async () => {
+  it('browses grouped categories inline and edits a category via management', async () => {
     setCurrentCategories([
       {
         ...fixtureCategory,
@@ -372,19 +372,12 @@ describe('App', () => {
 
     expect(await openRecordTab()).toBeInTheDocument();
     const shortcuts = await screen.findByRole('group', { name: 'Category shortcuts' });
-    expect(within(shortcuts).getByRole('button', { name: 'All' })).toBeInTheDocument();
-    fireEvent.click(within(shortcuts).getByRole('button', { name: 'All' }));
-
-    const sheet = await screen.findByRole('dialog', { name: 'Select category' });
-    expect(within(sheet).getByText('Food')).toBeInTheDocument();
-    expect(within(sheet).getByRole('button', { name: /Dining/ })).toBeInTheDocument();
-    fireEvent.click(within(sheet).getByRole('button', { name: /Fuel/ }));
-
+    expect(within(shortcuts).queryByRole('button', { name: 'All' })).not.toBeInTheDocument();
+    const search = within(shortcuts).getByRole('textbox', { name: 'Search categories' });
+    fireEvent.change(search, { target: { value: 'Fuel' } });
+    fireEvent.click(within(shortcuts).getByRole('button', { name: /Fuel/ }));
     await waitFor(() => expect(screen.getByRole('region', { name: 'Selected category' })).toHaveTextContent('Fuel'));
-
-    fireEvent.click(within(shortcuts).getByRole('button', { name: 'All' }));
-    const reopenedSheet = await screen.findByRole('dialog', { name: 'Select category' });
-    fireEvent.click(within(reopenedSheet).getByText('Manage categories'));
+    fireEvent.click(within(shortcuts).getByRole('button', { name: 'Manage categories' }));
     const manager = await screen.findByRole('dialog', { name: 'Manage categories' });
     expect(within(manager).queryByLabelText('Name for Dining')).not.toBeInTheDocument();
     expect(within(manager).queryByRole('button', { name: 'Edit Dining' })).not.toBeInTheDocument();
@@ -402,26 +395,12 @@ describe('App', () => {
     });
   });
 
-  it('dismisses the category sheet on backdrop click or Escape, but not on in-sheet clicks', async () => {
-    renderApp();
-
-    expect(await openRecordTab()).toBeInTheDocument();
-    const shortcuts = await screen.findByRole('group', { name: 'Category shortcuts' });
-
-    // A pointer press inside the sheet must not dismiss it.
-    fireEvent.click(within(shortcuts).getByRole('button', { name: 'All' }));
+  it('dismisses the legacy deep-linked category sheet on backdrop click', async () => {
+    renderApp('/record?categories=select&book=book-1&categoryBook=book-1');
     const sheet = await screen.findByRole('dialog', { name: 'Select category' });
-    fireEvent.mouseDown(within(sheet).getByRole('button', { name: /Dining/ }));
+    fireEvent.mouseDown(sheet);
     expect(screen.getByRole('dialog', { name: 'Select category' })).toBeInTheDocument();
-
-    // Pressing on the dimmed backdrop dismisses it.
     fireEvent.mouseDown(sheet.parentElement as HTMLElement);
-    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Select category' })).not.toBeInTheDocument());
-
-    // Escape dismisses it.
-    fireEvent.click(within(shortcuts).getByRole('button', { name: 'All' }));
-    expect(await screen.findByRole('dialog', { name: 'Select category' })).toBeInTheDocument();
-    fireEvent.keyDown(document, { key: 'Escape' });
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Select category' })).not.toBeInTheDocument());
   });
 

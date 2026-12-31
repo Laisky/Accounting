@@ -693,3 +693,82 @@
 .recordEditPanel .calculatorToggleKey span {
   font-size: 0.65rem;
 }
+
+/* One browser, one bounded scroll area: the frequent grid and every grouped
+   category are part of the same local reference-data list. */
+.recordCategoryBrowser {
+  min-height: 150px;
+  flex: 1 1 0;
+}
+
+.recordCategoryBrowser .categoryShortcutHeader {
+  flex: none;
+  padding: 0;
+}
+
+.recordCategoryBrowser .categorySheetSearch {
+  flex: 1;
+  margin: 0;
+  min-height: 36px;
+  padding-inline: 6px;
+}
+
+.recordCategoryBrowserScroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+
+.recordCategoryBrowser .categoryShortcutScroll {
+  overflow: visible;
+  max-height: none;
+  padding-bottom: 5px;
+}
+
+.recordCategoryBrowser .categorySheetGroup summary {
+  min-height: 40px;
+  padding: 4px 6px;
+  grid-template-columns: 24px minmax(0, 1fr) 20px;
+  gap: 6px;
+  border-radius: 6px;
+}
+
+.recordCategoryBrowser .categorySheetGroup summary span {
+  width: 24px;
+  height: 24px;
+}
+
+.recordCategoryBrowser .categorySheetGroup summary span svg {
+  width: 17px;
+  height: 17px;
+}
+
+.recordCategoryBrowser .categorySheetItem {
+  min-height: 44px;
+  padding: 3px 8px 3px 18px;
+  grid-template-columns: 28px minmax(0, 1fr);
+  gap: 8px;
+}
+
+.recordCategoryBrowser .categorySheetItem span {
+  width: 28px;
+  height: 28px;
+}
+
+.recordCategoryBrowser .categorySheetItem span svg {
+  width: 18px;
+  height: 18px;
+}
+
+.pickerGroupCount {
+  color: var(--record-muted);
+  margin-inline-start: 8px;
+  font-size: var(--font-size-xs);
+}
+
+.recordEntryPanel .ui-sheet .recordCategoryBrowser {
+  flex: 1 1 auto;
+  max-height: 68dvh;
+}

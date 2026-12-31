@@ -32,10 +32,9 @@ test('compact A transfer edits both native legs and applies calculator to select
   await page.getByRole('tab', { name: 'Transfer', exact: true }).click();
   const chooseAccount = async (label: string, name: string) => {
     await page.getByRole('button', { name: label, exact: true }).click();
-    await page
-      .getByRole('dialog', { name: label, exact: true })
-      .getByRole('button', { name: new RegExp(name) })
-      .click();
+    const picker = page.getByRole('dialog', { name: label, exact: true });
+    await picker.getByRole('textbox', { name: 'Search accounts' }).fill(name);
+    await picker.getByRole('button', { name: new RegExp(name) }).click();
   };
   await chooseAccount('Account', 'Chequing');
   await chooseAccount('To account', 'Cash');

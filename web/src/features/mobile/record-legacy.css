@@ -142,3 +142,18 @@
   color: var(--record-ink);
   font-weight: 760;
 }
+
+.recordAccountPicker .recordAccountPickerGroup summary {
+  grid-template-columns: minmax(0, 1fr) 20px;
+  min-height: 44px;
+  padding: 5px 10px;
+}
+
+.recordAccountPicker .recordAccountPickerGroup summary:has(> span) {
+  grid-template-columns: 30px minmax(0, 1fr) 20px;
+}
+
+.recordAccountPicker .recordAccountPickerGroup summary span {
+  width: 30px;
+  height: 30px;
+}

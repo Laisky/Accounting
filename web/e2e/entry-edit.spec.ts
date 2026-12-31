@@ -54,6 +54,11 @@ test('dedicated edit preserves entry identity, draft, calculator and atomic save
     await expect(page).toHaveURL(new RegExp('/entries/' + entry.id + '/edit[?]book=' + book.id));
     const note = page.getByRole('textbox', { name: 'Note', exact: true });
     await expect(note).toHaveValue('Original ' + type);
+    const categoryScroll = page.locator('.recordCategoryBrowserScroll');
+    const categoryHeight = await categoryScroll.evaluate((e) => ({ client: e.clientHeight, scroll: e.scrollHeight }));
+    expect(categoryHeight.client).toBeGreaterThanOrEqual(130);
+    expect(categoryHeight.scroll).toBeGreaterThan(categoryHeight.client);
+
     if (type === 'expense') await page.screenshot({ path: testInfo.outputPath('expense-edit.png'), fullPage: true });
     await expect(page.getByRole('button', { name: 'Save details' })).toBeDisabled();
     await note.fill('Uncommitted');

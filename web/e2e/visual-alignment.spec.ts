@@ -78,14 +78,12 @@ test('record calculator remains accessible and category administration is bounde
   await expect(manage).toBeVisible();
   await expect(page.locator('.categoryManager')).toHaveCount(0);
   await expect(page.locator('.calculatorPad')).toBeInViewport();
-  const all = page.getByRole('button', { name: 'All', exact: true });
-  await all.click();
-  const picker = page.getByRole('dialog', { name: 'Select category' });
+  const picker = page.getByRole('group', { name: 'Category shortcuts' });
   await expect(picker).toBeVisible();
   await picker.getByLabel('Search categories').fill('Synthetic leaf 4-7');
   await picker.getByRole('button', { name: /Synthetic leaf 4-7/ }).click();
   await expect(page.getByRole('region', { name: 'Selected category' })).toContainText('Synthetic leaf 4-7');
-  await expect(all).toBeFocused();
+  await expect(page.getByRole('dialog', { name: 'Select category' })).toHaveCount(0);
   const before = await page.locator('.recordEntryPanel').boundingBox();
   await manage.click();
   const dialog = page.getByRole('dialog', { name: 'Manage categories' });

@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { chooseRecordBook, registerAndSignIn } from './helpers';
 
-test('category picker collapses groups by default and expands only search matches', async ({ page }) => {
+test('category picker collapses groups by default and expands only search matches', async ({ page }, testInfo) => {
   await registerAndSignIn(page, 'category-picker');
   const bookResponse = await page.request.post('/api/v1/books', {
     data: { name: 'Picker fixture', reportingCurrency: 'USD' },
@@ -27,18 +27,37 @@ test('category picker collapses groups by default and expands only search matche
 
   await page.goto('/record');
   await chooseRecordBook(page, book);
-  await page.getByRole('button', { name: 'All', exact: true }).click();
-  const dialog = page.getByRole('dialog', { name: 'Select category' });
-  const groups = dialog.locator('details.categorySheetGroup');
+  const dialog = page.getByRole('group', { name: 'Category shortcuts' });
+  await expect(page.getByRole('dialog', { name: 'Select category' })).toHaveCount(0);
+  const groups = dialog.locator('details.categorySheetGroup:not(.categoryFrequentGroup)');
+  await expect(dialog.locator('.categoryFrequentGroup[open]')).toHaveCount(1);
+  const scroll = dialog.locator('.recordCategoryBrowserScroll');
+  const beforePad = await page.locator('.calculatorPad').boundingBox();
+  const metrics = await scroll.evaluate((e) => ({ client: e.clientHeight, scroll: e.scrollHeight }));
+  expect(metrics.scroll).toBeGreaterThan(metrics.client);
+  expect(metrics.client).toBeGreaterThanOrEqual(130);
+  await scroll.evaluate((e) => {
+    e.scrollTop = e.scrollHeight;
+  });
+  expect(await page.locator('.calculatorPad').boundingBox()).toEqual(beforePad);
+  await scroll.evaluate((e) => {
+    e.scrollTop = 0;
+  });
+  await page.screenshot({ path: testInfo.outputPath('inline-category-browser.png') });
+  const save = page.getByRole('button', { name: 'Save', exact: true });
+  await save.scrollIntoViewIfNeeded();
+  await expect(save).toBeInViewport({ ratio: 1 });
+  await scroll.scrollIntoViewIfNeeded();
+
   const food = groups.filter({ has: page.locator('summary', { hasText: 'Fixture food' }) });
   const transport = groups.filter({ has: page.locator('summary', { hasText: 'Fixture transport' }) });
-  const apple = dialog.getByRole('button', { name: 'Picker apple' });
-  const train = dialog.getByRole('button', { name: 'Picker train' });
+  const apple = food.getByRole('button', { name: 'Picker apple' });
+  const train = transport.getByRole('button', { name: 'Picker train' });
   const search = dialog.getByRole('textbox', { name: 'Search categories' });
   await expect(food).toHaveCount(1);
   await expect(transport).toHaveCount(1);
   await expect(groups.locator('summary')).not.toHaveCount(0);
-  await expect(dialog.locator('details[open]')).toHaveCount(0);
+  await expect(dialog.locator('details.categorySheetGroup:not(.categoryFrequentGroup)[open]')).toHaveCount(0);
   await expect(apple).not.toBeVisible();
   await food.locator('summary').click();
   await expect(apple).toBeVisible();
@@ -46,21 +65,26 @@ test('category picker collapses groups by default and expands only search matche
   await food.locator('summary').click();
   await expect(apple).not.toBeVisible();
 
+  // Search consumes the already-loaded reference list; it makes no extra API calls.
+  let searches = 0;
+  page.on('request', (request) => {
+    if (request.method() === 'GET' && new URL(request.url()).pathname.endsWith('/categories')) searches++;
+  });
   // Use Chromium's real IME composition pipeline, not a plain change event.
   await search.focus();
   const cdp = await page.context().newCDPSession(page);
   await cdp.send('Input.imeSetComposition', { text: 'pingguo', selectionStart: 7, selectionEnd: 7 });
   await expect(search).toHaveValue('pingguo');
-  await expect(dialog.locator('details[open]')).toHaveCount(0);
+  await expect(dialog.locator('details.categorySheetGroup:not(.categoryFrequentGroup)[open]')).toHaveCount(0);
   await expect(food).toHaveCount(1);
   await cdp.send('Input.imeSetComposition', { text: '苹果', selectionStart: 2, selectionEnd: 2 });
   await expect(search).toHaveValue('苹果');
-  await expect(dialog.locator('details[open]')).toHaveCount(0);
+  await expect(dialog.locator('details.categorySheetGroup:not(.categoryFrequentGroup)[open]')).toHaveCount(0);
   await cdp.send('Input.insertText', { text: '苹果' });
   await expect(dialog.getByRole('button', { name: 'Picker 苹果' })).toBeVisible();
   await expect(transport).toHaveCount(0);
   await search.clear();
-  await expect(dialog.locator('details[open]')).toHaveCount(0);
+  await expect(dialog.locator('details.categorySheetGroup:not(.categoryFrequentGroup)[open]')).toHaveCount(0);
   await cdp.detach();
 
   await search.fill('Picker');
@@ -69,34 +93,29 @@ test('category picker collapses groups by default and expands only search matche
   await search.fill('Picker apple');
   await expect(apple).toBeVisible();
   await expect(transport).toHaveCount(0);
-  await expect(dialog.locator('details[open]')).toHaveCount(1);
+  await expect(dialog.locator('details.categorySheetGroup:not(.categoryFrequentGroup)[open]')).toHaveCount(1);
   await expect(dialog.getByRole('button', { name: 'Picker banana' })).not.toBeVisible();
   await search.fill('Picker train');
   await expect(train).toBeVisible();
   await expect(food).toHaveCount(0);
-  await expect(dialog.locator('details[open]')).toHaveCount(1);
+  await expect(dialog.locator('details.categorySheetGroup:not(.categoryFrequentGroup)[open]')).toHaveCount(1);
   await search.fill('nothing matches this');
   await expect(groups).toHaveCount(0);
   await search.clear();
   await expect(food).toHaveCount(1);
   await expect(transport).toHaveCount(1);
-  await expect(dialog.locator('details[open]')).toHaveCount(0);
+  await expect(dialog.locator('details.categorySheetGroup:not(.categoryFrequentGroup)[open]')).toHaveCount(0);
 
+  expect(searches).toBe(0);
   const pickerURL = page.url();
-  expect(new URL(pickerURL).searchParams.get('categories')).toBe('select');
+  expect(new URL(pickerURL).searchParams.get('categories')).toBeNull();
   await page.reload();
   await expect(dialog).toBeVisible();
   await expect(food).toHaveCount(1);
-  await expect(dialog.locator('details[open]')).toHaveCount(0);
-  await page.goBack();
-  await expect(dialog).not.toBeVisible();
-  await page.goForward();
-  await expect(dialog).toBeVisible();
-  await expect(food).toHaveCount(1);
-  await expect(dialog.locator('details[open]')).toHaveCount(0);
+  await expect(dialog.locator('details.categorySheetGroup:not(.categoryFrequentGroup)[open]')).toHaveCount(0);
   await search.fill('Picker apple');
   await apple.click();
-  await expect(dialog).not.toBeVisible();
+  await expect(page.getByRole('dialog', { name: 'Select category' })).toHaveCount(0);
   await expect(page.getByRole('region', { name: 'Selected category' })).toContainText('Picker apple');
   // Numeric validation must not discard a candidate or alter other inputs.
   const amount = page.getByRole('textbox', { name: 'Amount', exact: true });

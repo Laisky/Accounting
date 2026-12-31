@@ -201,6 +201,8 @@ test('record entry fits the phone viewport', async ({ isMobile, page }) => {
     }),
   ).toBe(true);
 
+  await page.getByRole('button', { name: 'Save', exact: true }).scrollIntoViewIfNeeded();
+  await expect(page.getByRole('button', { name: 'Save', exact: true })).toBeInViewport({ ratio: 1 });
   const closedRecordLayout = await page.locator('.recordEntryPanel').evaluate(phoneRecordLayout);
   expect(Math.abs(closedRecordLayout.appViewportHeight - closedRecordLayout.visualViewportHeight)).toBeLessThanOrEqual(
     1,
@@ -213,6 +215,8 @@ test('record entry fits the phone viewport', async ({ isMobile, page }) => {
   expect(closedRecordLayout.visibleBelowKeypad).toBe(false);
 
   await page.getByRole('button', { name: 'Open calculator' }).click();
+  await page.getByRole('button', { name: 'Use calculator result' }).scrollIntoViewIfNeeded();
+  await expect(page.getByRole('button', { name: 'Use calculator result' })).toBeInViewport({ ratio: 1 });
   const openRecordLayout = await page.locator('.recordEntryPanel').evaluate(phoneRecordLayout);
   expect(Math.abs(openRecordLayout.appViewportHeight - openRecordLayout.visualViewportHeight)).toBeLessThanOrEqual(1);
   expect(openRecordLayout.contentOverflowY).toBeLessThanOrEqual(1);
@@ -222,21 +226,16 @@ test('record entry fits the phone viewport', async ({ isMobile, page }) => {
   expect(openRecordLayout.keypadBottomGap).toBeLessThanOrEqual(5);
   expect(openRecordLayout.visibleBelowKeypad).toBe(false);
 
-  await page.getByRole('button', { name: 'All' }).click();
-  await expect(page.getByRole('dialog', { name: 'Select category' })).toBeVisible();
+  // Normal selection is inline; the old direct URL remains a guarded compatibility entry point.
+  await page.goto('/record?categories=select');
   const categoryDialog = page.getByRole('dialog', { name: 'Select category' });
   await expect(categoryDialog.getByText('No book yet')).toBeVisible();
-  await expect(categoryDialog.getByLabel('Search categories')).toHaveCount(0);
   await page.getByLabel('Close categories').click();
-  await expect(categoryDialog).toHaveCount(0);
-  // A real ledger is required for category search; confirm the picker after setup.
   await page.goto('/accounts');
   await page.getByRole('button', { name: 'Set up default accounts' }).click();
   await expect(page.getByText('Default accounts ready.')).toBeVisible();
   await page.goto('/record');
-  await page.getByRole('button', { name: 'All', exact: true }).click();
-  await expect(categoryDialog.getByLabel('Search categories')).toBeVisible();
-  await page.getByLabel('Close categories').click();
+  await expect(page.getByRole('textbox', { name: 'Search categories' })).toBeVisible();
   await expect(categoryDialog).toHaveCount(0);
 });
 
@@ -430,6 +429,8 @@ test('authenticated user uses the mobile accounting tabs', async ({ page, isMobi
   ).toBe(true);
   if ((page.viewportSize()?.width ?? 0) < 768) {
     await expect(nav).toBeVisible();
+    await page.getByRole('button', { name: 'Save', exact: true }).scrollIntoViewIfNeeded();
+    await expect(page.getByRole('button', { name: 'Save', exact: true })).toBeInViewport({ ratio: 1 });
     const closedRecordLayout = await page.locator('.recordEntryPanel').evaluate(phoneRecordLayout);
     expect(closedRecordLayout.contentOverflowY).toBeLessThanOrEqual(1);
     expect(closedRecordLayout.panelOverflowY).toBeLessThanOrEqual(1);
@@ -437,8 +438,8 @@ test('authenticated user uses the mobile accounting tabs', async ({ page, isMobi
     expect(closedRecordLayout.keypadRightGap).toBeLessThanOrEqual(16);
     expect(closedRecordLayout.keypadBottomGap).toBeLessThanOrEqual(5);
     expect(closedRecordLayout.visibleBelowKeypad).toBe(false);
-    const categoryScroller = page.locator('.categoryShortcutScroll');
-    await expect(categoryScroller.getByRole('button')).toHaveCount(30);
+    const categoryScroller = page.locator('.recordCategoryBrowserScroll');
+    await expect(page.locator('.categoryShortcutScroll').getByRole('button')).toHaveCount(30);
     const rankedGeometry = await page.locator('.recordEntryPanel').evaluate(phoneRecordLayout);
     expect(await categoryScroller.evaluate((element) => element.scrollHeight > element.clientHeight)).toBe(true);
     expect(rankedGeometry.visibleBelowKeypad).toBe(false);

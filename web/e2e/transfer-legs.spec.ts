@@ -35,15 +35,13 @@ test('explicit cross-currency transfer requires both amounts and fee review and 
   await page.getByRole('tab', { name: 'Transfer' }).click();
   await chooseRecordBook(page, book.id);
   await page.getByRole('button', { name: 'Account', exact: true }).click();
-  await page
-    .getByRole('dialog', { name: 'Account', exact: true })
-    .getByRole('button', { name: /Synthetic CNY/ })
-    .click();
+  const sourcePicker = page.getByRole('dialog', { name: 'Account', exact: true });
+  await sourcePicker.getByRole('textbox', { name: 'Search accounts' }).fill('Synthetic CNY');
+  await sourcePicker.getByRole('button', { name: /Synthetic CNY/ }).click();
   await page.getByRole('button', { name: 'To account', exact: true }).click();
-  await page
-    .getByRole('dialog', { name: 'To account', exact: true })
-    .getByRole('button', { name: /Synthetic USD/ })
-    .click();
+  const destinationPicker = page.getByRole('dialog', { name: 'To account', exact: true });
+  await destinationPicker.getByRole('textbox', { name: 'Search accounts' }).fill('Synthetic USD');
+  await destinationPicker.getByRole('button', { name: /Synthetic USD/ }).click();
   await page.getByRole('button', { name: '7', exact: true }).click();
   await page.getByRole('button', { name: '2', exact: true }).click();
   const save = page.getByRole('button', { name: 'Save', exact: true });

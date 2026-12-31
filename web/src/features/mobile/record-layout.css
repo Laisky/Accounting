@@ -286,3 +286,35 @@
       'context pad' auto / minmax(0, 1fr) minmax(300px, 380px);
   }
 }
+
+@container appMain (min-width: 680px) {
+  .recordCategoryBrowser {
+    height: clamp(300px, calc(100dvh - 190px), 900px);
+    align-self: start;
+  }
+
+  .recordEditPanel .recordCategoryBrowser {
+    height: clamp(300px, calc(100dvh - 340px), 760px);
+  }
+}
+
+@media (max-width: 767px) {
+  /* The unified panel needs room for search, disclosure and complete
+     category rows even on compact phones. Short screens scroll the composer
+     to the keypad rather than clipping option labels into half a row. */
+  .recordFields:has(.recordCategoryBrowser) {
+    flex: none;
+    height: auto;
+    min-height: 100%;
+  }
+
+  .recordEntryPanel .recordCategoryBrowser {
+    flex: none;
+    height: clamp(220px, 32dvh, 320px);
+    min-height: 0;
+  }
+
+  .recordGrid:not(.recordGridTransfer):has(.calculatorPadExpanded) .recordCategoryBrowser {
+    display: none;
+  }
+}
