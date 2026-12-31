@@ -99,5 +99,9 @@ func (s *Service) CreateImportedEntries(ctx context.Context, requests []CreateEn
 		}
 		pending = append(pending, ImportEntry{Entry: entry, Identity: request.ImportIdentity})
 	}
-	return s.store.CreateImportedEntries(ctx, pending)
+	result, err := s.store.CreateImportedEntries(ctx, pending)
+	if err == nil {
+		s.reportRevision.Add(1)
+	}
+	return result, err
 }

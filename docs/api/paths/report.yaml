@@ -1,0 +1,34 @@
+/books/{bookID}/report:
+  get:
+    tags: [ledger]
+    summary: Return aggregate report groups for one authorized ledger and bounded UTC period.
+    description: Group page size is fixed at 100. Top contains the first eight groups for charts independent of page. Cashflow excludes informational entries, transfers and other non-income/non-expense flows; refunds reverse expenses. Amounts are rounded per transaction before group summation. Identical authorized report requests may reuse a five-minute server cache.
+    parameters:
+      - { $ref: "../openapi.yaml#/components/parameters/BookID" }
+      - name: from
+        in: query
+        required: true
+        schema: { type: string, format: date-time }
+      - name: before
+        in: query
+        required: true
+        schema: { type: string, format: date-time }
+      - name: dimension
+        in: query
+        required: true
+        schema: { type: string, enum: [trend, category, subcategory, subject, account, merchant, tag] }
+      - name: currency
+        in: query
+        required: true
+        schema: { type: string, enum: [USD, EUR, CNY, CAD] }
+      - name: subject
+        in: query
+        schema: { type: string }
+      - { $ref: "../openapi.yaml#/components/parameters/Page" }
+    responses:
+      "200":
+        description: Bounded aggregate ranked sections and UTC trend buckets.
+        content:
+          application/json:
+            schema: { $ref: "../openapi.yaml#/components/schemas/ReportAggregate" }
+      default: { $ref: "../openapi.yaml#/components/responses/Error" }

@@ -169,6 +169,7 @@ func registerRoutes(router *gin.Engine, cfg config.Config, ledgerService *ledger
 	})
 
 	registerBookRoutes(api, ledgerService, auditService)
+	registerReportRoutes(api, ledgerService)
 	registerBookSubjectRoutes(api, ledgerService, authService, auditService)
 	registerAccountCategoryRoutes(api, ledgerService, auditService)
 	registerImportRoutes(api, importService, ledgerService, auditService)

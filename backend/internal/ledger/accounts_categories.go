@@ -256,7 +256,7 @@ func (s *Service) CreateCategory(ctx context.Context, request CreateCategoryRequ
 	if err != nil {
 		return Category{}, errors.Wrap(err, "create category")
 	}
-
+	s.reportRevision.Add(1)
 	return created, nil
 }
 
@@ -297,7 +297,7 @@ func (s *Service) UpdateCategory(ctx context.Context, request UpdateCategoryRequ
 	if err != nil {
 		return Category{}, errors.Wrap(err, "update category")
 	}
-
+	s.reportRevision.Add(1)
 	return updated, nil
 }
 

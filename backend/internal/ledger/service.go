@@ -2,7 +2,10 @@ package ledger
 
 import (
 	"context"
+	utils "github.com/Laisky/go-utils/v6"
+	"golang.org/x/sync/singleflight"
 	"slices"
+	"sync/atomic"
 	"time"
 
 	"github.com/Laisky/errors/v2"
@@ -13,7 +16,11 @@ import (
 
 // Service owns ledger use cases and coordinates store access with policy checks.
 type Service struct {
-	store Store
+	store          Store
+	reportCache    reportCache
+	reportTTL      time.Duration
+	reportRevision atomic.Uint64
+	reportFlight   singleflight.Group
 }
 
 // NewService creates an in-memory ledger service for local development and initial API behavior.
@@ -24,7 +31,9 @@ func NewService() *Service {
 // NewServiceWithStore receives a ledger store and returns a Service that uses it.
 func NewServiceWithStore(store Store) *Service {
 	return &Service{
-		store: store,
+		store:       store,
+		reportCache: utils.NewLruCache[reportCacheKey, reportCacheValue](128, 0),
+		reportTTL:   5 * time.Minute,
 	}
 }
 

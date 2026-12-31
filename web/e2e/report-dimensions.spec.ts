@@ -110,9 +110,9 @@ test('report masks only incomplete initial period and reveals correct empty stat
     release = resolve;
   });
   const seen: URL[] = [];
-  await page.route('**/api/v1/books/*/entries?*', async (route) => {
+  await page.route('**/api/v1/books/*/report?*', async (route) => {
     const url = new URL(route.request().url());
-    if (!url.searchParams.has('occurred_from')) {
+    if (!url.searchParams.has('from')) {
       await route.continue();
       return;
     }
@@ -137,5 +137,5 @@ test('report masks only incomplete initial period and reveals correct empty stat
   await expect(panel.getByText('No entries match this period and filter.').first()).toBeVisible();
   await expect(overlay).toHaveCount(0);
   expect(seen.length).toBeGreaterThan(0);
-  expect(seen.every((url) => Boolean(url.searchParams.get('occurred_before')))).toBeTruthy();
+  expect(seen.every((url) => Boolean(url.searchParams.get('before')))).toBeTruthy();
 });

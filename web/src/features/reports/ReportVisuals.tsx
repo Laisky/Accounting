@@ -52,6 +52,7 @@ export function ReportBreakdownPanel({
   currencyCode,
   entryCount,
   heading,
+  groupCount,
   items,
   labelledBy,
   onToggleExpanded,
@@ -67,6 +68,7 @@ export function ReportBreakdownPanel({
   currencyCode: string;
   entryCount: number;
   heading: string;
+  groupCount?: number;
   items: RankedItem[];
   labelledBy?: string;
   onToggleExpanded?: () => void;
@@ -109,7 +111,7 @@ export function ReportBreakdownPanel({
         />
       </div>
 
-      {items.length > 5 && onToggleExpanded ? (
+      {(groupCount ?? items.length) > 5 && onToggleExpanded ? (
         <button className="expandReport" type="button" onClick={onToggleExpanded}>
           <span>{isExpanded ? t('reports.showLess') : t('reports.showAll')}</span>
           <ChevronDown size={16} className={isExpanded ? 'expandIconRotated' : ''} />

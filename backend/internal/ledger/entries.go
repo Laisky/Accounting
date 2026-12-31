@@ -172,6 +172,7 @@ func (s *Service) CreateEntry(ctx context.Context, request CreateEntryRequest) (
 		return Entry{}, errors.Wrap(err, "create entry")
 	}
 
+	s.reportRevision.Add(1)
 	return created, nil
 }
 
@@ -362,6 +363,7 @@ func (s *Service) UpdateEntry(ctx context.Context, request UpdateEntryRequest) (
 		return Entry{}, errors.Wrap(err, "update entry")
 	}
 
+	s.reportRevision.Add(1)
 	return updated, nil
 }
 
@@ -439,7 +441,7 @@ func (s *Service) DeleteEntry(ctx context.Context, actor Actor, bookID string, e
 	if err := s.store.DeleteEntry(ctx, bookID, entryID); err != nil {
 		return errors.Wrap(err, "delete entry")
 	}
-
+	s.reportRevision.Add(1)
 	return nil
 }
 

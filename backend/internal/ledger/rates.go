@@ -101,7 +101,7 @@ func (s *Service) RefreshExchangeRates(ctx context.Context, fetcher ExchangeRate
 	if err := s.store.ReplaceExchangeRates(ctx, normalizeExchangeRates(rates)); err != nil {
 		return errors.Wrap(err, "store exchange rates")
 	}
-
+	s.reportRevision.Add(1)
 	return nil
 }
 

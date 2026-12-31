@@ -46,6 +46,7 @@ export function useCreateCategoryMutation() {
       createCategory(bookId, input),
     onSuccess: (_category, { bookId }) => {
       void queryClient.invalidateQueries({ queryKey: ['books', bookId, 'categories'] });
+      void queryClient.invalidateQueries({ queryKey: ['reports', bookId] });
     },
   });
 }
@@ -66,6 +67,7 @@ export function useUpdateCategoryMutation() {
     }): Promise<Category> => updateCategory(bookId, categoryId, input),
     onSuccess: (_category, { bookId }) => {
       void queryClient.invalidateQueries({ queryKey: ['books', bookId, 'categories'] });
+      void queryClient.invalidateQueries({ queryKey: ['reports', bookId] });
     },
   });
 }
