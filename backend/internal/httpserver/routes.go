@@ -345,6 +345,30 @@ func registerRoutes(router *gin.Engine, cfg config.Config, ledgerService *ledger
 		c.JSON(http.StatusCreated, entry)
 	})
 
+	api.GET("/books/:bookID/account-history", RequireSession(), func(c *gin.Context) {
+		actor, ok := auth.ActorFromContext(c.Request.Context())
+		if !ok {
+			respondAPIMessage(c, http.StatusUnauthorized, "authentication required")
+			return
+		}
+		monthPage, err := strconv.Atoi(c.DefaultQuery("month_page", "1"))
+		if err != nil {
+			respondAPIMessage(c, http.StatusBadRequest, "invalid month page")
+			return
+		}
+		rowPage, err := strconv.Atoi(c.DefaultQuery("row_page", "1"))
+		if err != nil {
+			respondAPIMessage(c, http.StatusBadRequest, "invalid row page")
+			return
+		}
+		result, err := ledgerService.AccountHistory(c.Request.Context(), ledger.AccountHistoryRequest{Actor: ledger.Actor{UserID: actor.UserID}, BookID: c.Param("bookID"), AccountID: c.Query("account_id"), Currency: c.Query("currency"), Month: c.Query("month"), MonthPage: monthPage, RowPage: rowPage})
+		if err != nil {
+			respondLedgerError(c, gmw.GetLogger(c), err)
+			return
+		}
+		c.JSON(http.StatusOK, result)
+	})
+
 	api.GET("/books/:bookID/entries/:entryID", RequireSession(), func(c *gin.Context) {
 		actor, ok := auth.ActorFromContext(c.Request.Context())
 		if !ok {

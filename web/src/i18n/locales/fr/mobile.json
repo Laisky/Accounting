@@ -11,6 +11,9 @@
       "workspaceTools": "Outils de l'espace de travail"
     },
     "accountDetail": {
+      "previousPage": "Page précédente",
+      "nextPage": "Page suivante",
+      "sampledChart": "Courbe échantillonnée pour les historiques longs ; totaux exacts.",
       "back": "Retour aux comptes",
       "balance": "Solde",
       "balanceAfter": "Solde {{amount}}",

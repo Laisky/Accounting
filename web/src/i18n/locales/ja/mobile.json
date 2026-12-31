@@ -11,6 +11,9 @@
       "workspaceTools": "ワークスペースツール"
     },
     "accountDetail": {
+      "previousPage": "前のページ",
+      "nextPage": "次のページ",
+      "sampledChart": "長期間の推移はサンプリング表示です。合計は正確です。",
       "back": "口座一覧に戻る",
       "balance": "残高",
       "balanceAfter": "残高 {{amount}}",

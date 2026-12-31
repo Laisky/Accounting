@@ -603,6 +603,67 @@
             },
         }
       default: { $ref: "../openapi.yaml#/components/responses/Error" }
+/books/{bookID}/account-history:
+  get:
+    tags: [ledger]
+    parameters:
+      - { $ref: "../openapi.yaml#/components/parameters/BookID" }
+      - { name: account_id, in: query, required: true, schema: { type: string } }
+      - { name: currency, in: query, required: true, schema: { type: string } }
+      - { name: month, in: query, schema: { type: string }, description: "Selected UTC month (YYYY-MM) returns only paged rows; default includes overview and newest month." }
+      - { name: month_page, in: query, schema: { type: integer, minimum: 1, default: 1 } }
+      - { name: row_page, in: query, schema: { type: integer, minimum: 1, default: 1 } }
+    responses:
+      "200":
+        description: Exact account-native movement totals, at most 240 chart samples, 24 month aggregates and 50 raw selected-month rows.
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [incomeCents, expenseCents, unknownCount, chart, chartCount, months, monthCount, monthPage, month, rows, rowCount, rowPage]
+              properties:
+                incomeCents: { type: integer, format: int64 }
+                expenseCents: { type: integer, format: int64 }
+                unknownCount: { type: integer }
+                chartCount: { type: integer }
+                chart:
+                  type: array
+                  maxItems: 240
+                  items:
+                    type: object
+                    required: [occurredAt, deltaCents, balanceCents]
+                    properties:
+                      occurredAt: { type: string, format: date-time }
+                      deltaCents: { type: integer, format: int64, nullable: true }
+                      balanceCents: { type: integer, format: int64 }
+                months:
+                  type: array
+                  maxItems: 24
+                  items:
+                    type: object
+                    required: [id, incomeCents, expenseCents, endingBalanceCents, count]
+                    properties:
+                      id: { type: string }
+                      incomeCents: { type: integer, format: int64 }
+                      expenseCents: { type: integer, format: int64 }
+                      endingBalanceCents: { type: integer, format: int64 }
+                      count: { type: integer }
+                monthCount: { type: integer }
+                monthPage: { type: integer }
+                month: { type: string }
+                rows:
+                  type: array
+                  maxItems: 50
+                  items:
+                    type: object
+                    required: [entry, deltaCents, balanceCents]
+                    properties:
+                      entry: { $ref: "../openapi.yaml#/components/schemas/Entry" }
+                      deltaCents: { type: integer, format: int64, nullable: true }
+                      balanceCents: { type: integer, format: int64 }
+                rowCount: { type: integer }
+                rowPage: { type: integer }
+      default: { $ref: "../openapi.yaml#/components/responses/Error" }
 /books/{bookID}/entry-feed:
   get:
     tags: [ledger]

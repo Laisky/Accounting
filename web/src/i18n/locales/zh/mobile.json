@@ -11,6 +11,9 @@
       "workspaceTools": "工作区工具"
     },
     "accountDetail": {
+      "previousPage": "上一页",
+      "nextPage": "下一页",
+      "sampledChart": "长历史趋势采用采样，合计仍为精确值。",
       "back": "返回账户",
       "balance": "余额",
       "balanceAfter": "余额 {{amount}}",

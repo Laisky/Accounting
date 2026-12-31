@@ -6,6 +6,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/Laisky/errors/v2"
 )
@@ -29,6 +30,8 @@ type Store interface {
 	ResolveImportSubject(ctx context.Context, source, sourceKey, subjectID string, candidate BookSubject) (BookSubject, error)
 	Entry(ctx context.Context, bookID string, entryID string) (Entry, error)
 	Entries(ctx context.Context, bookID string) ([]Entry, error)
+	EntriesByIDs(ctx context.Context, bookID string, ids []string) ([]Entry, error)
+	VisitSummaryAmounts(ctx context.Context, bookID string, start, end time.Time, visit func(summaryAmount) error) error
 	EntriesPage(ctx context.Context, request ListEntriesRequest) (EntryList, error)
 	EntriesBefore(ctx context.Context, bookID string, before *EntryFeedPosition, limit int) ([]Entry, error)
 	CreateEntry(ctx context.Context, entry Entry) (Entry, error)
@@ -49,6 +52,7 @@ type Store interface {
 	UpdateAccountGroup(ctx context.Context, group AccountGroup) (AccountGroup, error)
 	Accounts(ctx context.Context) ([]Account, error)
 	AccountBalances(ctx context.Context, userID string) ([]AccountBalance, error)
+	AccountHistory(ctx context.Context, request AccountHistoryRequest, account Account) (AccountHistory, error)
 	PatchAccountSettings(ctx context.Context, request AccountSettingsRequest) error
 	EnableAccountCurrencies(ctx context.Context, userID, accountID string, currencies []string) error
 	CategoryAccountUsage(ctx context.Context, userID, bookID, categoryID string) ([]AccountUsage, error)

@@ -59,9 +59,9 @@ func (s *Service) ImportEntriesByIDs(ctx context.Context, actor Actor, bookID st
 	if _, err := s.store.Member(ctx, bookID, actor.UserID); err != nil {
 		return nil, errors.Wrap(ErrAccessDenied, "authorize applied import read")
 	}
-	entries, err := s.store.Entries(ctx, bookID)
+	entries, err := s.store.EntriesByIDs(ctx, bookID, ids)
 	if err != nil {
-		return nil, errors.Wrap(err, "load applied import entries")
+		return nil, errors.Wrap(err, "load applied import entries by receipt identifiers")
 	}
 	indexed := make(map[string]Entry, len(entries))
 	for _, entry := range entries {

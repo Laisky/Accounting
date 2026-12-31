@@ -11,6 +11,9 @@
       "workspaceTools": "Workspace tools"
     },
     "accountDetail": {
+      "previousPage": "Previous page",
+      "nextPage": "Next page",
+      "sampledChart": "Trend sampled for long history; totals remain exact.",
       "back": "Back to accounts",
       "balance": "Balance",
       "balanceAfter": "Balance {{amount}}",

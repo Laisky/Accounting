@@ -11,6 +11,13 @@ import { useTranslation } from 'react-i18next';
 import { CalendarPeriod, Timestamp } from '@/components/Timestamp';
 import { utcTimestamp } from '@/lib/timestamp';
 import { type Account, type AccountBalance, type BookSubject, type Category, type Entry } from '@/lib/api/ledger';
+import { useQuery } from '@tanstack/react-query';
+import {
+  accountHistoryKey,
+  fetchAccountHistory,
+  type AccountHistory,
+  type AccountHistoryPoint,
+} from '@/lib/api/accountHistory';
 import { formatMoney } from '@/lib/money';
 import { accountEntries, accountCurrencyMovement } from './account-transaction-utils';
 import { enabledAccountCurrencies } from '@/lib/accountCurrencies';
@@ -22,6 +29,10 @@ type AccountTransactionsViewProps = {
   balances: AccountBalance[];
   categories: Category[];
   entries: Entry[];
+  history?: AccountHistory;
+  bookId?: string;
+  historyMonthPage?: number;
+  onHistoryMonthPageChange?: (page: number) => void;
   error?: string;
   isLoading: boolean;
   subjects: BookSubject[];
@@ -54,6 +65,10 @@ export function AccountTransactionsView({
   balances,
   categories,
   entries,
+  history,
+  bookId,
+  historyMonthPage = 1,
+  onHistoryMonthPageChange,
   error,
   isLoading,
   subjects,
@@ -75,8 +90,20 @@ export function AccountTransactionsView({
   );
   const postingPoints = useMemo(() => accountPoints.filter((point) => !point.entry.informational), [accountPoints]);
   const monthGroups = useMemo(
-    () => buildMonthGroups(accountPoints, expandedMonthIds),
-    [accountPoints, expandedMonthIds],
+    () =>
+      history
+        ? history.months.map((month, index) => {
+            const date = new Date(month.id + '-01T00:00:00Z');
+            return {
+              ...month,
+              label: new Intl.DateTimeFormat('en-US', { month: 'long', timeZone: 'UTC' }).format(date),
+              year: month.id.slice(0, 4),
+              expanded: expandedMonthIds.has(month.id) || index === 0,
+              points: [],
+            };
+          })
+        : buildMonthGroups(accountPoints, expandedMonthIds),
+    [accountPoints, expandedMonthIds, history],
   );
   const selectedBalance = nativeBalances.find((item) => item.currency === currency);
   const currentBalanceCents =
@@ -85,9 +112,14 @@ export function AccountTransactionsView({
       : undefined;
   const movementKnown =
     currentBalanceCents !== undefined &&
-    postingPoints.every((point) => point.deltaCents !== null && Number.isSafeInteger(point.deltaCents));
-  const totalIncomeCents = accountPoints.reduce((sum, point) => sum + Math.max(0, point.deltaCents ?? 0), 0);
-  const totalExpenseCents = Math.abs(accountPoints.reduce((sum, point) => sum + Math.min(0, point.deltaCents ?? 0), 0));
+    (bookId
+      ? Boolean(history && history.unknownCount === 0)
+      : postingPoints.every((point) => point.deltaCents !== null && Number.isSafeInteger(point.deltaCents)));
+  const totalIncomeCents =
+    history?.incomeCents ?? accountPoints.reduce((sum, point) => sum + Math.max(0, point.deltaCents ?? 0), 0);
+  const totalExpenseCents =
+    history?.expenseCents ??
+    Math.abs(accountPoints.reduce((sum, point) => sum + Math.min(0, point.deltaCents ?? 0), 0));
 
   // handleToggleMonth receives a month id and toggles transaction visibility for that month.
   function handleToggleMonth(monthId: string) {
@@ -162,10 +194,19 @@ export function AccountTransactionsView({
         <small>{t('mobile.accounts.balanceScope')}</small>
         <p>{t('mobile.accountDetail.ledgerMovement')}</p>
         {movementKnown && currentBalanceCents !== undefined ? (
-          <InteractiveBalanceChart key={currency} currency={currency} openingBalanceCents={0} points={postingPoints} />
+          <InteractiveBalanceChart
+            key={currency}
+            currency={currency}
+            openingBalanceCents={0}
+            points={postingPoints}
+            projected={history?.chart}
+          />
         ) : (
           <p>{t('mobile.accountDetail.movementUnavailable')}</p>
         )}
+        {history && history.chartCount > history.chart.length ? (
+          <small>{t('mobile.accountDetail.sampledChart')}</small>
+        ) : null}
         <footer>
           <span>
             {t('mobile.accountDetail.totalIn', {
@@ -216,61 +257,56 @@ export function AccountTransactionsView({
               </button>
 
               {month.expanded ? (
-                <ul className="accountTransactionList">
-                  {[...month.points].reverse().map((point) => (
-                    <li key={point.entry.id}>
-                      <button
-                        type="button"
-                        className="accountTransactionButton"
-                        aria-description={utcTimestamp(point.entry.occurredAt)}
-                        aria-label={t('mobile.transactions.openEntry', {
-                          title: entryTitle(point.entry, categories, t('mobile.transactions.accountFallback')),
-                        })}
-                        onClick={() => onOpenEntry?.(point.entry.id)}
-                      >
-                        <span
-                          className={`accountTransactionIcon ${(point.deltaCents ?? -1) >= 0 ? 'accountTransactionIconIncome' : ''}`}
-                        >
-                          {(point.deltaCents ?? -1) >= 0 ? <ArrowDownLeft size={20} /> : <ArrowUpRight size={20} />}
-                        </span>
-                        <div>
-                          <strong>
-                            {entryTitle(point.entry, categories, t('mobile.transactions.accountFallback'))}
-                          </strong>
-                          <small>
-                            <Timestamp value={point.entry.occurredAt}>
-                              {formatEntryTime(point.entry.occurredAt)}
-                            </Timestamp>
-                            {' / '}
-                            {t('mobile.accountDetail.entryMeta', {
-                              subject: subjectName(point.entry.subjectId, subjects, t('mobile.subjects.unknown')),
-                            })}
-                          </small>
-                          {point.entry.informational ? <small>{t('mobile.transactions.informational')}</small> : null}
-                          {point.entry.type === 'refund' ? (
-                            <small>{t('mobile.transactions.expenseRefund')}</small>
-                          ) : null}
-                          {point.entry.transferLegs?.valuationStatus === 'unknown' ? (
-                            <small>{t('mobile.transactions.unvalued')}</small>
-                          ) : null}
-                        </div>
-                        <b className={(point.deltaCents ?? -1) >= 0 ? 'accountTransactionIncome' : undefined}>
-                          {point.deltaCents === null
-                            ? t('mobile.accounts.balanceUnavailable')
-                            : formatSignedMoney(point.deltaCents, currency)}
-                          {movementKnown ? (
-                            <small>
-                              {t('mobile.accountDetail.ledgerMovement')}: {formatMoney(point.balanceCents, currency)}
-                            </small>
-                          ) : null}
-                        </b>
-                      </button>
-                    </li>
-                  ))}
-                </ul>
+                bookId && history ? (
+                  <PagedHistoryRows
+                    key={account.id + currency + month.id}
+                    bookId={bookId}
+                    accountId={account.id}
+                    currency={currency}
+                    month={month.id}
+                    monthPage={historyMonthPage}
+                    initial={history.month === month.id ? history : undefined}
+                    categories={categories}
+                    subjects={subjects}
+                    movementKnown={movementKnown}
+                    onOpenEntry={onOpenEntry}
+                  />
+                ) : (
+                  <HistoryRows
+                    points={month.points}
+                    categories={categories}
+                    subjects={subjects}
+                    currency={currency}
+                    movementKnown={movementKnown}
+                    onOpenEntry={onOpenEntry}
+                  />
+                )
               ) : null}
             </article>
           ))}
+          {history && history.monthCount > 24 ? (
+            <div className="accountHistoryPager">
+              <button
+                className="mobileSecondaryButton"
+                type="button"
+                disabled={historyMonthPage <= 1}
+                onClick={() => onHistoryMonthPageChange?.(historyMonthPage - 1)}
+              >
+                {t('mobile.accountDetail.previousPage')}
+              </button>
+              <span>
+                {historyMonthPage} / {Math.ceil(history.monthCount / 24)}
+              </span>
+              <button
+                className="mobileSecondaryButton"
+                type="button"
+                disabled={historyMonthPage * 24 >= history.monthCount}
+                onClick={() => onHistoryMonthPageChange?.(historyMonthPage + 1)}
+              >
+                {t('mobile.accountDetail.nextPage')}
+              </button>
+            </div>
+          ) : null}
         </div>
       ) : null}
 
@@ -278,6 +314,121 @@ export function AccountTransactionsView({
         <p className="emptyState">{t('mobile.accountDetail.empty')}</p>
       ) : null}
     </section>
+  );
+}
+
+type HistoryRowsProps = {
+  points: BalancePoint[];
+  categories: Category[];
+  subjects: BookSubject[];
+  currency: string;
+  movementKnown: boolean;
+  onOpenEntry?: (id: string) => void;
+};
+function HistoryRows({ points, categories, subjects, currency, movementKnown, onOpenEntry }: HistoryRowsProps) {
+  const { t } = useTranslation();
+  return (
+    <ul className="accountTransactionList">
+      {[...points].reverse().map((point) => (
+        <li key={point.entry.id}>
+          <button
+            type="button"
+            className="accountTransactionButton"
+            aria-description={utcTimestamp(point.entry.occurredAt)}
+            aria-label={t('mobile.transactions.openEntry', {
+              title: entryTitle(point.entry, categories, t('mobile.transactions.accountFallback')),
+            })}
+            onClick={() => onOpenEntry?.(point.entry.id)}
+          >
+            <span
+              className={`accountTransactionIcon ${(point.deltaCents ?? -1) >= 0 ? 'accountTransactionIconIncome' : ''}`}
+            >
+              {(point.deltaCents ?? -1) >= 0 ? <ArrowDownLeft size={20} /> : <ArrowUpRight size={20} />}
+            </span>
+            <div>
+              <strong>{entryTitle(point.entry, categories, t('mobile.transactions.accountFallback'))}</strong>
+              <small>
+                <Timestamp value={point.entry.occurredAt}>{formatEntryTime(point.entry.occurredAt)}</Timestamp>
+                {' / '}
+                {t('mobile.accountDetail.entryMeta', {
+                  subject: subjectName(point.entry.subjectId, subjects, t('mobile.subjects.unknown')),
+                })}
+              </small>
+              {point.entry.informational ? <small>{t('mobile.transactions.informational')}</small> : null}
+              {point.entry.type === 'refund' ? <small>{t('mobile.transactions.expenseRefund')}</small> : null}
+              {point.entry.transferLegs?.valuationStatus === 'unknown' ? (
+                <small>{t('mobile.transactions.unvalued')}</small>
+              ) : null}
+            </div>
+            <b className={(point.deltaCents ?? -1) >= 0 ? 'accountTransactionIncome' : undefined}>
+              {point.deltaCents === null
+                ? t('mobile.accounts.balanceUnavailable')
+                : formatSignedMoney(point.deltaCents, currency)}
+              {movementKnown ? (
+                <small>
+                  {t('mobile.accountDetail.ledgerMovement')}: {formatMoney(point.balanceCents, currency)}
+                </small>
+              ) : null}
+            </b>
+          </button>
+        </li>
+      ))}
+    </ul>
+  );
+}
+function PagedHistoryRows({
+  bookId,
+  accountId,
+  currency,
+  month,
+  monthPage,
+  initial,
+  ...props
+}: Omit<HistoryRowsProps, 'points'> & {
+  bookId: string;
+  accountId: string;
+  month: string;
+  monthPage: number;
+  initial?: AccountHistory;
+}) {
+  const { t } = useTranslation();
+  const [page, setPage] = useState(1);
+  const query = useQuery({
+    queryKey: accountHistoryKey(bookId, accountId, currency, monthPage, month, page),
+    queryFn: ({ signal }) => fetchAccountHistory(bookId, accountId, currency, monthPage, month, page, signal),
+    initialData: page === 1 ? initial : undefined,
+  });
+  if (query.isLoading) return <p className="mobileSearchMessage">{t('mobile.accountDetail.loading')}</p>;
+  if (query.isError) return <p className="mobileInlineError">{t('mobile.accountDetail.error')}</p>;
+  const rows = query.data?.rows ?? [];
+  const total = query.data?.rowCount ?? 0;
+  return (
+    <>
+      <HistoryRows {...props} currency={currency} points={[...rows].reverse()} />
+      {total > 50 ? (
+        <div className="accountHistoryPager">
+          <button
+            className="mobileSecondaryButton"
+            type="button"
+            disabled={page === 1}
+            onClick={() => setPage(page - 1)}
+          >
+            {t('mobile.accountDetail.previousPage')}
+          </button>
+          <span>
+            {page} / {Math.ceil(total / 50)}
+          </span>
+          <button
+            className="mobileSecondaryButton"
+            type="button"
+            disabled={page * 50 >= total}
+            onClick={() => setPage(page + 1)}
+          >
+            {t('mobile.accountDetail.nextPage')}
+          </button>
+        </div>
+      ) : null}
+    </>
   );
 }
 
@@ -349,17 +500,30 @@ function InteractiveBalanceChart({
   currency,
   openingBalanceCents,
   points,
+  projected,
 }: {
   currency: string;
   openingBalanceCents: number;
   points: BalancePoint[];
+  projected?: AccountHistoryPoint[];
 }) {
   const { t } = useTranslation();
   const gradientId = useId();
   const trackRef = useRef<HTMLDivElement>(null);
   const series = useMemo(
-    () => buildChartSeries(openingBalanceCents, points, t('mobile.accountDetail.opening')),
-    [openingBalanceCents, points, t],
+    () =>
+      projected
+        ? [
+            { cents: openingBalanceCents, label: t('mobile.accountDetail.opening'), deltaCents: null },
+            ...projected.map((point) => ({
+              cents: point.balanceCents,
+              label: formatPointDate(point.occurredAt),
+              timestamp: utcTimestamp(point.occurredAt),
+              deltaCents: point.deltaCents,
+            })),
+          ]
+        : buildChartSeries(openingBalanceCents, points, t('mobile.accountDetail.opening')),
+    [openingBalanceCents, points, projected, t],
   );
   const pointCount = series.length;
   // scrubIndex is null while resting so `active` always tracks the latest point, even as entries load in.

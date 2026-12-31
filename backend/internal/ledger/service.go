@@ -68,11 +68,6 @@ func (s *Service) BookSummary(ctx context.Context, request SummaryRequest) (Summ
 		return Summary{}, errors.Wrapf(ErrAccessDenied, "authorize book summary for user %q", request.Actor.UserID)
 	}
 
-	entries, err := s.store.Entries(ctx, request.BookID)
-	if err != nil {
-		return Summary{}, errors.Wrap(err, "load entries")
-	}
-
 	categories, err := s.store.Categories(ctx, request.BookID)
 	if err != nil {
 		return Summary{}, errors.Wrap(err, "load categories")
@@ -96,31 +91,26 @@ func (s *Service) BookSummary(ctx context.Context, request SummaryRequest) (Summ
 		Categories: categories,
 	}
 
-	for _, entry := range entries {
-		if !entryInRange(entry, start, end) {
-			continue
+	err = s.store.VisitSummaryAmounts(ctx, book.ID, start, end, func(row summaryAmount) error {
+		count := row.Count
+		summary.EntryCount += count
+		if row.Informational {
+			summary.InformationalCount += count
+			return nil
 		}
-
-		if entry.Informational {
-			summary.EntryCount++
-			summary.InformationalCount++
-			continue
-		}
-		if entry.Type == EntryTypeTransfer && entry.TransferLegs != nil {
-			if entry.TransferLegs.ValuationStatus == ValuationUnknown {
-				summary.UnknownValuationCount++
+		if row.Type == EntryTypeTransfer && row.ExplicitTransfer {
+			if row.ValuationStatus == ValuationUnknown {
+				summary.UnknownValuationCount += count
 			}
-			summary.EntryCount++
-			summary.TransferCount++
-			continue
+			summary.TransferCount += count
+			return nil
 		}
-		amountCents, err := entryAmountInCurrencyCents(entry, book.ReportingCurrency, rates)
+		converted, err := convertAmountCents(row.AmountCents, row.Currency, book.ReportingCurrency, row.ExchangeRate, rates)
 		if err != nil {
-			return Summary{}, errors.Wrapf(err, "convert entry %q to %s", entry.ID, book.ReportingCurrency)
+			return errors.Wrap(err, "convert grouped ledger movement")
 		}
-
-		summary.EntryCount++
-		switch entry.Type {
+		amountCents := converted * int64(count)
+		switch row.Type {
 		case EntryTypeIncome, EntryTypeBorrow:
 			summary.IncomeCents += amountCents
 			summary.BalanceCents += amountCents
@@ -129,14 +119,18 @@ func (s *Service) BookSummary(ctx context.Context, request SummaryRequest) (Summ
 			summary.NetExpenseCents += amountCents
 			summary.BalanceCents -= amountCents
 		case EntryTypeRefund, EntryTypeReimbursement, EntryTypeRepayment:
-			if entry.Type == EntryTypeRefund {
+			if row.Type == EntryTypeRefund {
 				summary.NetExpenseCents -= amountCents
 			}
 			summary.RefundCents += amountCents
 			summary.BalanceCents += amountCents
 		case EntryTypeTransfer:
-			summary.TransferCount++
+			summary.TransferCount += count
 		}
+		return nil
+	})
+	if err != nil {
+		return Summary{}, errors.Wrap(err, "calculate book summary from monetary projection")
 	}
 
 	log := logger.FromContext(ctx)
@@ -181,20 +175,11 @@ func (s *Service) EntryMutationPolicy(ctx context.Context, actor Actor, bookID s
 		return MutationPolicy{}, errors.Wrapf(ErrAccessDenied, "authorize entry mutation for user %q", actor.UserID)
 	}
 
-	entries, err := s.store.Entries(ctx, bookID)
+	entry, err := s.store.Entry(ctx, bookID, entryID)
 	if err != nil {
-		return MutationPolicy{}, errors.Wrap(err, "load entries")
+		return MutationPolicy{}, errors.Wrap(err, "load scoped entry mutation target")
 	}
-
-	entryIndex := slices.IndexFunc(entries, func(entry Entry) bool {
-		return entry.ID == entryID
-	})
-	if entryIndex < 0 {
-		return MutationPolicy{}, errors.Wrapf(ErrNotFound, "entry %q not found", entryID)
-	}
-
-	allowed := member.Role == RoleOwner || member.Role == RoleAdministrator ||
-		(member.Role == RoleMember && entries[entryIndex].CreatorUserID == actor.UserID)
+	allowed := member.Role == RoleOwner || member.Role == RoleAdministrator || (member.Role == RoleMember && entry.CreatorUserID == actor.UserID)
 
 	return MutationPolicy{
 		CanUpdate: allowed,

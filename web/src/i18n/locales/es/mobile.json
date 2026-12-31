@@ -11,6 +11,9 @@
       "workspaceTools": "Herramientas del espacio de trabajo"
     },
     "accountDetail": {
+      "previousPage": "Página anterior",
+      "nextPage": "Página siguiente",
+      "sampledChart": "Tendencia muestreada para historiales largos; totales exactos.",
       "back": "Volver a cuentas",
       "balance": "Saldo",
       "balanceAfter": "Saldo {{amount}}",
