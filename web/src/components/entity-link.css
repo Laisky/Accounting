@@ -1,4 +1,8 @@
 .entityLink {
+  /* A direct child of grid/flex must not stretch into empty cell space. */
+  width: fit-content;
+  max-width: 100%;
+  place-self: start;
   color: inherit;
   text-decoration: underline;
   text-underline-offset: 0.16em;
@@ -14,8 +18,37 @@
   display: flex;
   grid-column: 1 / -1;
   flex-wrap: wrap;
-  gap: 4px 12px;
+  gap: 2px 10px;
+  min-width: 0;
+  line-height: 1.35;
   align-items: center;
   color: var(--ink-muted);
   font-size: 0.82rem;
+}
+
+/* Keep native links outside the transaction detail button. A whole label stays
+   together when possible; only an exceptionally long label may wrap itself. */
+.entryEntityLinks > * {
+  max-width: 100%;
+  min-width: 0;
+}
+
+.dayGroup li > .entryEntityLinks {
+  padding-inline-start: calc(38px + var(--space-3));
+}
+
+.accountTransactionList li > .entryEntityLinks {
+  padding-inline-start: 54px;
+}
+
+@container appMain (min-width: 760px) {
+  .mobileContent .homePanel .dayGroup li > .entryEntityLinks {
+    padding-inline-start: calc(32px + var(--space-3));
+  }
+}
+
+@media (max-width: 560px) {
+  .accountTransactionList li > .entryEntityLinks {
+    padding-inline-start: 42px;
+  }
 }
