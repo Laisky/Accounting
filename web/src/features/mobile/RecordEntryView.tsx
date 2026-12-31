@@ -15,6 +15,7 @@ import {
   useUpdateCategoryMutation,
 } from '@/hooks/useCategories';
 import { useCreateEntryMutation, useRecentEntriesQuery } from '@/hooks/useEntries';
+import { normalizeImeNumber, useImeInput } from '@/hooks/useImeInput';
 import {
   fetchCategoryAccountUsage,
   type Category,
@@ -76,6 +77,37 @@ const recordTypes: Array<{ id: RecordType; entryType: string }> = [
   { id: 'transfer', entryType: 'transfer' },
   { id: 'borrow', entryType: 'borrow' },
 ];
+
+// Keep IME candidate text editable without passing it to the amount validator.
+function RecordAmountInput({
+  className,
+  label,
+  value,
+  onActivate,
+  onCommit,
+}: {
+  className: string;
+  label: string;
+  value: string;
+  onActivate: () => void;
+  onCommit: (value: string) => void;
+}) {
+  const input = useImeInput(value, (next) => onCommit(normalizeImeNumber(next)));
+  return (
+    <input
+      className={className}
+      aria-label={label}
+      type="text"
+      inputMode="none"
+      autoComplete="off"
+      {...input}
+      placeholder="0.00"
+      maxLength={16}
+      onFocus={onActivate}
+      onClick={onActivate}
+    />
+  );
+}
 
 // RecordEntryView owns the mobile entry composer, fetching ledger context through hooks and
 // posting entries/categories through invalidating mutations.
@@ -197,6 +229,7 @@ export function RecordEntryView() {
       categories: null,
       categoryId: null,
       categoryBook: null,
+      categoryDirection: null,
       book: selectedBookId || null,
     });
   }
@@ -231,7 +264,14 @@ export function RecordEntryView() {
     (mode: 'source' | 'destination' | null) => {
       patch(
         mode
-          ? { account: mode, categories: null, categoryId: null, categoryBook: null, book: selectedBookId || null }
+          ? {
+              account: mode,
+              categories: null,
+              categoryId: null,
+              categoryBook: null,
+              categoryDirection: null,
+              book: selectedBookId || null,
+            }
           : { account: null },
       );
     },
@@ -241,6 +281,7 @@ export function RecordEntryView() {
   const [amountExpression, setAmountExpression] = useState('0');
   const [activeAmount, setActiveAmount] = useState<AmountTarget>('source');
   const [note, setNote] = useState('');
+  const noteInput = useImeInput(note, setNote);
   const [occurredAt, setOccurredAt] = useState(() => toDateTimeLocalValue(new Date()));
   const rawCategoryMode = categoryParams.get('categories');
   const categorySheetMode =
@@ -251,6 +292,16 @@ export function RecordEntryView() {
       ? rawCategoryMode
       : null;
   const categoryId = categoryParams.get('categoryId') ?? '';
+  const categoryDirectionParam = categoryParams.get('categoryDirection');
+  const categoryCreateDirection: CategoryDirection =
+    categoryDirectionParam === 'income' || categoryDirectionParam === 'expense'
+      ? categoryDirectionParam
+      : recordType === 'income' || recordType === 'borrow'
+        ? 'income'
+        : 'expense';
+  function setCategoryDirection(direction: CategoryDirection) {
+    patch({ categoryDirection: direction });
+  }
   const categoryBookId = categoryParams.get('categoryBook') || selectedBookId;
   const categoryBook = books.find((book) => book.id === categoryBookId);
   const categoryBookReady = Boolean(categoryBook) && categoryBookId === selectedBookId;
@@ -275,12 +326,15 @@ export function RecordEntryView() {
               next.set('categoryBook', categoryBookId);
               next.set('book', categoryBookId);
             }
+            if (mode === 'select') next.delete('categoryDirection');
+            else next.set('categoryDirection', categoryCreateDirection);
             if (mode === 'edit' && id) next.set('categoryId', id);
             else next.delete('categoryId');
           } else {
             next.delete('categories');
             next.delete('categoryId');
             next.delete('categoryBook');
+            next.delete('categoryDirection');
           }
           return next;
         },
@@ -293,7 +347,7 @@ export function RecordEntryView() {
         },
       );
     },
-    [setCategoryParams, categoryBookId, categoryLocation.state, categorySheetMode],
+    [setCategoryParams, categoryBookId, categoryLocation.state, categorySheetMode, categoryCreateDirection],
   );
   const closeCategorySheetAction = useRef<() => void>(() => undefined);
   useEffect(() => {
@@ -396,8 +450,6 @@ export function RecordEntryView() {
     queryFn: ({ signal }) => fetchCategoryAccountUsage(selectedBookId, selectedCategory?.id ?? '', signal),
   });
   const usage = usageQuery.data ?? [];
-  const categoryCreateDirection: CategoryDirection =
-    recordType === 'income' || recordType === 'borrow' ? 'income' : 'expense';
 
   // Preferences are derived only when the user has not selected an account in
   // this ledger. Query refetches never write into the manual currency choice.
@@ -543,27 +595,16 @@ export function RecordEntryView() {
   const noteControl = (
     <label className="noteLine">
       <FileText size={18} aria-hidden="true" />
-      <input
-        aria-label={t('common.note')}
-        value={note}
-        placeholder={t('mobile.record.notePlaceholder')}
-        onChange={(event) => setNote(event.target.value)}
-      />
+      <input aria-label={t('common.note')} {...noteInput} placeholder={t('mobile.record.notePlaceholder')} />
     </label>
   );
   const amountControl = (target: AmountTarget, label: string) => (
-    <input
+    <RecordAmountInput
       className={'recordAmountInput' + (amountTarget === target ? ' recordAmountActive' : '')}
-      aria-label={label}
-      type="text"
-      inputMode="none"
-      autoComplete="off"
+      label={label}
       value={readAmount(target)}
-      placeholder="0.00"
-      maxLength={16}
-      onFocus={() => setActiveAmount(target)}
-      onClick={() => setActiveAmount(target)}
-      onChange={(event) => writeAmount(target, event.target.value)}
+      onActivate={() => setActiveAmount(target)}
+      onCommit={(value) => writeAmount(target, value)}
     />
   );
   const rate =
@@ -750,6 +791,7 @@ export function RecordEntryView() {
               canManageCategories={canManageCategories && categoryBookReady}
               categories={categoryBookReady ? categories : []}
               defaultDirection={categoryCreateDirection}
+              onDirectionChange={setCategoryDirection}
               isBusy={isBusy}
               isLoading={categoryBookLoading}
               mode={categorySheetMode}

@@ -78,7 +78,7 @@ test('Record shows the ledger-wide top 30 categories, scrolls independently and 
   await expect(buttons.nth(0)).toHaveText(/Popular 34/);
   await expect(buttons.nth(1)).toHaveText(/Popular 32/);
   await expect(buttons.nth(2)).toHaveText(/Popular 33/);
-  await expect(buttons.nth(0)).toHaveAttribute('title', cats[34]!.name);
+  await expect(buttons.nth(0)).toHaveAttribute('data-action-hint', cats[34]!.name);
   async function expectCompleteLabelsAndBoundedRows(enlarged = false) {
     const metrics = await scroller.evaluate((e) => {
       const style = getComputedStyle(e);

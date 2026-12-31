@@ -2,6 +2,7 @@ import { ChevronDown, Grid2X2, Search, Settings2 } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { type Category } from '@/lib/api/ledger';
+import { useImeInput } from '@/hooks/useImeInput';
 import { buildCategoryGroups, categoryIcon, type CategoryShortcut } from './recordEntryUtils';
 
 export function RecordFrequentCategories({
@@ -33,7 +34,6 @@ export function RecordFrequentCategories({
             type="button"
             className="categoryAllShortcut"
             aria-label={t('mobile.record.allCategories')}
-            title={t('mobile.record.allCategories')}
             onClick={onAll}
           >
             <Grid2X2 size={18} aria-hidden="true" />
@@ -43,7 +43,6 @@ export function RecordFrequentCategories({
               type="button"
               className="categoryAllShortcut categoryManageShortcut"
               aria-label={t('mobile.record.manageCategories')}
-              title={t('mobile.record.manageCategories')}
               onClick={onManage}
             >
               <Settings2 size={18} aria-hidden="true" />
@@ -57,7 +56,7 @@ export function RecordFrequentCategories({
             key={category.id}
             type="button"
             className={selectedId === category.id ? 'categoryShortcutActive' : ''}
-            title={category.name}
+            data-action-hint={category.name}
             aria-pressed={selectedId === category.id}
             onClick={() => onSelect(category)}
           >
@@ -88,6 +87,7 @@ export function RecordCategorySheet({
 }) {
   const { t } = useTranslation();
   const [query, setQuery] = useState('');
+  const searchInput = useImeInput(query, setQuery);
   const normalizedQuery = query.trim().toLowerCase();
   const visibleCategories = normalizedQuery
     ? categories.filter((category) => category.name.toLowerCase().includes(normalizedQuery))
@@ -107,15 +107,18 @@ export function RecordCategorySheet({
         <input
           aria-label={t('mobile.record.searchCategories')}
           placeholder={t('mobile.record.searchCategoriesPlaceholder')}
-          value={query}
-          onChange={(event) => setQuery(event.target.value)}
+          {...searchInput}
         />
       </label>
 
       <div className="categorySheetBody">
         {groups.length ? (
           groups.map((group) => (
-            <details className="categorySheetGroup" key={group.id} open>
+            <details
+              className="categorySheetGroup"
+              key={group.id + ':' + normalizedQuery}
+              open={Boolean(normalizedQuery)}
+            >
               <summary>
                 <span>{categoryIcon(group.iconKey ?? group.title)}</span>
                 <b>{group.title}</b>
