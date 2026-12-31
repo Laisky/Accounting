@@ -70,15 +70,14 @@ export function RecordAccountControl({
       className="recordField recordFieldTrigger recordCompactChoice recordAccountControl"
       aria-label={label}
       aria-description={name}
+      data-action-hint={`${label}: ${name}`}
       aria-haspopup="dialog"
       aria-expanded={expanded}
       onClick={onClick}
     >
       <Wallet size={18} aria-hidden="true" />
       <span className="recordFieldValue">
-        <span className="recordFieldText" title={name}>
-          {name}
-        </span>
+        <span className="recordFieldText">{name}</span>
         <ChevronDown size={14} aria-hidden="true" />
       </span>
     </button>

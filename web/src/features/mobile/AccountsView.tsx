@@ -627,6 +627,9 @@ function AccountSectionView({
           type="button"
           aria-controls={rowListId}
           aria-expanded={section.expanded}
+          data-action-hint={t(section.expanded ? 'common.actionHints.collapse' : 'common.actionHints.expand', {
+            name: section.label,
+          })}
           onClick={() => onToggle(section.id)}
         >
           <span>

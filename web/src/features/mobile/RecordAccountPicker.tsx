@@ -67,6 +67,7 @@ export function RecordAccountPicker({
             className="recordAccountPickerRow"
             onClick={() => onSelect(account)}
             aria-pressed={account.id === selectedId}
+            data-action-hint={t('common.actionHints.select', { name: displayName(account) })}
           >
             <span>
               <strong>{displayName(account)}</strong>

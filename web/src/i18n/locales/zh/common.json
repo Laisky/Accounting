@@ -34,6 +34,19 @@
     "total": "合计",
     "dismissNotification": "关闭通知",
     "undo": "撤销",
-    "cancel": "取消"
+    "cancel": "取消",
+    "actionHints": {
+      "expand": "展开{{name}}",
+      "collapse": "折叠{{name}}",
+      "select": "选择{{name}}",
+      "show": "显示{{name}}",
+      "hide": "隐藏{{name}}",
+      "currencyBalance": "显示 {{currency}} 余额",
+      "add": "加",
+      "subtract": "减",
+      "multiply": "乘",
+      "divide": "除",
+      "decimal": "小数点"
+    }
   }
 }

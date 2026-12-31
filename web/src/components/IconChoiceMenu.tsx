@@ -95,7 +95,6 @@ export function IconChoiceMenu<Value extends string>({
         type="button"
         className="iconChoiceTrigger"
         aria-label={label}
-        title={label}
         aria-haspopup="menu"
         aria-expanded={open}
         aria-controls={open ? menuId : undefined}

@@ -34,6 +34,19 @@
     "total": "Total",
     "dismissNotification": "Dismiss notification",
     "undo": "Undo",
-    "cancel": "Cancel"
+    "cancel": "Cancel",
+    "actionHints": {
+      "expand": "Expand {{name}}",
+      "collapse": "Collapse {{name}}",
+      "select": "Select {{name}}",
+      "show": "Show {{name}}",
+      "hide": "Hide {{name}}",
+      "currencyBalance": "Show {{currency}} balance",
+      "add": "Add",
+      "subtract": "Subtract",
+      "multiply": "Multiply",
+      "divide": "Divide",
+      "decimal": "Decimal point"
+    }
   }
 }

@@ -35,6 +35,13 @@ const calculatorKeys = [
   '0',
 ];
 const symbols: Record<string, string> = { '/': '÷', '*': '×', '-': '−' };
+const operatorHints: Record<string, string> = {
+  '/': 'divide',
+  '*': 'multiply',
+  '-': 'subtract',
+  '+': 'add',
+  '.': 'decimal',
+};
 
 export function RecordAmountPad({ value, target, currency, canSave, onKeyPress, onApply, onSave }: Props) {
   const { t } = useTranslation();
@@ -100,6 +107,7 @@ export function RecordAmountPad({ value, target, currency, canSave, onKeyPress, 
               <button
                 key={key}
                 type="button"
+                data-action-hint={operatorHints[key] ? t('common.actionHints.' + operatorHints[key]) : undefined}
                 aria-label={
                   key === 'clear'
                     ? t('mobile.record.clearAmount')
@@ -153,6 +161,7 @@ export function RecordAmountPad({ value, target, currency, canSave, onKeyPress, 
               <button
                 key={key}
                 type="button"
+                data-action-hint={key === '.' ? t('common.actionHints.decimal') : undefined}
                 className={key === '.' ? 'recordDotKey' : `recordNumberKey${key}`}
                 onClick={() => onKeyPress(key)}
               >

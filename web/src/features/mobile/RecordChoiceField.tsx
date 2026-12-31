@@ -63,6 +63,7 @@ function RecordChoiceControl({
         className={`recordField recordFieldTrigger recordCompactChoice recordChoice-${variant}`}
         aria-label={label}
         aria-description={text}
+        data-action-hint={`${label}: ${text}`}
         aria-haspopup="dialog"
         aria-expanded={open}
         onClick={() => setOpen(true)}
@@ -73,9 +74,7 @@ function RecordChoiceControl({
           </span>
         ) : null}
         <span className="recordFieldValue">
-          <span className="recordFieldText" title={text}>
-            {text}
-          </span>
+          <span className="recordFieldText">{text}</span>
           <ChevronDown size={16} aria-hidden="true" />
         </span>
       </button>

@@ -220,7 +220,7 @@ function MeIndexButton({
   title: string;
 }) {
   return (
-    <button type="button" className="meNavRow meIndexButton" onClick={onClick}>
+    <button type="button" className="meNavRow meIndexButton" data-action-hint={title} onClick={onClick}>
       <span className="meNavIcon" aria-hidden="true">
         {icon}
       </span>

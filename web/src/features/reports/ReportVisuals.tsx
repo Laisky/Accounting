@@ -234,6 +234,7 @@ function DonutChart({
               type="button"
               className={`donutLegend${activeSegment && activeSegment.id !== segment.id ? ' donutLegendDim' : ''}`}
               key={segment.id}
+              data-action-hint={t('common.actionHints.show', { name: segment.label })}
               onPointerEnter={() => onActivate(segment.id)}
               onPointerLeave={() => onActivate(null)}
               onFocus={() => onActivate(segment.id)}
@@ -542,6 +543,7 @@ function TrendChart({ rows, currencyCode }: { rows: TrendBucket[]; currencyCode:
             className={`trendLegend trendLegend-${item.id}${item.off ? ' trendLegendOff' : ''}`}
             key={item.id}
             aria-pressed={!item.off}
+            data-action-hint={t(item.off ? 'common.actionHints.show' : 'common.actionHints.hide', { name: item.label })}
             onClick={() => toggleSeries(item.id)}
           >
             {item.label}

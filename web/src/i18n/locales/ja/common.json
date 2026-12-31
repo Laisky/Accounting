@@ -34,6 +34,19 @@
     "total": "合計",
     "dismissNotification": "通知を閉じる",
     "undo": "元に戻す",
-    "cancel": "キャンセル"
+    "cancel": "キャンセル",
+    "actionHints": {
+      "expand": "{{name}}を展開",
+      "collapse": "{{name}}を折りたたむ",
+      "select": "{{name}}を選択",
+      "show": "{{name}}を表示",
+      "hide": "{{name}}を非表示",
+      "currencyBalance": "{{currency}}の残高を表示",
+      "add": "加算",
+      "subtract": "減算",
+      "multiply": "乗算",
+      "divide": "除算",
+      "decimal": "小数点"
+    }
   }
 }

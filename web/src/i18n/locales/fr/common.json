@@ -34,6 +34,19 @@
     "total": "Total",
     "dismissNotification": "Fermer la notification",
     "undo": "Annuler",
-    "cancel": "Annuler"
+    "cancel": "Annuler",
+    "actionHints": {
+      "expand": "Développer {{name}}",
+      "collapse": "Réduire {{name}}",
+      "select": "Sélectionner {{name}}",
+      "show": "Afficher {{name}}",
+      "hide": "Masquer {{name}}",
+      "currencyBalance": "Afficher le solde en {{currency}}",
+      "add": "Additionner",
+      "subtract": "Soustraire",
+      "multiply": "Multiplier",
+      "divide": "Diviser",
+      "decimal": "Séparateur décimal"
+    }
   }
 }

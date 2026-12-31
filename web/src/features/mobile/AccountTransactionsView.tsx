@@ -133,6 +133,7 @@ export function AccountTransactionsView({
                   key={code}
                   type="button"
                   aria-pressed={code === currency}
+                  data-action-hint={t('common.actionHints.currencyBalance', { currency: code })}
                   onClick={() => {
                     if (onCurrencyChange) onCurrencyChange(code);
                     else setSelectedCurrency(code);
@@ -190,6 +191,9 @@ export function AccountTransactionsView({
                 type="button"
                 className="accountMonthHeader"
                 aria-expanded={month.expanded}
+                data-action-hint={t(month.expanded ? 'common.actionHints.collapse' : 'common.actionHints.expand', {
+                  name: month.label + ' ' + month.year,
+                })}
                 onClick={() => handleToggleMonth(month.id)}
               >
                 <span>
