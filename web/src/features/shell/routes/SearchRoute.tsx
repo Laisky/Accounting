@@ -6,7 +6,9 @@ import { TransactionSearchView } from '@/features/mobile/TransactionSearchView';
 import { useAccountsQuery } from '@/hooks/useAccounts';
 import { useBookSubjectsQuery } from '@/hooks/useBookSubjects';
 import { useCategoriesQuery } from '@/hooks/useCategories';
-import { useAllEntriesQuery } from '@/hooks/useEntries';
+import { useQuery } from '@tanstack/react-query';
+import { searchEntries } from '@/lib/api/ledger';
+import { queryKeys } from '@/hooks/queryKeys';
 
 // SearchRoute reads the URL query and searches the shared full-ledger cache for the book.
 function SearchRoute() {
@@ -19,7 +21,12 @@ function SearchRoute() {
   const accounts = useAccountsQuery().data ?? [];
   const categories = useCategoriesQuery(selectedBook?.id).data ?? [];
   const subjectsQuery = useBookSubjectsQuery(selectedBook?.id);
-  const entriesQuery = useAllEntriesQuery(selectedBook?.id);
+  const page = Math.max(1, Number(searchParams.get('page')) || 1);
+  const entriesQuery = useQuery({
+    queryKey: queryKeys.entries.list(selectedBook?.id ?? 'none', { query, page, pageSize: 50 }),
+    enabled: Boolean(selectedBook?.id && query.trim()),
+    queryFn: ({ signal }) => searchEntries(selectedBook?.id ?? '', query, page, signal),
+  });
 
   // handleClose returns to the page that opened search, defaulting to home.
   function handleClose() {
@@ -28,14 +35,19 @@ function SearchRoute() {
 
   // handleQueryChange keeps the search text in the URL so results are shareable and refresh-safe.
   function handleQueryChange(next: string) {
-    patch({ query: next || null, book: selectedBook?.id ?? null }, { replace: true });
+    patch({ query: next || null, page: null, book: selectedBook?.id ?? null });
   }
 
   return (
     <TransactionSearchView
+      key={(selectedBook?.id ?? 'none') + ':' + query}
+      hasPrevious={page > 1}
+      onPrevious={() => patch({ page: page > 2 ? String(page - 1) : null })}
+      hasMore={Boolean(entriesQuery.data && page * 50 < entriesQuery.data.total)}
+      onMore={() => patch({ page: String(page + 1) })}
       accounts={accounts}
       categories={categories}
-      entries={entriesQuery.data ?? []}
+      entries={entriesQuery.data?.entries ?? []}
       error={entriesQuery.isError ? t('mobile.search.error') : ''}
       isLoading={entriesQuery.isFetching || subjectsQuery.isLoading}
       subjects={subjectsQuery.data ?? []}

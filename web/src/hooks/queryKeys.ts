@@ -33,10 +33,6 @@ export const queryKeys = {
     list: (bookId: string, page: PageQuery = {}) => ['books', bookId, 'categories', page] as const,
   },
   entries: {
-    // all is the single canonical full-ledger query for a book. Search,
-    // account-detail, and entry-detail all read from this one cache entry and filter
-    // client-side, so a book never triggers more than one full-ledger download.
-    all: (bookId: string) => ['books', bookId, 'entries', 'all'] as const,
     period: (bookId: string, from: string, before: string) =>
       ['books', bookId, 'entries', 'period', from, before] as const,
     detail: (bookId: string, entryId: string, revision = 0) => ['books', bookId, 'entries', entryId, revision] as const,

@@ -233,9 +233,16 @@ export async function fetchEntries(
   return apiRequest<EntryFeed>(`/api/v1/books/${encodeURIComponent(bookId)}/entry-feed?${query}`, { signal });
 }
 
-// fetchAllEntries receives a book id and loads every entry page for complete reporting.
-export async function fetchAllEntries(bookId: string, signal?: AbortSignal): Promise<Entry[]> {
-  return fetchEntryPages(bookId, {}, signal);
+export async function searchEntries(
+  bookId: string,
+  query: string,
+  page: number,
+  signal?: AbortSignal,
+  accountId?: string,
+): Promise<EntryList> {
+  const params = new URLSearchParams({ query, page: String(page), page_size: '50' });
+  if (accountId) params.set('account_id', accountId);
+  return apiRequest<EntryList>(`/api/v1/books/${encodeURIComponent(bookId)}/entries?${params}`, { signal });
 }
 
 export async function fetchPeriodEntries(

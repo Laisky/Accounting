@@ -628,6 +628,8 @@
         { $ref: "../openapi.yaml#/components/parameters/BookID" },
         { $ref: "../openapi.yaml#/components/parameters/Page" },
         { $ref: "../openapi.yaml#/components/parameters/PageSize" },
+        { name: account_id, in: query, schema: { type: string }, description: Match source or destination account; newest first. },
+        { name: query, in: query, schema: { type: string, maxLength: 200 }, description: Literal transaction search; matching results newest first. },
         { name: occurred_from, in: query, schema: { type: string, format: date-time }, description: Inclusive occurrence timestamp. },
         { name: occurred_before, in: query, schema: { type: string, format: date-time }, description: Exclusive occurrence timestamp. },
       ]

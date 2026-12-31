@@ -357,6 +357,8 @@
       "sameCurrency": "Même devise"
     },
     "search": {
+      "previous": "Page précédente",
+      "submit": "Rechercher",
       "close": "Close search",
       "empty": "Search any saved transaction.",
       "error": "Transactions could not be searched.",

@@ -154,6 +154,7 @@ test('two native transfer amounts remain intact on 320px and 390px history, sear
     } else if (route.startsWith('/search')) {
       await page.locator('.mobileHeader').getByRole('button', { name: 'Search transactions' }).click();
       await page.getByRole('textbox', { name: 'Search transactions' }).fill(note);
+      await page.getByRole('button', { name: 'Search', exact: true }).click();
       await expect(page).toHaveURL(/\/search\?.*\bquery=/);
     }
     const amount = page.locator(scope + ' .nativeTransferAmount').first();

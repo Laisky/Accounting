@@ -1,12 +1,12 @@
 import { Search, X } from 'lucide-react';
 import { useImeInput } from '@/hooks/useImeInput';
 import type { TFunction } from 'i18next';
-import { useMemo } from 'react';
+import { useState } from 'react';
+import { Button } from '@/components/ui';
 import { useTranslation } from 'react-i18next';
 import { Timestamp } from '@/components/Timestamp';
 import { utcTimestamp } from '@/lib/timestamp';
 import { type Account, type BookSubject, type Category, type Entry } from '@/lib/api/ledger';
-import { formatEntryNativeAmount, formatMoney } from '@/lib/money';
 import { EntryNativeAmount } from './EntryNativeAmount';
 import { subjectName } from './subject-label';
 import './transaction-search.css';
@@ -23,6 +23,10 @@ type TransactionSearchViewProps = {
   onQueryChange: (query: string) => void;
   query: string;
   title?: string;
+  hasMore?: boolean;
+  hasPrevious?: boolean;
+  onPrevious?: () => void;
+  onMore?: () => void;
 };
 
 // TransactionSearchView receives ledger entries and returns a searchable mobile transaction panel.
@@ -38,13 +42,15 @@ export function TransactionSearchView({
   onQueryChange,
   query,
   title,
+  hasMore,
+  hasPrevious,
+  onPrevious,
+  onMore,
 }: TransactionSearchViewProps) {
   const { t } = useTranslation();
-  const searchInput = useImeInput(query, onQueryChange);
-  const results = useMemo(
-    () => filterEntries(entries, accounts, categories, subjects, query),
-    [accounts, categories, entries, subjects, query],
-  );
+  const [draft, setDraft] = useState(query);
+  const searchInput = useImeInput(draft, setDraft);
+  const results = entries;
 
   return (
     <section className="tabPanel transactionSearchPanel" aria-label={title ?? t('mobile.search.title')}>
@@ -58,15 +64,27 @@ export function TransactionSearchView({
         </button>
       </div>
 
-      <label className="transactionSearchBox">
-        <Search size={18} />
-        <input
-          autoFocus
-          aria-label={t('mobile.search.input')}
-          placeholder={t('mobile.search.placeholder')}
-          {...searchInput}
-        />
-      </label>
+      <form
+        className="transactionSearchForm"
+        onSubmit={(event) => {
+          event.preventDefault();
+          onQueryChange(draft.trim());
+        }}
+      >
+        <label className="transactionSearchBox">
+          <Search size={18} />
+          <input
+            autoFocus
+            maxLength={200}
+            aria-label={t('mobile.search.input')}
+            placeholder={t('mobile.search.placeholder')}
+            {...searchInput}
+          />
+        </label>
+        <Button type="submit" disabled={!draft.trim() && !query}>
+          {t('mobile.search.submit')}
+        </Button>
+      </form>
 
       {error ? <p className="mobileSearchMessage mobileSearchMessageError">{error}</p> : null}
       {isLoading ? <p className="mobileSearchMessage">{t('mobile.search.loading')}</p> : null}
@@ -122,51 +140,21 @@ export function TransactionSearchView({
           <p className="emptyState">{query ? t('mobile.search.noResults') : t('mobile.search.empty')}</p>
         )
       ) : null}
+      {(hasMore || hasPrevious) && !isLoading && !error ? (
+        <div className="listFooter">
+          {hasPrevious ? (
+            <Button variant="secondary" onClick={onPrevious}>
+              {t('mobile.search.previous')}
+            </Button>
+          ) : null}
+          {hasMore ? (
+            <Button variant="secondary" onClick={onMore}>
+              {t('mobile.transactions.feedMore')}
+            </Button>
+          ) : null}
+        </div>
+      ) : null}
     </section>
-  );
-}
-
-// filterEntries receives entries, ledger dimensions, and a query, and returns matching entries.
-function filterEntries(
-  entries: Entry[],
-  accounts: Account[],
-  categories: Category[],
-  subjects: BookSubject[],
-  query: string,
-): Entry[] {
-  const normalized = query.trim().toLowerCase();
-  if (!normalized) {
-    return sortEntries(entries);
-  }
-
-  return sortEntries(
-    entries.filter((entry) => {
-      const account = accounts.find((item) => item.id === entry.accountId);
-      const destinationAccount = accounts.find((item) => item.id === entry.destinationAccountId);
-      const category = categories.find((item) => item.id === entry.categoryId);
-      const parentCategory = categories.find((item) => item.id === category?.parentId);
-      const subject = subjects.find((item) => item.id === entry.subjectId);
-      const haystack = [
-        entry.note,
-        entry.merchant,
-        entry.type,
-        entry.transactionCurrency,
-        String(entry.amountCents / 100),
-        formatMoney(entry.amountCents, entry.transactionCurrency),
-        formatEntryNativeAmount(entry),
-        account?.name,
-        destinationAccount?.name,
-        parentCategory?.name,
-        category?.name,
-        subject?.name,
-        ...(entry.tags ?? []),
-      ]
-        .filter(Boolean)
-        .join(' ')
-        .toLowerCase();
-
-      return haystack.includes(normalized);
-    }),
   );
 }
 
@@ -193,9 +181,4 @@ function formatEntryTime(value: string): string {
     day: '2-digit',
     timeZone: 'UTC',
   }).format(date);
-}
-
-// sortEntries receives entries and returns them newest first for search review.
-function sortEntries(entries: Entry[]): Entry[] {
-  return [...entries].sort((left, right) => new Date(right.occurredAt).getTime() - new Date(left.occurredAt).getTime());
 }

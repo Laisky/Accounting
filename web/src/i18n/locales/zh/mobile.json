@@ -357,6 +357,8 @@
       "sameCurrency": "同币种"
     },
     "search": {
+      "previous": "上一页",
+      "submit": "搜索",
       "close": "关闭搜索",
       "empty": "搜索已记账的账单。",
       "error": "无法搜索账单。",

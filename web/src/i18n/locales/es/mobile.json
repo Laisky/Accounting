@@ -357,6 +357,8 @@
       "sameCurrency": "Misma moneda"
     },
     "search": {
+      "previous": "Página anterior",
+      "submit": "Buscar",
       "close": "Close search",
       "empty": "Search any saved transaction.",
       "error": "Transactions could not be searched.",

@@ -35,6 +35,10 @@ func (s *Service) ListEntries(ctx context.Context, request ListEntriesRequest) (
 	if !request.OccurredFrom.IsZero() && !request.OccurredBefore.IsZero() && !request.OccurredFrom.Before(request.OccurredBefore) {
 		return EntryList{}, errors.Wrap(ErrInvalidInput, "entry time range must be increasing")
 	}
+	request.Query = strings.TrimSpace(request.Query)
+	if len([]rune(request.Query)) > 200 {
+		return EntryList{}, errors.Wrap(ErrInvalidInput, "search query too long")
+	}
 	request.Page, request.PageSize = normalizeEntryPage(request.Page, request.PageSize)
 	return s.store.EntriesPage(ctx, request)
 }

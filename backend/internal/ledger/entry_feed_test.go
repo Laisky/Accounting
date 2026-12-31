@@ -40,7 +40,7 @@ func TestEntryFeedMemoryAndSQLite(t *testing.T) {
 			require.NotEmpty(t, subjects)
 			now := time.Date(2026, 7, 7, 12, 0, 0, 123456789, time.UTC)
 			create := func(at time.Time) Entry {
-				e, err := svc.CreateEntry(ctx, CreateEntryRequest{Actor: actor, BookID: book.ID, SubjectID: subjects[0].ID, Type: EntryTypeExpense, AccountID: account.ID, AmountCents: 1, TransactionCurrency: "USD", OccurredAt: at})
+				e, err := svc.CreateEntry(ctx, CreateEntryRequest{Actor: actor, BookID: book.ID, SubjectID: subjects[0].ID, Type: EntryTypeExpense, AccountID: account.ID, AmountCents: 1, TransactionCurrency: "USD", OccurredAt: at, Note: "稀有% literal fixture"})
 				require.NoError(t, err)
 				return e
 			}
@@ -54,6 +54,25 @@ func TestEntryFeedMemoryAndSQLite(t *testing.T) {
 				}
 				return strings.Compare(b.ID, a.ID)
 			})
+			// Search matches literal punctuation, native text, account name and pages newest-first.
+			for _, query := range []string{"稀有%", "literal", "CASH", "0.01"} {
+				result, err := svc.ListEntries(ctx, ListEntriesRequest{Actor: actor, BookID: book.ID, Query: query, AccountID: account.ID, PageSize: 5})
+				require.NoError(t, err)
+				require.Equal(t, 65, result.Total)
+				require.Len(t, result.Entries, 5)
+				require.Equal(t, expected[0].ID, result.Entries[0].ID)
+			}
+			for _, query := range []string{"%", "_", "no match"} {
+				result, err := svc.ListEntries(ctx, ListEntriesRequest{Actor: actor, BookID: book.ID, Query: query, AccountID: "different-account", PageSize: 5})
+				require.NoError(t, err)
+				require.Empty(t, result.Entries)
+				require.Zero(t, result.Total)
+			}
+			result, err := svc.ListEntries(ctx, ListEntriesRequest{Actor: actor, BookID: book.ID, Query: "_"})
+			require.NoError(t, err)
+			require.Zero(t, result.Total)
+			_, err = svc.ListEntries(ctx, ListEntriesRequest{Actor: Actor{UserID: "outsider"}, BookID: book.ID, Query: "literal"})
+			require.ErrorIs(t, err, ErrAccessDenied)
 			// A report period is half-open, complete and keeps equal timestamps stable.
 			from := now.Add(2 * time.Second)
 			before := now.Add(5 * time.Second)

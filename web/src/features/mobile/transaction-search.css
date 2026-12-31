@@ -36,6 +36,15 @@
   cursor: pointer;
 }
 
+.transactionSearchForm {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.transactionSearchForm .transactionSearchBox {
+  flex: 1;
+}
+
 .transactionSearchBox {
   display: grid;
   grid-template-columns: 22px minmax(0, 1fr);

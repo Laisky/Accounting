@@ -2,7 +2,6 @@ import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tansta
 import {
   createEntry,
   deleteEntry,
-  fetchAllEntries,
   fetchAccountEntries,
   fetchEntry,
   fetchBookMonthSummary,
@@ -25,17 +24,6 @@ function invalidateEntryScopes(queryClient: ReturnType<typeof useQueryClient>, b
   void queryClient.invalidateQueries({ queryKey: ['accounts', 'balances'] });
   void queryClient.invalidateQueries({ queryKey: queryKeys.ledger.summary() });
   void queryClient.invalidateQueries({ queryKey: ['reports'] });
-}
-
-// useAllEntriesQuery is the single canonical full-ledger query for a book. Search,
-// account-detail, entry-detail, and reports all read from this one cache entry, so a
-// book never triggers more than one full-ledger download.
-export function useAllEntriesQuery(bookId: string | undefined, enabled = true) {
-  return useQuery({
-    enabled: Boolean(bookId) && enabled,
-    queryFn: ({ signal }) => fetchAllEntries(bookId ?? '', signal),
-    queryKey: queryKeys.entries.all(bookId ?? 'none'),
-  });
 }
 
 // Report reads only the selected half-open period and cancels obsolete requests on period switches.

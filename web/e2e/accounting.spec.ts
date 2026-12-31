@@ -496,6 +496,7 @@ test('authenticated user uses the mobile accounting tabs', async ({ page, isMobi
   await page.getByRole('button', { name: 'Search transactions' }).click();
   await expect(page.getByRole('region', { name: 'Search transactions' })).toBeVisible();
   await page.getByRole('textbox', { name: 'Search transactions' }).fill('Team lunch');
+  await page.getByRole('button', { name: 'Search', exact: true }).click();
   await expect(page.getByRole('list', { name: 'Search results' }).getByText('Team lunch')).toBeVisible();
   await expect(page.getByRole('list', { name: 'Search results' }).getByText('$30.00')).toBeVisible();
   await page.getByRole('button', { name: 'Close search' }).click();

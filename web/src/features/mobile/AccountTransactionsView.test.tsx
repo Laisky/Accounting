@@ -1,5 +1,4 @@
 import { fireEvent, render, screen } from '@testing-library/react';
-import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { type Account, type BookSubject, type Category, type Entry } from '@/lib/api/ledger';
 import { AccountTransactionsView } from './AccountTransactionsView';
@@ -378,54 +377,34 @@ describe('AccountTransactionsView', () => {
 });
 
 describe('TransactionSearchView', () => {
-  it('matches account-scoped transactions by parent category, amount, and historical subject', () => {
+  it('keeps draft input local until submit, then renders server-provided matches', () => {
     const onOpenEntry = vi.fn();
-    render(<ControlledTransactionSearchView onOpenEntry={onOpenEntry} query="" />);
-
+    const onQueryChange = vi.fn();
+    const view = (query: string, matched: boolean) => (
+      <TransactionSearchView
+        key={query}
+        accounts={[account, transferTarget]}
+        categories={categories}
+        entries={matched ? [entries[1]!] : []}
+        error=""
+        isLoading={false}
+        subjects={subjects}
+        onClose={() => undefined}
+        onOpenEntry={onOpenEntry}
+        onQueryChange={onQueryChange}
+        query={query}
+        title="Search Checking"
+      />
+    );
+    const { rerender } = render(view('', false));
     fireEvent.change(screen.getByRole('textbox', { name: 'Search transactions' }), { target: { value: 'housing' } });
+    expect(onQueryChange).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: /^Search$/ }));
+    expect(onQueryChange).toHaveBeenCalledWith('housing');
+    rerender(view('housing', true));
     expect(screen.getByText('Landlord')).toBeInTheDocument();
-
-    fireEvent.change(screen.getByRole('textbox', { name: 'Search transactions' }), { target: { value: '12' } });
-    expect(screen.getByText('Landlord')).toBeInTheDocument();
-
-    fireEvent.change(screen.getByRole('textbox', { name: 'Search transactions' }), {
-      target: { value: 'family shared' },
-    });
-    expect(screen.getByText('Landlord')).toBeInTheDocument();
-
     expect(screen.getByText(/Family shared/)).toBeInTheDocument();
-    fireEvent.change(screen.getByRole('textbox', { name: 'Search transactions' }), { target: { value: 'user-1' } });
-    expect(screen.queryByText('Landlord')).not.toBeInTheDocument();
-    fireEvent.change(screen.getByRole('textbox', { name: 'Search transactions' }), {
-      target: { value: 'family shared' },
-    });
     fireEvent.click(screen.getByRole('button', { name: /Landlord/ }));
     expect(onOpenEntry).toHaveBeenCalledWith('entry-rent');
   });
 });
-
-function ControlledTransactionSearchView({
-  onOpenEntry,
-  query: initialQuery,
-}: {
-  onOpenEntry: (entryId: string) => void;
-  query: string;
-}) {
-  const [query, setQuery] = useState(initialQuery);
-
-  return (
-    <TransactionSearchView
-      accounts={[account, transferTarget]}
-      categories={categories}
-      entries={[entries[1]!]}
-      error=""
-      isLoading={false}
-      subjects={subjects}
-      onClose={() => undefined}
-      onOpenEntry={onOpenEntry}
-      onQueryChange={setQuery}
-      query={query}
-      title="Search Checking"
-    />
-  );
-}

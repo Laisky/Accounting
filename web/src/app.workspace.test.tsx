@@ -452,13 +452,9 @@ describe('App', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Search transactions' }));
 
     expect(await screen.findByRole('region', { name: 'Search transactions' })).toBeInTheDocument();
-    await waitFor(() =>
-      expect(fetch).toHaveBeenCalledWith('/api/v1/books/book-1/entries?page=1&page_size=100', {
-        signal: expect.any(AbortSignal),
-      }),
-    );
     fireEvent.change(screen.getByRole('textbox', { name: 'Search transactions' }), { target: { value: 'Converted' } });
 
+    fireEvent.click(screen.getByRole('button', { name: /^Search$/ }));
     expect(await screen.findByRole('list', { name: 'Search results' })).toHaveTextContent('Converted lunch');
     expect(screen.getByRole('list', { name: 'Search results' })).toHaveTextContent('CN¥100.00');
     fireEvent.click(screen.getByRole('button', { name: 'Close search' }));

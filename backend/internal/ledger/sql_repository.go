@@ -237,6 +237,24 @@ func (s *SQLRepository) EntriesPage(ctx context.Context, request ListEntriesRequ
 		filter += " AND e.occurred_at < ?"
 		args = append(args, request.OccurredBefore.UTC())
 	}
+	order := " ORDER BY e.occurred_at ASC, e.id ASC"
+	if request.AccountID != "" {
+		filter += " AND (e.account_id = ? OR e.destination_account_id = ?)"
+		args = append(args, request.AccountID, request.AccountID)
+		order = " ORDER BY e.occurred_at DESC, e.id DESC"
+	}
+	if request.Query != "" {
+		pattern := "%" + strings.NewReplacer("!", "!!", "%", "!%", "_", "!_").Replace(strings.ToLower(request.Query)) + "%"
+		filter += ` AND (
+			LOWER(e.note || ' ' || e.merchant || ' ' || e.type || ' ' || e.transaction_currency || ' ' || CAST(e.tags AS TEXT) || ' ' || CAST(e.amount_cents / 100.0 AS TEXT)) LIKE ? ESCAPE '!'
+			OR EXISTS (SELECT 1 FROM accounts a WHERE (a.id=e.account_id OR a.id=e.destination_account_id) AND LOWER(a.name) LIKE ? ESCAPE '!')
+			OR EXISTS (SELECT 1 FROM categories c LEFT JOIN categories p ON p.id=c.parent_id AND p.book_id=c.book_id WHERE c.id=e.category_id AND c.book_id=e.book_id AND LOWER(c.name || ' ' || c.raw_source_name || ' ' || COALESCE(p.name,'')) LIKE ? ESCAPE '!')
+			OR EXISTS (SELECT 1 FROM entry_subjects x JOIN book_subjects b ON b.book_id=x.book_id AND b.id=x.subject_id WHERE x.book_id=e.book_id AND x.entry_id=e.id AND LOWER(b.name) LIKE ? ESCAPE '!')
+			OR EXISTS (SELECT 1 FROM entry_transfer_legs l WHERE l.entry_id=e.id AND LOWER(l.source_currency || ' ' || l.destination_currency || ' ' || CAST(l.source_amount_cents / 100.0 AS TEXT) || ' ' || CAST(l.destination_amount_cents / 100.0 AS TEXT)) LIKE ? ESCAPE '!')
+		)`
+		args = append(args, pattern, pattern, pattern, pattern, pattern)
+		order = " ORDER BY e.occurred_at DESC, e.id DESC"
+	}
 	result := EntryList{Entries: []Entry{}, Page: page, PageSize: size}
 	if err := s.db.SQLDB().QueryRowContext(ctx, storage.Rebind(s.dialect, "SELECT COUNT(*) FROM entries e WHERE e.book_id = ?"+filter), args...).Scan(&result.Total); err != nil { //nolint:gosec // fixed SQL fragments and bound parameters
 		return EntryList{}, errors.Wrap(err, "count entries in period")
@@ -244,7 +262,7 @@ func (s *SQLRepository) EntriesPage(ctx context.Context, request ListEntriesRequ
 	if page-1 > result.Total/size || (page-1)*size >= result.Total {
 		return result, nil
 	}
-	query := entryListSelect + filter + " ORDER BY e.occurred_at ASC, e.id ASC LIMIT ? OFFSET ?"
+	query := entryListSelect + filter + order + " LIMIT ? OFFSET ?"
 	args = append(args, size, (page-1)*size)
 	rows, err := s.db.SQLDB().QueryContext(ctx, storage.Rebind(s.dialect, query), args...) //nolint:gosec // fixed SQL fragments and bound parameters
 	if err != nil {

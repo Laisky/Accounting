@@ -27,10 +27,14 @@ test('transaction search commits CJK text to the URL only after composition', as
   expect(new URL(page.url()).searchParams.get('query')).toBeNull();
   await cdp.send('Input.insertText', { text: '你好' });
   await expect(input).toHaveValue('你好');
+  expect(new URL(page.url()).searchParams.get('query')).toBeNull();
+  await page.getByRole('button', { name: 'Search', exact: true }).click();
   await expect.poll(() => new URL(page.url()).searchParams.get('query')).toBe('你好');
   await page.reload();
   await expect(input).toHaveValue('你好');
   await input.fill('ordinary typing');
+  expect(new URL(page.url()).searchParams.get('query')).toBe('你好');
+  await input.press('Enter');
   await expect.poll(() => new URL(page.url()).searchParams.get('query')).toBe('ordinary typing');
   await cdp.detach();
 });

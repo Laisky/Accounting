@@ -2072,6 +2072,10 @@ export interface paths {
         query?: {
           page?: components['parameters']['Page'];
           page_size?: components['parameters']['PageSize'];
+          /** @description Match source or destination account; newest first. */
+          account_id?: string;
+          /** @description Literal transaction search; matching results newest first. */
+          query?: string;
           /** @description Inclusive occurrence timestamp. */
           occurred_from?: string;
           /** @description Exclusive occurrence timestamp. */
@@ -2138,7 +2142,30 @@ export interface paths {
       path?: never;
       cookie?: never;
     };
-    get?: never;
+    get: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          bookID: components['parameters']['BookID'];
+          entryID: components['parameters']['EntryID'];
+        };
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Entry visible in the selected book */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': components['schemas']['Entry'];
+          };
+        };
+        default: components['responses']['Error'];
+      };
+    };
     put?: never;
     post?: never;
     delete: {

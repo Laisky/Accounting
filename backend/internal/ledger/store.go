@@ -3,6 +3,7 @@ package ledger
 import (
 	"context"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 
@@ -427,6 +428,50 @@ func (s *MemoryStore) EntriesPage(ctx context.Context, request ListEntriesReques
 		return (!request.OccurredFrom.IsZero() && entry.OccurredAt.Before(request.OccurredFrom)) ||
 			(!request.OccurredBefore.IsZero() && !entry.OccurredAt.Before(request.OccurredBefore))
 	})
+	if request.AccountID != "" {
+		entries = slices.DeleteFunc(entries, func(e Entry) bool {
+			return e.AccountID != request.AccountID && e.DestinationAccountID != request.AccountID
+		})
+	}
+	if request.Query != "" {
+		accounts, err := s.Accounts(ctx)
+		if err != nil {
+			return EntryList{}, err
+		}
+		categories, err := s.Categories(ctx, request.BookID)
+		if err != nil {
+			return EntryList{}, err
+		}
+		subjects, err := s.BookSubjects(ctx, request.BookID)
+		if err != nil {
+			return EntryList{}, err
+		}
+		names := map[string]string{}
+		cats := map[string]Category{}
+		sub := map[string]string{}
+		for _, a := range accounts {
+			names[a.ID] = a.Name
+		}
+		for _, c := range categories {
+			cats[c.ID] = c
+		}
+		for _, b := range subjects {
+			sub[b.ID] = b.Name
+		}
+		query := strings.ToLower(request.Query)
+		entries = slices.DeleteFunc(entries, func(e Entry) bool {
+			c := cats[e.CategoryID]
+			fields := []string{e.Note, e.Merchant, string(e.Type), e.TransactionCurrency, strconv.FormatFloat(float64(e.AmountCents)/100, 'f', -1, 64), names[e.AccountID], names[e.DestinationAccountID], c.Name, c.RawSourceName, cats[c.ParentID].Name, sub[e.SubjectID]}
+			fields = append(fields, e.Tags...)
+			if l := e.TransferLegs; l != nil {
+				fields = append(fields, l.SourceCurrency, l.DestinationCurrency, strconv.FormatFloat(float64(l.SourceAmountCents)/100, 'f', -1, 64), strconv.FormatFloat(float64(l.DestinationAmountCents)/100, 'f', -1, 64))
+			}
+			return !strings.Contains(strings.ToLower(strings.Join(fields, " ")), query)
+		})
+	}
+	if request.Query != "" || request.AccountID != "" {
+		slices.Reverse(entries)
+	}
 	total := len(entries)
 	page, size := normalizeEntryPage(request.Page, request.PageSize)
 	if page-1 > total/size || (page-1)*size >= total {

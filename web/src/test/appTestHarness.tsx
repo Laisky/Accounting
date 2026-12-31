@@ -205,7 +205,8 @@ function entryPeriod(entries: (typeof fixtureEntry)[], params: URLSearchParams) 
   if (Number.isNaN(min) || Number.isNaN(max) || max <= min) throw new Error('Invalid test fixture entry period');
   return entries.filter((entry) => {
     const occurred = Date.parse(entry.occurredAt);
-    return occurred >= min && occurred < max;
+    const query = params.get('query')?.toLowerCase();
+    return occurred >= min && occurred < max && (!query || (entry.note ?? '').toLowerCase().includes(query));
   });
 }
 
