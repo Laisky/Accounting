@@ -163,8 +163,10 @@ function decimal(value: string): Rational {
 }
 
 function rationalAdd(left: Rational, right: Rational): Rational {
-  return { numerator: left.numerator * right.denominator + right.numerator * left.denominator,
-    denominator: left.denominator * right.denominator };
+  return {
+    numerator: left.numerator * right.denominator + right.numerator * left.denominator,
+    denominator: left.denominator * right.denominator,
+  };
 }
 
 // calculateMoneyExpression evaluates bounded decimal expressions exactly, respecting precedence.
@@ -178,7 +180,8 @@ export function calculateMoneyExpression(expression: string): string | null {
   for (let index = 1; index < tokens.length; index += 2) {
     const operator = tokens[index];
     const next = decimal(tokens[index + 1]!);
-    if (operator === '*') term = { numerator: term.numerator * next.numerator, denominator: term.denominator * next.denominator };
+    if (operator === '*')
+      term = { numerator: term.numerator * next.numerator, denominator: term.denominator * next.denominator };
     else if (operator === '/') {
       if (next.numerator === 0n) return null;
       term = { numerator: term.numerator * next.denominator, denominator: term.denominator * next.numerator };

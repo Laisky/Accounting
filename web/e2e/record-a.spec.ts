@@ -72,6 +72,35 @@ test('compact A transfer edits both native legs and applies calculator to select
   await expect(from).toHaveValue('150');
   await expect(to).toHaveValue('7');
   await expect(page.getByRole('checkbox', { name: /I confirm these amounts/ })).not.toBeChecked();
+  // An invalid arithmetic draft cannot change either stored form amount.
+  await from.click();
+  await page.getByRole('button', { name: 'Open calculator' }).click();
+  await page.getByRole('button', { name: 'Clear amount' }).click();
+  for (const key of ['1', '/', '0']) await calc.getByRole('button', { name: key, exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Use calculator result' })).toBeDisabled();
+  await expect(page.locator('.recordPadTarget')).toContainText('From');
+  if (isMobile) {
+    // Short phones use the scroll fallback rather than hiding the calculator or creating horizontal overflow.
+    for (const size of [
+      { width: 390, height: 760 },
+      { width: 320, height: 700 },
+    ]) {
+      await page.setViewportSize(size);
+      const use = page.getByRole('button', { name: 'Use calculator result' });
+      await use.scrollIntoViewIfNeeded();
+      const geometry = await use.evaluate((button) => {
+        const rect = button.getBoundingClientRect();
+        const nav = document.querySelector('.bottomNav')!.getBoundingClientRect();
+        return { bottom: rect.bottom, navTop: nav.top, horizontal: document.documentElement.scrollWidth - innerWidth };
+      });
+      expect(geometry.horizontal).toBeLessThanOrEqual(1);
+      expect(geometry.bottom).toBeLessThanOrEqual(geometry.navTop + 1);
+    }
+    await page.setViewportSize({ width: 390, height: 844 });
+  }
+  await page.getByRole('button', { name: 'Close calculator' }).click();
+  await expect(from).toHaveValue('150');
+  await expect(to).toHaveValue('7');
   await page.getByRole('button', { name: 'Swap', exact: true }).click();
   await expect(from).toHaveValue('7');
   await expect(to).toHaveValue('150');
@@ -97,4 +126,33 @@ test('compact A transfer edits both native legs and applies calculator to select
     feeTreatment: 'none',
     valuationStatus: 'known',
   });
+
+  // A transfer between two accounts in the same currency has one principal;
+  // either amount input edits the same value, rather than fabricating a fee.
+  await page.goto('/record?book=' + book + '&type=transfer');
+  await chooseAccount('Account', 'Chequing');
+  await chooseAccount('To account', 'Cash');
+  await chooseRecordField(page, 'Source currency', 'CAD');
+  await chooseRecordField(page, 'Destination currency', 'CAD');
+  await from.fill('12.34');
+  await expect(to).toHaveValue('12.34');
+  await to.fill('56.78');
+  await expect(from).toHaveValue('56.78');
+  await expect(page.getByRole('checkbox', { name: /I confirm these amounts/ })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Save', exact: true })).toBeEnabled();
+
+  // If neither native leg equals the ledger currency, the prior accounting
+  // requirement for a known historical reporting amount remains intact.
+  await chooseRecordField(page, 'Source currency', 'USD');
+  await chooseRecordField(page, 'Destination currency', 'CNY');
+  await from.fill('10');
+  await to.fill('70');
+  const reporting = page.getByRole('textbox', { name: 'Historical converted amount', exact: true });
+  await expect(reporting).toBeVisible();
+  await page.getByRole('checkbox', { name: /I confirm these amounts/ }).check();
+  await expect(page.getByRole('button', { name: 'Save', exact: true })).toBeDisabled();
+  await reporting.fill('13.55');
+  await expect(page.getByRole('checkbox', { name: /I confirm these amounts/ })).not.toBeChecked();
+  await page.getByRole('checkbox', { name: /I confirm these amounts/ }).check();
+  await expect(page.getByRole('button', { name: 'Save', exact: true })).toBeEnabled();
 });
