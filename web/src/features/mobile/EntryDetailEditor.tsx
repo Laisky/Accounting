@@ -1,6 +1,7 @@
 import { Pencil, Trash2 } from 'lucide-react';
 import { type FormEvent, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { normalizeImeNumber, useImeInput } from '@/hooks/useImeInput';
 import { Timestamp } from '@/components/Timestamp';
 import { localInputTimestamp, utcTimestamp } from '@/lib/timestamp';
 import { ConfirmDialog } from '@/components/ui';
@@ -54,6 +55,33 @@ export function EntryDetailEditor({
   const [original] = useState(() => buildDraft(entry, accounts, reporting));
   const [draft, setDraft] = useState(original);
   const [noFeeConfirmed, setNoFeeConfirmed] = useState(false);
+  const amountInput = useImeInput(draft.amount, (raw) => {
+    const value = normalizeImeNumber(raw);
+    setDraft((current) => ({
+      ...current,
+      amount: value,
+      amountCents: parseAmountToCents(value),
+    }));
+    setNoFeeConfirmed(false);
+  });
+  const destinationAmountInput = useImeInput(draft.destinationAmount, (raw) => {
+    const value = normalizeImeNumber(raw);
+    setDraft((current) => ({
+      ...current,
+      destinationAmount: value,
+      destinationAmountCents: parseAmountToCents(value),
+    }));
+    setNoFeeConfirmed(false);
+  });
+  const reportingAmountInput = useImeInput(draft.reportingAmount, (raw) => {
+    const value = normalizeImeNumber(raw);
+    setDraft((current) => ({
+      ...current,
+      reportingAmount: value,
+      reportingAmountCents: parseAmountToCents(value),
+    }));
+    setNoFeeConfirmed(false);
+  });
   const title = entryTitle(entry, categories);
   const originalTime = toDateTimeLocalValue(new Date(entry.occurredAt));
   const draftTime =
@@ -213,16 +241,8 @@ export function EntryDetailEditor({
             <input
               aria-label={t('mobile.transactions.amountFor', { title })}
               inputMode="decimal"
-              value={draft.amount}
+              {...amountInput}
               disabled={monetaryFieldsLocked}
-              onChange={(event) => {
-                setDraft((current) => ({
-                  ...current,
-                  amount: event.target.value,
-                  amountCents: parseAmountToCents(event.target.value),
-                }));
-                setNoFeeConfirmed(false);
-              }}
             />
           </label>
           <label>
@@ -373,37 +393,14 @@ export function EntryDetailEditor({
               </label>
               <label>
                 <span>{t('mobile.record.transferDestinationAmount')}</span>
-                <input
-                  inputMode="decimal"
-                  value={draft.destinationAmount}
-                  disabled={monetaryFieldsLocked}
-                  onChange={(event) => {
-                    setDraft((current) => ({
-                      ...current,
-                      destinationAmount: event.target.value,
-                      destinationAmountCents: parseAmountToCents(event.target.value),
-                    }));
-                    setNoFeeConfirmed(false);
-                  }}
-                />
+                <input inputMode="decimal" {...destinationAmountInput} disabled={monetaryFieldsLocked} />
               </label>
               {!monetaryFieldsLocked && draft.currency !== reporting && draft.destinationCurrency !== reporting ? (
                 <label>
                   <span>
                     {t('mobile.record.transferReportingAmount')} ({reporting})
                   </span>
-                  <input
-                    inputMode="decimal"
-                    value={draft.reportingAmount}
-                    onChange={(event) => {
-                      setDraft((current) => ({
-                        ...current,
-                        reportingAmount: event.target.value,
-                        reportingAmountCents: parseAmountToCents(event.target.value),
-                      }));
-                      setNoFeeConfirmed(false);
-                    }}
-                  />
+                  <input inputMode="decimal" {...reportingAmountInput} />
                 </label>
               ) : null}
               {!monetaryFieldsLocked && monetaryChanged && !sameCurrency ? (

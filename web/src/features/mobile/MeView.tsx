@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import { type FormEvent, type ReactNode, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { normalizeImeNumber, useImeInput } from '@/hooks/useImeInput';
 import { Notification } from '@/components/ui/Notification';
 import { useTransientNotice } from '@/hooks/useTransientNotice';
 import { Timestamp } from '@/components/Timestamp';
@@ -282,6 +283,7 @@ function MeIdentity({
 function PasswordSettingsView({ email }: { email: string }) {
   const { t } = useTranslation();
   const [resetCode, setResetCode] = useState('');
+  const resetCodeInput = useImeInput(resetCode, (raw) => setResetCode(normalizeImeNumber(raw)));
   const [newPassword, setNewPassword] = useState('');
   const { value: status, show: setStatus, dismiss: clearStatus } = useTransientNotice('');
   const [error, setError] = useState('');
@@ -349,13 +351,7 @@ function PasswordSettingsView({ email }: { email: string }) {
       <form className="passwordResetForm" onSubmit={handleConfirmReset}>
         <label className="mobileField">
           <span>{t('auth.fields.resetCode')}</span>
-          <input
-            type="text"
-            value={resetCode}
-            inputMode="numeric"
-            autoComplete="one-time-code"
-            onChange={(event) => setResetCode(event.target.value)}
-          />
+          <input type="text" {...resetCodeInput} inputMode="numeric" autoComplete="one-time-code" />
         </label>
         <label className="mobileField">
           <span>{t('auth.fields.newPassword')}</span>

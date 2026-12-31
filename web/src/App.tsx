@@ -8,6 +8,7 @@ import { reportTabPath } from './features/reports/reportWorkspaceModel';
 import { MobileShell } from './features/shell/MobileShell';
 import { RequireAuth } from './features/shell/RequireAuth';
 import { useRuntimeConfigQuery } from './hooks/useRuntimeConfig';
+import { useImeKeyboardGuard } from './hooks/useImeKeyboardGuard';
 import { useSessionQuery } from './hooks/useSession';
 import { logout, type AuthActor } from './lib/api/auth';
 import { emptyRuntimeConfig, type RuntimeConfig } from './lib/api/runtimeConfig';
@@ -31,6 +32,7 @@ const ReportsRoute = lazy(() => import('./features/shell/routes/ReportsRoute'));
 
 // App resolves the session then gates between the auth and authenticated route trees.
 export function App() {
+  useImeKeyboardGuard();
   return (
     <ThemeProvider>
       <AppRoutes />

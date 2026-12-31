@@ -1,6 +1,7 @@
 import { ChevronDown, CreditCard, Globe2, Landmark, Pencil, PiggyBank, TrendingUp } from 'lucide-react';
 import { type FormEvent, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { normalizeImeNumber, useImeInput } from '@/hooks/useImeInput';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 import { enabledAccountCurrencies } from '@/lib/accountCurrencies';
 import { useBook } from '@/contexts/BookContext';
@@ -222,6 +223,7 @@ export function AccountsView() {
   const balanceLoading = accountsQuery.isLoading || balanceQuery.isLoading;
   const balanceError = accountsQuery.isError || balanceQuery.isError;
   const balancesReady = !balanceLoading && !balanceError;
+  const openingBalanceInput = useImeInput(openingBalance, (raw) => setOpeningBalance(normalizeImeNumber(raw)));
   const normalizedName = accountName.trim();
   const canWrite = selectedBook?.role !== 'viewer';
   const canCreateAccount = Boolean(normalizedName) && !isBusy && canWrite;
@@ -404,8 +406,7 @@ export function AccountsView() {
                 <input
                   aria-label={t('mobile.accounts.openingBalance')}
                   inputMode="decimal"
-                  value={openingBalance}
-                  onChange={(event) => setOpeningBalance(event.target.value)}
+                  {...openingBalanceInput}
                   placeholder="0.00"
                 />
               </label>

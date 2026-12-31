@@ -2,6 +2,7 @@ import type { TFunction } from 'i18next';
 import { KeyRound, LogIn, Mail, ShieldCheck, UserPlus } from 'lucide-react';
 import { type FormEvent, useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { normalizeImeNumber, useImeInput } from '@/hooks/useImeInput';
 import { Link, useLocation, useNavigate } from 'react-router';
 import { AccountingBrand } from '@/components/AccountingBrand';
 import { isNewPasswordLengthValid } from '@/lib/password-length';
@@ -44,8 +45,11 @@ export function AuthWorkspace({ runtimeConfig, onAuthenticated }: AuthWorkspaceP
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [totpCode, setTOTPCode] = useState('');
+  const totpCodeInput = useImeInput(totpCode, (raw) => setTOTPCode(normalizeImeNumber(raw)));
   const [verificationCode, setVerificationCode] = useState('');
+  const verificationCodeInput = useImeInput(verificationCode, (raw) => setVerificationCode(normalizeImeNumber(raw)));
   const [resetCode, setResetCode] = useState('');
+  const resetCodeInput = useImeInput(resetCode, (raw) => setResetCode(normalizeImeNumber(raw)));
   const [newPassword, setNewPassword] = useState('');
   const [status, setStatus] = useState('');
   const [error, setError] = useState('');
@@ -339,12 +343,11 @@ export function AuthWorkspace({ runtimeConfig, onAuthenticated }: AuthWorkspaceP
                 <span>{t('auth.fields.verificationCode')}</span>
                 <input
                   type="text"
-                  value={verificationCode}
+                  {...verificationCodeInput}
                   inputMode="numeric"
                   autoComplete="one-time-code"
                   required
                   autoFocus
-                  onChange={(event) => setVerificationCode(event.target.value)}
                 />
               </label>
             ) : null}
@@ -354,12 +357,11 @@ export function AuthWorkspace({ runtimeConfig, onAuthenticated }: AuthWorkspaceP
                 <span>{t('auth.fields.totpCode')}</span>
                 <input
                   type="text"
-                  value={totpCode}
+                  {...totpCodeInput}
                   inputMode="numeric"
                   autoComplete="one-time-code"
                   required
                   autoFocus
-                  onChange={(event) => setTOTPCode(event.target.value)}
                 />
               </label>
             ) : null}
@@ -368,14 +370,7 @@ export function AuthWorkspace({ runtimeConfig, onAuthenticated }: AuthWorkspaceP
               <>
                 <label>
                   <span>{t('auth.fields.resetCode')}</span>
-                  <input
-                    type="text"
-                    value={resetCode}
-                    inputMode="numeric"
-                    autoComplete="one-time-code"
-                    required
-                    onChange={(event) => setResetCode(event.target.value)}
-                  />
+                  <input type="text" {...resetCodeInput} inputMode="numeric" autoComplete="one-time-code" required />
                 </label>
                 <label>
                   <span>{t('auth.fields.newPassword')}</span>

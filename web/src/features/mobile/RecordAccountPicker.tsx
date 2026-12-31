@@ -1,4 +1,5 @@
 import { Check, Search } from 'lucide-react';
+import { useImeInput } from '@/hooks/useImeInput';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { type Account } from '@/lib/api/ledger';
@@ -31,6 +32,7 @@ export function RecordAccountPicker({
 }) {
   const { t } = useTranslation();
   const [query, setQuery] = useState('');
+  const searchInput = useImeInput(query, setQuery);
   const match = query.trim().toLocaleLowerCase();
   const visible = accounts.filter((account) =>
     [
@@ -83,8 +85,7 @@ export function RecordAccountPicker({
         <input
           aria-label={t('mobile.record.searchAccounts')}
           placeholder={t('mobile.record.searchAccounts')}
-          value={query}
-          onChange={(event) => setQuery(event.target.value)}
+          {...searchInput}
         />
       </label>
       <div className="recordAccountPickerBody">

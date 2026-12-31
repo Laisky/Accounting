@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { normalizeImeNumber, useImeInput } from '@/hooks/useImeInput';
 import type { ImportAccountPlan, ImportTransferLegMappings } from '@/lib/api/imports';
 type Review = NonNullable<ImportAccountPlan['transferReviews']>[number];
 type Legs = ImportTransferLegMappings[string];
@@ -103,6 +104,10 @@ function ReviewRow({
     value?.reportingAmountCents == null ? '' : (value.reportingAmountCents / 100).toFixed(2),
   );
   const [confirmedNoFee, setConfirmedNoFee] = useState(value?.feeTreatment === 'none');
+  const valuationInput = useImeInput(valuation, (raw) => {
+    setValuation(normalizeImeNumber(raw));
+    invalidate();
+  });
   const sameCurrencyUnequal =
     review.sourceCurrency === destinationCurrency && review.sourceAmountCents !== review.destinationAmountCents;
   const needsOptionalValuation =
@@ -165,14 +170,7 @@ function ReviewRow({
       {needsOptionalValuation ? (
         <label>
           {t('imports.review.optionalValuation', { currency: review.reportingCurrency })}
-          <input
-            value={valuation}
-            inputMode="decimal"
-            onChange={(e) => {
-              setValuation(e.target.value);
-              invalidate();
-            }}
-          />
+          <input {...valuationInput} inputMode="decimal" />
         </label>
       ) : null}
       {destinationCurrency && reportingCents === null ? <p>{t('imports.review.unvaluedTransfer')}</p> : null}

@@ -1,4 +1,5 @@
 import { Search, X } from 'lucide-react';
+import { useImeInput } from '@/hooks/useImeInput';
 import type { TFunction } from 'i18next';
 import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -39,6 +40,7 @@ export function TransactionSearchView({
   title,
 }: TransactionSearchViewProps) {
   const { t } = useTranslation();
+  const searchInput = useImeInput(query, onQueryChange);
   const results = useMemo(
     () => filterEntries(entries, accounts, categories, subjects, query),
     [accounts, categories, entries, subjects, query],
@@ -62,8 +64,7 @@ export function TransactionSearchView({
           autoFocus
           aria-label={t('mobile.search.input')}
           placeholder={t('mobile.search.placeholder')}
-          value={query}
-          onChange={(event) => onQueryChange(event.target.value)}
+          {...searchInput}
         />
       </label>
 

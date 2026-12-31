@@ -2,6 +2,7 @@ import { Check, Copy, ShieldCheck } from 'lucide-react';
 import { useQueryClient } from '@tanstack/react-query';
 import { type FormEvent, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { normalizeImeNumber, useImeInput } from '@/hooks/useImeInput';
 import { Notification } from '@/components/ui/Notification';
 import { useTransientNotice } from '@/hooks/useTransientNotice';
 import { totpStatusQueryKey, useTotpStatusQuery } from '@/hooks/useTotp';
@@ -21,7 +22,9 @@ export function TotpSettingsView({ featureEnabled }: TotpSettingsViewProps) {
   const enabled = statusQuery.data?.enabled ?? false;
   const [setupURI, setSetupURI] = useState('');
   const [setupCode, setSetupCode] = useState('');
+  const setupCodeInput = useImeInput(setupCode, (raw) => setSetupCode(normalizeImeNumber(raw)));
   const [disableCode, setDisableCode] = useState('');
+  const disableCodeInput = useImeInput(disableCode, (raw) => setDisableCode(normalizeImeNumber(raw)));
   const { value: status, show: setStatus, dismiss: clearStatus } = useTransientNotice('');
   const [error, setError] = useState('');
   const [isBusy, setIsBusy] = useState(false);
@@ -134,14 +137,7 @@ export function TotpSettingsView({ featureEnabled }: TotpSettingsViewProps) {
               </div>
               <label className="mobileField">
                 <span>{t('mobile.me.totpCode')}</span>
-                <input
-                  type="text"
-                  value={setupCode}
-                  inputMode="numeric"
-                  autoComplete="one-time-code"
-                  required
-                  onChange={(event) => setSetupCode(event.target.value)}
-                />
+                <input type="text" {...setupCodeInput} inputMode="numeric" autoComplete="one-time-code" required />
               </label>
               <button className="mobilePrimaryButton" type="submit" disabled={isBusy || !setupCode.trim()}>
                 {t('mobile.me.confirmTotp')}
@@ -153,14 +149,7 @@ export function TotpSettingsView({ featureEnabled }: TotpSettingsViewProps) {
         <form className="totpForm" onSubmit={handleDisable}>
           <label className="mobileField">
             <span>{t('mobile.me.totpCode')}</span>
-            <input
-              type="text"
-              value={disableCode}
-              inputMode="numeric"
-              autoComplete="one-time-code"
-              required
-              onChange={(event) => setDisableCode(event.target.value)}
-            />
+            <input type="text" {...disableCodeInput} inputMode="numeric" autoComplete="one-time-code" required />
           </label>
           <button className="mobileDangerButton" type="submit" disabled={isBusy || !disableCode.trim()}>
             {t('mobile.me.disableTotp')}
