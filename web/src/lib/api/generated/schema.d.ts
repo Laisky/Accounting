@@ -73,6 +73,55 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/books/{bookID}/report': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Return aggregate report groups for one authorized ledger and bounded UTC period.
+     * @description Group page size is fixed at 100. Top contains the first eight groups for charts independent of page. Cashflow excludes informational entries, transfers and other non-income/non-expense flows; refunds reverse expenses. Amounts are rounded per transaction before group summation. Identical authorized report requests may reuse a five-minute server cache.
+     */
+    get: {
+      parameters: {
+        query: {
+          from: string;
+          before: string;
+          dimension: 'trend' | 'category' | 'subcategory' | 'subject' | 'account' | 'merchant' | 'tag';
+          currency: 'USD' | 'EUR' | 'CNY' | 'CAD';
+          subject?: string;
+          page?: components['parameters']['Page'];
+        };
+        header?: never;
+        path: {
+          bookID: components['parameters']['BookID'];
+        };
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Bounded aggregate ranked sections and UTC trend buckets. */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': components['schemas']['ReportAggregate'];
+          };
+        };
+        default: components['responses']['Error'];
+      };
+    };
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/ledger/summary': {
     parameters: {
       query?: never;
@@ -2018,6 +2067,88 @@ export interface paths {
     };
     trace?: never;
   };
+  '/books/{bookID}/account-history': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: {
+      parameters: {
+        query: {
+          account_id: string;
+          currency: string;
+          /** @description Selected UTC month (YYYY-MM) returns only paged rows; default includes overview and newest month. */
+          month?: string;
+          month_page?: number;
+          row_page?: number;
+        };
+        header?: never;
+        path: {
+          bookID: components['parameters']['BookID'];
+        };
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Exact account-native movement totals, at most 240 chart samples, 24 month aggregates and 50 raw selected-month rows. */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              /** Format: int64 */
+              incomeCents: number;
+              /** Format: int64 */
+              expenseCents: number;
+              unknownCount: number;
+              chartCount: number;
+              chart: {
+                /** Format: date-time */
+                occurredAt: string;
+                /** Format: int64 */
+                deltaCents: number | null;
+                /** Format: int64 */
+                balanceCents: number;
+              }[];
+              months: {
+                id: string;
+                /** Format: int64 */
+                incomeCents: number;
+                /** Format: int64 */
+                expenseCents: number;
+                /** Format: int64 */
+                endingBalanceCents: number;
+                count: number;
+              }[];
+              monthCount: number;
+              monthPage: number;
+              month: string;
+              rows: {
+                entry: components['schemas']['Entry'];
+                /** Format: int64 */
+                deltaCents: number | null;
+                /** Format: int64 */
+                balanceCents: number;
+              }[];
+              rowCount: number;
+              rowPage: number;
+            };
+          };
+        };
+        default: components['responses']['Error'];
+      };
+    };
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/books/{bookID}/entry-feed': {
     parameters: {
       query?: never;
@@ -2593,6 +2724,16 @@ export interface components {
       pageSize: number;
       total: number;
     };
+    ReportAggregate: {
+      sections: components['schemas']['ReportSection'][];
+      buckets: components['schemas']['ReportBucket'][];
+      historyCount: number;
+      informationalCount: number;
+      unknownValuationCount: number;
+      page: number;
+      /** @constant */
+      pageSize: 100;
+    };
     LedgerSummary: {
       bookId?: string;
       bookName?: string;
@@ -3097,6 +3238,33 @@ export interface components {
         rowNumber: number;
         reason: string;
       }[];
+    };
+    ReportGroup: {
+      id: string;
+      /** Format: int64 */
+      amountCents: number;
+      count: number;
+    };
+    ReportSection: {
+      /** @enum {string} */
+      flow: 'all' | 'income' | 'expense' | 'balance';
+      items: components['schemas']['ReportGroup'][];
+      top: components['schemas']['ReportGroup'][];
+      /** Format: int64 */
+      totalCents: number;
+      /** Format: int64 */
+      denominator: number;
+      count: number;
+      groupCount: number;
+      conversionIssueCount: number;
+    };
+    ReportBucket: {
+      id: string;
+      /** Format: int64 */
+      incomeCents: number;
+      /** Format: int64 */
+      expenseCents: number;
+      count: number;
     };
   };
   responses: {

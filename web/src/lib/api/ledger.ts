@@ -245,42 +245,11 @@ export async function searchEntries(
   return apiRequest<EntryList>(`/api/v1/books/${encodeURIComponent(bookId)}/entries?${params}`, { signal });
 }
 
-export async function fetchPeriodEntries(
-  bookId: string,
-  from: string,
-  before: string,
-  signal?: AbortSignal,
-): Promise<Entry[]> {
-  return fetchEntryPages(bookId, { occurred_from: from, occurred_before: before }, signal);
-}
-
-async function fetchEntryPages(
-  bookId: string,
-  filters: Record<string, string>,
-  signal?: AbortSignal,
-): Promise<Entry[]> {
-  const entries: Entry[] = [];
-  for (let page = 1; ; page++) {
-    const query = new URLSearchParams({ ...filters, page: String(page), page_size: '100' });
-    const list = await apiRequest<EntryList>(`/api/v1/books/${encodeURIComponent(bookId)}/entries?${query}`, {
-      signal,
-    });
-    entries.push(...list.entries);
-    if (entries.length >= list.total) return entries;
-    if (!list.entries.length) throw new Error('Incomplete entry page');
-  }
-}
-
 // Fetch one routed entry without enumerating the ledger.
 export async function fetchEntry(bookId: string, entryId: string, signal?: AbortSignal): Promise<Entry> {
   return apiRequest<Entry>(`/api/v1/books/${encodeURIComponent(bookId)}/entries/${encodeURIComponent(entryId)}`, {
     signal,
   });
-}
-
-// Exact account running history needs all entries affecting that account, not other accounts in the book.
-export async function fetchAccountEntries(bookId: string, accountId: string, signal?: AbortSignal): Promise<Entry[]> {
-  return fetchEntryPages(bookId, { account_id: accountId }, signal);
 }
 
 // createEntry receives entry details and returns the stored book entry.

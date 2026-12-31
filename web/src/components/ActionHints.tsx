@@ -1,6 +1,7 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import './action-hints.css';
+import { actionHintText } from './actionHintPolicy';
 
 const actions =
   'button, [role="button"], a[href], summary, input[type="submit"], input[type="button"], input[type="reset"]';
@@ -22,6 +23,39 @@ function actionAt(target: EventTarget | null, pointer = false): HTMLElement | nu
   return action;
 }
 
+// Accessible names can be supplied by aria-label/labelledby or visually hidden
+// text. Inspect only rendered text, not SVG icon metadata or hidden labels.
+function visibleActionText(anchor: HTMLElement): string {
+  if (anchor instanceof HTMLInputElement) return clean(anchor.value);
+  const walker = document.createTreeWalker(anchor, NodeFilter.SHOW_TEXT);
+  const words: string[] = [];
+  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+    const parent = node.parentElement;
+    if (!parent || parent.closest('svg') || !clean(node.textContent)) continue;
+    let hidden = false;
+    for (let element: HTMLElement | null = parent; element; element = element.parentElement) {
+      const style = getComputedStyle(element);
+      if (
+        style.display === 'none' ||
+        style.visibility !== 'visible' ||
+        style.opacity === '0' ||
+        style.clipPath !== 'none' ||
+        (style.clip !== 'auto' && style.clip !== '')
+      ) {
+        hidden = true;
+        break;
+      }
+      if (element === anchor) break;
+    }
+    if (hidden) continue;
+    const range = document.createRange();
+    range.selectNodeContents(node);
+    if (!Array.from(range.getClientRects()).some((rect) => rect.width > 1 && rect.height > 1)) continue;
+    words.push(node.textContent ?? '');
+  }
+  return clean(words.join(' '));
+}
+
 function readHint(anchor: HTMLElement): Hint | null {
   if (!anchor.isConnected || anchor.closest('[inert], [aria-hidden="true"]')) return null;
   const labelledBy = anchor
@@ -33,12 +67,12 @@ function readHint(anchor: HTMLElement): Hint | null {
     clean(labelledBy) ||
     clean(anchor.getAttribute('aria-label')) ||
     clean(anchor instanceof HTMLInputElement ? anchor.value : (anchor.innerText ?? anchor.textContent));
-  const text = clean(anchor.getAttribute('data-action-hint')) || name;
+  const text = actionHintText(name, visibleActionText(anchor), clean(anchor.getAttribute('data-action-hint')));
   return text ? { anchor, name, text } : null;
 }
 
 // ActionHints is the single app-wide visual hint layer for native and custom actions,
-// including portal dialogs. Existing localized accessible names are the default hint;
+// including portal dialogs. Icon-only actions use their localized accessible names;
 // data-action-hint can specify a more useful label without changing the action's name.
 export function ActionHints() {
   const [hint, setHint] = useState<Hint | null>(null);

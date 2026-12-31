@@ -33,8 +33,6 @@ export const queryKeys = {
     list: (bookId: string, page: PageQuery = {}) => ['books', bookId, 'categories', page] as const,
   },
   entries: {
-    period: (bookId: string, from: string, before: string) =>
-      ['books', bookId, 'entries', 'period', from, before] as const,
     detail: (bookId: string, entryId: string, revision = 0) => ['books', bookId, 'entries', entryId, revision] as const,
     list: (bookId: string, filters: EntryQuery = {}) => ['books', bookId, 'entries', filters] as const,
     // recent is the light first-page query that feeds the home and record views.

@@ -2,6 +2,7 @@ package ledger
 
 import (
 	"context"
+	"os"
 	"testing"
 	"time"
 
@@ -9,9 +10,17 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func TestAccountHistoryLargeSQLite(t *testing.T) {
+func TestAccountHistoryLargeSQLite(t *testing.T) { testAccountHistoryLarge(t, "sqlite", "") }
+func TestAccountHistoryLargePostgres(t *testing.T) {
+	url := os.Getenv("ACCOUNT_HISTORY_TEST_POSTGRES")
+	if url == "" {
+		t.Skip("ACCOUNT_HISTORY_TEST_POSTGRES not set (dedicated disposable database only)")
+	}
+	testAccountHistoryLarge(t, "postgres", url)
+}
+func testAccountHistoryLarge(t *testing.T, dialect, url string) {
 	ctx := context.Background()
-	db, err := storage.Open(ctx, "sqlite", "", t.TempDir())
+	db, err := storage.Open(ctx, dialect, url, t.TempDir())
 	require.NoError(t, err)
 	t.Cleanup(func() { require.NoError(t, db.Close()) })
 	require.NoError(t, db.Migrate(ctx))
@@ -26,13 +35,17 @@ func TestAccountHistoryLargeSQLite(t *testing.T) {
 	require.NoError(t, err)
 	account, err := svc.CreateAccount(ctx, CreateAccountRequest{Actor: actor, GroupID: group.ID, Name: "Wallet", Type: AccountTypeCash, Currency: "USD", SharedBookIDs: []string{book.ID}})
 	require.NoError(t, err)
-	_, err = db.SQLDB().ExecContext(ctx, `WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i+1 FROM n WHERE i<12000)
+	dateLiteral := "'2026-01-01T00:00:00Z'"
+	if dialect == "postgres" {
+		dateLiteral = "CAST('2026-01-01T00:00:00Z' AS TIMESTAMPTZ)"
+	}
+	_, err = db.SQLDB().ExecContext(ctx, storage.Rebind(dialect, `WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i+1 FROM n WHERE i<12000)
  INSERT INTO entries(id,book_id,creator_user_id,type,account_id,amount_cents,transaction_currency,account_currency,book_reporting_currency,occurred_at,note)
- SELECT 'synthetic-'||i, ?, ?, CASE WHEN i%2=0 THEN 'income' ELSE 'expense' END, ?, 100,'USD','USD','USD','2026-01-01T00:00:00Z','fixture' FROM n`, book.ID, actor.UserID, account.ID)
+ SELECT 'synthetic-'||i, ?, ?, CASE WHEN i%2=0 THEN 'income' ELSE 'expense' END, ?, 100,'USD','USD','USD',`+dateLiteral+`,'fixture' FROM n`), book.ID, actor.UserID, account.ID)
 	require.NoError(t, err)
 	subjects, err := store.BookSubjects(ctx, book.ID)
 	require.NoError(t, err)
-	_, err = db.SQLDB().ExecContext(ctx, "INSERT INTO entry_subjects(book_id,entry_id,subject_id) SELECT book_id,id,? FROM entries WHERE book_id=?", subjects[0].ID, book.ID)
+	_, err = db.SQLDB().ExecContext(ctx, storage.Rebind(dialect, "INSERT INTO entry_subjects(book_id,entry_id,subject_id) SELECT book_id,id,? FROM entries WHERE book_id=?"), subjects[0].ID, book.ID)
 	require.NoError(t, err)
 	request := AccountHistoryRequest{Actor: actor, BookID: book.ID, AccountID: account.ID, Currency: "USD", MonthPage: 1, RowPage: 1}
 	start := time.Now()

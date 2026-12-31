@@ -56,10 +56,20 @@ test('authenticated screen and portal controls have concise action hints', async
   await expect(page.locator('#workspace-menu')).toBeVisible();
   await page.keyboard.press('Escape');
   const nav = page.getByRole('navigation', { name: 'Main navigation' });
+  const home = nav.getByRole('button', { name: 'Home' });
+  if (!isMobile) {
+    await home.hover();
+    await page.waitForTimeout(450);
+    await expect(tooltip).toHaveCount(0);
+  }
+  await page.keyboard.press('Tab');
+  await home.focus();
+  await expect(home).toBeFocused();
+  await expect(tooltip).toHaveCount(0);
   const record = nav.getByRole('button', { name: 'Record' });
   await page.keyboard.press('Tab');
   await record.focus();
-  await expect(tooltip).toHaveText('Record');
+  await expect(tooltip).toHaveCount(0);
   await record.click();
   const region = page.getByRole('region', { name: 'Record transaction' });
   await expect(region).toBeVisible();
@@ -67,13 +77,14 @@ test('authenticated screen and portal controls have concise action hints', async
     const save = region.getByRole('button', { name: 'Save', exact: true });
     await expect(save).toBeDisabled();
     await save.hover();
-    await expect(tooltip).toHaveText('Save');
+    await page.waitForTimeout(450);
+    await expect(tooltip).toHaveCount(0);
     await expect(save).toBeDisabled();
   }
   const calc = region.getByRole('button', { name: 'Open calculator' });
   await page.keyboard.press('Tab');
   await calc.focus();
-  await expect(tooltip).toHaveText('Open calculator');
+  await expect(tooltip).toHaveCount(0);
   await calc.click();
   const divide = region.getByRole('button', { name: '/', exact: true });
   await page.keyboard.press('Tab');
@@ -128,8 +139,42 @@ test('calculator visible label fits small screens and matches the localized acce
     expect(geometry).toEqual({ allGlyphsInside: true, noPageOverflow: true });
     await page.keyboard.press('Tab');
     await calculator.focus();
-    await expect(page.getByRole('tooltip')).toHaveText(name);
+    await expect(page.getByRole('tooltip')).toHaveCount(0);
+    await calculator.click();
+    const divide = page.getByRole('button', { name: '/', exact: true });
+    await page.keyboard.press('Tab');
+    await divide.focus();
+    await expect(page.getByRole('tooltip')).toHaveText(
+      {
+        en: 'Divide',
+        zh: '除',
+        fr: 'Diviser',
+        es: 'Dividir',
+        ja: '除算',
+      }[locale],
+    );
     await page.keyboard.press('Escape');
     await expect(page.getByRole('tooltip')).toHaveCount(0);
   }
+});
+
+test('visible labels, visually hidden names, and explicit details are distinguished', async ({ page }) => {
+  await page.goto('/');
+  await page.evaluate(() => {
+    const panel = document.createElement('div');
+    panel.style.cssText = 'position:fixed;bottom:24px;left:24px;z-index:10000;background:white;';
+    panel.innerHTML =
+      '<button id="hint-visible" aria-label="HOME"> Home </button>' +
+      '<button id="hint-hidden" aria-labelledby="hint-hidden-label">⋯<span id="hint-hidden-label" style="position:absolute;width:1px;height:1px;clip-path:inset(50%);overflow:hidden">Additional tools</span></button>' +
+      '<button id="hint-detail" data-action-hint="Show CAD balance">CAD</button>';
+    document.body.append(panel);
+  });
+  const tooltip = page.getByRole('tooltip');
+  await page.keyboard.press('Tab');
+  await page.locator('#hint-visible').focus();
+  await expect(tooltip).toHaveCount(0);
+  await page.locator('#hint-hidden').focus();
+  await expect(tooltip).toHaveText('Additional tools');
+  await page.locator('#hint-detail').focus();
+  await expect(tooltip).toHaveText('Show CAD balance');
 });

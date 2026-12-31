@@ -2,11 +2,9 @@ import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tansta
 import {
   createEntry,
   deleteEntry,
-  fetchAccountEntries,
   fetchEntry,
   fetchBookMonthSummary,
   fetchEntries,
-  fetchPeriodEntries,
   updateEntry,
   type Entry,
   type EntryUpdateInput,
@@ -24,16 +22,6 @@ function invalidateEntryScopes(queryClient: ReturnType<typeof useQueryClient>, b
   void queryClient.invalidateQueries({ queryKey: ['accounts', 'balances'] });
   void queryClient.invalidateQueries({ queryKey: queryKeys.ledger.summary() });
   void queryClient.invalidateQueries({ queryKey: ['reports'] });
-}
-
-// Report reads only the selected half-open period and cancels obsolete requests on period switches.
-export function usePeriodEntriesQuery(bookId: string | undefined, from: string, before: string) {
-  return useQuery({
-    enabled: Boolean(bookId),
-    queryKey: queryKeys.entries.period(bookId ?? 'none', from, before),
-    queryFn: ({ signal }) => fetchPeriodEntries(bookId ?? '', from, before, signal),
-    staleTime: 60_000,
-  });
 }
 
 // Latest-period navigation needs at most one entry, not an infinite-feed observer.
@@ -71,16 +59,6 @@ export function useBookMonthSummaryQuery(bookId: string | undefined) {
     queryKey: [...queryKeys.entries.recent(bookId ?? 'none'), 'month-summary', first],
     queryFn: ({ signal }) => fetchBookMonthSummary(bookId ?? '', first, last, signal),
   });
-}
-
-// Account detail charts require the complete account-specific history for exact balances.
-export function useAccountEntries(bookId: string | undefined, accountId: string | null) {
-  const query = useQuery({
-    enabled: Boolean(bookId && accountId),
-    queryKey: [...queryKeys.entries.list(bookId ?? 'none', { accountId: accountId ?? '' }), 'account-history'],
-    queryFn: ({ signal }) => fetchAccountEntries(bookId ?? '', accountId ?? '', signal),
-  });
-  return { entries: query.data ?? [], isError: query.isError, isLoading: query.isLoading };
 }
 
 // A direct entry route fetches only its own row, independently of Home feed pagination.

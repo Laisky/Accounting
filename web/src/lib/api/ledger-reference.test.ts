@@ -1,6 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
-  fetchAccountEntries,
   fetchAccountGroups,
   fetchAccounts,
   fetchBookMembers,
@@ -9,6 +8,7 @@ import {
   fetchEntry,
 } from './ledger';
 import { apiRequest } from '@/lib/apiClient';
+import { fetchAccountHistory } from './accountHistory';
 
 vi.mock('@/lib/apiClient', () => ({ apiRequest: vi.fn() }));
 const call = vi.mocked(apiRequest);
@@ -37,21 +37,13 @@ describe('bounded Accounting data access', () => {
     expect(await fetchEntry('book', 'old-row', signal)).toEqual({ id: 'old-row' });
     expect(call).toHaveBeenCalledExactlyOnceWith('/api/v1/books/book/entries/old-row', { signal });
   });
-  it('loads only account-scoped history when 12000 synthetic book transactions exist', async () => {
-    const ids = Array.from({ length: 12000 }, (_, id) => ({ id, accountId: id % 100 === 0 ? 'chosen' : 'other' }));
+  it('requests one bounded page from a 12000-transaction account projection', async () => {
     const signal = new AbortController().signal;
-    call.mockImplementation(async (url) => {
-      const params = new URL(url, 'http://localhost').searchParams;
-      const filtered = ids.filter((e) => e.accountId === params.get('account_id'));
-      const page = Number(params.get('page'));
-      const size = Number(params.get('page_size'));
-      return { entries: filtered.slice((page - 1) * size, page * size), total: filtered.length };
-    });
-    expect(await fetchAccountEntries('book', 'chosen', signal)).toHaveLength(120);
-    expect(call).toHaveBeenCalledTimes(2);
-    expect(call.mock.calls.every((args) => args[0].includes('account_id=chosen') && args[1]?.signal === signal)).toBe(
-      true,
-    );
+    call.mockResolvedValueOnce({ rowCount: 12000, rows: Array.from({ length: 50 }, (_, id) => ({ id })), chart: [] });
+    expect((await fetchAccountHistory('book', 'chosen', 'USD', 1, '2026-07', 2, signal)).rows).toHaveLength(50);
+    expect(call).toHaveBeenCalledTimes(1);
+    expect(call.mock.calls[0]?.[0]).toContain('account_id=chosen&currency=USD&month_page=1&row_page=2&month=2026-07');
+    expect(call.mock.calls[0]?.[1]?.signal).toBe(signal);
   });
   it('rejects a partial reference response instead of silently hiding metadata', async () => {
     call.mockResolvedValueOnce({ items: [], total: 1 });
