@@ -64,6 +64,7 @@ func (s *SQLRepository) UserByEmail(ctx context.Context, email string) (UserReco
 
 // UserByID receives a user id and returns the matching user record.
 func (s *SQLRepository) UserByID(ctx context.Context, userID string) (UserRecord, error) {
+	//nolint:gosec // Fixed SQL with dialect-only placeholder rebinding and separately bound user ID.
 	row := s.db.SQLDB().QueryRowContext(ctx, storage.Rebind(s.dialect, `
 		SELECT id, email, status, email_verified, totp_enabled, base_currency, preferred_display_currencies, password_hash,
 			totp_secret, external_sso_subject, created_at, updated_at
@@ -93,6 +94,7 @@ func (s *SQLRepository) UpdateUser(ctx context.Context, user UserRecord) (UserRe
 		return UserRecord{}, errors.WithStack(errors.New("user email cannot change"))
 	}
 	user = cloneUserRecord(user)
+	//nolint:gosec // Fixed SQL with separately bound values; no dynamic SQL identifiers or clauses.
 	result, err := s.db.SQLDB().ExecContext(ctx, storage.Rebind(s.dialect, `
 		UPDATE users SET status = ?, email_verified = ?, totp_enabled = ?, base_currency = ?, preferred_display_currencies = ?,
 			password_hash = ?, totp_secret = ?, external_sso_subject = ?, updated_at = ?
