@@ -46,7 +46,7 @@ func (s *Service) Summary(ctx context.Context) Summary {
 	if err != nil {
 		log := logger.FromContext(ctx)
 		if log != nil {
-			log.Error("load default ledger summary", zap.Error(err))
+			log.Error("load default ledger summary", logger.StorageFailureFields(err)...)
 		}
 
 		return Summary{

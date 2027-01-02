@@ -25,6 +25,7 @@ import (
 	"github.com/Laisky/Accounting/backend/internal/auth"
 	importsvc "github.com/Laisky/Accounting/backend/internal/imports"
 	"github.com/Laisky/Accounting/backend/internal/ledger"
+	"github.com/Laisky/Accounting/backend/internal/logger"
 )
 
 const maxImportUploadBytes = 6 * 1024 * 1024
@@ -288,7 +289,7 @@ func registerImportRoutes(api *gin.RouterGroup, importService *importsvc.Service
 				BookID:  bookID,
 				ClaimID: claimed.ClaimID,
 			}); revertErr != nil {
-				log.Error("revert import batch after failed apply", zap.Error(revertErr))
+				log.Error("revert import batch after failed apply", logger.StorageFailureFields(revertErr)...)
 			}
 			respondLedgerError(c, log, err)
 			return
@@ -351,7 +352,7 @@ func registerImportRoutes(api *gin.RouterGroup, importService *importsvc.Service
 		}
 		if auditService != nil {
 			if _, err := auditService.RecordMany(finishCtx, auditRequests); err != nil {
-				log.Error("import audit batch record failed", zap.Error(err))
+				log.Error("import audit batch record failed", logger.StorageFailureFields(err)...)
 			}
 		}
 		redactForeignEntrySources(response.Entries, ledgerActor.UserID)

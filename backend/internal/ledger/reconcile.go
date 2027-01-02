@@ -90,7 +90,7 @@ func (s *Service) reconcileAllBooks(ctx context.Context) {
 	books, err := s.store.Books(ctx)
 	if err != nil {
 		if log != nil {
-			log.Error("reconciliation could not list books", zap.Error(err))
+			log.Error("reconciliation could not list books", logger.StorageFailureFields(err)...)
 		}
 		return
 	}
@@ -99,7 +99,7 @@ func (s *Service) reconcileAllBooks(ctx context.Context) {
 		mismatches, err := reconciler.ReconcileBook(ctx, book.ID)
 		if err != nil {
 			if log != nil {
-				log.Error("reconciliation query failed", zap.String("book_id", book.ID), zap.Error(err))
+				log.Error("reconciliation query failed", logger.StorageFailureFields(err)...)
 			}
 			continue
 		}
@@ -107,7 +107,7 @@ func (s *Service) reconcileAllBooks(ctx context.Context) {
 			recordReconciliationMismatch(ctx, "journal_imbalance", int64(mismatches))
 			if log != nil {
 				log.Error("ledger journal imbalance detected",
-					zap.String("book_id", book.ID),
+					zap.String("error_kind", "journal_imbalance"),
 					zap.Int("mismatches", mismatches))
 			}
 		}
