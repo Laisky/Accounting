@@ -83,6 +83,8 @@ export function ActionHints() {
     let hovered: HTMLElement | null = null;
     let focused: HTMLElement | null = null;
     let active: HTMLElement | null = null;
+    let pointerFocus = false;
+    const canHover = () => window.matchMedia('(any-hover: hover)').matches;
     let showTimer: ReturnType<typeof setTimeout> | undefined;
     let hideTimer: ReturnType<typeof setTimeout> | undefined;
 
@@ -117,7 +119,7 @@ export function ActionHints() {
       target instanceof Node && Boolean(tooltip.current?.contains(target));
 
     const pointerOver = (event: PointerEvent) => {
-      if (event.pointerType === 'touch') return;
+      if (event.pointerType === 'touch' || !canHover()) return;
       if (overHint(event.target)) {
         cancelHide();
         return;
@@ -130,7 +132,7 @@ export function ActionHints() {
       else if (!focused) hideSoon();
     };
     const pointerOut = (event: PointerEvent) => {
-      if (event.pointerType === 'touch') return;
+      if (event.pointerType === 'touch' || !canHover()) return;
       if (overHint(event.relatedTarget)) {
         cancelHide();
         return;
@@ -151,7 +153,7 @@ export function ActionHints() {
     };
     const focusIn = (event: FocusEvent) => {
       const next = actionAt(event.target);
-      if (next && next === event.target && next.matches(':focus-visible')) {
+      if (!pointerFocus && next && next === event.target && next.matches(':focus-visible')) {
         focused = next;
         show(next, 0);
       }
@@ -163,12 +165,15 @@ export function ActionHints() {
       else if (!hovered) hide();
     };
     const pointerDown = () => {
+      pointerFocus = true;
       focused = null;
       hide();
     };
     const keyDown = (event: KeyboardEvent) => {
       // Never change key handling or interfere with an active IME composition.
-      if (!event.isComposing && event.keyCode !== 229 && ['Escape', 'Enter', ' '].includes(event.key)) hide();
+      if (event.isComposing || event.keyCode === 229) return;
+      pointerFocus = false;
+      if (['Escape', 'Enter', ' '].includes(event.key)) hide();
     };
 
     document.addEventListener('pointerover', pointerOver, true);

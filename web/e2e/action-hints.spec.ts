@@ -178,3 +178,30 @@ test('visible labels, visually hidden names, and explicit details are distinguis
   await page.locator('#hint-detail').focus();
   await expect(tooltip).toHaveText('Show CAD balance');
 });
+
+test('touch calculator keys remain actionable after an actual keyboard hint', async ({ page, isMobile }) => {
+  test.skip(!isMobile, 'Touch-only calculator modality');
+  await registerAndSignIn(page, 'calculator-touch-hint');
+  await page.goto('/record');
+  const region = page.getByRole('region', { name: 'Record transaction' });
+  await region.getByRole('button', { name: '2', exact: true }).tap();
+  await region.getByRole('button', { name: '4', exact: true }).tap();
+  await region.getByRole('button', { name: 'Open calculator' }).tap();
+  const apply = region.getByRole('button', { name: 'Apply calculation' });
+  const tooltip = page.getByRole('tooltip');
+  await expect(tooltip).toHaveCount(0);
+  await page.keyboard.press('Tab');
+  await apply.focus();
+  await expect(tooltip).toHaveText('Apply calculation');
+  await expect(tooltip).toHaveCSS('pointer-events', 'none');
+  await region.getByRole('button', { name: '+', exact: true }).tap();
+  await expect(tooltip).toHaveCount(0);
+  await region.getByRole('button', { name: '6', exact: true }).tap();
+  await expect(region.locator('.calculatorDisplay small')).toContainText('24 + 6');
+  await apply.tap();
+  await expect(region.locator('.calculatorDisplay output')).toHaveText('30');
+  await expect(tooltip).toHaveCount(0);
+  await page.keyboard.press('Tab');
+  await region.getByRole('button', { name: '/', exact: true }).focus();
+  await expect(tooltip).toHaveText('Divide');
+});

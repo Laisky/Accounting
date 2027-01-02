@@ -35,6 +35,8 @@ test('transaction metadata stays inline and linked on Home, search and native ac
   page,
 }, testInfo) => {
   await registerAndSignIn(page, 'compact-meta');
+  // Entity navigation is independent of external FX availability. Value the CAD fixture natively.
+  expect((await page.request.patch('/api/v1/users/me', { data: { baseCurrency: 'CAD' } })).status()).toBe(200);
   const book = await (
     await page.request.post('/api/v1/books', { data: { name: 'Fixture ledger', reportingCurrency: 'CAD' } })
   ).json();

@@ -79,6 +79,8 @@
 }
 
 .entryDetailNote {
+  min-width: 0;
+  overflow-wrap: anywhere;
   min-height: 64px;
   padding: 20px 18px;
   color: var(--ink-muted);
@@ -95,6 +97,8 @@
 
 .entryDetailAudit p {
   display: flex;
+  flex-wrap: wrap;
+  min-width: 0;
   gap: 8px;
   margin: 0;
   font-size: 0.84rem;
@@ -102,6 +106,8 @@
 }
 
 .entryDetailAudit strong {
+  min-width: 0;
+  overflow-wrap: anywhere;
   font-weight: var(--font-weight-semibold);
 }
 

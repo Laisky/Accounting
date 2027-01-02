@@ -18,4 +18,12 @@
     pointer-events: auto;
     user-select: none;
   }
+
+  /* Touch-only screens cannot hover a tooltip. A keyboard-visible hint must
+     never intercept the next tap, while fine-pointer hints stay hoverable. */
+  @media (any-hover: none) {
+    .actionHint {
+      pointer-events: none;
+    }
+  }
 }

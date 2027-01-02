@@ -3,6 +3,8 @@ import { registerAndSignIn, defaultSubjectId } from './helpers';
 
 test('related entities navigate to their exact ledger-scoped identity and preserve history', async ({ page }) => {
   await registerAndSignIn(page, 'entity-links');
+  // Entity navigation is independent of external FX availability. Value the CAD fixture natively.
+  expect((await page.request.patch('/api/v1/users/me', { data: { baseCurrency: 'CAD' } })).status()).toBe(200);
   const book = await (
     await page.request.post('/api/v1/books', { data: { name: 'Entity fixture', reportingCurrency: 'CAD' } })
   ).json();

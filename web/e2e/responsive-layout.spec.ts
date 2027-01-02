@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { registerAndSignIn, defaultSubjectId } from './helpers';
 
 async function createFixture(page: Page) {
-  await registerAndSignIn(page, 'responsive-fixture');
+  await registerAndSignIn(page, 'responsive-fixture-long-audit-identity-for-narrow-screens');
   const books = await page.request.get('/api/v1/books');
   expect(books.ok()).toBeTruthy();
   let book = (await books.json()).items?.[0]?.id;
