@@ -9,7 +9,7 @@ describe('client telemetry privacy', () => {
 
   it('never transmits arbitrary path segments, query, error name or error text', async () => {
     const beacons: Blob[] = [];
-    const original = navigator.sendBeacon;
+    const original = Object.getOwnPropertyDescriptor(navigator, 'sendBeacon');
     Object.defineProperty(navigator, 'sendBeacon', {
       configurable: true,
       value: (_url: string, blob: Blob) => {
@@ -33,7 +33,8 @@ describe('client telemetry privacy', () => {
       expect(first.componentStackHash).toBeUndefined();
       expect(JSON.stringify([first, second])).not.toContain('private-fixture-secret');
     } finally {
-      Object.defineProperty(navigator, 'sendBeacon', { configurable: true, value: original });
+      if (original) Object.defineProperty(navigator, 'sendBeacon', original);
+      else Reflect.deleteProperty(navigator, 'sendBeacon');
     }
   });
 });
