@@ -42,7 +42,7 @@ func TestRegisterRoutesBookLedgerSummaryAllowsBookRoles(t *testing.T) {
 	}{
 		{name: "owner", userID: "user-owner", expectedAccountID: "acct-cash"},
 		{name: "member", userID: "user-member", expectedAccountID: "acct-shared-card"},
-		{name: "viewer", userID: "user-viewer", expectedAccountID: "acct-shared-card"},
+		{name: "viewer", userID: "user-viewer", expectedAccountID: ""},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			gin.SetMode(gin.TestMode)
@@ -67,7 +67,12 @@ func TestRegisterRoutesBookLedgerSummaryAllowsBookRoles(t *testing.T) {
 			require.Equal(t, "book-household", response.BookID)
 			require.Equal(t, "Household", response.BookName)
 			require.Equal(t, 1, response.EntryCount)
-			require.Contains(t, rec.Body.String(), tc.expectedAccountID)
+			if tc.expectedAccountID == "" {
+				require.Empty(t, response.Accounts)
+			} else {
+				require.Len(t, response.Accounts, 1)
+				require.Equal(t, tc.expectedAccountID, response.Accounts[0].ID)
+			}
 		})
 	}
 }

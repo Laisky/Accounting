@@ -1,14 +1,18 @@
 {
   "common": {
-    "accessEyebrow": "记账访问",
+    "selectOption": "选择选项",
+    "filterOptions": "筛选选项",
+    "noMatchingOptions": "没有匹配的选项。",
+    "accessEyebrow": "安全登录",
+    "brand": "记账",
     "amount": "金额",
     "balance": "当前余额",
-    "baseCurrency": "本位币",
+    "baseCurrency": "账本币种",
     "category": "分类",
     "checkingSession": "正在检查当前会话。",
     "currency": "币种",
-    "entries": "记录",
-    "entriesCount": "{{value}} 条记录",
+    "entries": "账单",
+    "entriesCount": "{{value}} 笔账单",
     "error": {
       "activityFailed": "无法加载动态。"
     },
@@ -23,15 +27,43 @@
     "note": "备注",
     "off": "关闭",
     "on": "开启",
-    "postEntry": "提交记录",
+    "postEntry": "保存账单",
     "processing": "处理中",
     "signOut": "退出登录",
     "status": {
-      "accountReady": "账户已就绪。",
-      "entryPosted": "记录已提交。"
+      "accountReady": "默认账户已就绪。",
+      "entryPosted": "账单已保存。"
     },
     "total": "合计",
+    "dismissNotification": "关闭通知",
     "undo": "撤销",
-    "cancel": "取消"
+    "cancel": "取消",
+    "actionHints": {
+      "expand": "展开{{name}}",
+      "collapse": "折叠{{name}}",
+      "select": "选择{{name}}",
+      "show": "显示{{name}}",
+      "hide": "隐藏{{name}}",
+      "currencyBalance": "显示 {{currency}} 余额",
+      "add": "加",
+      "subtract": "减",
+      "multiply": "乘",
+      "divide": "除",
+      "decimal": "小数点"
+    },
+    "notifications": {
+      "title": "通知",
+      "inbox": "收件箱",
+      "history": "历史",
+      "clear": "全部清除",
+      "empty": "没有新通知。",
+      "emptyHistory": "没有已关闭的通知。",
+      "success": "成功",
+      "error": "错误",
+      "warning": "警告",
+      "close": "关闭",
+      "unread": "{{count}} 条未读通知"
+    },
+    "optionUnavailable": "选项不可用"
   }
 }

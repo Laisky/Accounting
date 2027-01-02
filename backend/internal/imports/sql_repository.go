@@ -4,9 +4,11 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
+	"strings"
 	"time"
 
 	"github.com/Laisky/errors/v2"
+	"github.com/google/uuid"
 
 	"github.com/Laisky/Accounting/backend/internal/storage"
 )
@@ -27,19 +29,85 @@ func NewSQLRepository(db *storage.DB) (*SQLRepository, error) {
 	if db == nil || db.SQLDB() == nil {
 		return nil, errors.WithStack(errors.New("storage database is nil"))
 	}
-	return &SQLRepository{db: db, dialect: db.Dialect()}, nil
+	repo := &SQLRepository{db: db, dialect: db.Dialect()}
+	if err := repo.backfillWacaiIdentities(context.Background()); err != nil {
+		return nil, errors.Wrap(err, "backfill Wacai source identities")
+	}
+	return repo, nil
 }
 
 // SaveBatch receives an import batch and upserts it along with its preview rows in one transaction.
 func (s *SQLRepository) SaveBatch(ctx context.Context, batch Batch) (Batch, error) {
 	batch = cloneBatch(batch)
+	batch.ClaimID = ""
 	values, err := batchRowValues(batch)
 	if err != nil {
 		return Batch{}, err
 	}
 	if err := s.db.WithTx(ctx, func(tx storage.DBTX) error {
+		// SaveBatch is retained for legacy fixture restoration; never replace a used artifact.
+		var owner string
+		loadErr := tx.QueryRowContext(ctx, storage.Rebind(s.dialect, `SELECT user_id FROM import_batches WHERE id=?`), batch.ID).Scan(&owner)
+		if loadErr == nil {
+			if owner != batch.UserID {
+				return errors.Wrap(ErrNotFound, "import batch not found")
+			}
+			if err := s.lockBatch(ctx, tx, batch.UserID, batch.ID); err != nil {
+				return errors.Wrap(err, "lock preview replacement")
+			}
+			var used bool
+			if err := tx.QueryRowContext(ctx, storage.Rebind(s.dialect, `SELECT EXISTS(SELECT 1 FROM import_applications WHERE batch_id=?)`), batch.ID).Scan(&used); err != nil {
+				return errors.Wrap(err, "check preview use")
+			}
+			if used {
+				return errors.Wrap(ErrConflict, "cannot replace a used preview artifact")
+			}
+		} else if !errors.Is(loadErr, sql.ErrNoRows) {
+			return errors.Wrap(loadErr, "read preview owner")
+		}
 		if err := s.upsertBatchRow(ctx, tx, values); err != nil {
 			return err
+		}
+		if err := s.replaceRows(ctx, tx, batch); err != nil {
+			return errors.Wrap(err, "replace preview rows")
+		}
+		if batch.Status == BatchStatusApplied && batch.AppliedBookID != "" {
+			if _, err := tx.ExecContext(ctx, storage.Rebind(s.dialect, `INSERT INTO import_applications(batch_id,book_id,status,applied_entry_ids,applied_skipped_rows,applied_at,updated_at)
+			SELECT id,applied_book_id,'applied',applied_entry_ids,applied_skipped_rows,applied_at,updated_at FROM import_batches WHERE id=?`), batch.ID); err != nil {
+				return errors.Wrap(err, "record restored legacy application")
+			}
+		}
+		return nil
+	}); err != nil {
+		return Batch{}, err
+	}
+	return cloneBatch(batch), nil
+}
+
+// ReplaceLegacyPreview updates rows and metadata with a preview-only parser-version CAS.
+func (s *SQLRepository) ReplaceLegacyPreview(ctx context.Context, batch Batch) (Batch, error) {
+	schema, err := json.Marshal(batch.DetectedSchema)
+	if err != nil {
+		return Batch{}, errors.Wrap(err, "encode detected schema")
+	}
+	detected, err := json.Marshal(batch.Detected)
+	if err != nil {
+		return Batch{}, errors.Wrap(err, "encode detected values")
+	}
+	if err := s.db.WithTx(ctx, func(tx storage.DBTX) error {
+		if err := s.lockBatch(ctx, tx, batch.UserID, batch.ID); err != nil {
+			return errors.Wrap(err, "lock legacy preview")
+		}
+		result, err := tx.ExecContext(ctx, storage.Rebind(s.dialect, `UPDATE import_batches SET parser_version=?,detected_schema=?,detected=?,warning_count=?,error_count=?,updated_at=? WHERE id=? AND user_id=? AND source_hash=? AND status='preview' AND parser_version=? AND NOT EXISTS(SELECT 1 FROM import_applications WHERE batch_id=import_batches.id)`), batch.ParserVersion, string(schema), string(detected), batch.WarningCount, batch.ErrorCount, batch.UpdatedAt, batch.ID, batch.UserID, batch.SourceHash, legacyParserVersion)
+		if err != nil {
+			return errors.Wrap(err, "replace legacy preview")
+		}
+		n, err := result.RowsAffected()
+		if err != nil {
+			return errors.Wrap(err, "read replaced preview count")
+		}
+		if n != 1 {
+			return ErrConflict
 		}
 		return s.replaceRows(ctx, tx, batch)
 	}); err != nil {
@@ -60,7 +128,7 @@ func (s *SQLRepository) SaveBatchIfAbsent(ctx context.Context, batch Batch) (Bat
 		return Batch{}, false, errors.Wrap(err, "load import batch by hash")
 	}
 
-	batch = cloneBatch(batch)
+	batch = artifactView(cloneBatch(batch))
 	values, err := batchRowValues(batch)
 	if err != nil {
 		return Batch{}, false, err
@@ -80,26 +148,47 @@ func (s *SQLRepository) SaveBatchIfAbsent(ctx context.Context, batch Batch) (Bat
 	return cloneBatch(batch), true, nil
 }
 
-// Batch receives owner and batch id values and returns the matching batch with its rows.
-func (s *SQLRepository) Batch(ctx context.Context, userID string, batchID string) (Batch, error) {
-	query := storage.Rebind(s.dialect, `SELECT `+importBatchColumns+` FROM import_batches WHERE id = ?`)
-	row := s.db.SQLDB().QueryRowContext(ctx, query, batchID) //nolint:gosec // column list is a compile-time constant; every value is parameterized
-	batch, err := s.scanBatchRow(row)
-	if err != nil {
-		if errors.Is(err, sql.ErrNoRows) {
-			return Batch{}, errors.Wrap(ErrNotFound, "import batch not found")
-		}
-		return Batch{}, errors.Wrap(err, "load import batch")
-	}
-	if batch.UserID != userID {
+// Batch receives owner and batch id values and returns the stored preview, including legacy global state for migration.
+func (s *SQLRepository) Batch(ctx context.Context, userID, batchID string) (Batch, error) {
+	return s.loadBatch(ctx, s.db.SQLDB(), userID, batchID)
+}
+
+func (s *SQLRepository) loadBatch(ctx context.Context, runner storage.DBTX, userID, batchID string) (Batch, error) {
+	query := storage.Rebind(s.dialect, `SELECT `+importBatchColumns+` FROM import_batches WHERE id=? AND user_id=?`)
+	batch, err := s.scanBatchRow(runner.QueryRowContext(ctx, query, batchID, userID)) //nolint:gosec // compile-time column list, bound parameters
+	if errors.Is(err, sql.ErrNoRows) {
 		return Batch{}, errors.Wrap(ErrNotFound, "import batch not found")
 	}
-	rows, err := s.loadRows(ctx, batch.ID)
 	if err != nil {
-		return Batch{}, err
+		return Batch{}, errors.Wrap(err, "load import batch")
+	}
+	rows, err := s.loadRowsWith(ctx, runner, batch.ID)
+	if err != nil {
+		return Batch{}, errors.Wrap(err, "load preview rows")
 	}
 	batch.Rows = rows
 	return cloneBatch(batch), nil
+}
+
+// BatchForBook loads the uploader's source preview and only the selected book's application metadata.
+func (s *SQLRepository) BatchForBook(ctx context.Context, userID, batchID, bookID string) (Batch, error) {
+	var result Batch
+	err := s.db.WithTx(ctx, func(tx storage.DBTX) error {
+		batch, err := s.loadBatch(ctx, tx, userID, batchID)
+		if err != nil {
+			return errors.Wrap(err, "load application preview")
+		}
+		state, err := s.application(ctx, tx, batchID, bookID)
+		if err != nil {
+			return errors.Wrap(err, "load application state")
+		}
+		result = applicationView(batch, bookID, state, false)
+		return nil
+	})
+	if err != nil {
+		return Batch{}, errors.Wrap(err, "load book application")
+	}
+	return result, nil
 }
 
 // BatchByHash receives owner, source, and hash values and returns the matching batch with its rows.
@@ -130,68 +219,156 @@ func (s *SQLRepository) batchByHash(ctx context.Context, userID string, source s
 	return batch, nil
 }
 
-// ClaimForApply atomically transitions a batch from preview to applying with a single
-// conditional UPDATE. Exactly one of two concurrent claims affects a row, so the loser sees
-// zero rows affected and receives ErrConflict — closing the concurrent double-apply window.
-func (s *SQLRepository) ClaimForApply(ctx context.Context, userID string, batchID string) (Batch, error) {
-	query := storage.Rebind(s.dialect, `UPDATE import_batches SET status = 'applying', updated_at = ? WHERE id = ? AND user_id = ? AND status = 'preview'`)
-	res, err := s.db.SQLDB().ExecContext(ctx, query, time.Now().UTC(), batchID, userID)
+// lockBatch takes a short parent-row lock shared with the legacy preview replacement transaction.
+// The write changes no artifact value; it serializes only the claim/repair decision, not posting work.
+func (s *SQLRepository) lockBatch(ctx context.Context, tx storage.DBTX, userID, batchID string) error {
+	res, err := tx.ExecContext(ctx, storage.Rebind(s.dialect, `UPDATE import_batches SET updated_at=updated_at WHERE id=? AND user_id=?`), batchID, userID)
 	if err != nil {
-		return Batch{}, errors.Wrap(err, "claim import batch")
+		return errors.Wrap(err, "lock import artifact")
 	}
-	affected, err := res.RowsAffected()
+	count, err := res.RowsAffected()
 	if err != nil {
-		return Batch{}, errors.Wrap(err, "claim rows affected")
+		return errors.Wrap(err, "read artifact lock result")
 	}
-	if affected == 0 {
-		existing, loadErr := s.Batch(ctx, userID, batchID)
-		if loadErr != nil {
-			return Batch{}, loadErr
-		}
-		return Batch{}, errors.Wrapf(ErrConflict, "import batch is %s", existing.Status)
+	if count != 1 {
+		return errors.Wrap(ErrNotFound, "import batch not found")
 	}
-	return s.Batch(ctx, userID, batchID)
+	return nil
 }
 
-// FinalizeApplied atomically transitions a claimed (applying) batch to applied with a single
-// conditional UPDATE, recording the commit metadata.
+func (s *SQLRepository) application(ctx context.Context, tx storage.DBTX, batchID, bookID string) (applicationState, error) {
+	var state applicationState
+	var ids, skips jsonRaw
+	var at importNullableTime
+	err := tx.QueryRowContext(ctx, storage.Rebind(s.dialect, `SELECT status,claim_id,applied_entry_ids,applied_skipped_rows,applied_at,updated_at FROM import_applications WHERE batch_id=? AND book_id=?`), batchID, bookID).Scan(&state.Status, &state.ClaimID, &ids, &skips, &at, (*importSQLTime)(&state.UpdatedAt))
+	if errors.Is(err, sql.ErrNoRows) {
+		return applicationState{}, nil
+	}
+	if err != nil {
+		return applicationState{}, errors.Wrap(err, "read import application")
+	}
+	if err := json.Unmarshal(ids, &state.EntryIDs); err != nil {
+		return applicationState{}, errors.Wrap(err, "decode application entry ids")
+	}
+	if err := json.Unmarshal(skips, &state.SkippedRows); err != nil {
+		return applicationState{}, errors.Wrap(err, "decode application skipped rows")
+	}
+	if at.Valid {
+		state.AppliedAt = &at.Time
+	}
+	return state, nil
+}
+
+// ClaimForApply atomically creates one exclusive application for the selected destination.
+func (s *SQLRepository) ClaimForApply(ctx context.Context, userID, batchID, bookID string) (Batch, error) {
+	var result Batch
+	err := s.db.WithTx(ctx, func(tx storage.DBTX) error {
+		if err := s.lockBatch(ctx, tx, userID, batchID); err != nil {
+			return errors.Wrap(err, "claim import artifact")
+		}
+		var bookExists bool
+		if err := tx.QueryRowContext(ctx, storage.Rebind(s.dialect, `SELECT EXISTS(SELECT 1 FROM books WHERE id=?)`), bookID).Scan(&bookExists); err != nil {
+			return errors.Wrap(err, "check application book")
+		}
+		if !bookExists {
+			return errors.Wrap(ErrNotFound, "destination book not found")
+		}
+		state := applicationState{Status: BatchStatusApplying, ClaimID: uuid.NewString(), UpdatedAt: time.Now().UTC()}
+		res, err := tx.ExecContext(ctx, storage.Rebind(s.dialect, `INSERT INTO import_applications(batch_id,book_id,status,claim_id,updated_at)
+		VALUES (?,?,'applying',?,?) ON CONFLICT(batch_id,book_id) DO NOTHING`), batchID, bookID, state.ClaimID, state.UpdatedAt)
+		if err != nil {
+			return errors.Wrap(err, "claim book application")
+		}
+		count, err := res.RowsAffected()
+		if err != nil {
+			return errors.Wrap(err, "read application claim result")
+		}
+		if count != 1 {
+			return errors.Wrap(ErrConflict, "book application already claimed or applied")
+		}
+		batch, err := s.loadBatch(ctx, tx, userID, batchID)
+		if err != nil {
+			return errors.Wrap(err, "load claimed preview")
+		}
+		result = applicationView(batch, bookID, state, true)
+		return nil
+	})
+	if err != nil {
+		return Batch{}, errors.Wrap(err, "claim book application transaction")
+	}
+	return result, nil
+}
+
+// FinalizeApplied records commit metadata only for the exact private claim generation and book.
 func (s *SQLRepository) FinalizeApplied(ctx context.Context, request MarkAppliedRequest) (Batch, error) {
 	entryIDs, err := json.Marshal(request.EntryIDs)
 	if err != nil {
 		return Batch{}, errors.Wrap(err, "encode applied entry ids")
 	}
-	skipped, err := json.Marshal(cloneAppliedSkippedRows(request.SkippedRows))
+	skips, err := json.Marshal(cloneAppliedSkippedRows(request.SkippedRows))
 	if err != nil {
 		return Batch{}, errors.Wrap(err, "encode applied skipped rows")
 	}
-	now := time.Now().UTC()
-	query := storage.Rebind(s.dialect, `UPDATE import_batches SET status = 'applied', applied_book_id = ?, applied_entry_ids = ?, applied_skipped_rows = ?, applied_at = ?, updated_at = ? WHERE id = ? AND user_id = ? AND status = 'applying'`)
-	res, err := s.db.SQLDB().ExecContext(ctx, query, nullString(request.BookID), string(entryIDs), string(skipped), now, now, request.BatchID, request.Actor.UserID) //nolint:gosec // static query; every value is parameterized
-	if err != nil {
-		return Batch{}, errors.Wrap(err, "finalize import batch")
-	}
-	affected, err := res.RowsAffected()
-	if err != nil {
-		return Batch{}, errors.Wrap(err, "finalize rows affected")
-	}
-	if affected == 0 {
-		existing, loadErr := s.Batch(ctx, request.Actor.UserID, request.BatchID)
-		if loadErr != nil {
-			return Batch{}, loadErr
+	var result Batch
+	err = s.db.WithTx(ctx, func(tx storage.DBTX) error {
+		if err := s.lockBatch(ctx, tx, request.Actor.UserID, request.BatchID); err != nil {
+			return errors.Wrap(err, "finalize import artifact")
 		}
-		return Batch{}, errors.Wrapf(ErrConflict, "import batch is %s", existing.Status)
+		if request.ClaimID == "" {
+			return errors.Wrap(ErrConflict, "application claim is required")
+		}
+		now := time.Now().UTC()
+		res, err := tx.ExecContext(ctx, storage.Rebind(s.dialect, `UPDATE import_applications SET status='applied',claim_id='',applied_entry_ids=?,applied_skipped_rows=?,applied_at=?,updated_at=?
+		WHERE batch_id=? AND book_id=? AND status='applying' AND claim_id=?`), string(entryIDs), string(skips), now, now, request.BatchID, request.BookID, request.ClaimID)
+		if err != nil {
+			return errors.Wrap(err, "finalize book application")
+		}
+		count, err := res.RowsAffected()
+		if err != nil {
+			return errors.Wrap(err, "read application finalize result")
+		}
+		if count != 1 {
+			return errors.Wrap(ErrConflict, "import application claim does not match")
+		}
+		batch, err := s.loadBatch(ctx, tx, request.Actor.UserID, request.BatchID)
+		if err != nil {
+			return errors.Wrap(err, "load finalized preview")
+		}
+		state := applicationState{Status: BatchStatusApplied, EntryIDs: request.EntryIDs, SkippedRows: request.SkippedRows, AppliedAt: &now, UpdatedAt: now}
+		result = applicationView(batch, request.BookID, state, false)
+		return nil
+	})
+	if err != nil {
+		return Batch{}, errors.Wrap(err, "finalize book application transaction")
 	}
-	return s.Batch(ctx, request.Actor.UserID, request.BatchID)
+	return result, nil
 }
 
-// RevertToPreview atomically returns an applying batch to preview as the failed-apply
-// compensating action; it is idempotent (zero rows affected is not an error).
-func (s *SQLRepository) RevertToPreview(ctx context.Context, userID string, batchID string) error {
-	query := storage.Rebind(s.dialect, `UPDATE import_batches SET status = 'preview', updated_at = ? WHERE id = ? AND user_id = ? AND status = 'applying'`)
-	if _, err := s.db.SQLDB().ExecContext(ctx, query, time.Now().UTC(), batchID, userID); err != nil {
-		return errors.Wrap(err, "revert import batch")
-	}
-	return nil
+// RevertToPreview removes only the caller's in-flight generation, never a newer claim or a finalized application.
+func (s *SQLRepository) RevertToPreview(ctx context.Context, userID, batchID, bookID, claimID string) error {
+	return s.db.WithTx(ctx, func(tx storage.DBTX) error {
+		if err := s.lockBatch(ctx, tx, userID, batchID); err != nil {
+			return errors.Wrap(err, "revert import artifact")
+		}
+		res, err := tx.ExecContext(ctx, storage.Rebind(s.dialect, `DELETE FROM import_applications WHERE batch_id=? AND book_id=? AND status='applying' AND claim_id=?`), batchID, bookID, claimID)
+		if err != nil {
+			return errors.Wrap(err, "revert application claim")
+		}
+		count, err := res.RowsAffected()
+		if err != nil {
+			return errors.Wrap(err, "read application revert result")
+		}
+		if count == 0 {
+			state, err := s.application(ctx, tx, batchID, bookID)
+			if err != nil {
+				return errors.Wrap(err, "read unreverted application")
+			}
+			if state.Status == BatchStatusApplying {
+				return errors.Wrap(ErrConflict, "import application claim does not match")
+			}
+		}
+		return nil
+	})
 }
 
 // upsertBatchRow inserts or replaces the scalar batch row, keeping preview rows in import_rows.
@@ -245,24 +422,33 @@ func (s *SQLRepository) replaceRows(ctx context.Context, tx storage.DBTX, batch 
 
 // insertRows persists each preview row into import_rows, one row per PreviewRow.
 func (s *SQLRepository) insertRows(ctx context.Context, tx storage.DBTX, batch Batch) error {
-	for _, row := range batch.Rows {
-		data, err := json.Marshal(row)
-		if err != nil {
-			return errors.Wrap(err, "encode import row")
+	const chunkSize = 128
+	for start := 0; start < len(batch.Rows); start += chunkSize {
+		end := min(start+chunkSize, len(batch.Rows))
+		args := make([]any, 0, (end-start)*5)
+		for _, row := range batch.Rows[start:end] {
+			data, err := json.Marshal(row)
+			if err != nil {
+				return errors.Wrap(err, "encode import row")
+			}
+			args = append(args, batch.ID, row.RowNumber, string(data), len(row.Errors), batch.CreatedAt)
 		}
-		if _, err := tx.ExecContext(ctx, storage.Rebind(s.dialect, `
-			INSERT INTO import_rows (batch_id, row_number, data, error_count, created_at)
-			VALUES (?, ?, ?, ?, ?)`), batch.ID, row.RowNumber, string(data), len(row.Errors), batch.CreatedAt); err != nil {
-			return errors.Wrap(err, "insert import row")
-		}
+		query := storage.Rebind(s.dialect, `INSERT INTO import_rows (batch_id,row_number,data,error_count,created_at) VALUES `+strings.Repeat("(?,?,?,?,?),", end-start-1)+"(?,?,?,?,?)")
+		if _, err := tx.ExecContext(ctx, query, args...); err != nil {
+			return errors.Wrap(err, "insert import rows")
+		} //nolint:gosec // fixed SQL identifiers, bounded placeholders, all values parameterized
 	}
 	return nil
 }
 
 // loadRows returns the preview rows for a batch ordered by row_number.
 func (s *SQLRepository) loadRows(ctx context.Context, batchID string) ([]PreviewRow, error) {
+	return s.loadRowsWith(ctx, s.db.SQLDB(), batchID)
+}
+
+func (s *SQLRepository) loadRowsWith(ctx context.Context, runner storage.DBTX, batchID string) ([]PreviewRow, error) {
 	query := storage.Rebind(s.dialect, `SELECT data FROM import_rows WHERE batch_id = ? ORDER BY row_number ASC`)
-	rows, err := s.db.SQLDB().QueryContext(ctx, query, batchID) //nolint:gosec // static query; batch id is parameterized
+	rows, err := runner.QueryContext(ctx, query, batchID) //nolint:gosec // static query; batch id is parameterized
 	if err != nil {
 		return nil, errors.Wrap(err, "list import rows")
 	}

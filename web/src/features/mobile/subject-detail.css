@@ -1,0 +1,149 @@
+.subjectDetailPage {
+  display: grid;
+  align-content: start;
+  gap: var(--space-4);
+  width: min(100%, 720px);
+  margin-inline: auto;
+  padding-block: var(--space-3);
+  min-width: 0;
+}
+
+.subjectDetailHeader {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.subjectDetailBack {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: fit-content;
+  color: var(--ink-muted);
+  text-decoration: none;
+  font-size: var(--font-size-sm);
+  min-height: var(--tap-target);
+}
+
+.subjectDetailTitle {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+}
+
+.subjectDetailIcon {
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  border-radius: var(--radius-md);
+  background: var(--selection);
+  color: var(--selection-ink);
+  flex-shrink: 0;
+}
+
+.subjectDetailIdentity {
+  min-width: 0;
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+
+.subjectDetailIdentity p,
+.subjectDetailIdentity small {
+  color: var(--ink-muted);
+  font-size: var(--font-size-sm);
+  margin: 0;
+}
+
+.subjectDetailIdentity h1 {
+  color: var(--ink);
+  font-size: var(--font-size-2xl);
+  font-weight: var(--font-weight-semibold);
+  margin: 0;
+}
+
+.subjectDetailCard {
+  display: grid;
+  gap: var(--space-3);
+  background: var(--surface-raised);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: var(--space-4);
+  min-width: 0;
+}
+
+.subjectDetailFacts {
+  display: grid;
+  gap: 0;
+  margin: 0;
+}
+
+.subjectDetailFacts > div {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: var(--space-3);
+  align-items: center;
+  padding-block: var(--space-3);
+  border-bottom: 1px solid var(--border);
+}
+
+.subjectDetailFacts > div:last-child {
+  border-bottom: 0;
+}
+
+.subjectDetailFacts dt {
+  font-size: var(--font-size-sm);
+  color: var(--ink-muted);
+}
+
+.subjectDetailFacts dd {
+  font-weight: var(--font-weight-medium);
+  margin: 0;
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+
+.subjectDetailCard .bookMemberHint {
+  margin: 0;
+}
+
+.subjectDetailForm label {
+  display: grid;
+  gap: var(--space-2);
+  min-width: 0;
+  font-size: var(--font-size-sm);
+  color: var(--ink-muted);
+}
+
+.subjectDetailForm input,
+.subjectDetailForm .searchSelect {
+  width: 100%;
+  min-width: 0;
+  min-height: var(--tap-target);
+  padding-inline: var(--space-3);
+  color: var(--ink);
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+}
+
+.subjectDetailActions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}
+
+.subjectDetailActions > * {
+  flex: 1 1 auto;
+  text-decoration: none;
+}
+
+.subjectDetailArchive {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.subjectDetailPage .ui-button {
+  text-decoration: none;
+}

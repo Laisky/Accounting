@@ -223,6 +223,64 @@
     responses:
       "204": { $ref: "../openapi.yaml#/components/responses/Empty" }
       default: { $ref: "../openapi.yaml#/components/responses/Error" }
+/books/{bookID}/subjects:
+  get:
+    tags: [ledger]
+    description: List attribution subjects, including archived subjects, visible to a ledger member.
+    parameters:
+      - { $ref: "../openapi.yaml#/components/parameters/BookID" }
+      - { $ref: "../openapi.yaml#/components/parameters/Page" }
+      - { $ref: "../openapi.yaml#/components/parameters/PageSize" }
+    responses:
+      "200":
+        description: Paginated ledger subjects.
+        content:
+          application/json:
+            schema:
+              { $ref: "../openapi.yaml#/components/schemas/BookSubjectList" }
+      default: { $ref: "../openapi.yaml#/components/responses/Error" }
+  post:
+    tags: [ledger]
+    description: Create a subject as a ledger owner or administrator without granting membership.
+    parameters:
+      - { $ref: "../openapi.yaml#/components/parameters/BookID" }
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            {
+              $ref: "../openapi.yaml#/components/schemas/BookSubjectCreateRequest",
+            }
+    responses:
+      "201":
+        description: Created subject.
+        content:
+          application/json:
+            schema: { $ref: "../openapi.yaml#/components/schemas/BookSubject" }
+      default: { $ref: "../openapi.yaml#/components/responses/Error" }
+/books/{bookID}/subjects/{subjectID}:
+  patch:
+    tags: [ledger]
+    description: Change attribution settings as a ledger owner or administrator. Unlinking or archiving preserves historical entries.
+    parameters:
+      - { $ref: "../openapi.yaml#/components/parameters/BookID" }
+      - { $ref: "../openapi.yaml#/components/parameters/SubjectID" }
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            {
+              $ref: "../openapi.yaml#/components/schemas/BookSubjectUpdateRequest",
+            }
+    responses:
+      "200":
+        description: Updated subject.
+        content:
+          application/json:
+            schema: { $ref: "../openapi.yaml#/components/schemas/BookSubject" }
+      default: { $ref: "../openapi.yaml#/components/responses/Error" }
 /books/{bookID}/ledger/summary:
   get:
     tags: [ledger]
@@ -339,7 +397,7 @@
 /accounts/balances:
   get:
     tags: [ledger]
-    description: Owner-only native-currency projection over current ledger memberships.
+    description: Owner-only native-currency projection over all recorded movements in personal accounts; retained after ledger membership removal.
     responses:
       "200":
         description: Personal account balances
@@ -402,6 +460,7 @@
 /accounts/{accountID}/shares/{bookID}:
   delete:
     tags: [ledger]
+    description: The personal account owner may detach a convenience ledger association without altering historical postings or granting ledger access.
     parameters:
       [
         { $ref: "../openapi.yaml#/components/parameters/AccountID" },
@@ -421,6 +480,42 @@
             },
         }
       default: { $ref: "../openapi.yaml#/components/responses/Error" }
+/books/{bookID}/category-shortcuts:
+  get:
+    operationId: listCategoryShortcuts
+    summary: Rank up to 30 active leaf categories by all-time book entry count
+    tags: [Ledger]
+    parameters:
+      - in: path
+        name: bookID
+        required: true
+        schema: { type: string }
+      - in: query
+        name: direction
+        required: true
+        schema: { type: string, enum: [expense, income, all] }
+    responses:
+      "200":
+        description: Book-scoped category rankings, descending usage then sort order and ID.
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [items]
+              properties:
+                items:
+                  type: array
+                  maxItems: 30
+                  items:
+                    type: object
+                    required: [categoryId, count]
+                    properties:
+                      categoryId: { type: string }
+                      count: { type: integer, minimum: 0, format: int64 }
+      "400": { description: Invalid direction or scope }
+      "401": { description: Authentication required }
+      "403": { description: Book access denied }
+
 /books/{bookID}/categories:
   get:
     tags: [ledger]
@@ -509,6 +604,84 @@
             },
         }
       default: { $ref: "../openapi.yaml#/components/responses/Error" }
+/books/{bookID}/account-history:
+  get:
+    tags: [ledger]
+    parameters:
+      - { $ref: "../openapi.yaml#/components/parameters/BookID" }
+      - { name: account_id, in: query, required: true, schema: { type: string } }
+      - { name: currency, in: query, required: true, schema: { type: string } }
+      - { name: month, in: query, schema: { type: string }, description: "Selected UTC month (YYYY-MM) returns only paged rows; default includes overview and newest month." }
+      - { name: month_page, in: query, schema: { type: integer, minimum: 1, default: 1 } }
+      - { name: row_page, in: query, schema: { type: integer, minimum: 1, default: 1 } }
+    responses:
+      "200":
+        description: Exact account-native movement totals, at most 240 chart samples, 24 month aggregates and 50 raw selected-month rows.
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [incomeCents, expenseCents, unknownCount, chart, chartCount, months, monthCount, monthPage, month, rows, rowCount, rowPage]
+              properties:
+                incomeCents: { type: integer, format: int64 }
+                expenseCents: { type: integer, format: int64 }
+                unknownCount: { type: integer }
+                chartCount: { type: integer }
+                chart:
+                  type: array
+                  maxItems: 240
+                  items:
+                    type: object
+                    required: [occurredAt, deltaCents, balanceCents]
+                    properties:
+                      occurredAt: { type: string, format: date-time }
+                      deltaCents: { type: integer, format: int64, nullable: true }
+                      balanceCents: { type: integer, format: int64 }
+                months:
+                  type: array
+                  maxItems: 24
+                  items:
+                    type: object
+                    required: [id, incomeCents, expenseCents, endingBalanceCents, count]
+                    properties:
+                      id: { type: string }
+                      incomeCents: { type: integer, format: int64 }
+                      expenseCents: { type: integer, format: int64 }
+                      endingBalanceCents: { type: integer, format: int64 }
+                      count: { type: integer }
+                monthCount: { type: integer }
+                monthPage: { type: integer }
+                month: { type: string }
+                rows:
+                  type: array
+                  maxItems: 50
+                  items:
+                    type: object
+                    required: [entry, deltaCents, balanceCents]
+                    properties:
+                      entry: { $ref: "../openapi.yaml#/components/schemas/Entry" }
+                      deltaCents: { type: integer, format: int64, nullable: true }
+                      balanceCents: { type: integer, format: int64 }
+                rowCount: { type: integer }
+                rowPage: { type: integer }
+      default: { $ref: "../openapi.yaml#/components/responses/Error" }
+/books/{bookID}/entry-feed:
+  get:
+    tags: [ledger]
+    parameters:
+      - { $ref: "../openapi.yaml#/components/parameters/BookID" }
+      - { $ref: "../openapi.yaml#/components/parameters/PageSize" }
+      - name: cursor
+        in: query
+        schema: { type: string, maxLength: 2048 }
+        description: Opaque continuation from the preceding page.
+    responses:
+      "200":
+        description: Bounded entries in descending timestamp and ID order.
+        content:
+          application/json:
+            schema: { $ref: "../openapi.yaml#/components/schemas/EntryFeed" }
+      default: { $ref: "../openapi.yaml#/components/responses/Error" }
 /books/{bookID}/entries:
   get:
     tags: [ledger]
@@ -517,6 +690,14 @@
         { $ref: "../openapi.yaml#/components/parameters/BookID" },
         { $ref: "../openapi.yaml#/components/parameters/Page" },
         { $ref: "../openapi.yaml#/components/parameters/PageSize" },
+        { name: account_id, in: query, schema: { type: string }, description: Match source or destination account; newest first. },
+        { name: category_id, in: query, schema: { type: string }, description: Exact category ID and its direct child categories within the selected book. },
+        { name: subject_id, in: query, schema: { type: string }, description: Exact subject ID within the selected book. },
+        { name: merchant, in: query, schema: { type: string }, description: Exact merchant name. },
+        { name: tag, in: query, schema: { type: string }, description: Exact tag value. },
+        { name: query, in: query, schema: { type: string, maxLength: 200 }, description: Literal transaction search; matching results newest first. },
+        { name: occurred_from, in: query, schema: { type: string, format: date-time }, description: Inclusive occurrence timestamp. },
+        { name: occurred_before, in: query, schema: { type: string, format: date-time }, description: Exclusive occurrence timestamp. },
       ]
     responses:
       "200":
@@ -561,6 +742,26 @@
         }
       default: { $ref: "../openapi.yaml#/components/responses/Error" }
 /books/{bookID}/entries/{entryID}:
+  get:
+    tags: [ledger]
+    parameters:
+      [
+        { $ref: "../openapi.yaml#/components/parameters/BookID" },
+        { $ref: "../openapi.yaml#/components/parameters/EntryID" },
+      ]
+    responses:
+      "200":
+        {
+          description: Entry visible in the selected book,
+          content:
+            {
+              application/json:
+                {
+                  schema: { $ref: "../openapi.yaml#/components/schemas/Entry" },
+                },
+            },
+        }
+      default: { $ref: "../openapi.yaml#/components/responses/Error" }
   patch:
     tags: [ledger]
     parameters:
@@ -633,9 +834,29 @@
             },
         }
       default: { $ref: "../openapi.yaml#/components/responses/Error" }
+/books/{bookID}/imports/{batchID}/account-plan:
+  post:
+    tags: [imports]
+    description: Read-only plan scoped to the selected authorized ledger; already-imported counts come from its durable source identities, not other ledgers.
+    parameters:
+      - { $ref: "../openapi.yaml#/components/parameters/BookID" }
+      - { $ref: "../openapi.yaml#/components/parameters/BatchID" }
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema: { $ref: "../openapi.yaml#/components/schemas/ImportAccountPlanRequest" }
+    responses:
+      "200":
+        description: Read-only full-batch account review plan
+        content:
+          application/json:
+            schema: { $ref: "../openapi.yaml#/components/schemas/ImportAccountPlan" }
+      default: { $ref: "../openapi.yaml#/components/responses/Error" }
 /books/{bookID}/imports/{batchID}/apply:
   post:
     tags: [imports]
+    description: Independently apply the immutable uploader-owned preview to this authorized destination ledger. Exact same-ledger replay returns its stored receipt with no new writes.
     parameters:
       [
         { $ref: "../openapi.yaml#/components/parameters/BookID" },
@@ -656,7 +877,7 @@
     responses:
       "200":
         {
-          description: Import apply result,
+          description: Exact saved application receipt replay (zero newly imported),
           content:
             {
               application/json:
@@ -668,4 +889,66 @@
                 },
             },
         }
+      "201":
+        description: New destination-specific application receipt (including a distinct all-duplicate no-op)
+        content:
+          application/json:
+            schema: { $ref: "../openapi.yaml#/components/schemas/ImportApplyResponse" }
+      default: { $ref: "../openapi.yaml#/components/responses/Error" }
+
+/accounts/{accountID}:
+  patch:
+    tags: [ledger]
+    description: Atomically update an owned account name, type, group and enabled native currencies without changing historical balances.
+    parameters:
+      - { name: accountID, in: path, required: true, schema: { type: string } }
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema: { $ref: "../openapi.yaml#/components/schemas/AccountSettingsUpdateRequest" }
+    responses:
+      "200":
+        description: Updated account
+        content:
+          application/json:
+            schema: { $ref: "../openapi.yaml#/components/schemas/Account" }
+      default: { $ref: "../openapi.yaml#/components/responses/Error" }
+/accounts/{accountID}/currencies:
+  patch:
+    tags: [ledger]
+    description: Extend the owned account native currency set without removing historic currencies.
+    parameters:
+      - { name: accountID, in: path, required: true, schema: { type: string } }
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            {
+              $ref: "../openapi.yaml#/components/schemas/AccountCurrenciesUpdateRequest",
+            }
+    responses:
+      "200":
+        description: Updated account
+        content:
+          application/json:
+            schema: { $ref: "../openapi.yaml#/components/schemas/Account" }
+      default: { $ref: "../openapi.yaml#/components/responses/Error" }
+/books/{bookID}/categories/{categoryID}/account-usage:
+  get:
+    tags: [ledger]
+    description: Ten most used actor-owned source accounts for the exact active category, newest-independent deterministic count.
+    parameters:
+      - { name: bookID, in: path, required: true, schema: { type: string } }
+      - { name: categoryID, in: path, required: true, schema: { type: string } }
+    responses:
+      "200":
+        description: Account use counts descending, account ID ascending for equal counts
+        content:
+          application/json:
+            schema:
+              type: array
+              items:
+                { $ref: "../openapi.yaml#/components/schemas/AccountUsage" }
       default: { $ref: "../openapi.yaml#/components/responses/Error" }

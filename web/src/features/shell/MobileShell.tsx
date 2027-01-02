@@ -1,19 +1,21 @@
-import { Suspense, useEffect, useRef, useState } from 'react';
+import { useRouteQuery, withBook } from '@/lib/routeQuery';
+import { Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Outlet, useLocation, useNavigate } from 'react-router';
 import { AppErrorBoundary } from '@/components/AppErrorBoundary';
 import { LoadingOverlay } from '@/components/LoadingOverlay';
 import { Sheet } from '@/components/ui';
+import { NotificationToast } from '@/components/NotificationCenter';
 import { BookProvider, useBook } from '@/contexts/BookContext';
-import { NoticeProvider, useNotice } from '@/contexts/NoticeContext';
-import { SessionProvider } from '@/contexts/SessionContext';
+import { NoticeProvider } from '@/contexts/NoticeContext';
+import { SessionProvider, useSession } from '@/contexts/SessionContext';
 import { useThemeContext } from '@/contexts/ThemeContext';
-import { entryDetailTitle } from '@/features/mobile/entry-detail-utils';
+import { canMutateEntry, entryDetailTitle } from '@/features/mobile/entry-detail-utils';
 import { MobileBottomNav } from '@/features/mobile/MobileBottomNav';
 import { MobileWorkspaceHeader } from '@/features/mobile/MobileWorkspaceHeader';
 import { mobileRoutes, type MobileTab } from '@/features/mobile/mobile-workspace-utils';
 import { useAccountsQuery } from '@/hooks/useAccounts';
-import { useAllEntriesQuery, useRecentEntriesQuery } from '@/hooks/useEntries';
+import { useEntryDetail } from '@/hooks/useEntries';
 import { useGlobalShortcuts } from '@/hooks/useGlobalShortcuts';
 import { usePrepareStarterAccount } from '@/hooks/usePrepareStarterAccount';
 import type { AuthActor } from '@/lib/api/auth';
@@ -36,7 +38,7 @@ export function MobileShell({ actor, onLogout, runtimeConfig }: MobileShellProps
   return (
     <SessionProvider actor={actor} runtimeConfig={runtimeConfig} onLogout={onLogout}>
       <BookProvider>
-        <NoticeProvider>
+        <NoticeProvider key={actor.userId} userId={actor.userId}>
           <ShellFrame />
         </NoticeProvider>
       </BookProvider>
@@ -51,9 +53,9 @@ function ShellFrame() {
   const navigate = useNavigate();
   const { themeMode } = useThemeContext();
   const { selectedBook } = useBook();
-  const { error, status, undo, runUndo } = useNotice();
+  const { actor } = useSession();
   const chrome = useShellChrome();
-  const { accountDetailId, activeTab, entryDetailId, isSearchOpen, searchQuery } = chrome;
+  const { accountDetailId, activeTab, entryDetailId, entryEditMode, isSearchOpen, searchQuery } = chrome;
   const { prepare: prepareAccount } = usePrepareStarterAccount();
 
   const accountsQuery = useAccountsQuery();
@@ -61,28 +63,27 @@ function ShellFrame() {
     ? accountsQuery.data?.find((account) => account.id === accountDetailId)?.name
     : undefined;
 
-  // Resolve the header title from whichever entry cache already holds it: the recent feed
-  // that the home tab populated, then the shared full-ledger query for direct opens.
-  const recentEntriesQuery = useRecentEntriesQuery(selectedBook?.id);
-  const titleEntriesQuery = useAllEntriesQuery(selectedBook?.id, Boolean(entryDetailId));
-  const titleEntry = entryDetailId
-    ? (recentEntriesQuery.data?.entries.find((entry) => entry.id === entryDetailId) ??
-      titleEntriesQuery.data?.find((entry) => entry.id === entryDetailId))
-    : undefined;
+  // Header and routed detail share one exact row; ordinary routes never fetch a feed.
+  const { entry: titleEntry } = useEntryDetail(selectedBook?.id, entryDetailId ?? null);
   const entryTitle = entryDetailTitle(titleEntry, t('mobile.entryDetail.title'), t);
 
   const [isWorkspaceMenuOpen, setWorkspaceMenuOpen] = useState(false);
-  const [entryEditorOpenSignal, setEntryEditorOpenSignal] = useState(0);
+  const { params, patch } = useRouteQuery();
   const [processingLabel, setProcessingLabel] = useState('');
-  const [isShortcutsOpen, setShortcutsOpen] = useState(false);
+  const isShortcutsOpen = params.get('shortcuts') === '1';
+  function setShortcutsOpen(open: boolean) {
+    patch({ shortcuts: open ? '1' : null, book: selectedBook?.id ?? null });
+  }
   const contentRef = useRef<HTMLDivElement>(null);
 
   useGlobalShortcuts({
     onNewEntry: () => {
       closeMenu();
-      navigate('/record');
+      if (!entryEditMode) navigate(withBook('/record', selectedBook?.id));
     },
-    onSearch: () => handleOpenSearch(),
+    onSearch: () => {
+      if (!entryEditMode) handleOpenSearch();
+    },
     onShowHelp: () => setShortcutsOpen(true),
   });
 
@@ -92,9 +93,16 @@ function ShellFrame() {
     }
   }, [location.pathname]);
 
-  const isRecordEntryMode = !isSearchOpen && activeTab === 'record' && !accountDetailId && !entryDetailId;
+  const editExitRef = useRef<(() => void) | null>(null);
+  const registerEditExit = useCallback((exit: (() => void) | null) => {
+    editExitRef.current = exit;
+  }, []);
+  const isRecordEntryMode =
+    entryEditMode || (!isSearchOpen && activeTab === 'record' && !accountDetailId && !entryDetailId);
   const shellThemeClass = themeMode === 'system' ? '' : `mobileShellTheme${themeMode === 'dark' ? 'Dark' : 'Light'}`;
-  const canEditContext = Boolean(selectedBook);
+  const canEditContext = entryDetailId
+    ? canMutateEntry(selectedBook?.role, actor.userId, titleEntry)
+    : Boolean(selectedBook && selectedBook.role !== 'viewer');
   const editTargetLabel = entryDetailId ? t('mobile.menu.editEntry') : t('mobile.menu.editBook');
 
   function closeMenu() {
@@ -103,7 +111,7 @@ function ShellFrame() {
 
   function openTab(tab: MobileTab) {
     closeMenu();
-    navigate(mobileRoutes[tab]);
+    navigate(withBook(mobileRoutes[tab], selectedBook?.id));
   }
 
   function handleOpenSearch() {
@@ -111,25 +119,25 @@ function ShellFrame() {
     const search = searchQuery ? `?${new URLSearchParams({ query: searchQuery }).toString()}` : '';
     const returnTo =
       location.pathname === '/search' ? searchReturnTo(location.state) : location.pathname + location.search;
-    navigate({ pathname: '/search', search }, { state: returnTo ? { returnTo } : undefined });
+    navigate(withBook('/search' + search, selectedBook?.id), { state: returnTo ? { returnTo } : undefined });
   }
 
   function handleEditContext() {
     closeMenu();
     if (entryDetailId) {
-      setEntryEditorOpenSignal((current) => current + 1);
+      navigate(withBook('/entries/' + encodeURIComponent(entryDetailId) + '/edit', selectedBook?.id));
       return;
     }
 
-    navigate('/accounts');
+    navigate(withBook('/accounts?section=ledger', selectedBook?.id));
   }
 
-  const outletContext: ShellOutletContext = { entryEditorOpenSignal, setProcessing: setProcessingLabel };
+  const outletContext: ShellOutletContext = { setProcessing: setProcessingLabel, registerEditExit };
 
   return (
     <main className={`mobileShell ${shellThemeClass}`.trim()}>
       <section
-        className={`phoneFrame ${isRecordEntryMode ? 'phoneFrameRecord' : ''}`}
+        className={`phoneFrame ${isRecordEntryMode ? 'phoneFrameRecord' : ''}${entryEditMode ? ' phoneFrameEdit' : ''}`}
         aria-label={t('mobile.a11y.workspace')}
       >
         <MobileWorkspaceHeader
@@ -140,11 +148,16 @@ function ShellFrame() {
           isWorkspaceMenuOpen={isWorkspaceMenuOpen}
           onBackAccount={() => {
             closeMenu();
-            navigate('/accounts');
+            navigate(withBook('/accounts', selectedBook?.id));
           }}
           onBackEntry={() => {
             closeMenu();
-            navigate('/home');
+            if (entryEditMode) {
+              if (editExitRef.current) editExitRef.current();
+              else navigate(withBook('/entries/' + encodeURIComponent(entryDetailId ?? ''), selectedBook?.id));
+              return;
+            }
+            navigate(withBook('/home', selectedBook?.id));
           }}
           onCloseWorkspaceMenu={closeMenu}
           onEditContext={handleEditContext}
@@ -157,17 +170,7 @@ function ShellFrame() {
           onToggleWorkspaceMenu={() => setWorkspaceMenuOpen((current) => !current)}
         />
 
-        {error ? <p className="mobileNotice mobileNoticeError">{error}</p> : null}
-        {status ? (
-          <p className="mobileNotice">
-            <span>{status}</span>
-            {undo ? (
-              <button type="button" className="mobileNoticeUndo" onClick={runUndo}>
-                {t('common.undo')}
-              </button>
-            ) : null}
-          </p>
-        ) : null}
+        <NotificationToast />
 
         <div className={`mobileContent ${isRecordEntryMode ? 'mobileContentRecord' : ''}`} ref={contentRef}>
           <AppErrorBoundary label="route">
@@ -177,7 +180,7 @@ function ShellFrame() {
           </AppErrorBoundary>
         </div>
 
-        <MobileBottomNav activeTab={activeTab} onOpenTab={openTab} />
+        {!entryEditMode ? <MobileBottomNav activeTab={activeTab} onOpenTab={openTab} /> : null}
 
         <LoadingOverlay active={Boolean(processingLabel)} label={processingLabel} />
 

@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import { isImeKey } from '@/hooks/useImeKeyboardGuard';
 
 type Shortcuts = {
   onNewEntry: () => void;
@@ -21,7 +22,14 @@ function isTypingTarget(target: EventTarget | null): boolean {
 export function useGlobalShortcuts({ onNewEntry, onSearch, onShowHelp }: Shortcuts) {
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
-      if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey || isTypingTarget(event.target)) {
+      if (
+        isImeKey(event) ||
+        event.defaultPrevented ||
+        event.metaKey ||
+        event.ctrlKey ||
+        event.altKey ||
+        isTypingTarget(event.target)
+      ) {
         return;
       }
       if (event.key === 'n') {

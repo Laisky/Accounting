@@ -1,3 +1,4 @@
+import { fixtureReport } from './reportFixture';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router';
@@ -21,6 +22,7 @@ export const fixtureUser = {
   emailVerified: true,
   totpEnabled: false,
   baseCurrency: 'USD',
+  preferredDisplayCurrencies: ['CNY', 'USD', 'CAD'],
   createdAt: '2026-07-01T00:00:00Z',
   updatedAt: '2026-07-01T00:00:00Z',
 };
@@ -43,6 +45,7 @@ const fixtureAccount = {
   name: 'Cash',
   type: 'cash',
   currency: 'USD',
+  currencies: ['USD'],
   sharedBookIds: ['book-1'],
   openingBalanceCents: 0,
   createdAt: '2026-07-01T00:00:00Z',
@@ -87,10 +90,23 @@ export function setCurrentCategories(categories: (typeof fixtureCategory)[]) {
   currentCategories = categories;
 }
 
+const fixtureSubject = {
+  id: 'subject-1',
+  bookId: 'book-1',
+  name: 'Person',
+  linkedMemberUserId: 'user-1',
+  archived: false,
+  createdAt: fixtureBook.createdAt,
+  updatedAt: fixtureBook.updatedAt,
+};
+let currentSubjects = [fixtureSubject];
+
 const fixtureEntry = {
   id: 'entry-1',
   bookId: 'book-1',
   creatorUserId: 'user-1',
+  informational: false,
+  subjectId: 'subject-1',
   type: 'expense',
   accountId: 'account-1',
   categoryId: 'category-1',
@@ -105,6 +121,11 @@ const fixtureEntry = {
 };
 
 let currentEntry = fixtureEntry;
+
+export function setEditFixture(entry: Partial<typeof fixtureEntry>, subjects: Partial<typeof fixtureSubject>[] = []) {
+  currentEntry = { ...fixtureEntry, ...entry };
+  if (subjects.length) currentSubjects = subjects.map((subject) => ({ ...fixtureSubject, ...subject }));
+}
 let currentTotpEnabled = false;
 
 const fixtureCNYEntry = {
@@ -163,7 +184,7 @@ const fixtureImportBatch = {
     accounts: ['Cash'],
     categories: ['Dining'],
     currencies: ['USD'],
-    members: ['Self', 'Roommate'],
+    members: ['Self'],
     merchants: ['Market'],
     tags: ['food', 'work'],
   },
@@ -173,8 +194,35 @@ const fixtureImportBatch = {
   updatedAt: '2026-07-01T00:00:00Z',
 };
 
+// A list fixture uses the caller's requested page and returns the filtered total, just like the API.
+function paginate<Item>(items: Item[], params: URLSearchParams, defaultSize: number) {
+  const page = Number(params.get('page') ?? '1');
+  const pageSize = Number(params.get('page_size') ?? defaultSize);
+  if (!Number.isInteger(page) || page < 1 || !Number.isInteger(pageSize) || pageSize < 1 || pageSize > 100) {
+    throw new Error('Invalid test fixture pagination');
+  }
+  return { items: items.slice((page - 1) * pageSize, page * pageSize), page, pageSize, total: items.length };
+}
+
+function entryPeriod(entries: (typeof fixtureEntry)[], params: URLSearchParams) {
+  const from = params.get('occurred_from');
+  const before = params.get('occurred_before');
+  const min = from ? Date.parse(from) : -Infinity;
+  const max = before ? Date.parse(before) : Infinity;
+  if (Number.isNaN(min) || Number.isNaN(max) || max <= min) throw new Error('Invalid test fixture entry period');
+  return entries.filter((entry) => {
+    const occurred = Date.parse(entry.occurredAt);
+    const query = params.get('query')?.toLowerCase();
+    return occurred >= min && occurred < max && (!query || (entry.note ?? '').toLowerCase().includes(query));
+  });
+}
+
 // ledgerResponse receives a URL and request init and returns a mocked ledger API response when matched.
 export function ledgerResponse(url: string, init?: RequestInit): Response | null {
+  const { pathname, searchParams } = new URL(url, 'https://accounting.example.test');
+  // React Query now forwards cancellation to the entry fetches. A cancelled request must not
+  // return a successful fixture response; a new request will use its own signal.
+  init?.signal?.throwIfAborted();
   if (url === '/api/v1/books' || url === '/api/v1/books?page=1&page_size=50') {
     return response(init?.method === 'POST' ? currentBook : { items: [currentBook], page: 1, pageSize: 50, total: 1 });
   }
@@ -187,6 +235,26 @@ export function ledgerResponse(url: string, init?: RequestInit): Response | null
       updatedAt: '2026-07-01T01:00:00Z',
     };
     return response(currentBook);
+  }
+  if (pathname === '/api/v1/books/book-1/subjects' && !init?.method) {
+    return response(paginate(currentSubjects, searchParams, 100));
+  }
+  if (url === '/api/v1/books/book-1/subjects' && init?.method === 'POST') {
+    const body = JSON.parse(String(init.body ?? '{}'));
+    const subject = { ...fixtureSubject, ...body, id: 'subject-' + (currentSubjects.length + 1) };
+    currentSubjects = [...currentSubjects, subject];
+    return response(subject);
+  }
+  if (url.startsWith('/api/v1/books/book-1/subjects/') && init?.method === 'PATCH') {
+    const subjectId = url.split('/').pop();
+    const body = JSON.parse(String(init.body ?? '{}'));
+    const subject = {
+      ...currentSubjects.find((item) => item.id === subjectId),
+      ...body,
+      updatedAt: '2026-07-01T01:00:00Z',
+    };
+    currentSubjects = currentSubjects.map((item) => (item.id === subjectId ? subject : item));
+    return response(subject);
   }
   if (url === '/api/v1/books/book-1/members?page=1&page_size=50') {
     return response({ items: [fixtureBookMember], page: 1, pageSize: 50, total: 1 });
@@ -209,15 +277,32 @@ export function ledgerResponse(url: string, init?: RequestInit): Response | null
   if (url === '/api/v1/accounts/balances') {
     const accounts = [fixtureAccount, ...fixtureCreditAccounts, ...createdAccounts];
     return response(
-      accounts.map((account) => ({
-        accountId: account.id,
-        currency: account.currency,
-        knownBalanceCents: account.openingBalanceCents,
-        unresolvedLegs: 0,
-      })),
+      accounts.flatMap((account) =>
+        account.currencies.map((currency) => ({
+          accountId: account.id,
+          currency,
+          knownBalanceCents: currency === account.currency ? account.openingBalanceCents : 0,
+          unresolvedLegs: 0,
+        })),
+      ),
     );
   }
-  if (url === '/api/v1/accounts' || url === '/api/v1/accounts?page=1&page_size=50') {
+  if (pathname === '/api/v1/accounts/account-created' && init?.method === 'PATCH') {
+    const body = JSON.parse(String(init.body ?? '{}')) as {
+      name?: string;
+      type?: string;
+      groupId?: string;
+      currencies?: string[];
+    };
+    const account = createdAccounts.find((item) => item.id === 'account-created');
+    if (!account || (body.currencies && !account.currencies.every((currency) => body.currencies?.includes(currency)))) {
+      return new Response('{}', { status: 400 });
+    }
+    const updated = { ...account, ...body, currencies: body.currencies ?? account.currencies };
+    createdAccounts = createdAccounts.map((item) => (item.id === updated.id ? updated : item));
+    return response(updated);
+  }
+  if (pathname === '/api/v1/accounts') {
     if (init?.method === 'POST') {
       const body = JSON.parse(String(init.body ?? '{}')) as Partial<typeof fixtureAccount>;
       const account = {
@@ -226,6 +311,7 @@ export function ledgerResponse(url: string, init?: RequestInit): Response | null
         name: body.name ?? fixtureAccount.name,
         type: body.type ?? fixtureAccount.type,
         currency: body.currency ?? fixtureAccount.currency,
+        currencies: body.currencies ?? [body.currency ?? fixtureAccount.currency],
         openingBalanceCents: body.openingBalanceCents ?? 0,
       };
       createdAccounts = [account];
@@ -233,9 +319,29 @@ export function ledgerResponse(url: string, init?: RequestInit): Response | null
     }
 
     const accounts = [fixtureAccount, ...fixtureCreditAccounts, ...createdAccounts];
-    return response({ items: accounts, page: 1, pageSize: 50, total: accounts.length });
+    return response(paginate(accounts, searchParams, 50));
   }
-  if (url === '/api/v1/books/book-1/categories' || url === '/api/v1/books/book-1/categories?page=1&page_size=50') {
+  if (pathname.startsWith('/api/v1/books/book-1/categories/') && pathname.endsWith('/account-usage')) {
+    return response([{ accountId: fixtureAccount.id, count: 1 }]);
+  }
+  if (pathname === '/api/v1/books/book-1/category-shortcuts') {
+    const direction = new URL(url, 'http://localhost').searchParams.get('direction');
+    const parents = new Set(
+      currentCategories.filter((category) => !category.archived).map((category) => category.parentId),
+    );
+    return response({
+      items: currentCategories
+        .filter(
+          (category) =>
+            !category.archived &&
+            !parents.has(category.id) &&
+            (direction === 'all' || direction === category.direction),
+        )
+        .map((category) => ({ categoryId: category.id, count: 0 }))
+        .slice(0, 30),
+    });
+  }
+  if (pathname === '/api/v1/books/book-1/categories') {
     if (init?.method === 'POST') {
       const body = JSON.parse(String(init.body ?? '{}')) as Partial<typeof fixtureCategory>;
       const category = {
@@ -249,7 +355,7 @@ export function ledgerResponse(url: string, init?: RequestInit): Response | null
       return response(category);
     }
 
-    return response({ items: currentCategories, page: 1, pageSize: 50, total: currentCategories.length });
+    return response(paginate(currentCategories, searchParams, 100));
   }
   if (url.startsWith('/api/v1/books/book-1/categories/') && init?.method === 'PATCH') {
     const categoryId = url.split('/').pop();
@@ -261,6 +367,18 @@ export function ledgerResponse(url: string, init?: RequestInit): Response | null
     };
     currentCategories = currentCategories.map((item) => (item.id === category.id ? category : item));
     return response(category);
+  }
+  if (url === '/api/v1/books/book-1/imports/import-batch-1/account-plan' && init?.method === 'POST') {
+    return response({
+      requirements: [],
+      accounts: [],
+      unresolvedCount: 0,
+      candidateCount: 1,
+      alreadyImportedCount: 0,
+      automaticRefundCount: 0,
+      informationalZeroCount: 0,
+      automaticTransferCount: 0,
+    });
   }
   if (url === '/api/v1/books/book-1/imports/import-batch-1/apply' && init?.method === 'POST') {
     const importedEntry = {
@@ -276,9 +394,48 @@ export function ledgerResponse(url: string, init?: RequestInit): Response | null
       bookId: 'book-1',
       status: 'applied',
       importedCount: 1,
+      newlyImportedCount: 1,
+      replayed: false,
       skippedCount: 0,
+      automaticRefundCount: 0,
+      informationalZeroCount: 0,
+      automaticTransferCount: 0,
       entries: [importedEntry],
     });
+  }
+  if (pathname === '/api/v1/books/book-1/ledger/summary') {
+    return response({
+      currency: 'USD',
+      balanceCents: 0,
+      netExpenseCents: 0,
+      entryCount: 1,
+      informationalCount: 0,
+      unknownValuationCount: 0,
+    });
+  }
+  if (url.startsWith('/api/v1/books/book-1/entry-feed?')) {
+    return response({ entries: [currentEntry] });
+  }
+  if (pathname === '/api/v1/books/book-1/report') {
+    return response(
+      fixtureReport(
+        [currentEntry, fixtureCNYEntry],
+        {
+          from: searchParams.get('from')!,
+          before: searchParams.get('before')!,
+          currency: searchParams.get('currency')!,
+          dimension: searchParams.get('dimension')!,
+          subject: searchParams.get('subject') ?? '',
+          page: Number(searchParams.get('page') ?? 1),
+        },
+        currentCategories as import('@/lib/api/ledger').Category[],
+        [fixtureAccount, ...fixtureCreditAccounts, ...createdAccounts].map((account) => ({
+          ...account,
+          name: account.name ?? '',
+        })),
+        currentSubjects,
+      ),
+    );
   }
   if (url.startsWith('/api/v1/books/book-1/entries')) {
     if (init?.method === 'POST') {
@@ -295,10 +452,21 @@ export function ledgerResponse(url: string, init?: RequestInit): Response | null
     if (init?.method === 'DELETE') {
       return response({ status: 'ok' });
     }
-    if (url.includes('page_size=100')) {
-      return response({ entries: [currentEntry, fixtureCNYEntry], page: 1, pageSize: 100, total: 2 });
+    if (pathname === '/api/v1/books/book-1/entries/' + currentEntry.id && !init?.method) {
+      return response(currentEntry);
     }
-    return response({ entries: [currentEntry], page: 1, pageSize: 20, total: 1 });
+    if (pathname === '/api/v1/books/book-1/entries/' + fixtureCNYEntry.id && !init?.method) {
+      return response(fixtureCNYEntry);
+    }
+    if (pathname === '/api/v1/books/book-1/entries' && !init?.method) {
+      const { items: entries, ...page } = paginate(
+        entryPeriod([currentEntry, fixtureCNYEntry], searchParams),
+        searchParams,
+        100,
+      );
+      return response({ entries, ...page });
+    }
+    return null;
   }
 
   return null;
@@ -334,7 +502,7 @@ export function renderApp(path = '/') {
 export async function openRecordTab() {
   const nav = await screen.findByRole('navigation', { name: 'Main navigation' });
   fireEvent.click(within(nav).getByRole('button', { name: 'Record' }));
-  return screen.findByRole('region', { name: 'Record entry' });
+  return screen.findByRole('region', { name: 'Record transaction' });
 }
 
 // openMeIndex clicks the bottom Me navigation item and waits for the compact settings index.
@@ -371,6 +539,7 @@ export function installAppTestFetchMock() {
   createdAccounts = [];
   currentCategories = [fixtureCategory];
   currentEntry = fixtureEntry;
+  currentSubjects = [fixtureSubject];
   currentTotpEnabled = false;
   vi.stubGlobal(
     'fetch',
@@ -430,6 +599,9 @@ export function installAppTestFetchMock() {
       if (url === '/api/v1/users/me') {
         return Promise.resolve(response({ user: fixtureUser }));
       }
+      if (url === '/api/v1/auth/passkeys?page=1&page_size=20') {
+        return Promise.resolve(response({ items: [], page: 1, pageSize: 20, total: 0 }));
+      }
       if (url === '/api/v1/auth/totp/status') {
         return Promise.resolve(response({ enabled: currentTotpEnabled }));
       }
@@ -467,7 +639,15 @@ export function installAppTestFetchMock() {
 
       return Promise.resolve({
         ok: true,
-        json: () => Promise.resolve({ balanceCents: 12500, currency: 'USD', entryCount: 3 }),
+        json: () =>
+          Promise.resolve({
+            balanceCents: 12500,
+            currency: 'USD',
+            entryCount: 3,
+            netExpenseCents: 0,
+            informationalCount: 0,
+            unknownValuationCount: 0,
+          }),
       });
     }),
   );

@@ -6,6 +6,9 @@ type Schemas = components['schemas'];
 export type LedgerSummary = Schemas['LedgerSummary'];
 export type BookListItem = Schemas['BookListItem'];
 export type BookMember = Schemas['BookMember'];
+export type BookSubject = Schemas['BookSubject'];
+export type BookSubjectCreateInput = Schemas['BookSubjectCreateRequest'];
+export type BookSubjectUpdateInput = Schemas['BookSubjectUpdateRequest'];
 export type BookMemberCreateInput = Schemas['BookMemberCreateRequest'];
 export type BookMemberRole = Schemas['BookMemberRoleUpdateRequest']['role'];
 export type AccountGroup = Schemas['AccountGroup'];
@@ -17,33 +20,60 @@ export async function fetchAccountBalances(signal?: AbortSignal): Promise<Accoun
 }
 export type Category = Schemas['Category'];
 export type Entry = Schemas['Entry'];
+export type TransferLegs = Schemas['TransferLegs'];
 export type ExchangeRate = Schemas['ExchangeRate'];
-export type EntryList = Schemas['EntryList'];
+type EntryList = Schemas['EntryList'];
+export type EntryFeed = Schemas['EntryFeed'];
 export type EntryUpdateInput = Schemas['EntryUpdateRequest'];
 export type CategoryCreateInput = Schemas['CategoryCreateRequest'];
 export type CategoryUpdateInput = Schemas['CategoryUpdateRequest'];
 export type AccountGroupUpdateInput = Schemas['AccountGroupUpdateRequest'];
 
 export const emptyLedgerSummary: LedgerSummary = {
+  netExpenseCents: 0,
+  informationalCount: 0,
+  unknownValuationCount: 0,
   balanceCents: 0,
   currency: 'USD',
   entryCount: 0,
 };
 
-// fetchLedgerSummary receives an AbortSignal, loads the ledger summary API, and returns parsed summary data.
-export async function fetchLedgerSummary(signal: AbortSignal): Promise<LedgerSummary> {
-  return apiRequest<LedgerSummary>('/api/v1/ledger/summary', { signal });
+// Fetch the selected actor-authorized ledger's bounded native aggregate, without raw entries.
+export async function fetchBookSummary(bookId: string, signal: AbortSignal): Promise<LedgerSummary> {
+  return apiRequest<LedgerSummary>(`/api/v1/books/${encodeURIComponent(bookId)}/ledger/summary`, { signal });
 }
 
-// fetchBooks receives no parameters, loads visible books, and returns role-aware book metadata.
-export async function fetchBooks(): Promise<BookListItem[]> {
-  const list = await apiRequest<Schemas['BookList']>('/api/v1/books?page=1&page_size=50');
-  return list.items;
+// fetchBookMonthSummary loads the complete UTC calendar-month summary, independently of feed pagination.
+export async function fetchBookMonthSummary(
+  bookId: string,
+  firstDay: string,
+  lastDay: string,
+  signal?: AbortSignal,
+): Promise<LedgerSummary> {
+  const params = new URLSearchParams({ start_date: firstDay, end_date: lastDay });
+  return apiRequest<LedgerSummary>(`/api/v1/books/${encodeURIComponent(bookId)}/ledger/summary?${params}`, { signal });
+}
+
+// Small reference lists are intentionally complete and share a cancellable cache.
+async function fetchReferencePages<T>(path: string, signal?: AbortSignal): Promise<T[]> {
+  const items: T[] = [];
+  for (let page = 1; ; page++) {
+    const response = await apiRequest<{ items: T[]; total: number }>(path + '?page=' + page + '&page_size=50', {
+      signal,
+    });
+    items.push(...response.items);
+    if (items.length >= response.total) return items;
+    if (!response.items.length) throw new Error('Incomplete reference list');
+  }
+}
+
+export async function fetchBooks(signal?: AbortSignal): Promise<BookListItem[]> {
+  return fetchReferencePages('/api/v1/books', signal);
 }
 
 // fetchExchangeRates receives no parameters and returns supported USD-relative exchange rates.
-export async function fetchExchangeRates(): Promise<ExchangeRate[]> {
-  return apiRequest<ExchangeRate[]>('/api/v1/exchange-rates');
+export async function fetchExchangeRates(signal?: AbortSignal): Promise<ExchangeRate[]> {
+  return apiRequest<ExchangeRate[]>('/api/v1/exchange-rates', { signal });
 }
 
 // createBook receives book settings and returns the created role-aware book.
@@ -59,12 +89,31 @@ export async function updateBook(
   return apiRequest<BookListItem>(`/api/v1/books/${encodeURIComponent(bookId)}`, { method: 'PATCH', body: input });
 }
 
-// fetchBookMembers receives a book id and returns explicit members for that book.
-export async function fetchBookMembers(bookId: string): Promise<BookMember[]> {
-  const list = await apiRequest<Schemas['BookMemberList']>(
-    `/api/v1/books/${encodeURIComponent(bookId)}/members?page=1&page_size=50`,
+// Members and archived subjects remain available to label historical transactions.
+export async function fetchBookMembers(bookId: string, signal?: AbortSignal): Promise<BookMember[]> {
+  return fetchReferencePages('/api/v1/books/' + encodeURIComponent(bookId) + '/members', signal);
+}
+
+export async function fetchBookSubjects(bookId: string, signal?: AbortSignal): Promise<BookSubject[]> {
+  return fetchReferencePages('/api/v1/books/' + encodeURIComponent(bookId) + '/subjects', signal);
+}
+
+export async function createBookSubject(bookId: string, input: BookSubjectCreateInput): Promise<BookSubject> {
+  return apiRequest<BookSubject>('/api/v1/books/' + encodeURIComponent(bookId) + '/subjects', {
+    method: 'POST',
+    body: input,
+  });
+}
+
+export async function updateBookSubject(
+  bookId: string,
+  subjectId: string,
+  input: BookSubjectUpdateInput,
+): Promise<BookSubject> {
+  return apiRequest<BookSubject>(
+    '/api/v1/books/' + encodeURIComponent(bookId) + '/subjects/' + encodeURIComponent(subjectId),
+    { method: 'PATCH', body: input },
   );
-  return list.items;
 }
 
 // addBookMember receives an existing user's UID and role and returns the membership.
@@ -90,10 +139,9 @@ export async function removeBookMember(bookId: string, userId: string): Promise<
   });
 }
 
-// fetchAccountGroups receives no parameters and returns account groups owned by the actor.
-export async function fetchAccountGroups(): Promise<AccountGroup[]> {
-  const list = await apiRequest<Schemas['AccountGroupList']>('/api/v1/accounts/groups?page=1&page_size=50');
-  return list.items;
+// Complete actor-owned account group metadata drives local account pickers.
+export async function fetchAccountGroups(signal?: AbortSignal): Promise<AccountGroup[]> {
+  return fetchReferencePages('/api/v1/accounts/groups', signal);
 }
 
 // createAccountGroup receives a name and returns the created account group.
@@ -109,10 +157,9 @@ export async function updateAccountGroup(groupId: string, input: AccountGroupUpd
   });
 }
 
-// fetchAccounts receives no parameters and returns accounts owned by the actor.
-export async function fetchAccounts(): Promise<Account[]> {
-  const list = await apiRequest<Schemas['AccountList']>('/api/v1/accounts?page=1&page_size=50');
-  return list.items;
+// Account selectors use complete actor-owned data, not one server page.
+export async function fetchAccounts(signal?: AbortSignal): Promise<Account[]> {
+  return fetchReferencePages('/api/v1/accounts', signal);
 }
 
 // createAccount receives account settings and returns the created personal account.
@@ -123,12 +170,32 @@ export async function createAccount(input: Schemas['AccountCreateRequest']): Pro
   });
 }
 
+export type CategoryShortcutDirection = 'expense' | 'income' | 'all';
+export type CategoryUsage = { categoryId: string; count: number };
+
+export async function fetchCategoryShortcuts(
+  bookId: string,
+  direction: CategoryShortcutDirection,
+  signal?: AbortSignal,
+): Promise<CategoryUsage[]> {
+  const response = await apiRequest<{ items: CategoryUsage[] }>(
+    `/api/v1/books/${encodeURIComponent(bookId)}/category-shortcuts?direction=${direction}`,
+    { signal },
+  );
+  return response.items;
+}
+
 // fetchCategories receives a book id and returns categories visible in that book.
 export async function fetchCategories(bookId: string): Promise<Category[]> {
-  const list = await apiRequest<Schemas['CategoryList']>(
-    `/api/v1/books/${encodeURIComponent(bookId)}/categories?page=1&page_size=50`,
-  );
-  return list.items;
+  const categories: Category[] = [];
+  for (let page = 1; ; page++) {
+    const list = await apiRequest<Schemas['CategoryList']>(
+      `/api/v1/books/${encodeURIComponent(bookId)}/categories?page=${page}&page_size=100`,
+    );
+    categories.push(...list.items);
+    if (categories.length >= list.total) return categories;
+    if (list.items.length === 0) throw new Error('Incomplete category page');
+  }
 }
 
 // createCategory receives category settings and returns the created category.
@@ -154,28 +221,42 @@ export async function updateCategory(
   );
 }
 
-// fetchEntries receives a book id and returns the first page of entries for transaction review.
-export async function fetchEntries(bookId: string): Promise<EntryList> {
-  return apiRequest<EntryList>(`/api/v1/books/${encodeURIComponent(bookId)}/entries?page=1&page_size=20`);
+// fetchEntries returns a bounded newest-first feed page.
+export async function fetchEntries(
+  bookId: string,
+  pageSize: number,
+  cursor?: string,
+  signal?: AbortSignal,
+): Promise<EntryFeed> {
+  const query = new URLSearchParams({ page_size: String(pageSize) });
+  if (cursor) query.set('cursor', cursor);
+  return apiRequest<EntryFeed>(`/api/v1/books/${encodeURIComponent(bookId)}/entry-feed?${query}`, { signal });
 }
 
-// fetchAllEntries receives a book id and loads every entry page for complete reporting.
-export async function fetchAllEntries(bookId: string): Promise<Entry[]> {
-  const pageSize = 100;
-  const entries: Entry[] = [];
-  let page = 1;
-  let total: number;
+export type EntityFilters = { categoryId?: string; subjectId?: string; merchant?: string; tag?: string };
 
-  do {
-    const list = await apiRequest<EntryList>(
-      `/api/v1/books/${encodeURIComponent(bookId)}/entries?page=${page}&page_size=${pageSize}`,
-    );
-    entries.push(...list.entries);
-    total = list.total;
-    page += 1;
-  } while (entries.length < total);
+export async function searchEntries(
+  bookId: string,
+  query: string,
+  page: number,
+  signal?: AbortSignal,
+  accountId?: string,
+  filters: EntityFilters = {},
+): Promise<EntryList> {
+  const params = new URLSearchParams({ query, page: String(page), page_size: '50' });
+  if (accountId) params.set('account_id', accountId);
+  if (filters.categoryId) params.set('category_id', filters.categoryId);
+  if (filters.subjectId) params.set('subject_id', filters.subjectId);
+  if (filters.merchant) params.set('merchant', filters.merchant);
+  if (filters.tag) params.set('tag', filters.tag);
+  return apiRequest<EntryList>(`/api/v1/books/${encodeURIComponent(bookId)}/entries?${params}`, { signal });
+}
 
-  return entries;
+// Fetch one routed entry without enumerating the ledger.
+export async function fetchEntry(bookId: string, entryId: string, signal?: AbortSignal): Promise<Entry> {
+  return apiRequest<Entry>(`/api/v1/books/${encodeURIComponent(bookId)}/entries/${encodeURIComponent(entryId)}`, {
+    signal,
+  });
 }
 
 // createEntry receives entry details and returns the stored book entry.
@@ -196,4 +277,26 @@ export async function deleteEntry(bookId: string, entryId: string): Promise<void
   await apiRequest<void>(`/api/v1/books/${encodeURIComponent(bookId)}/entries/${encodeURIComponent(entryId)}`, {
     method: 'DELETE',
   });
+}
+
+// updateAccountSettings atomically updates owned settings and extends native currencies.
+export async function updateAccountSettings(
+  accountId: string,
+  input: Schemas['AccountSettingsUpdateRequest'],
+): Promise<Account> {
+  return apiRequest<Account>(`/api/v1/accounts/${encodeURIComponent(accountId)}`, { method: 'PATCH', body: input });
+}
+
+export type AccountUsage = Schemas['AccountUsage'];
+
+// fetchCategoryAccountUsage returns the ten most used visible accounts for the exact selected category.
+export async function fetchCategoryAccountUsage(
+  bookId: string,
+  categoryId: string,
+  signal?: AbortSignal,
+): Promise<AccountUsage[]> {
+  return apiRequest<AccountUsage[]>(
+    `/api/v1/books/${encodeURIComponent(bookId)}/categories/${encodeURIComponent(categoryId)}/account-usage`,
+    { signal },
+  );
 }

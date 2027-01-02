@@ -14,6 +14,8 @@
     },
     "cashflow": "キャッシュフロー",
     "conversionIssue": "{{value}} 件の記帳は、基準通貨の合計に表示するために為替レートが必要です。",
+    "informationalExcluded": "資金移動のない履歴記録 {{value}} 件は集計対象外です。",
+    "unvaluedTransfers": "換算額不明の振替が {{value}} 件あります。元の通貨の資金移動は記録され、収支集計には含まれません。",
     "donut": {
       "desc": "{{value}} 個のランク付けされたスライス、合計 {{amount}}。",
       "empty": "このレポート期間に記帳はありません。",
@@ -24,7 +26,9 @@
       "book": "帳簿",
       "flow": "フロー",
       "period": "期間",
-      "total": "合計"
+      "total": "合計",
+      "subject": "記帳対象",
+      "allSubjects": "すべての対象"
     },
     "flow": {
       "balance": "残高"
@@ -36,7 +40,8 @@
       "noTag": "タグなし",
       "other": "その他",
       "unassignedAccount": "未割り当ての口座",
-      "uncategorized": "未分類"
+      "uncategorized": "未分類",
+      "unknownSubject": "不明な対象"
     },
     "loading": "レポートを読み込み中。",
     "member": {
@@ -60,7 +65,8 @@
       "merchant": "取引先",
       "subcategory": "サブカテゴリ",
       "tag": "タグ",
-      "trend": "トレンド"
+      "trend": "トレンド",
+      "subject": "記帳対象"
     },
     "timeMode": {
       "month": "月",
@@ -79,6 +85,15 @@
       "range": "範囲 {{low}} から {{high}}",
       "scrubber": "期間別にキャッシュフローの推移を確認",
       "summary": "トレンドサマリー"
-    }
+    },
+    "subject": {
+      "expense": "対象別支出",
+      "income": "対象別収入",
+      "balance": "対象別収支",
+      "total": "合計"
+    },
+    "retry": "再試行",
+    "emptyPeriod": "{{period}} に取引がありません。別の期間を選ぶか、月次・年次を切り替えてください。",
+    "latestPeriod": "最新の取引期間へ移動（{{period}}）"
   }
 }

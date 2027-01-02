@@ -21,6 +21,11 @@
   backdrop-filter: blur(2px);
 }
 
+.loadingOverlayViewport {
+  position: fixed;
+  z-index: 100;
+}
+
 .loadingOverlayCard {
   display: flex;
   flex-direction: column;

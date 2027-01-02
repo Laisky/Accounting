@@ -1,3 +1,4 @@
+import { SearchSelect } from '@/components/ui/SearchSelect';
 import {
   Check,
   ChevronLeft,
@@ -12,12 +13,16 @@ import {
 } from 'lucide-react';
 import { type FormEvent, type ReactNode, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { normalizeImeNumber, useImeInput } from '@/hooks/useImeInput';
+import { useNotice } from '@/contexts/NoticeContext';
+import { Timestamp } from '@/components/Timestamp';
 import { LanguageSelector } from '@/components/LanguageSelector';
+import { isNewPasswordLengthValid } from '@/lib/password-length';
 import { useAuditEventsQuery } from '@/hooks/useAudit';
 import { confirmPasswordReset, requestPasswordReset, type AuthActor } from '@/lib/api/auth';
 import { emptyRuntimeConfig, type RuntimeConfig } from '@/lib/api/runtimeConfig';
 import { copyToClipboard } from '@/lib/clipboard';
-import { supportedCurrencies } from '@/lib/money';
+import { displayCurrencies } from '@/lib/money';
 import { PasskeySettingsView } from './PasskeySettingsView';
 import { TotpSettingsView } from './TotpSettingsView';
 import { type MeSection } from './mobile-workspace-utils';
@@ -26,6 +31,8 @@ import './me-view.css';
 type MeViewProps = {
   actor: AuthActor;
   baseCurrency: string;
+  preferredDisplayCurrencies: string[];
+  onUpdatePreferredCurrencies: (currencies: string[]) => void;
   isLoggingOut: boolean;
   isProfileSaving: boolean;
   meSection: MeSection;
@@ -42,6 +49,8 @@ type MeViewProps = {
 export function MeView({
   actor,
   baseCurrency,
+  preferredDisplayCurrencies,
+  onUpdatePreferredCurrencies,
   isLoggingOut,
   isProfileSaving,
   meSection,
@@ -118,7 +127,9 @@ export function MeView({
                 {activityEvents.slice(0, 12).map((event) => (
                   <li key={event.id}>
                     <span className="meActivityAction">{event.action.replace('.', ' / ')}</span>
-                    <time dateTime={event.createdAt}>{formatAuditTime(event.createdAt)}</time>
+                    <Timestamp value={event.createdAt} focusable>
+                      {formatAuditTime(event.createdAt)}
+                    </Timestamp>
                   </li>
                 ))}
               </ul>
@@ -135,18 +146,45 @@ export function MeView({
               <b>{t('mobile.me.primaryCurrency')}</b>
               <small>{t('mobile.me.primaryCurrencyHint')}</small>
             </span>
-            <select
+            <SearchSelect
+              aria-label={t('mobile.me.primaryCurrency')}
               value={baseCurrency}
               disabled={isProfileSaving}
               onChange={(event) => onUpdateBaseCurrency(event.target.value)}
             >
-              {supportedCurrencies.map((currency) => (
+              {preferredDisplayCurrencies.map((currency) => (
                 <option key={currency} value={currency}>
                   {currency}
                 </option>
               ))}
-            </select>
+            </SearchSelect>
           </label>
+          <fieldset className="meCurrencyPreferences" disabled={isProfileSaving}>
+            <legend>{t('mobile.fx.preferredCurrencies')}</legend>
+            <small>{t('mobile.fx.preferredHint')}</small>
+            <div className="meCurrencyOptions">
+              {displayCurrencies.map((currency) => {
+                const selected = preferredDisplayCurrencies.includes(currency);
+                return (
+                  <label key={currency}>
+                    <input
+                      type="checkbox"
+                      checked={selected}
+                      disabled={selected && preferredDisplayCurrencies.length === 1}
+                      onChange={() =>
+                        onUpdatePreferredCurrencies(
+                          selected
+                            ? preferredDisplayCurrencies.filter((code) => code !== currency)
+                            : [...preferredDisplayCurrencies, currency],
+                        )
+                      }
+                    />
+                    {currency}
+                  </label>
+                );
+              })}
+            </div>
+          </fieldset>
           <LanguageSelector className="meLanguageRow" />
         </section>
 
@@ -213,7 +251,7 @@ function MeIndexButton({
   title: string;
 }) {
   return (
-    <button type="button" className="meNavRow meIndexButton" onClick={onClick}>
+    <button type="button" className="meNavRow meIndexButton" data-action-hint={title} onClick={onClick}>
       <span className="meNavIcon" aria-hidden="true">
         {icon}
       </span>
@@ -276,16 +314,16 @@ function MeIdentity({
 function PasswordSettingsView({ email }: { email: string }) {
   const { t } = useTranslation();
   const [resetCode, setResetCode] = useState('');
+  const resetCodeInput = useImeInput(resetCode, (raw) => setResetCode(normalizeImeNumber(raw)));
   const [newPassword, setNewPassword] = useState('');
-  const [status, setStatus] = useState('');
+  const { notifyStatus: setStatus } = useNotice();
   const [error, setError] = useState('');
   const [isBusy, setIsBusy] = useState(false);
-  const canConfirm = Boolean(resetCode.trim()) && Boolean(newPassword.trim()) && !isBusy;
+  const canConfirm = Boolean(resetCode.trim()) && Boolean(newPassword) && !isBusy;
 
   // handleRequestReset receives no parameters and requests a password reset code for the signed-in account.
   async function handleRequestReset() {
     setIsBusy(true);
-    setStatus('');
     setError('');
     try {
       await requestPasswordReset(email);
@@ -303,9 +341,12 @@ function PasswordSettingsView({ email }: { email: string }) {
     if (!canConfirm) {
       return;
     }
+    if (!isNewPasswordLengthValid(newPassword)) {
+      setError(t('auth.error.passwordLength'));
+      return;
+    }
 
     setIsBusy(true);
-    setStatus('');
     setError('');
     try {
       await confirmPasswordReset(email, resetCode.trim(), newPassword);
@@ -338,13 +379,7 @@ function PasswordSettingsView({ email }: { email: string }) {
       <form className="passwordResetForm" onSubmit={handleConfirmReset}>
         <label className="mobileField">
           <span>{t('auth.fields.resetCode')}</span>
-          <input
-            type="text"
-            value={resetCode}
-            inputMode="numeric"
-            autoComplete="one-time-code"
-            onChange={(event) => setResetCode(event.target.value)}
-          />
+          <input type="text" {...resetCodeInput} inputMode="numeric" autoComplete="one-time-code" />
         </label>
         <label className="mobileField">
           <span>{t('auth.fields.newPassword')}</span>
@@ -352,15 +387,18 @@ function PasswordSettingsView({ email }: { email: string }) {
             type="password"
             value={newPassword}
             autoComplete="new-password"
+            aria-describedby="settings-password-length-hint"
             onChange={(event) => setNewPassword(event.target.value)}
           />
         </label>
+        <small className="passwordLengthHint" id="settings-password-length-hint">
+          {t('auth.fields.passwordLengthHint')}
+        </small>
         <button className="mobilePrimaryButton" type="submit" disabled={!canConfirm}>
           {t('auth.submit.resetPassword')}
         </button>
       </form>
       {error ? <p className="mobileInlineError">{error}</p> : null}
-      {status ? <p className="mobileInlineStatus">{status}</p> : null}
     </article>
   );
 }

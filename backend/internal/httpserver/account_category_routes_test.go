@@ -98,9 +98,9 @@ func TestRegisterRoutesAccountsCreateRejectsUnknownFieldsAndInvalidShares(t *tes
 	require.Equal(t, http.StatusForbidden, rec.Code)
 }
 
-// TestRegisterRoutesAccountsUnshareEnforcesManagerRoles verifies only book managers can remove account shares.
-func TestRegisterRoutesAccountsUnshareEnforcesManagerRoles(t *testing.T) {
-	router, cfg := testEntryRouter(t, ledger.NewService(), "user-admin", "user-viewer")
+// TestRegisterRoutesAccountsUnshareRequiresAccountOwnership verifies only the account owner can remove ledger associations.
+func TestRegisterRoutesAccountsUnshareRequiresAccountOwnership(t *testing.T) {
+	router, cfg := testEntryRouter(t, ledger.NewService(), "user-admin", "user-viewer", "user-member")
 
 	req := httptest.NewRequest(http.MethodDelete, "/api/v1/accounts/acct-shared-card/shares/book-household", nil)
 	req.AddCookie(loginSeededUser(t, router, cfg, "user-viewer"))
@@ -112,6 +112,12 @@ func TestRegisterRoutesAccountsUnshareEnforcesManagerRoles(t *testing.T) {
 	req.AddCookie(loginSeededUser(t, router, cfg, "user-admin"))
 	rec = httptest.NewRecorder()
 	router.ServeHTTP(rec, req)
+	require.Equal(t, http.StatusForbidden, rec.Code)
+
+	req = httptest.NewRequest(http.MethodDelete, "/api/v1/accounts/acct-shared-card/shares/book-household", nil)
+	req.AddCookie(loginSeededUser(t, router, cfg, "user-member"))
+	rec = httptest.NewRecorder()
+	router.ServeHTTP(rec, req)
 	require.Equal(t, http.StatusOK, rec.Code)
 
 	var response ledger.Account
@@ -121,7 +127,7 @@ func TestRegisterRoutesAccountsUnshareEnforcesManagerRoles(t *testing.T) {
 	require.Empty(t, response.SharedBookIDs)
 
 	req = httptest.NewRequest(http.MethodDelete, "/api/v1/accounts/acct-shared-card/shares/book-household", nil)
-	req.AddCookie(loginSeededUser(t, router, cfg, "user-admin"))
+	req.AddCookie(loginSeededUser(t, router, cfg, "user-member"))
 	rec = httptest.NewRecorder()
 	router.ServeHTTP(rec, req)
 	require.Equal(t, http.StatusNotFound, rec.Code)

@@ -53,11 +53,45 @@ func TestRegisterRoutesBookEntriesListRejectsNonMember(t *testing.T) {
 	require.Contains(t, rec.Body.String(), "ledger access denied")
 }
 
+func TestRegisterRoutesBookEntriesPeriod(t *testing.T) {
+	router, cfg := testEntryRouter(t, ledger.NewService(), "user-owner", "user-stranger")
+	owner := loginSeededUser(t, router, cfg, "user-owner")
+	stranger := loginSeededUser(t, router, cfg, "user-stranger")
+	call := func(cookie *http.Cookie, query string, status int) ledger.EntryList {
+		t.Helper()
+		req := httptest.NewRequest(http.MethodGet, "/api/v1/books/book-household/entries?"+query, nil)
+		req.AddCookie(cookie)
+		rec := httptest.NewRecorder()
+		router.ServeHTTP(rec, req)
+		require.Equal(t, status, rec.Code)
+		var list ledger.EntryList
+		if status == http.StatusOK {
+			require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &list))
+		}
+		return list
+	}
+	all := call(owner, "page=1&page_size=100", http.StatusOK)
+	require.Len(t, all.Entries, 1)
+	at := all.Entries[0].OccurredAt
+	from := at.Format(time.RFC3339)
+	before := at.Add(time.Second).Format(time.RFC3339)
+	period := "occurred_from=" + from + "&occurred_before=" + before
+	filtered := call(owner, period, http.StatusOK)
+	require.Equal(t, all.Entries, filtered.Entries)
+	empty := call(owner, "occurred_before="+from, http.StatusOK)
+	require.Empty(t, empty.Entries)
+	require.Zero(t, empty.Total)
+	call(owner, "occurred_from="+before+"&occurred_before="+from, http.StatusBadRequest)
+	call(owner, "occurred_from=invalid", http.StatusBadRequest)
+	call(owner, "unknown_filter=x", http.StatusBadRequest)
+	call(stranger, period, http.StatusForbidden)
+}
+
 // TestRegisterRoutesBookEntriesCreateControlsServerFields verifies create uses actor and route-owned fields.
 func TestRegisterRoutesBookEntriesCreateControlsServerFields(t *testing.T) {
 	router, cfg := testEntryRouter(t, ledger.NewService(), "user-member")
 
-	body := `{"type":"expense","accountId":"acct-shared-card","amountCents":2300,"transactionCurrency":"usd","occurredAt":"2026-07-01T20:00:00+08:00","note":"Dinner","tags":["food","food"]}`
+	body := `{"subjectId":"creator:user-owner","type":"expense","accountId":"acct-shared-card","amountCents":2300,"transactionCurrency":"usd","occurredAt":"2026-07-01T20:00:00+08:00","note":"Dinner","tags":["food","food"]}`
 	req := httptest.NewRequest(http.MethodPost, "/api/v1/books/book-household/entries", bytes.NewBufferString(body))
 	req.Header.Set("Content-Type", "application/json")
 	req.AddCookie(loginSeededUser(t, router, cfg, "user-member"))
@@ -75,6 +109,7 @@ func TestRegisterRoutesBookEntriesCreateControlsServerFields(t *testing.T) {
 	require.Equal(t, uuid.Version(7), parsedID.Version())
 	require.Equal(t, "book-household", response.BookID)
 	require.Equal(t, "user-member", response.CreatorUserID)
+	require.Equal(t, "creator:user-owner", response.SubjectID)
 	require.Equal(t, "USD", response.TransactionCurrency)
 	require.Equal(t, time.Date(2026, 7, 1, 12, 0, 0, 0, time.UTC), response.OccurredAt)
 	require.Equal(t, []string{"food"}, response.Tags)
@@ -84,7 +119,7 @@ func TestRegisterRoutesBookEntriesCreateControlsServerFields(t *testing.T) {
 func TestRegisterRoutesBookEntriesCreateRejectsViewerAndUnknownFields(t *testing.T) {
 	router, cfg := testEntryRouter(t, ledger.NewService(), "user-viewer")
 
-	body := `{"type":"expense","accountId":"acct-shared-card","amountCents":2300,"transactionCurrency":"USD","occurredAt":"2026-07-01T20:00:00Z"}`
+	body := `{"subjectId":"creator:user-owner","type":"expense","accountId":"acct-shared-card","amountCents":2300,"transactionCurrency":"USD","occurredAt":"2026-07-01T20:00:00Z"}`
 	req := httptest.NewRequest(http.MethodPost, "/api/v1/books/book-household/entries", bytes.NewBufferString(body))
 	req.Header.Set("Content-Type", "application/json")
 	req.AddCookie(loginSeededUser(t, router, cfg, "user-viewer"))
@@ -92,7 +127,7 @@ func TestRegisterRoutesBookEntriesCreateRejectsViewerAndUnknownFields(t *testing
 	router.ServeHTTP(rec, req)
 	require.Equal(t, http.StatusForbidden, rec.Code)
 
-	req = httptest.NewRequest(http.MethodPost, "/api/v1/books/book-household/entries", bytes.NewBufferString(`{"type":"expense","accountId":"acct-shared-card","amountCents":2300,"transactionCurrency":"USD","occurredAt":"2026-07-01T20:00:00Z","creatorUserId":"user-owner"}`))
+	req = httptest.NewRequest(http.MethodPost, "/api/v1/books/book-household/entries", bytes.NewBufferString(`{"subjectId":"creator:user-owner","type":"expense","accountId":"acct-shared-card","amountCents":2300,"transactionCurrency":"USD","occurredAt":"2026-07-01T20:00:00Z","creatorUserId":"user-owner"}`))
 	req.Header.Set("Content-Type", "application/json")
 	req.AddCookie(loginSeededUser(t, router, cfg, "user-viewer"))
 	rec = httptest.NewRecorder()
@@ -105,7 +140,7 @@ func TestRegisterRoutesBookEntriesCreateRejectsViewerAndUnknownFields(t *testing
 func TestRegisterRoutesBookEntriesCreateRejectsInvalidAndPrivateAccount(t *testing.T) {
 	router, cfg := testEntryRouter(t, ledger.NewService(), "user-member")
 
-	body := `{"type":"expense","accountId":"acct-shared-card","amountCents":0,"transactionCurrency":"USD","occurredAt":"2026-07-01T20:00:00Z"}`
+	body := `{"subjectId":"creator:user-owner","type":"expense","accountId":"acct-shared-card","amountCents":0,"transactionCurrency":"USD","occurredAt":"2026-07-01T20:00:00Z"}`
 	req := httptest.NewRequest(http.MethodPost, "/api/v1/books/book-household/entries", bytes.NewBufferString(body))
 	req.Header.Set("Content-Type", "application/json")
 	req.AddCookie(loginSeededUser(t, router, cfg, "user-member"))
@@ -113,7 +148,7 @@ func TestRegisterRoutesBookEntriesCreateRejectsInvalidAndPrivateAccount(t *testi
 	router.ServeHTTP(rec, req)
 	require.Equal(t, http.StatusBadRequest, rec.Code)
 
-	body = `{"type":"expense","accountId":"acct-shared-card","amountCents":1200,"transactionCurrency":"USD","occurredAt":"not-a-time"}`
+	body = `{"subjectId":"creator:user-owner","type":"expense","accountId":"acct-shared-card","amountCents":1200,"transactionCurrency":"USD","occurredAt":"not-a-time"}`
 	req = httptest.NewRequest(http.MethodPost, "/api/v1/books/book-household/entries", bytes.NewBufferString(body))
 	req.Header.Set("Content-Type", "application/json")
 	req.AddCookie(loginSeededUser(t, router, cfg, "user-member"))
@@ -122,7 +157,7 @@ func TestRegisterRoutesBookEntriesCreateRejectsInvalidAndPrivateAccount(t *testi
 	require.Equal(t, http.StatusBadRequest, rec.Code)
 	require.Contains(t, rec.Body.String(), "invalid occurredAt")
 
-	body = `{"type":"expense","accountId":"acct-cash","amountCents":1200,"transactionCurrency":"USD","occurredAt":"2026-07-01T20:00:00Z"}`
+	body = `{"subjectId":"creator:user-owner","type":"expense","accountId":"acct-cash","amountCents":1200,"transactionCurrency":"USD","occurredAt":"2026-07-01T20:00:00Z"}`
 	req = httptest.NewRequest(http.MethodPost, "/api/v1/books/book-household/entries", bytes.NewBufferString(body))
 	req.Header.Set("Content-Type", "application/json")
 	req.AddCookie(loginSeededUser(t, router, cfg, "user-member"))
@@ -130,7 +165,7 @@ func TestRegisterRoutesBookEntriesCreateRejectsInvalidAndPrivateAccount(t *testi
 	router.ServeHTTP(rec, req)
 	require.Equal(t, http.StatusForbidden, rec.Code)
 
-	body = `{"type":"expense","accountId":"acct-shared-card","categoryId":"missing-category","amountCents":1200,"transactionCurrency":"USD","occurredAt":"2026-07-01T20:00:00Z"}`
+	body = `{"subjectId":"creator:user-owner","type":"expense","accountId":"acct-shared-card","categoryId":"missing-category","amountCents":1200,"transactionCurrency":"USD","occurredAt":"2026-07-01T20:00:00Z"}`
 	req = httptest.NewRequest(http.MethodPost, "/api/v1/books/book-household/entries", bytes.NewBufferString(body))
 	req.Header.Set("Content-Type", "application/json")
 	req.AddCookie(loginSeededUser(t, router, cfg, "user-member"))
@@ -138,7 +173,7 @@ func TestRegisterRoutesBookEntriesCreateRejectsInvalidAndPrivateAccount(t *testi
 	router.ServeHTTP(rec, req)
 	require.Equal(t, http.StatusNotFound, rec.Code)
 
-	body = `{"type":"expense","accountId":"acct-shared-card","categoryId":"cat-income-work-salary","amountCents":1200,"transactionCurrency":"USD","occurredAt":"2026-07-01T20:00:00Z"}`
+	body = `{"subjectId":"creator:user-owner","type":"expense","accountId":"acct-shared-card","categoryId":"cat-income-work-salary","amountCents":1200,"transactionCurrency":"USD","occurredAt":"2026-07-01T20:00:00Z"}`
 	req = httptest.NewRequest(http.MethodPost, "/api/v1/books/book-household/entries", bytes.NewBufferString(body))
 	req.Header.Set("Content-Type", "application/json")
 	req.AddCookie(loginSeededUser(t, router, cfg, "user-member"))
@@ -146,7 +181,7 @@ func TestRegisterRoutesBookEntriesCreateRejectsInvalidAndPrivateAccount(t *testi
 	router.ServeHTTP(rec, req)
 	require.Equal(t, http.StatusBadRequest, rec.Code)
 
-	body = `{"type":"expense","accountId":"acct-shared-card","amountCents":1200,"transactionCurrency":"JPY","occurredAt":"2026-07-01T20:00:00Z"}`
+	body = `{"subjectId":"creator:user-owner","type":"expense","accountId":"acct-shared-card","amountCents":1200,"transactionCurrency":"CHF","occurredAt":"2026-07-01T20:00:00Z"}`
 	req = httptest.NewRequest(http.MethodPost, "/api/v1/books/book-household/entries", bytes.NewBufferString(body))
 	req.Header.Set("Content-Type", "application/json")
 	req.AddCookie(loginSeededUser(t, router, cfg, "user-member"))
@@ -228,7 +263,7 @@ func TestRegisterRoutesBookEntriesUpdateRejectsUnknownAndInvalidInput(t *testing
 	router.ServeHTTP(rec, req)
 	require.Equal(t, http.StatusBadRequest, rec.Code)
 
-	body = `{"transactionCurrency":"JPY"}`
+	body = `{"transactionCurrency":"CHF"}`
 	req = httptest.NewRequest(http.MethodPatch, "/api/v1/books/book/entries/entry-member", bytes.NewBufferString(body))
 	req.Header.Set("Content-Type", "application/json")
 	req.AddCookie(sessionCookie)
@@ -403,4 +438,36 @@ func testPolicyEntry(entryID string, creatorUserID string, accountID string, now
 		CreatedAt:             now,
 		UpdatedAt:             now,
 	}
+}
+
+func TestRegisterRoutesReadSingleEntry(t *testing.T) {
+	router, cfg := testEntryRouter(t, ledger.NewService(), "user-owner", "user-viewer", "user-stranger")
+	owner := loginSeededUser(t, router, cfg, "user-owner")
+	viewer := loginSeededUser(t, router, cfg, "user-viewer")
+	stranger := loginSeededUser(t, router, cfg, "user-stranger")
+	request := func(path string, cookie *http.Cookie, status int) *httptest.ResponseRecorder {
+		t.Helper()
+		req := httptest.NewRequest(http.MethodGet, path, nil)
+		if cookie != nil {
+			req.AddCookie(cookie)
+		}
+		rec := httptest.NewRecorder()
+		router.ServeHTTP(rec, req)
+		require.Equal(t, status, rec.Code, rec.Body.String())
+		return rec
+	}
+	listResponse := request("/api/v1/books/book-household/entries?page_size=1", owner, http.StatusOK)
+	var list ledger.EntryList
+	require.NoError(t, json.Unmarshal(listResponse.Body.Bytes(), &list))
+	require.Len(t, list.Entries, 1)
+	path := "/api/v1/books/book-household/entries/" + list.Entries[0].ID
+	for _, cookie := range []*http.Cookie{owner, viewer} {
+		rec := request(path, cookie, http.StatusOK)
+		var entry ledger.Entry
+		require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &entry))
+		require.Equal(t, list.Entries[0].ID, entry.ID)
+	}
+	request(path, stranger, http.StatusForbidden)
+	request(path, nil, http.StatusUnauthorized)
+	request("/api/v1/books/book-household/entries/missing", owner, http.StatusNotFound)
 }

@@ -19,14 +19,15 @@ const (
 
 // User represents an authenticated identity with a public stable UUIDv7 id and without exposing password hash material.
 type User struct {
-	ID            string     `json:"id"`
-	Email         string     `json:"email"`
-	Status        UserStatus `json:"status"`
-	EmailVerified bool       `json:"emailVerified"`
-	TOTPEnabled   bool       `json:"totpEnabled"`
-	BaseCurrency  string     `json:"baseCurrency"`
-	CreatedAt     time.Time  `json:"createdAt"`
-	UpdatedAt     time.Time  `json:"updatedAt"`
+	ID                         string     `json:"id"`
+	Email                      string     `json:"email"`
+	Status                     UserStatus `json:"status"`
+	EmailVerified              bool       `json:"emailVerified"`
+	TOTPEnabled                bool       `json:"totpEnabled"`
+	BaseCurrency               string     `json:"baseCurrency"`
+	PreferredDisplayCurrencies []string   `json:"preferredDisplayCurrencies"`
+	CreatedAt                  time.Time  `json:"createdAt"`
+	UpdatedAt                  time.Time  `json:"updatedAt"`
 }
 
 // UserRecord represents a stored user with authentication material kept server-side only.
@@ -85,8 +86,9 @@ type ResolveUserRequest struct {
 
 // UpdateUserProfileRequest contains authenticated profile preference updates.
 type UpdateUserProfileRequest struct {
-	Actor        Actor
-	BaseCurrency *string
+	Actor                      Actor
+	BaseCurrency               *string
+	PreferredDisplayCurrencies *[]string
 }
 
 // ExternalSSOIdentity contains validated identity metadata from the configured SSO provider.

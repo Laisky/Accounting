@@ -1,4 +1,5 @@
 import { useEffect, useRef, type ReactNode } from 'react';
+import { isImeKey } from '@/hooks/useImeKeyboardGuard';
 import { X } from 'lucide-react';
 import './ui.css';
 
@@ -17,6 +18,10 @@ const FOCUSABLE = 'a[href],button:not([disabled]),textarea,input,select,[tabinde
 export function Sheet({ open, title, onClose, closeLabel = 'Close', children }: SheetProps) {
   const sheetRef = useRef<HTMLDivElement>(null);
   const restoreFocusRef = useRef<HTMLElement | null>(null);
+  const closeRef = useRef(onClose);
+  useEffect(() => {
+    closeRef.current = onClose;
+  }, [onClose]);
 
   useEffect(() => {
     if (!open) {
@@ -29,9 +34,10 @@ export function Sheet({ open, title, onClose, closeLabel = 'Close', children }: 
     (focusables[0] ?? sheet)?.focus();
 
     function onKeyDown(event: KeyboardEvent) {
+      if (isImeKey(event)) return;
       if (event.key === 'Escape') {
         event.preventDefault();
-        onClose();
+        closeRef.current();
         return;
       }
       if (event.key !== 'Tab' || !sheet) {
@@ -59,7 +65,7 @@ export function Sheet({ open, title, onClose, closeLabel = 'Close', children }: 
       document.removeEventListener('keydown', onKeyDown);
       restoreFocusRef.current?.focus?.();
     };
-  }, [open, onClose]);
+  }, [open]);
 
   if (!open) {
     return null;

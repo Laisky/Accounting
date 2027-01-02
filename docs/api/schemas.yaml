@@ -48,6 +48,7 @@ AuthUser:
       emailVerified,
       totpEnabled,
       baseCurrency,
+      preferredDisplayCurrencies,
       createdAt,
       updatedAt,
     ]
@@ -57,7 +58,13 @@ AuthUser:
     status: { type: string }
     emailVerified: { type: boolean }
     totpEnabled: { type: boolean }
-    baseCurrency: { type: string }
+    baseCurrency: { type: string, description: Selected personal display currency }
+    preferredDisplayCurrencies:
+      type: array
+      minItems: 1
+      maxItems: 5
+      uniqueItems: true
+      items: { type: string }
     createdAt: { type: string, format: date-time }
     updatedAt: { type: string, format: date-time }
 AuthActor:
@@ -245,13 +252,35 @@ PageInfo:
     total: { type: integer, minimum: 0 }
 LedgerSummary:
   type: object
-  required: [balanceCents, currency, entryCount]
+  required: [balanceCents, currency, entryCount, netExpenseCents, informationalCount, unknownValuationCount]
   properties:
+    nativeAmounts:
+      type: array
+      description: Original native totals by transaction type and currency, excluding informational records and transfers. Fixed hundredths of a major currency unit.
+      items:
+        type: object
+        required: [type, amountCents, currency, count]
+        properties:
+          type: { type: string }
+          amountCents: { type: integer }
+          currency: { type: string }
+          count: { type: integer, minimum: 0 }
     bookId: { type: string }
     bookName: { type: string }
     balanceCents: { type: integer }
     currency: { type: string }
     entryCount: { type: integer, minimum: 0 }
+    netExpenseCents:
+      type: integer
+      description: Gross expense less true refunds; repayments and reimbursements retain their separate semantics.
+    informationalCount:
+      type: integer
+      minimum: 0
+      description: Source-qualified zero-value records, visible in history but not posted.
+    unknownValuationCount:
+      type: integer
+      minimum: 0
+      description: Transactions with exact native amounts but no established common reporting valuation; excluded from valuation totals.
 BookListItem:
   type: object
   required:
@@ -316,6 +345,54 @@ BookMemberRoleUpdateRequest:
   required: [role]
   properties:
     role: { type: string, enum: [owner, administrator, member, viewer] }
+BookSubject:
+  description: A ledger-owned attribution subject; an optional member link never grants ledger access or changes the transaction creator.
+  type: object
+  required: [id, bookId, name, archived, createdAt, updatedAt]
+  properties:
+    id: { type: string }
+    bookId: { type: string }
+    name: { type: string }
+    linkedMemberUserId:
+      type: string
+      description: Existing ledger member ID, omitted when unlinked.
+    archived: { type: boolean }
+    createdAt: { type: string, format: date-time }
+    updatedAt: { type: string, format: date-time }
+BookSubjectList:
+  allOf:
+    - $ref: "#/PageInfo"
+    - type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: { $ref: "#/BookSubject" }
+BookSubjectCreateRequest:
+  type: object
+  required: [name]
+  properties:
+    name: { type: string, minLength: 1 }
+    linkedMemberUserId:
+      type: [string, "null"]
+      description: Existing ledger member, or omit/null for an unlinked subject.
+    memberIdentifier:
+      type: string
+      maxLength: 254
+      description: Exact registered email or UID of an existing ledger member. Mutually exclusive with linkedMemberUserId; an absent or non-member match is not disclosed.
+BookSubjectUpdateRequest:
+  type: object
+  minProperties: 1
+  properties:
+    name: { type: string, minLength: 1 }
+    archived: { type: boolean }
+    linkedMemberUserId:
+      type: [string, "null"]
+      description: Omit to preserve the association, null to unlink, or specify an existing ledger member.
+    memberIdentifier:
+      type: string
+      maxLength: 254
+      description: Exact active registered email or UID of an existing ledger member. Mutually exclusive with linkedMemberUserId.
 AccountGroup:
   type: object
   required: [id, userId, name, sortOrder, createdAt, updatedAt]
@@ -357,6 +434,7 @@ Account:
       name,
       type,
       currency,
+      currencies,
       openingBalanceCents,
       createdAt,
       updatedAt,
@@ -367,10 +445,20 @@ Account:
     groupId: { type: string }
     name: { type: string }
     type: { type: string }
-    currency: { type: string }
+    currency:
+      {
+        type: string,
+        description: Default currency; opening balance is denominated in it.,
+      }
+    currencies:
+      type: array
+      items: { type: string }
+      minItems: 1
+      uniqueItems: true
     sharedBookIds:
       type: array
       items: { type: string }
+      description: Convenience ledger associations; account ownership alone controls account authorization. Successful own-account recording remembers the ledger.
     openingBalanceCents: { type: integer }
     createdAt: { type: string, format: date-time }
     updatedAt: { type: string, format: date-time }
@@ -382,7 +470,7 @@ AccountBalance:
     currency: { type: string }
     knownBalanceCents:
       type: integer
-      description: Opening balance plus known real postings in current actor-visible ledgers; not a complete balance when unresolvedLegs is nonzero.
+      description: Opening balance plus known real postings against the actor-owned account, including movements recorded before membership ended; not a complete balance when unresolvedLegs is nonzero.
     unresolvedLegs: { type: integer, minimum: 0 }
 AccountList:
   allOf:
@@ -401,10 +489,45 @@ AccountCreateRequest:
     name: { type: string }
     type: { type: string }
     currency: { type: string }
+    currencies:
+      type: array
+      items: { type: string }
+      maxItems: 64
+      description: Additional enabled native currencies; the default currency is always enabled.
     sharedBookIds:
       type: array
       items: { type: string }
     openingBalanceCents: { type: integer }
+AccountSettingsUpdateRequest:
+  type: object
+  minProperties: 1
+  additionalProperties: false
+  properties:
+    name: { type: string, minLength: 1, maxLength: 120 }
+    type: { type: string, enum: [cash, savings, credit_card, loan, payment_platform, investment] }
+    groupId: { type: string, minLength: 1 }
+    currencies:
+      type: array
+      items: { type: string }
+      minItems: 1
+      maxItems: 64
+      description: Complete enabled currency set; existing currencies are retained.
+AccountCurrenciesUpdateRequest:
+  type: object
+  required: [currencies]
+  properties:
+    currencies:
+      type: array
+      items: { type: string }
+      minItems: 1
+      maxItems: 64
+      description: Complete enabled currency set, preserving existing currencies.
+AccountUsage:
+  type: object
+  required: [accountId, count]
+  properties:
+    accountId: { type: string }
+    count: { type: integer, minimum: 1 }
 Category:
   type: object
   required:
@@ -417,6 +540,9 @@ Category:
     direction: { type: string, enum: [income, expense] }
     sortOrder: { type: integer }
     archived: { type: boolean }
+    catalogKey:
+      type: string
+      description: Derived stable localization identity for canonical category paths.
     rawSourceName: { type: string }
     createdAt: { type: string, format: date-time }
     updatedAt: { type: string, format: date-time }
@@ -448,6 +574,28 @@ CategoryUpdateRequest:
     sortOrder: { type: integer }
     archived: { type: boolean }
     rawSourceName: { type: string }
+TransferLegs:
+  type: object
+  description: Explicit immutable native transfer amounts. Unclassified means the observed difference is not asserted to be a fee or income. A reporting valuation is null when it is not established.
+  required: [sourceAmountCents, sourceCurrency, destinationAmountCents, destinationCurrency, reportingAmountCents, reportingCurrency, valuationStatus, feeTreatment]
+  properties:
+    sourceAmountCents: { type: integer, minimum: 1 }
+    sourceCurrency: { type: string, enum: [USD, EUR, CAD, CNY, HKD, JPY] }
+    destinationAmountCents: { type: integer, minimum: 1 }
+    destinationCurrency: { type: string, enum: [USD, EUR, CAD, CNY, HKD, JPY] }
+    reportingAmountCents:
+      type: [integer, "null"]
+      minimum: 1
+      description: Exact established common valuation; null when valuationStatus is unknown, never a numeric zero.
+    reportingCurrency: { type: string, enum: [USD, EUR, CAD, CNY, HKD, JPY] }
+    valuationStatus:
+      type: string
+      enum: [known, unknown]
+      description: Unknown means native legs are exact but no common reporting valuation is recorded.
+    feeTreatment:
+      type: string
+      enum: [none, unclassified]
+      description: Unclassified preserves the original difference without guessing fee, exchange, income, or expense.
 Entry:
   type: object
   required:
@@ -455,6 +603,8 @@ Entry:
       id,
       bookId,
       creatorUserId,
+      subjectId,
+      informational,
       type,
       amountCents,
       transactionCurrency,
@@ -465,16 +615,27 @@ Entry:
       updatedAt,
     ]
   properties:
+    transferLegs: { $ref: "#/TransferLegs" }
     id: { type: string }
     bookId: { type: string }
-    creatorUserId: { type: string }
+    creatorUserId:
+      type: string
+      description: Authenticated creator, immutable and independent of attribution.
+    subjectId:
+      type: string
+      description: Stable ledger-local accounting subject used for reporting.
+    informational:
+      type: boolean
+      description: True only for a source-qualified zero-value historical record; visible in history, no monetary postings.
     type: { type: string }
     accountId: { type: string }
     destinationAccountId: { type: string }
     categoryId: { type: string }
-    amountCents: { type: integer }
+    amountCents: { type: integer, minimum: 0 }
     transactionCurrency: { type: string }
-    accountCurrency: { type: string }
+    accountCurrency:
+      type: string
+      description: Empty only for a source-qualified informational record whose original account is absent.
     bookReportingCurrency: { type: string }
     exchangeRate: { type: string }
     occurredAt: { type: string, format: date-time }
@@ -494,16 +655,34 @@ EntryList:
         entries:
           type: array
           items: { $ref: "#/Entry" }
+EntryFeed:
+  type: object
+  required: [entries]
+  properties:
+    entries:
+      type: array
+      items: { $ref: "#/Entry" }
+    nextCursor:
+      type: string
+      description: Opaque exclusive cursor; absent on the final newest-first page.
 EntryCreateRequest:
   type: object
-  required: [type, accountId, amountCents, transactionCurrency, occurredAt]
+  required:
+    [subjectId, type, accountId, amountCents, transactionCurrency, occurredAt]
   properties:
+    subjectId: { type: string, minLength: 1 }
+    transferLegs: { $ref: "#/TransferLegs" }
     type: { type: string }
     accountId: { type: string }
     destinationAccountId: { type: string }
     categoryId: { type: string }
-    amountCents: { type: integer }
+    amountCents: { type: integer, minimum: 1 }
     transactionCurrency: { type: string }
+    accountCurrency:
+      {
+        type: string,
+        description: Selected enabled native account currency; defaults to account currency.,
+      }
     bookReportingCurrency: { type: string }
     exchangeRate: { type: string }
     occurredAt: { type: string, format: date-time }
@@ -516,12 +695,19 @@ EntryUpdateRequest:
   type: object
   minProperties: 1
   properties:
+    subjectId: { type: string, minLength: 1 }
+    transferLegs: { $ref: "#/TransferLegs" }
     type: { type: string }
     accountId: { type: string }
     destinationAccountId: { type: string }
     categoryId: { type: string }
     amountCents: { type: integer }
     transactionCurrency: { type: string }
+    accountCurrency:
+      {
+        type: string,
+        description: Selected enabled native account currency; defaults to account currency.,
+      }
     exchangeRate: { type: string }
     occurredAt: { type: string, format: date-time }
     note: { type: string }
@@ -579,6 +765,7 @@ ImportPreviewRow:
     category: { type: string }
     book: { type: string }
     member: { type: string }
+    payerPayee: { type: string, description: "Independent Wacai source payer/payee, not a household member identity." }
     participants:
       type: array
       items: { type: string }
@@ -598,6 +785,7 @@ ImportPreviewRow:
       items: { type: string }
 ImportPreviewBatch:
   type: object
+  description: Reusable immutable uploader-owned source preview; application receipts and new/duplicate counts are scoped independently to each authorized destination ledger.
   required:
     [id, source, filename, sourceHash, rows, errorCount, warningCount, detected]
   properties:
@@ -617,7 +805,12 @@ ImportPreviewBatch:
           items: { type: string }
     rows:
       type: array
+      description: Bounded preview sample (leading rows plus diagnostic rows); the complete staged batch is used on apply.
       items: { $ref: "#/ImportPreviewRow" }
+    totalRows:
+      type: integer
+      minimum: 0
+      description: Complete number of stored source rows, not the sample length.
     errorCount: { type: integer, minimum: 0 }
     warningCount: { type: integer, minimum: 0 }
     detected:
@@ -630,23 +823,178 @@ ImportPreviewBatch:
         members: { type: array, items: { type: string } }
         merchants: { type: array, items: { type: string } }
         tags: { type: array, items: { type: string } }
-ImportApplyRequest:
+ImportAccountPlanRequest:
   type: object
   required: [sourceHash]
   properties:
     sourceHash: { type: string }
-    memberMappings:
+    reviewGroup: { type: string }
+    reviewPage: { type: integer, minimum: 1 }
+    accountMappings:
       type: object
       additionalProperties: { type: string }
+    transferLegMappings:
+      type: object
+      additionalProperties: { $ref: "#/TransferLegs" }
+
+ImportAccountPlan:
+  type: object
+  required: [requirements, accounts, unresolvedCount, candidateCount, alreadyImportedCount, automaticRefundCount, informationalZeroCount, automaticTransferCount]
+  properties:
+    review:
+      type: object
+      required: [page, total, pageSize, rows]
+      properties:
+        page: { type: integer }
+        total: { type: integer }
+        pageSize: { type: integer }
+        rows:
+          type: array
+          items:
+            type: object
+            required: [rowNumber, occurredAt, amount, currency, type, category, note, merchant, account, destinationAccount, needsAction]
+            properties:
+              rowNumber: { type: integer }
+              needsAction: { type: boolean }
+              occurredAt: { type: string }
+              amount: { type: string }
+              currency: { type: string }
+              type: { type: string }
+              category: { type: string }
+              note: { type: string }
+              merchant: { type: string }
+              account: { type: string }
+              destinationAccount: { type: string }
+    requirements:
+      type: array
+      items:
+        type: object
+        required: [key, side, currency, sourceName, sourceBook, reason, placeholderAllowed, createAllowed, rowNumbers, unresolvedCount]
+        properties:
+          key: { type: string }
+          side: { type: string, enum: [source, destination] }
+          currency: { type: string }
+          sourceName: { type: string }
+          sourceBook: { type: string }
+          reason: { type: string, enum: [missing_account, ambiguous_account, transfer_requires_review, remembered_account, saved_account_unavailable] }
+          rememberedAccountId: { type: string }
+          placeholderAllowed: { type: boolean }
+          createAllowed: { type: boolean }
+          rowNumbers:
+            type: array
+            items: { type: integer, minimum: 1 }
+          unresolvedCount: { type: integer, minimum: 0 }
+    accounts:
+      type: array
+      items:
+        type: object
+        required: [id, name, currency, currencies, groupName]
+        properties:
+          id: { type: string }
+          name: { type: string }
+          currency: { type: string, description: Preferred display currency. }
+          currencies:
+            type: array
+            items: { type: string }
+            description: Enabled native currency balances. Explicit import selection may add the source currency.
+          groupName: { type: string }
+    unresolvedCount: { type: integer, minimum: 0 }
+    candidateCount:
+      type: integer
+      minimum: 0
+      description: Source rows without a durable claim in the selected ledger.
+    alreadyImportedCount:
+      type: integer
+      minimum: 0
+      description: Source rows already covered by a durable claim in the selected ledger, including distinct overlapping exports.
+    automaticRefundCount: { type: integer, minimum: 0 }
+    informationalZeroCount: { type: integer, minimum: 0 }
+    automaticTransferCount: { type: integer, minimum: 0 }
+    automaticUnassignedCount: { type: integer, minimum: 0, description: Account sides deterministically preserved as nonphysical unassigned balances. }
+    monetaryIssues:
+      type: array
+      description: Genuine unresolved source evidence, with concise authorized context and a supported next action.
+      items:
+        type: object
+        required: [rowNumber, reason, occurredAt, sourceType, sourceAmount, sourceCurrency, action]
+        properties:
+          rowNumber: { type: integer, minimum: 1 }
+          reason: { type: string, enum: [invalid_amount, distinct_transfer_legs, legacy_identity_conflict, invalid_source, invalid_date, unsupported_currency, zero_conflicts_with_native_legs] }
+          occurredAt: { type: string }
+          sourceType: { type: string }
+          sourceAmount: { type: string, description: Original immutable source literal. }
+          sourceCurrency: { type: string }
+          sourceAccount: { type: string }
+          note: { type: string }
+          action: { type: string, enum: [confirm_transfer, correct_source, manual_review] }
+    monetaryReviewRows:
+      type: array
+      description: Source rows for which account mapping cannot resolve monetary amount or leg evidence.
+      items: { type: integer, minimum: 1 }
+    monetaryReviewReasons:
+      type: object
+      additionalProperties: { type: string, enum: [invalid_amount, distinct_transfer_legs, legacy_identity_conflict, invalid_source, invalid_date, unsupported_currency, zero_conflicts_with_native_legs] }
+    transferReviews:
+      type: array
+      items:
+        type: object
+        required: [rowNumber, sourceAmountCents, destinationAmountCents, sourceCurrency, reportingCurrency, sourceName, destinationName]
+        properties:
+          rowNumber: { type: integer, minimum: 1 }
+          sourceAmountCents: { type: integer, format: int64, minimum: 1 }
+          destinationAmountCents: { type: integer, format: int64, minimum: 1 }
+          sourceCurrency: { type: string, enum: [USD, EUR, CAD, CNY, HKD, JPY] }
+          reportingCurrency: { type: string, enum: [USD, EUR, CAD, CNY, HKD, JPY] }
+          sourceName: { type: string }
+          destinationName: { type: string }
+          suggestedCurrency: { type: string, description: "Non-authoritative single native currency of exact matching ledger account." }
+ImportApplyRequest:
+  type: object
+  required: [sourceHash]
+  properties:
+    readyOnly:
+      type: object
+      description: Explicitly import ready rows while deferring only confirmable transfer currency reviews; must match the fresh plan.
+      required: [readyCount, pendingRows]
+      properties:
+        readyCount: { type: integer, minimum: 1 }
+        pendingRows:
+          type: array
+          minItems: 1
+          items: { type: integer, minimum: 1 }
+    sourceHash: { type: string }
+    subjectMappings:
+      type: object
+      description: Map a Wacai canonical accounting subject label (explicit member or single participant when explicit member field is absent) to an existing ledger subject ID; unmapped labels create stable unlinked subjects.
+      additionalProperties: { type: string }
+    accountMappings:
+      type: object
+      additionalProperties: { type: string }
+    transferLegMappings:
+      type: object
+      additionalProperties: { $ref: "#/TransferLegs" }
+
 ImportApplyResponse:
   type: object
-  required: [batchId, bookId, status, importedCount, skippedCount, entries]
+  required: [batchId, bookId, status, importedCount, skippedCount, replayed, newlyImportedCount, entries, automaticRefundCount, informationalZeroCount, automaticTransferCount]
   properties:
     batchId: { type: string }
     bookId: { type: string }
     status: { type: string }
+    pendingCount: { type: integer, minimum: 1, description: "Rows still pending after a partial import; omitted for complete imports." }
     importedCount: { type: integer, minimum: 0 }
     skippedCount: { type: integer, minimum: 0 }
+    replayed:
+      type: boolean
+      description: True when returning the original saved result from an already-applied exact batch; no new writes.
+    newlyImportedCount:
+      type: integer
+      minimum: 0
+      description: Number of entries newly inserted by this request, always zero on replay. Historical importedCount/skippedCount remain the original saved summary on replay.
+    automaticRefundCount: { type: integer, minimum: 0 }
+    informationalZeroCount: { type: integer, minimum: 0 }
+    automaticTransferCount: { type: integer, minimum: 0 }
+    automaticUnassignedCount: { type: integer, minimum: 0, description: Account sides deterministically preserved as nonphysical unassigned balances. }
     entries:
       type: array
       items: { $ref: "#/Entry" }

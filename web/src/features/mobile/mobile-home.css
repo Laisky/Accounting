@@ -1,11 +1,11 @@
 .budgetCard {
   display: grid;
-  gap: 13px;
-  padding: 18px 18px 16px;
+  gap: var(--space-3);
+  padding: var(--space-5);
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   background: var(--surface-raised);
-  box-shadow: 0 10px 26px var(--tone-62-0p04-210-a10);
+  box-shadow: none;
 }
 
 .budgetCard > div:first-child {
@@ -27,12 +27,12 @@
   gap: 6px;
   align-items: baseline;
   color: var(--ink-muted);
-  white-space: nowrap;
+  flex-wrap: wrap;
 }
 
 .budgetCard strong {
   color: var(--ink);
-  font-size: 1.04rem;
+  font-size: var(--font-size-md);
 }
 
 .budgetTrack {
@@ -55,7 +55,7 @@
   gap: 8px;
   color: var(--ink-muted);
   font-size: 0.78rem;
-  font-weight: 780;
+  font-weight: var(--font-weight-medium);
 }
 
 .quickRecord {
@@ -87,9 +87,9 @@
 }
 
 .quickRecord input,
-.mobileField select {
+.mobileField .searchSelect {
   width: 100%;
-  min-height: 38px;
+  min-height: var(--tap-target);
   padding: 0 10px;
   border: 1px solid var(--border);
   border-radius: 8px;
@@ -103,13 +103,13 @@
 .mobileSecondaryButton,
 .mobileDangerButton {
   display: inline-flex;
-  min-height: 42px;
+  min-height: var(--tap-target);
   align-items: center;
   justify-content: center;
   gap: 8px;
   border-radius: 8px;
   cursor: pointer;
-  font-weight: 900;
+  font-weight: var(--font-weight-semibold);
 }
 
 .quickRecord button {
@@ -134,6 +134,13 @@
   gap: 0;
 }
 
+.homePanel .transactionList {
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface-raised);
+}
+
 .dayGroup {
   display: grid;
   gap: 0;
@@ -143,7 +150,7 @@
   display: flex;
   justify-content: space-between;
   gap: 12px;
-  padding: 12px 6px 9px;
+  padding: var(--space-3) 0 var(--space-2);
   color: var(--ink-muted);
   font-size: 0.86rem;
   font-weight: 820;
@@ -161,17 +168,18 @@
 }
 
 .dayGroup li {
-  min-height: 82px;
+  min-height: 64px;
+  padding-bottom: 4px;
   border-bottom: 1px solid var(--border);
 }
 
 .transactionRowButton {
   display: grid;
-  grid-template-columns: 50px minmax(0, 1fr) auto;
-  gap: 16px;
+  grid-template-columns: 38px minmax(0, 1fr) auto;
+  gap: var(--space-3);
   align-items: center;
   width: 100%;
-  min-height: 82px;
+  min-height: 48px;
   padding: 0;
   border: 0;
   background: transparent;
@@ -186,7 +194,7 @@
   outline-offset: -3px;
 }
 
-.transactionRowButton:hover {
+.transactionRowButton:not(:disabled, [aria-disabled='true']):hover {
   background: var(--surface-sunken);
 }
 
@@ -196,20 +204,20 @@
   height: 38px;
   align-items: center;
   justify-content: center;
-  border-radius: 999px;
-  background: var(--accent);
-  color: var(--ink-on-accent);
+  border-radius: var(--radius-sm);
+  background: var(--selection);
+  color: var(--selection-ink);
 }
 
-.dayGroup li div {
+.transactionRowButton > div {
   display: grid;
-  gap: 3px;
+  gap: 2px;
   min-width: 0;
 }
 
 .dayGroup strong {
   color: var(--ink);
-  font-size: 1.04rem;
+  font-size: var(--font-size-md);
   overflow-wrap: anywhere;
 }
 
@@ -223,8 +231,9 @@
 
 .transactionRowButton > b {
   color: var(--ink);
-  font-size: 1.02rem;
-  font-weight: 880;
+  font-size: var(--font-size-sm);
+  font-variant-numeric: tabular-nums;
+  font-weight: var(--font-weight-semibold);
   white-space: nowrap;
 }
 

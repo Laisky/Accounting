@@ -12,7 +12,8 @@ import (
 )
 
 type userProfileUpdateRequest struct {
-	BaseCurrency *string `json:"baseCurrency"`
+	BaseCurrency               *string   `json:"baseCurrency"`
+	PreferredDisplayCurrencies *[]string `json:"preferredDisplayCurrencies"`
 }
 
 // registerUserRoutes receives an API group and registers authenticated user profile endpoints.
@@ -51,8 +52,9 @@ func registerUserRoutes(api *gin.RouterGroup, authService *auth.Service, auditSe
 		}
 
 		user, err := authService.UpdateUserProfile(c.Request.Context(), auth.UpdateUserProfileRequest{
-			Actor:        actor,
-			BaseCurrency: request.BaseCurrency,
+			Actor:                      actor,
+			BaseCurrency:               request.BaseCurrency,
+			PreferredDisplayCurrencies: request.PreferredDisplayCurrencies,
 		})
 		if err != nil {
 			log.Debug("user profile update rejected", zap.Error(err))

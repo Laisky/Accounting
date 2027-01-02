@@ -24,6 +24,7 @@ describe('App', () => {
 
     expect(await openImportFromMe()).toBeInTheDocument();
     expect(screen.getByLabelText('Destination book')).toHaveTextContent('Household');
+    fireEvent.click(screen.getByText('Create a new ledger', { exact: true }));
     fireEvent.change(screen.getByLabelText('New book'), { target: { value: 'Fish pond' } });
     fireEvent.click(screen.getByRole('button', { name: 'Create' }));
     await waitFor(() =>
@@ -38,28 +39,102 @@ describe('App', () => {
       type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
     });
     fireEvent.change(screen.getByLabelText('Upload Wacai export file'), { target: { files: [file] } });
-    fireEvent.click(screen.getByRole('button', { name: 'Stage import' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Upload$/ }));
 
-    expect(await screen.findByText('Import staged')).toBeInTheDocument();
-    expect(screen.getByLabelText('Import preview summary')).toHaveTextContent('Rows');
+    expect(await screen.findByText('File uploaded.')).toBeInTheDocument();
+    expect(screen.getByLabelText('Import preview summary')).toHaveTextContent('Transactions');
     expect(screen.getByLabelText('Detected import values')).toHaveTextContent('Dining');
     expect(screen.getByLabelText('Import row diagnostics')).toHaveTextContent('Self');
     expect(screen.getByLabelText('Import row diagnostics')).toHaveTextContent('Roommate');
-    expect(screen.getByLabelText('Member mappings')).toHaveTextContent('Roommate');
-    expect(screen.getByText('Add member mappings before applying.')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Apply import' })).toBeDisabled();
-    fireEvent.change(screen.getByLabelText('UID or email for Roommate'), {
-      target: { value: 'roommate@example.test' },
-    });
-    fireEvent.click(screen.getByRole('button', { name: 'Apply import' }));
+    const mappings = screen.getByLabelText('Bookkeeping subjects');
+    expect(mappings).toHaveTextContent('Self');
+    expect(mappings).not.toHaveTextContent('Roommate');
+    expect(within(mappings).getByLabelText('Subject for Self')).toHaveAttribute('data-value', '');
+    await waitFor(() => expect(screen.getByRole('button', { name: /^Import$/ })).toBeEnabled());
+    fireEvent.click(screen.getByRole('button', { name: /^Import$/ }));
 
-    expect(await screen.findByText('Imported 1 rows, skipped 0.')).toBeInTheDocument();
-    expect(await screen.findByText('Import applied.')).toBeInTheDocument();
+    expect(await screen.findByText('Imported: 1 · Already imported: 0')).toBeInTheDocument();
+    expect(await screen.findByText('Import complete.')).toBeInTheDocument();
     expect(fetch).toHaveBeenCalledWith('/api/v1/books/book-1/imports/import-batch-1/apply', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: '{"sourceHash":"source-hash-1","memberMappings":{"Roommate":"roommate@example.test"}}',
+      body: '{"sourceHash":"source-hash-1"}',
     });
+  });
+
+  it('does not offer an import when every source row was already claimed', async () => {
+    const fetchMock = vi.mocked(fetch);
+    const previous = fetchMock.getMockImplementation()!;
+    fetchMock.mockImplementation((input, init) => {
+      if (String(input).endsWith('/account-plan')) {
+        return Promise.resolve(
+          response({
+            requirements: [],
+            accounts: [],
+            unresolvedCount: 0,
+            candidateCount: 0,
+            alreadyImportedCount: 1,
+            automaticRefundCount: 0,
+            informationalZeroCount: 0,
+            automaticTransferCount: 0,
+          }),
+        );
+      }
+      return previous(input, init);
+    });
+    renderApp();
+    await openImportFromMe();
+    fireEvent.change(screen.getByLabelText('Upload Wacai export file'), {
+      target: { files: [new File(['data'], 'replay.csv')] },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /^Upload$/ }));
+    expect(await screen.findByText('Already imported. No new records.')).toBeInTheDocument();
+    const summary = screen.getByRole('region', { name: 'Import summary' });
+    expect(within(summary).queryByRole('button', { name: /^Import$/ })).not.toBeInTheDocument();
+    expect(fetchMock.mock.calls.some(([input]) => String(input).endsWith('/apply'))).toBe(false);
+  });
+
+  it('reports a replayed apply response as zero newly imported instead of the saved historical count', async () => {
+    const fetchMock = vi.mocked(fetch);
+    const previous = fetchMock.getMockImplementation()!;
+    fetchMock.mockImplementation((input, init) => {
+      if (String(input).endsWith('/apply')) {
+        return Promise.resolve(
+          response({
+            batchId: 'import-batch-1',
+            bookId: 'book-1',
+            status: 'applied',
+            importedCount: 1,
+            newlyImportedCount: 0,
+            replayed: true,
+            skippedCount: 0,
+            automaticRefundCount: 0,
+            informationalZeroCount: 0,
+            automaticTransferCount: 0,
+            entries: [],
+          }),
+        );
+      }
+      return previous(input, init);
+    });
+    renderApp();
+    await openImportFromMe();
+    fireEvent.change(screen.getByLabelText('Upload Wacai export file'), {
+      target: { files: [new File(['data'], 'race.csv')] },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /^Upload$/ }));
+    const summary = await screen.findByRole('region', { name: 'Import summary' });
+    const apply = within(summary).getByRole('button', { name: /^Import$/ });
+    await waitFor(() => expect(apply).toBeEnabled());
+    fireEvent.click(apply);
+    expect(await screen.findByText('Already imported. No new records.')).toBeInTheDocument();
+    expect(screen.queryByText('Imported: 1 · Already imported: 0')).not.toBeInTheDocument();
+    expect(screen.queryByText('Import complete.')).not.toBeInTheDocument();
+    expect(within(summary).queryByRole('button', { name: /^Import$/ })).not.toBeInTheDocument();
+    expect(within(summary).getByText('Imported', { exact: true }).parentElement).toHaveTextContent('Imported0');
+    expect(within(summary).getByText('Already imported', { exact: true }).parentElement).toHaveTextContent(
+      'Already imported1',
+    );
   });
 
   it('opens the reports tab with existing report drilldowns', async () => {
@@ -76,6 +151,17 @@ describe('App', () => {
     expect(await screen.findByRole('tabpanel', { name: 'Category' })).toBeInTheDocument();
     expect(await screen.findByRole('heading', { name: 'Category expense' })).toBeInTheDocument();
     expect((await screen.findAllByText('Dining')).length).toBeGreaterThan(0);
+    const params = new URLSearchParams({
+      from: '2026-07-01T00:00:00.000Z',
+      before: '2026-08-01T00:00:00.000Z',
+      currency: 'USD',
+      dimension: 'category',
+      subject: '',
+      page: '1',
+    });
+    expect(fetch).toHaveBeenCalledWith('/api/v1/books/book-1/report?' + params.toString(), {
+      signal: expect.any(AbortSignal),
+    });
   });
 
   it('opens the profile tab and loads audit activity', async () => {
@@ -272,6 +358,9 @@ describe('App', () => {
           response([{ currency: 'CNY', unitsPerUsd: '7.1', source: 'test', updatedAt: '2026-07-01T00:00:00Z' }]),
         );
       }
+      if (url === '/api/v1/users/me') {
+        return Promise.resolve(response({ user: fixtureUser }));
+      }
       if (url === '/api/v1/auth/login' && init?.method === 'POST') {
         return Promise.resolve({
           ok: true,
@@ -284,6 +373,7 @@ describe('App', () => {
                 emailVerified: true,
                 totpEnabled: false,
                 baseCurrency: 'USD',
+                preferredDisplayCurrencies: ['CNY', 'USD', 'CAD'],
                 createdAt: '2026-07-01T00:00:00Z',
                 updatedAt: '2026-07-01T00:00:00Z',
               },

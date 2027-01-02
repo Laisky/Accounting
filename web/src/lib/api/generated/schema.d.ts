@@ -73,6 +73,55 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/books/{bookID}/report': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Return aggregate report groups for one authorized ledger and bounded UTC period.
+     * @description Group page size is fixed at 100. Top contains the first eight groups for charts independent of page. Cashflow excludes informational entries, transfers and other non-income/non-expense flows; refunds reverse expenses. Amounts are rounded per transaction before group summation. Identical authorized report requests may reuse a five-minute server cache.
+     */
+    get: {
+      parameters: {
+        query: {
+          from: string;
+          before: string;
+          dimension: 'trend' | 'category' | 'subcategory' | 'subject' | 'account' | 'merchant' | 'tag';
+          currency: 'USD' | 'EUR' | 'CNY' | 'CAD' | 'HKD' | 'JPY';
+          subject?: string;
+          page?: components['parameters']['Page'];
+        };
+        header?: never;
+        path: {
+          bookID: components['parameters']['BookID'];
+        };
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Bounded aggregate ranked sections and UTC trend buckets. */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': components['schemas']['ReportAggregate'];
+          };
+        };
+        default: components['responses']['Error'];
+      };
+    };
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/ledger/summary': {
     parameters: {
       query?: never;
@@ -1017,7 +1066,9 @@ export interface paths {
       requestBody: {
         content: {
           'application/json': {
+            /** @description Selected personal display currency */
             baseCurrency?: string;
+            preferredDisplayCurrencies?: string[];
           };
         };
       };
@@ -1367,6 +1418,119 @@ export interface paths {
     };
     trace?: never;
   };
+  '/books/{bookID}/subjects': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** @description List attribution subjects, including archived subjects, visible to a ledger member. */
+    get: {
+      parameters: {
+        query?: {
+          page?: components['parameters']['Page'];
+          page_size?: components['parameters']['PageSize'];
+        };
+        header?: never;
+        path: {
+          bookID: components['parameters']['BookID'];
+        };
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Paginated ledger subjects. */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': components['schemas']['BookSubjectList'];
+          };
+        };
+        default: components['responses']['Error'];
+      };
+    };
+    put?: never;
+    /** @description Create a subject as a ledger owner or administrator without granting membership. */
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          bookID: components['parameters']['BookID'];
+        };
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          'application/json': components['schemas']['BookSubjectCreateRequest'];
+        };
+      };
+      responses: {
+        /** @description Created subject. */
+        201: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': components['schemas']['BookSubject'];
+          };
+        };
+        default: components['responses']['Error'];
+      };
+    };
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/books/{bookID}/subjects/{subjectID}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    /** @description Change attribution settings as a ledger owner or administrator. Unlinking or archiving preserves historical entries. */
+    patch: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          bookID: components['parameters']['BookID'];
+          subjectID: components['parameters']['SubjectID'];
+        };
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          'application/json': components['schemas']['BookSubjectUpdateRequest'];
+        };
+      };
+      responses: {
+        /** @description Updated subject. */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': components['schemas']['BookSubject'];
+          };
+        };
+        default: components['responses']['Error'];
+      };
+    };
+    trace?: never;
+  };
   '/books/{bookID}/ledger/summary': {
     parameters: {
       query?: never;
@@ -1520,7 +1684,7 @@ export interface paths {
       path?: never;
       cookie?: never;
     };
-    /** @description Owner-only native-currency projection over current ledger memberships. */
+    /** @description Owner-only native-currency projection over all recorded movements in personal accounts; retained after ledger membership removal. */
     get: {
       parameters: {
         query?: never;
@@ -1613,6 +1777,132 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/accounts/{accountID}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    /** @description Atomically update an owned account name, type, group and enabled native currencies without changing historical balances. */
+    patch: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          accountID: string;
+        };
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          'application/json': components['schemas']['AccountSettingsUpdateRequest'];
+        };
+      };
+      responses: {
+        /** @description Updated account */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': components['schemas']['Account'];
+          };
+        };
+        default: components['responses']['Error'];
+      };
+    };
+    trace?: never;
+  };
+  '/accounts/{accountID}/currencies': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    /** @description Extend the owned account native currency set without removing historic currencies. */
+    patch: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          accountID: string;
+        };
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          'application/json': components['schemas']['AccountCurrenciesUpdateRequest'];
+        };
+      };
+      responses: {
+        /** @description Updated account */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': components['schemas']['Account'];
+          };
+        };
+        default: components['responses']['Error'];
+      };
+    };
+    trace?: never;
+  };
+  '/books/{bookID}/categories/{categoryID}/account-usage': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** @description Ten most used actor-owned source accounts for the exact active category, newest-independent deterministic count. */
+    get: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          bookID: string;
+          categoryID: string;
+        };
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Account use counts descending, account ID ascending for equal counts */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': components['schemas']['AccountUsage'][];
+          };
+        };
+        default: components['responses']['Error'];
+      };
+    };
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/accounts/{accountID}/shares/{bookID}': {
     parameters: {
       query?: never;
@@ -1623,6 +1913,7 @@ export interface paths {
     get?: never;
     put?: never;
     post?: never;
+    /** @description The personal account owner may detach a convenience ledger association without altering historical postings or granting ledger access. */
     delete: {
       parameters: {
         query?: never;
@@ -1647,6 +1938,23 @@ export interface paths {
         default: components['responses']['Error'];
       };
     };
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/books/{bookID}/category-shortcuts': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Rank up to 30 active leaf categories by all-time book entry count */
+    get: operations['listCategoryShortcuts'];
+    put?: never;
+    post?: never;
+    delete?: never;
     options?: never;
     head?: never;
     patch?: never;
@@ -1762,6 +2070,130 @@ export interface paths {
     };
     trace?: never;
   };
+  '/books/{bookID}/account-history': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: {
+      parameters: {
+        query: {
+          account_id: string;
+          currency: string;
+          /** @description Selected UTC month (YYYY-MM) returns only paged rows; default includes overview and newest month. */
+          month?: string;
+          month_page?: number;
+          row_page?: number;
+        };
+        header?: never;
+        path: {
+          bookID: components['parameters']['BookID'];
+        };
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Exact account-native movement totals, at most 240 chart samples, 24 month aggregates and 50 raw selected-month rows. */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              /** Format: int64 */
+              incomeCents: number;
+              /** Format: int64 */
+              expenseCents: number;
+              unknownCount: number;
+              chartCount: number;
+              chart: {
+                /** Format: date-time */
+                occurredAt: string;
+                /** Format: int64 */
+                deltaCents: number | null;
+                /** Format: int64 */
+                balanceCents: number;
+              }[];
+              months: {
+                id: string;
+                /** Format: int64 */
+                incomeCents: number;
+                /** Format: int64 */
+                expenseCents: number;
+                /** Format: int64 */
+                endingBalanceCents: number;
+                count: number;
+              }[];
+              monthCount: number;
+              monthPage: number;
+              month: string;
+              rows: {
+                entry: components['schemas']['Entry'];
+                /** Format: int64 */
+                deltaCents: number | null;
+                /** Format: int64 */
+                balanceCents: number;
+              }[];
+              rowCount: number;
+              rowPage: number;
+            };
+          };
+        };
+        default: components['responses']['Error'];
+      };
+    };
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/books/{bookID}/entry-feed': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: {
+      parameters: {
+        query?: {
+          page_size?: components['parameters']['PageSize'];
+          /** @description Opaque continuation from the preceding page. */
+          cursor?: string;
+        };
+        header?: never;
+        path: {
+          bookID: components['parameters']['BookID'];
+        };
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Bounded entries in descending timestamp and ID order. */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': components['schemas']['EntryFeed'];
+          };
+        };
+        default: components['responses']['Error'];
+      };
+    };
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/books/{bookID}/entries': {
     parameters: {
       query?: never;
@@ -1774,6 +2206,22 @@ export interface paths {
         query?: {
           page?: components['parameters']['Page'];
           page_size?: components['parameters']['PageSize'];
+          /** @description Match source or destination account; newest first. */
+          account_id?: string;
+          /** @description Exact category ID and its direct child categories within the selected book. */
+          category_id?: string;
+          /** @description Exact subject ID within the selected book. */
+          subject_id?: string;
+          /** @description Exact merchant name. */
+          merchant?: string;
+          /** @description Exact tag value. */
+          tag?: string;
+          /** @description Literal transaction search; matching results newest first. */
+          query?: string;
+          /** @description Inclusive occurrence timestamp. */
+          occurred_from?: string;
+          /** @description Exclusive occurrence timestamp. */
+          occurred_before?: string;
         };
         header?: never;
         path: {
@@ -1836,7 +2284,30 @@ export interface paths {
       path?: never;
       cookie?: never;
     };
-    get?: never;
+    get: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          bookID: components['parameters']['BookID'];
+          entryID: components['parameters']['EntryID'];
+        };
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Entry visible in the selected book */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': components['schemas']['Entry'];
+          };
+        };
+        default: components['responses']['Error'];
+      };
+    };
     put?: never;
     post?: never;
     delete: {
@@ -1930,6 +2401,50 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/books/{bookID}/imports/{batchID}/account-plan': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** @description Read-only plan scoped to the selected authorized ledger; already-imported counts come from its durable source identities, not other ledgers. */
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          bookID: components['parameters']['BookID'];
+          batchID: components['parameters']['BatchID'];
+        };
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          'application/json': components['schemas']['ImportAccountPlanRequest'];
+        };
+      };
+      responses: {
+        /** @description Read-only full-batch account review plan */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': components['schemas']['ImportAccountPlan'];
+          };
+        };
+        default: components['responses']['Error'];
+      };
+    };
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/books/{bookID}/imports/{batchID}/apply': {
     parameters: {
       query?: never;
@@ -1939,6 +2454,7 @@ export interface paths {
     };
     get?: never;
     put?: never;
+    /** @description Independently apply the immutable uploader-owned preview to this authorized destination ledger. Exact same-ledger replay returns its stored receipt with no new writes. */
     post: {
       parameters: {
         query?: never;
@@ -1955,8 +2471,17 @@ export interface paths {
         };
       };
       responses: {
-        /** @description Import apply result */
+        /** @description Exact saved application receipt replay (zero newly imported) */
         200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': components['schemas']['ImportApplyResponse'];
+          };
+        };
+        /** @description New destination-specific application receipt (including a distinct all-duplicate no-op) */
+        201: {
           headers: {
             [name: string]: unknown;
           };
@@ -2075,7 +2600,9 @@ export interface components {
       status: string;
       emailVerified: boolean;
       totpEnabled: boolean;
+      /** @description Selected personal display currency */
       baseCurrency: string;
+      preferredDisplayCurrencies: string[];
       /** Format: date-time */
       createdAt: string;
       /** Format: date-time */
@@ -2210,12 +2737,35 @@ export interface components {
       pageSize: number;
       total: number;
     };
+    ReportAggregate: {
+      sections: components['schemas']['ReportSection'][];
+      buckets: components['schemas']['ReportBucket'][];
+      historyCount: number;
+      informationalCount: number;
+      unknownValuationCount: number;
+      page: number;
+      /** @constant */
+      pageSize: 100;
+    };
     LedgerSummary: {
+      /** @description Original native totals by transaction type and currency, excluding informational records and transfers. Fixed hundredths of a major currency unit. */
+      nativeAmounts?: {
+        type: string;
+        amountCents: number;
+        currency: string;
+        count: number;
+      }[];
       bookId?: string;
       bookName?: string;
       balanceCents: number;
       currency: string;
       entryCount: number;
+      /** @description Gross expense less true refunds; repayments and reimbursements retain their separate semantics. */
+      netExpenseCents: number;
+      /** @description Source-qualified zero-value records, visible in history but not posted. */
+      informationalCount: number;
+      /** @description Transactions with exact native amounts but no established common reporting valuation; excluded from valuation totals. */
+      unknownValuationCount: number;
     };
     BookListItem: {
       id: string;
@@ -2262,6 +2812,37 @@ export interface components {
       /** @enum {string} */
       role: 'owner' | 'administrator' | 'member' | 'viewer';
     };
+    /** @description A ledger-owned attribution subject; an optional member link never grants ledger access or changes the transaction creator. */
+    BookSubject: {
+      id: string;
+      bookId: string;
+      name: string;
+      /** @description Existing ledger member ID, omitted when unlinked. */
+      linkedMemberUserId?: string;
+      archived: boolean;
+      /** Format: date-time */
+      createdAt: string;
+      /** Format: date-time */
+      updatedAt: string;
+    };
+    BookSubjectList: components['schemas']['PageInfo'] & {
+      items: components['schemas']['BookSubject'][];
+    };
+    BookSubjectCreateRequest: {
+      name: string;
+      /** @description Existing ledger member, or omit/null for an unlinked subject. */
+      linkedMemberUserId?: string | null;
+      /** @description Exact registered email or UID of an existing ledger member. Mutually exclusive with linkedMemberUserId; an absent or non-member match is not disclosed. */
+      memberIdentifier?: string;
+    };
+    BookSubjectUpdateRequest: {
+      name?: string;
+      archived?: boolean;
+      /** @description Omit to preserve the association, null to unlink, or specify an existing ledger member. */
+      linkedMemberUserId?: string | null;
+      /** @description Exact active registered email or UID of an existing ledger member. Mutually exclusive with linkedMemberUserId. */
+      memberIdentifier?: string;
+    };
     AccountGroup: {
       id: string;
       userId: string;
@@ -2289,7 +2870,10 @@ export interface components {
       groupId: string;
       name: string;
       type: string;
+      /** @description Default currency; opening balance is denominated in it. */
       currency: string;
+      currencies: string[];
+      /** @description Convenience ledger associations; account ownership alone controls account authorization. Successful own-account recording remembers the ledger. */
       sharedBookIds?: string[];
       openingBalanceCents: number;
       /** Format: date-time */
@@ -2300,7 +2884,7 @@ export interface components {
     AccountBalance: {
       accountId: string;
       currency: string;
-      /** @description Opening balance plus known real postings in current actor-visible ledgers; not a complete balance when unresolvedLegs is nonzero. */
+      /** @description Opening balance plus known real postings against the actor-owned account, including movements recorded before membership ended; not a complete balance when unresolvedLegs is nonzero. */
       knownBalanceCents: number;
       unresolvedLegs: number;
     };
@@ -2312,8 +2896,26 @@ export interface components {
       name: string;
       type: string;
       currency: string;
+      /** @description Additional enabled native currencies; the default currency is always enabled. */
+      currencies?: string[];
       sharedBookIds: string[];
       openingBalanceCents?: number;
+    };
+    AccountSettingsUpdateRequest: {
+      name?: string;
+      /** @enum {string} */
+      type?: 'cash' | 'savings' | 'credit_card' | 'loan' | 'payment_platform' | 'investment';
+      groupId?: string;
+      /** @description Complete enabled currency set; existing currencies are retained. */
+      currencies?: string[];
+    };
+    AccountCurrenciesUpdateRequest: {
+      /** @description Complete enabled currency set, preserving existing currencies. */
+      currencies: string[];
+    };
+    AccountUsage: {
+      accountId: string;
+      count: number;
     };
     Category: {
       id: string;
@@ -2324,6 +2926,8 @@ export interface components {
       direction: 'income' | 'expense';
       sortOrder: number;
       archived: boolean;
+      /** @description Derived stable localization identity for canonical category paths. */
+      catalogKey?: string;
       rawSourceName?: string;
       /** Format: date-time */
       createdAt: string;
@@ -2350,16 +2954,46 @@ export interface components {
       archived?: boolean;
       rawSourceName?: string;
     };
+    /** @description Explicit immutable native transfer amounts. Unclassified means the observed difference is not asserted to be a fee or income. A reporting valuation is null when it is not established. */
+    TransferLegs: {
+      sourceAmountCents: number;
+      /** @enum {string} */
+      sourceCurrency: 'USD' | 'EUR' | 'CAD' | 'CNY' | 'HKD' | 'JPY';
+      destinationAmountCents: number;
+      /** @enum {string} */
+      destinationCurrency: 'USD' | 'EUR' | 'CAD' | 'CNY' | 'HKD' | 'JPY';
+      /** @description Exact established common valuation; null when valuationStatus is unknown, never a numeric zero. */
+      reportingAmountCents: number | null;
+      /** @enum {string} */
+      reportingCurrency: 'USD' | 'EUR' | 'CAD' | 'CNY' | 'HKD' | 'JPY';
+      /**
+       * @description Unknown means native legs are exact but no common reporting valuation is recorded.
+       * @enum {string}
+       */
+      valuationStatus: 'known' | 'unknown';
+      /**
+       * @description Unclassified preserves the original difference without guessing fee, exchange, income, or expense.
+       * @enum {string}
+       */
+      feeTreatment: 'none' | 'unclassified';
+    };
     Entry: {
+      transferLegs?: components['schemas']['TransferLegs'];
       id: string;
       bookId: string;
+      /** @description Authenticated creator, immutable and independent of attribution. */
       creatorUserId: string;
+      /** @description Stable ledger-local accounting subject used for reporting. */
+      subjectId: string;
+      /** @description True only for a source-qualified zero-value historical record; visible in history, no monetary postings. */
+      informational: boolean;
       type: string;
       accountId?: string;
       destinationAccountId?: string;
       categoryId?: string;
       amountCents: number;
       transactionCurrency: string;
+      /** @description Empty only for a source-qualified informational record whose original account is absent. */
       accountCurrency: string;
       bookReportingCurrency: string;
       exchangeRate?: string;
@@ -2376,13 +3010,22 @@ export interface components {
     EntryList: components['schemas']['PageInfo'] & {
       entries: components['schemas']['Entry'][];
     };
+    EntryFeed: {
+      entries: components['schemas']['Entry'][];
+      /** @description Opaque exclusive cursor; absent on the final newest-first page. */
+      nextCursor?: string;
+    };
     EntryCreateRequest: {
+      subjectId: string;
+      transferLegs?: components['schemas']['TransferLegs'];
       type: string;
       accountId: string;
       destinationAccountId?: string;
       categoryId?: string;
       amountCents: number;
       transactionCurrency: string;
+      /** @description Selected enabled native account currency; defaults to account currency. */
+      accountCurrency?: string;
       bookReportingCurrency?: string;
       exchangeRate?: string;
       /** Format: date-time */
@@ -2392,12 +3035,16 @@ export interface components {
       tags?: string[];
     };
     EntryUpdateRequest: {
+      subjectId?: string;
+      transferLegs?: components['schemas']['TransferLegs'];
       type?: string;
       accountId?: string;
       destinationAccountId?: string;
       categoryId?: string;
       amountCents?: number;
       transactionCurrency?: string;
+      /** @description Selected enabled native account currency; defaults to account currency. */
+      accountCurrency?: string;
       exchangeRate?: string;
       /** Format: date-time */
       occurredAt?: string;
@@ -2445,6 +3092,8 @@ export interface components {
       category?: string;
       book?: string;
       member?: string;
+      /** @description Independent Wacai source payer/payee, not a household member identity. */
+      payerPayee?: string;
       participants?: string[];
       merchant?: string;
       attribute?: string;
@@ -2455,6 +3104,7 @@ export interface components {
       warnings?: string[];
       errors?: string[];
     };
+    /** @description Reusable immutable uploader-owned source preview; application receipts and new/duplicate counts are scoped independently to each authorized destination ledger. */
     ImportPreviewBatch: {
       id: string;
       source: string;
@@ -2467,7 +3117,10 @@ export interface components {
         };
         missing?: string[];
       };
+      /** @description Bounded preview sample (leading rows plus diagnostic rows); the complete staged batch is used on apply. */
       rows: components['schemas']['ImportPreviewRow'][];
+      /** @description Complete number of stored source rows, not the sample length. */
+      totalRows?: number;
       errorCount: number;
       warningCount: number;
       detected: {
@@ -2480,23 +3133,192 @@ export interface components {
         tags?: string[];
       };
     };
-    ImportApplyRequest: {
+    ImportAccountPlanRequest: {
       sourceHash: string;
-      memberMappings?: {
+      reviewGroup?: string;
+      reviewPage?: number;
+      accountMappings?: {
         [key: string]: string;
+      };
+      transferLegMappings?: {
+        [key: string]: components['schemas']['TransferLegs'];
+      };
+    };
+    ImportAccountPlan: {
+      review?: {
+        page: number;
+        total: number;
+        pageSize: number;
+        rows: {
+          rowNumber: number;
+          needsAction: boolean;
+          occurredAt: string;
+          amount: string;
+          currency: string;
+          type: string;
+          category: string;
+          note: string;
+          merchant: string;
+          account: string;
+          destinationAccount: string;
+        }[];
+      };
+      requirements: {
+        key: string;
+        /** @enum {string} */
+        side: 'source' | 'destination';
+        currency: string;
+        sourceName: string;
+        sourceBook: string;
+        /** @enum {string} */
+        reason:
+          | 'missing_account'
+          | 'ambiguous_account'
+          | 'transfer_requires_review'
+          | 'remembered_account'
+          | 'saved_account_unavailable';
+        rememberedAccountId?: string;
+        placeholderAllowed: boolean;
+        createAllowed: boolean;
+        rowNumbers: number[];
+        unresolvedCount: number;
+      }[];
+      accounts: {
+        id: string;
+        name: string;
+        /** @description Preferred display currency. */
+        currency: string;
+        /** @description Enabled native currency balances. Explicit import selection may add the source currency. */
+        currencies: string[];
+        groupName: string;
+      }[];
+      unresolvedCount: number;
+      /** @description Source rows without a durable claim in the selected ledger. */
+      candidateCount: number;
+      /** @description Source rows already covered by a durable claim in the selected ledger, including distinct overlapping exports. */
+      alreadyImportedCount: number;
+      automaticRefundCount: number;
+      informationalZeroCount: number;
+      automaticTransferCount: number;
+      /** @description Account sides deterministically preserved as nonphysical unassigned balances. */
+      automaticUnassignedCount?: number;
+      /** @description Genuine unresolved source evidence, with concise authorized context and a supported next action. */
+      monetaryIssues?: {
+        rowNumber: number;
+        /** @enum {string} */
+        reason:
+          | 'invalid_amount'
+          | 'distinct_transfer_legs'
+          | 'legacy_identity_conflict'
+          | 'invalid_source'
+          | 'invalid_date'
+          | 'unsupported_currency'
+          | 'zero_conflicts_with_native_legs';
+        occurredAt: string;
+        sourceType: string;
+        /** @description Original immutable source literal. */
+        sourceAmount: string;
+        sourceCurrency: string;
+        sourceAccount?: string;
+        note?: string;
+        /** @enum {string} */
+        action: 'confirm_transfer' | 'correct_source' | 'manual_review';
+      }[];
+      /** @description Source rows for which account mapping cannot resolve monetary amount or leg evidence. */
+      monetaryReviewRows?: number[];
+      monetaryReviewReasons?: {
+        [key: string]:
+          | 'invalid_amount'
+          | 'distinct_transfer_legs'
+          | 'legacy_identity_conflict'
+          | 'invalid_source'
+          | 'invalid_date'
+          | 'unsupported_currency'
+          | 'zero_conflicts_with_native_legs';
+      };
+      transferReviews?: {
+        rowNumber: number;
+        /** Format: int64 */
+        sourceAmountCents: number;
+        /** Format: int64 */
+        destinationAmountCents: number;
+        /** @enum {string} */
+        sourceCurrency: 'USD' | 'EUR' | 'CAD' | 'CNY' | 'HKD' | 'JPY';
+        /** @enum {string} */
+        reportingCurrency: 'USD' | 'EUR' | 'CAD' | 'CNY' | 'HKD' | 'JPY';
+        sourceName: string;
+        destinationName: string;
+        /** @description Non-authoritative single native currency of exact matching ledger account. */
+        suggestedCurrency?: string;
+      }[];
+    };
+    ImportApplyRequest: {
+      /** @description Explicitly import ready rows while deferring only confirmable transfer currency reviews; must match the fresh plan. */
+      readyOnly?: {
+        readyCount: number;
+        pendingRows: number[];
+      };
+      sourceHash: string;
+      /** @description Map a Wacai canonical accounting subject label (explicit member or single participant when explicit member field is absent) to an existing ledger subject ID; unmapped labels create stable unlinked subjects. */
+      subjectMappings?: {
+        [key: string]: string;
+      };
+      accountMappings?: {
+        [key: string]: string;
+      };
+      transferLegMappings?: {
+        [key: string]: components['schemas']['TransferLegs'];
       };
     };
     ImportApplyResponse: {
       batchId: string;
       bookId: string;
       status: string;
+      /** @description Rows still pending after a partial import; omitted for complete imports. */
+      pendingCount?: number;
       importedCount: number;
       skippedCount: number;
+      /** @description True when returning the original saved result from an already-applied exact batch; no new writes. */
+      replayed: boolean;
+      /** @description Number of entries newly inserted by this request, always zero on replay. Historical importedCount/skippedCount remain the original saved summary on replay. */
+      newlyImportedCount: number;
+      automaticRefundCount: number;
+      informationalZeroCount: number;
+      automaticTransferCount: number;
+      /** @description Account sides deterministically preserved as nonphysical unassigned balances. */
+      automaticUnassignedCount?: number;
       entries: components['schemas']['Entry'][];
       skippedRows?: {
         rowNumber: number;
         reason: string;
       }[];
+    };
+    ReportGroup: {
+      id: string;
+      /** Format: int64 */
+      amountCents: number;
+      count: number;
+    };
+    ReportSection: {
+      /** @enum {string} */
+      flow: 'all' | 'income' | 'expense' | 'balance';
+      items: components['schemas']['ReportGroup'][];
+      top: components['schemas']['ReportGroup'][];
+      /** Format: int64 */
+      totalCents: number;
+      /** Format: int64 */
+      denominator: number;
+      count: number;
+      groupCount: number;
+      conversionIssueCount: number;
+    };
+    ReportBucket: {
+      id: string;
+      /** Format: int64 */
+      incomeCents: number;
+      /** Format: int64 */
+      expenseCents: number;
+      count: number;
     };
   };
   responses: {
@@ -2532,6 +3354,7 @@ export interface components {
     BookID: string;
     UserID: string;
     AccountID: string;
+    SubjectID: string;
     EntryID: string;
     CategoryID: string;
     GroupID: string;
@@ -2543,4 +3366,56 @@ export interface components {
   pathItems: never;
 }
 export type $defs = Record<string, never>;
-export type operations = Record<string, never>;
+export interface operations {
+  listCategoryShortcuts: {
+    parameters: {
+      query: {
+        direction: 'expense' | 'income' | 'all';
+      };
+      header?: never;
+      path: {
+        bookID: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Book-scoped category rankings, descending usage then sort order and ID. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': {
+            items: {
+              categoryId: string;
+              /** Format: int64 */
+              count: number;
+            }[];
+          };
+        };
+      };
+      /** @description Invalid direction or scope */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Authentication required */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Book access denied */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+}

@@ -1,6 +1,8 @@
+import { SearchSelect } from '@/components/ui/SearchSelect';
 import { Languages } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { changeAppLanguage, supportedLanguages, type SupportedLanguage } from '../i18n';
+import { IconChoiceMenu } from './IconChoiceMenu';
 import './language-selector.css';
 
 type LanguageOption = { code: SupportedLanguage; label: string };
@@ -15,18 +17,32 @@ const languages: LanguageOption[] = [
 
 type LanguageSelectorProps = {
   className?: string;
+  compact?: boolean;
 };
 
-// LanguageSelector receives an optional class name and returns an accessible language switcher backed by a native select.
-export function LanguageSelector({ className }: LanguageSelectorProps) {
+// LanguageSelector renders an accessible language switcher as a compact menu or a native settings select.
+export function LanguageSelector({ className, compact = false }: LanguageSelectorProps) {
   const { i18n, t } = useTranslation();
   const current = normalizeCurrent(i18n.language);
   const label = t('mobile.a11y.selectLanguage');
 
   // handleChange receives a select change event and switches the active application language.
-  const handleChange = (event: React.ChangeEvent<HTMLSelectElement>) => {
+  const handleChange = (event: { target: { value: string } }) => {
     void changeAppLanguage(event.target.value);
   };
+
+  if (compact) {
+    return (
+      <IconChoiceMenu
+        className={className}
+        label={label}
+        icon={Languages}
+        value={current}
+        choices={languages.map(({ code, label }) => ({ value: code, label, lang: code, icon: Languages }))}
+        onChange={(language) => void changeAppLanguage(language)}
+      />
+    );
+  }
 
   return (
     <label className={`languageSelector ${className ?? ''}`.trim()}>
@@ -34,13 +50,13 @@ export function LanguageSelector({ className }: LanguageSelectorProps) {
         <Languages size={16} aria-hidden="true" />
         {label}
       </span>
-      <select aria-label={label} value={current} onChange={handleChange}>
+      <SearchSelect aria-label={label} value={current} onChange={handleChange}>
         {languages.map((language) => (
           <option key={language.code} value={language.code}>
             {language.label}
           </option>
         ))}
-      </select>
+      </SearchSelect>
     </label>
   );
 }

@@ -1,14 +1,15 @@
+@import url('./responsive-workspace.css');
+
 .bottomNav {
   --bottom-nav-active-fill: var(--selection);
   --bottom-nav-active-ink: var(--selection-ink);
   --bottom-nav-active-border: var(--selection-border);
-  --bottom-nav-active-shadow: var(--tone-5-0p018-250-a28);
 
   grid-area: nav;
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
-  min-height: 84px;
-  padding: 9px 10px calc(18px + env(safe-area-inset-bottom));
+  min-height: 68px;
+  padding: 6px 8px calc(8px + env(safe-area-inset-bottom));
   border-top: 1px solid var(--border);
   background: var(--surface-raised);
   backdrop-filter: blur(14px);
@@ -29,7 +30,7 @@
   color: var(--ink-muted);
 }
 
-.bottomNav span {
+.bottomNav button > span {
   display: inline-flex;
   width: 36px;
   height: 32px;
@@ -46,17 +47,17 @@
 
 .bottomNav b {
   font-size: 0.7rem;
-  font-weight: 850;
+  font-weight: var(--font-weight-semibold);
 }
 
 .bottomNav .bottomNavActive {
   color: var(--bottom-nav-active-ink);
 }
 
-.bottomNavActive span {
+.bottomNavActive > span {
   border-color: var(--bottom-nav-active-border);
   background: var(--bottom-nav-active-fill);
-  box-shadow: 0 7px 18px var(--bottom-nav-active-shadow);
+  box-shadow: none;
 }
 
 @media (max-width: 520px) {
@@ -84,7 +85,8 @@
   }
 
   .phoneFrameRecord .mobileHeader {
-    padding: 14px 18px 8px;
+    min-height: 52px;
+    padding: 4px 12px;
   }
 
   .phoneFrameRecord .mobileNotice {
@@ -141,11 +143,11 @@
       color 160ms ease;
   }
 
-  .bottomNavActive {
+  .bottomNav .bottomNavActive {
     background: var(--bottom-nav-active-fill);
   }
 
-  .bottomNavActive span {
+  .bottomNavActive > span {
     border-color: transparent;
     background: transparent;
     box-shadow: none;
@@ -167,39 +169,40 @@
     display: flex;
     gap: 10px;
     align-items: center;
-    padding: 6px 12px 18px;
+    padding: 8px 12px 20px;
     color: var(--ink);
     font-size: 1.05rem;
-    font-weight: 930;
-  }
-
-  .navBrand svg {
-    color: var(--accent);
+    font-weight: var(--font-weight-bold);
   }
 
   .bottomNav button {
-    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-columns: 24px minmax(0, 1fr);
     place-items: center start;
     gap: 12px;
-    min-height: 48px;
-    padding: 10px 14px;
+    min-height: var(--tap-target);
+    padding: 8px 12px;
     text-align: left;
   }
 
-  .bottomNav button:hover {
+  .bottomNav button:not(:disabled, [aria-disabled='true']):hover {
     background: var(--surface-sunken);
   }
 
-  .bottomNav b {
-    font-size: 0.92rem;
+  .bottomNav button > span {
+    width: 24px;
+    height: 24px;
   }
 
-  .bottomNavActive {
+  .bottomNav b {
+    font-size: var(--font-size-sm);
+  }
+
+  .bottomNav .bottomNavActive {
     background: var(--bottom-nav-active-fill);
   }
 
   .mobileHeader {
-    padding: 18px var(--shell-gutter);
+    padding: 10px var(--shell-gutter);
     border-bottom: 1px solid var(--border);
   }
 
@@ -209,7 +212,7 @@
     width: 100%;
     max-width: var(--content-max);
     margin-inline: auto;
-    padding: 18px var(--shell-gutter) var(--shell-gutter);
+    padding: var(--panel-gap) var(--shell-gutter) var(--shell-gutter);
   }
 
   /* Personal/settings tab spreads into an auto-fit multi-column grid. */
@@ -222,7 +225,22 @@
 
 @media (prefers-reduced-motion: reduce) {
   .bottomNav button,
-  .bottomNav span {
+  .bottomNav button > span {
     transition: none;
+  }
+}
+
+/* Dedicated edit has no navigation rail, so do not reserve an empty track. */
+.mobileShell .phoneFrameEdit {
+  grid-template:
+    'header' auto
+    'notice' auto
+    'content' minmax(0, 1fr)
+    / minmax(0, 1fr);
+}
+
+@media (min-width: 768px) {
+  .mobileShell .phoneFrameEdit .mobileContent {
+    max-width: 1100px;
   }
 }

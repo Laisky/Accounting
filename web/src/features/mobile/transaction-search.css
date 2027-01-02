@@ -11,29 +11,39 @@
 }
 
 .transactionSearchHeader p {
-  color: var(--tone-59-0p03-230);
+  color: var(--ink-muted);
   font-size: 0.82rem;
-  font-weight: 860;
+  font-weight: var(--font-weight-semibold);
 }
 
 .transactionSearchHeader h1 {
   margin: 0;
-  color: var(--tone-19-0p038-235);
+  color: var(--ink);
   font-size: 1.5rem;
   line-height: 1.08;
 }
 
 .transactionSearchHeader button {
   display: inline-flex;
-  width: 38px;
-  height: 38px;
+  width: var(--tap-target);
+  height: var(--tap-target);
   align-items: center;
   justify-content: center;
-  border: 1px solid var(--tone-88-0p012-185);
+  border: 1px solid var(--border-strong);
   border-radius: 999px;
-  background: var(--tone-100-0-0);
-  color: var(--tone-23-0p034-235);
+  background: var(--surface-raised);
+  color: var(--ink);
   cursor: pointer;
+}
+
+.transactionSearchForm {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.transactionSearchForm .transactionSearchBox {
+  flex: 1;
 }
 
 .transactionSearchBox {
@@ -43,23 +53,23 @@
   align-items: center;
   min-height: 48px;
   padding: 0 14px;
-  border: 1px solid var(--tone-86-0p015-185);
+  border: 1px solid var(--border-strong);
   border-radius: 12px;
-  background: var(--tone-100-0-0);
-  color: var(--tone-58-0p03-230);
+  background: var(--surface-raised);
+  color: var(--ink-muted);
 }
 
 .transactionSearchBox input {
   min-width: 0;
   border: 0;
   background: transparent;
-  color: var(--tone-20-0p035-235);
+  color: var(--ink);
   font-size: 1rem;
-  font-weight: 760;
+  font-weight: var(--font-weight-medium);
 }
 
 .transactionSearchBox input::placeholder {
-  color: var(--tone-62-0p024-230);
+  color: var(--ink-muted);
 }
 
 .mobileSearchMessage {
@@ -82,17 +92,17 @@
   margin: 0;
   list-style: none;
   border-radius: 12px;
-  background: var(--tone-100-0-0);
+  background: var(--surface-raised);
 }
 
 .transactionSearchResults li {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
-  gap: 12px;
+  gap: 0 12px;
   align-items: center;
-  min-height: 68px;
-  padding: 12px;
-  border-bottom: 1px solid var(--tone-93-0p006-185);
+  min-height: 62px;
+  padding: 6px 12px;
+  border-bottom: 1px solid var(--border);
 }
 
 .transactionSearchResultButton {
@@ -101,7 +111,7 @@
   grid-template-columns: minmax(0, 1fr) auto;
   gap: 12px;
   align-items: center;
-  min-height: inherit;
+  min-height: 44px;
   background: transparent;
   color: inherit;
   cursor: pointer;
@@ -117,29 +127,30 @@
   border-bottom: 0;
 }
 
-.transactionSearchResults div {
+.transactionSearchResultButton > div {
   display: grid;
   gap: 3px;
   min-width: 0;
 }
 
 .transactionSearchResults strong {
-  color: var(--tone-23-0p034-235);
+  color: var(--ink);
   font-size: 1rem;
   overflow-wrap: anywhere;
 }
 
 .transactionSearchResults span {
-  color: var(--tone-61-0p026-230);
+  color: var(--ink-muted);
   font-size: 0.82rem;
-  font-weight: 760;
+  font-weight: var(--font-weight-medium);
   text-transform: capitalize;
 }
 
 .transactionSearchResults b {
-  color: var(--tone-20-0p035-235);
+  color: var(--ink);
   font-size: 0.98rem;
-  font-weight: 880;
+  font-weight: var(--font-weight-semibold);
+  font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
 
@@ -171,11 +182,11 @@
   .transactionSearchResults li {
     border: 1px solid var(--tone-93-0p006-185);
     border-radius: 12px;
-    background: var(--tone-100-0-0);
+    background: var(--surface-raised);
   }
 
   .transactionSearchResults li:last-child {
-    border-bottom: 1px solid var(--tone-93-0p006-185);
+    border-bottom: 1px solid var(--border);
   }
 
   .transactionSearchResults b {

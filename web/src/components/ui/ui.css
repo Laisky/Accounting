@@ -143,6 +143,51 @@
     font-size: var(--font-size-sm);
   }
 
+  .ui-notice-message {
+    flex: 1;
+    min-width: 0;
+    overflow-wrap: anywhere;
+    align-self: center;
+  }
+
+  .ui-notice-actions {
+    display: flex;
+    flex: 0 0 auto;
+    align-items: center;
+    gap: var(--space-2);
+  }
+
+  .ui-notice-dismiss,
+  .ui-notice-undo {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: var(--tap-target);
+    min-height: var(--tap-target);
+    padding: var(--space-2);
+    border: 1px solid transparent;
+    border-radius: var(--radius-md);
+    background: transparent;
+    color: inherit;
+    cursor: pointer;
+    font: inherit;
+  }
+
+  .ui-notice-undo {
+    border-color: currentcolor;
+  }
+
+  .ui-notice-dismiss:not(:disabled, [aria-disabled='true']):hover,
+  .ui-notice-undo:not(:disabled, [aria-disabled='true']):hover {
+    border-color: currentcolor;
+  }
+
+  .ui-notice-dismiss:focus-visible,
+  .ui-notice-undo:focus-visible {
+    outline: 2px solid var(--focus);
+    outline-offset: 2px;
+  }
+
   .ui-notice-error {
     border-color: var(--negative);
     color: var(--negative);

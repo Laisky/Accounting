@@ -13,30 +13,35 @@
       "timeMode": "时间模式"
     },
     "cashflow": "现金流",
-    "conversionIssue": "{{value}} 条记录需要汇率才能计入本位币合计。",
+    "conversionIssue": "{{value}} 笔账单缺少汇率，暂未计入汇总。",
+    "informationalExcluded": "{{value}} 条历史记录无资金变动，不计入合计。",
+    "unvaluedTransfers": "{{value}} 笔转账的折算金额未知。原币种资金变动已记录，不计入收支合计。",
     "donut": {
-      "desc": "{{value}} 个排名分片，合计 {{amount}}。",
-      "empty": "此报表周期内没有记录。",
-      "emptyCaption": "此周期内没有记录。"
+      "desc": "共 {{value}} 项，合计 {{amount}}。",
+      "empty": "所选期间暂无账单。",
+      "emptyCaption": "所选期间暂无账单。"
     },
     "eyebrow": "报表",
     "filter": {
       "book": "账本",
       "flow": "收支",
-      "period": "周期",
-      "total": "合计"
+      "period": "期间",
+      "total": "合计",
+      "subject": "记账对象",
+      "allSubjects": "全部对象"
     },
     "flow": {
       "balance": "结余"
     },
-    "heading": "通过交互式下钻分析支出。",
+    "heading": "查看收支、结余及分类统计。",
     "labels": {
       "noMember": "无成员",
       "noMerchant": "无商家",
       "noTag": "无标签",
       "other": "其他",
       "unassignedAccount": "未分配账户",
-      "uncategorized": "未分类"
+      "uncategorized": "未分类",
+      "unknownSubject": "未知记账对象"
     },
     "loading": "正在加载报表。",
     "member": {
@@ -50,7 +55,7 @@
       "eyebrow": "{{dimension}} {{flow}}",
       "heading": "{{dimension}} {{target}}"
     },
-    "rankedEmpty": "没有记录符合此周期和筛选条件。",
+    "rankedEmpty": "所选期间和筛选条件下暂无账单。",
     "showAll": "显示全部",
     "showLess": "收起",
     "tabs": {
@@ -60,7 +65,8 @@
       "merchant": "商家",
       "subcategory": "子分类",
       "tag": "标签",
-      "trend": "趋势"
+      "trend": "趋势",
+      "subject": "记账对象"
     },
     "timeMode": {
       "month": "月",
@@ -69,7 +75,7 @@
     "title": "报表",
     "trend": {
       "balance": "结余",
-      "chartDesc": "所选周期内收入、支出和结余的变化。",
+      "chartDesc": "所选期间内收入、支出和结余的变化。",
       "chartTitle": "现金流趋势图",
       "expense": "支出",
       "filteredTotal": "筛选后合计",
@@ -77,8 +83,17 @@
       "income": "收入",
       "point": "{{period}} — 收入 {{income}}，支出 {{expense}}，结余 {{balance}}",
       "range": "范围 {{low}} 至 {{high}}",
-      "scrubber": "按周期浏览现金流趋势",
+      "scrubber": "按期间查看收支趋势",
       "summary": "趋势汇总"
-    }
+    },
+    "subject": {
+      "expense": "对象支出",
+      "income": "对象收入",
+      "balance": "对象结余",
+      "total": "合计"
+    },
+    "retry": "重试",
+    "emptyPeriod": "{{period}} 暂无交易。请选择其他时间段，或切换月度和年度。",
+    "latestPeriod": "跳转到最近有交易的时间段（{{period}}）"
   }
 }

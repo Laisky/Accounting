@@ -17,6 +17,7 @@ type accountCreateRequest struct {
 	Name                string   `json:"name"`
 	Type                string   `json:"type"`
 	Currency            string   `json:"currency"`
+	Currencies          []string `json:"currencies"`
 	SharedBookIDs       []string `json:"sharedBookIds"`
 	OpeningBalanceCents int64    `json:"openingBalanceCents"`
 }
@@ -50,6 +51,76 @@ type categoryUpdateRequest struct {
 
 // registerAccountCategoryRoutes receives an API group and registers protected account and category endpoints.
 func registerAccountCategoryRoutes(api *gin.RouterGroup, ledgerService *ledger.Service, auditService *audit.Service) {
+	api.PATCH("/accounts/:accountID", RequireSession(), func(c *gin.Context) {
+		log := gmw.GetLogger(c)
+		actor, ok := auth.ActorFromContext(c.Request.Context())
+		if !ok {
+			respondAPIMessage(c, http.StatusUnauthorized, "authentication required")
+			return
+		}
+		var request struct {
+			Name       *string             `json:"name"`
+			Type       *ledger.AccountType `json:"type"`
+			GroupID    *string             `json:"groupId"`
+			Currencies []string            `json:"currencies"`
+		}
+		if !decodeStrictJSON(c, &request) {
+			return
+		}
+		account, err := ledgerService.UpdateAccountSettings(c.Request.Context(), ledger.AccountSettingsRequest{
+			Actor: ledger.Actor{UserID: actor.UserID}, AccountID: c.Param("accountID"), Name: request.Name, Type: request.Type, GroupID: request.GroupID, Currencies: request.Currencies,
+		})
+		if err != nil {
+			respondLedgerError(c, log, err)
+			return
+		}
+		recordAuditEvent(c, auditService, audit.RecordRequest{
+			ActorID: actor.UserID, ActorEmail: actor.Email, Action: audit.ActionAccountUpdated, TargetType: "account", TargetID: account.ID,
+		})
+		c.JSON(http.StatusOK, account)
+	})
+	api.PATCH("/accounts/:accountID/currencies", RequireSession(), func(c *gin.Context) {
+		log := gmw.GetLogger(c)
+		actor, ok := auth.ActorFromContext(c.Request.Context())
+		if !ok {
+			respondAPIMessage(c, http.StatusUnauthorized, "authentication required")
+			return
+		}
+		var request struct {
+			Currencies []string `json:"currencies"`
+		}
+		if !decodeStrictJSON(c, &request) {
+			return
+		}
+		account, err := ledgerService.EnableAccountCurrencies(c.Request.Context(), ledger.Actor{UserID: actor.UserID}, c.Param("accountID"), request.Currencies)
+		if err != nil {
+			respondLedgerError(c, log, err)
+			return
+		}
+		recordAuditEvent(c, auditService, audit.RecordRequest{
+			ActorID:    actor.UserID,
+			ActorEmail: actor.Email,
+			Action:     audit.ActionAccountCurrenciesUpdated,
+			TargetType: "account",
+			TargetID:   account.ID,
+		})
+		c.JSON(http.StatusOK, account)
+	})
+	api.GET("/books/:bookID/categories/:categoryID/account-usage", RequireSession(), func(c *gin.Context) {
+		log := gmw.GetLogger(c)
+		actor, ok := auth.ActorFromContext(c.Request.Context())
+		if !ok {
+			respondAPIMessage(c, http.StatusUnauthorized, "authentication required")
+			return
+		}
+		usage, err := ledgerService.CategoryAccountUsage(c.Request.Context(), ledger.Actor{UserID: actor.UserID}, c.Param("bookID"), c.Param("categoryID"))
+		if err != nil {
+			respondLedgerError(c, log, err)
+			return
+		}
+		c.JSON(http.StatusOK, usage)
+	})
+
 	api.GET("/accounts/groups", RequireSession(), func(c *gin.Context) {
 		log := gmw.GetLogger(c)
 
@@ -216,6 +287,7 @@ func registerAccountCategoryRoutes(api *gin.RouterGroup, ledgerService *ledger.S
 			Name:           request.Name,
 			Type:           ledger.AccountType(request.Type),
 			Currency:       request.Currency,
+			Currencies:     request.Currencies,
 			SharedBookIDs:  request.SharedBookIDs,
 			OpeningBalance: request.OpeningBalanceCents,
 		})
@@ -300,6 +372,21 @@ func registerAccountCategoryRoutes(api *gin.RouterGroup, ledgerService *ledger.S
 
 		log.Debug("categories requested", zap.String("book_id", c.Param("bookID")))
 		c.JSON(http.StatusOK, categories)
+	})
+
+	api.GET("/books/:bookID/category-shortcuts", RequireSession(), func(c *gin.Context) {
+		log := gmw.GetLogger(c)
+		actor, ok := auth.ActorFromContext(c.Request.Context())
+		if !ok {
+			respondAPIMessage(c, http.StatusUnauthorized, "authentication required")
+			return
+		}
+		shortcuts, err := ledgerService.ListCategoryShortcuts(c.Request.Context(), ledger.Actor{UserID: actor.UserID}, c.Param("bookID"), ledger.CategoryDirection(c.Query("direction")))
+		if err != nil {
+			respondLedgerError(c, log, err)
+			return
+		}
+		c.JSON(http.StatusOK, gin.H{"items": shortcuts})
 	})
 
 	api.POST("/books/:bookID/categories", RequireSession(), func(c *gin.Context) {

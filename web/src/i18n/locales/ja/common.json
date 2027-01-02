@@ -1,6 +1,10 @@
 {
   "common": {
+    "selectOption": "選択肢を選ぶ",
+    "filterOptions": "選択肢を絞る",
+    "noMatchingOptions": "一致する選択肢がありません。",
     "accessEyebrow": "会計へのアクセス",
+    "brand": "Accounting",
     "amount": "金額",
     "balance": "現在の残高",
     "baseCurrency": "基準通貨",
@@ -31,7 +35,35 @@
       "entryPosted": "記帳しました。"
     },
     "total": "合計",
+    "dismissNotification": "通知を閉じる",
     "undo": "元に戻す",
-    "cancel": "キャンセル"
+    "cancel": "キャンセル",
+    "actionHints": {
+      "expand": "{{name}}を展開",
+      "collapse": "{{name}}を折りたたむ",
+      "select": "{{name}}を選択",
+      "show": "{{name}}を表示",
+      "hide": "{{name}}を非表示",
+      "currencyBalance": "{{currency}}の残高を表示",
+      "add": "加算",
+      "subtract": "減算",
+      "multiply": "乗算",
+      "divide": "除算",
+      "decimal": "小数点"
+    },
+    "notifications": {
+      "title": "通知",
+      "inbox": "受信箱",
+      "history": "履歴",
+      "clear": "すべて消去",
+      "empty": "新しい通知はありません。",
+      "emptyHistory": "閉じた通知はありません。",
+      "success": "成功",
+      "error": "エラー",
+      "warning": "警告",
+      "close": "閉じる",
+      "unread": "未読通知 {{count}} 件"
+    },
+    "optionUnavailable": "選択肢を利用できません"
   }
 }

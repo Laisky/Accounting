@@ -131,6 +131,7 @@ pageSize: 20 })`. Passkey registration, rename, and delete flows update that Que
 - Public, authentication, and authenticated top-level routes are declared in `web/src/App.tsx` with
   React Router `<Routes>`/`<Route>`. Authenticated users visiting `/` redirect to `/home`; signed-out
   users opening protected routes redirect to `/login` with the intended return path in route state.
+- Account settings are addressable by the `editAccount=<accountID>` query parameter on the account list and detail route; browser Back/Forward and direct reload preserve the dialog.
 - The canonical authenticated route set is `/home`, `/accounts`, `/accounts/:accountId/transactions`,
   `/record`, `/reports/:dimension`, `/imports`, `/me`, `/me/profile`, `/me/security`, and
   `/entries/:entryId`. `/reports` redirects to `/reports/category`; `/search?query=...` opens the

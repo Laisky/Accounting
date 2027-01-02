@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
+import { chooseDropdown, defaultSubjectId, openLedgerManagement } from './helpers';
 
 async function registerAndLogin(page: Page) {
   const email = 'household-' + Date.now() + '-' + Math.random().toString(36).slice(2) + '@example.test';
@@ -15,26 +16,25 @@ async function registerAndLogin(page: Page) {
 }
 
 async function createBook(page: Page, name: string, currency: string) {
+  await page.getByRole('link', { name: 'Ledgers' }).click();
   const create = page.getByRole('form', { name: 'Create book' });
   await create.getByLabel('New book name').fill(name);
-  await create
-    .getByRole('combobox', { name: 'Reporting currency', exact: true })
-    .selectOption(currency, { timeout: 5000 });
+  await chooseDropdown(create.getByRole('combobox', { name: 'Reporting currency', exact: true }), currency);
   await create.getByRole('button', { name: 'Create book' }).click();
   await expect(page.getByText('Book created.')).toBeVisible();
   const book = page.getByRole('form', { name: 'Book settings' }).getByRole('combobox', { name: 'Book', exact: true });
-  const option = book.locator('option').filter({ hasText: name });
-  await expect(option).toBeAttached();
-  const id = await option.getAttribute('value');
+  await expect(book).toContainText(name);
+  const id = await book.getAttribute('data-value');
   expect(id).toBeTruthy();
-  await expect(book).toHaveValue(id!);
+  await expect(book).toHaveAttribute('data-value', id!);
   return id!;
 }
 
 async function createAccount(page: Page, name: string, currency: string) {
+  await page.getByRole('link', { name: 'Accounts', exact: true }).click();
   const form = page.getByRole('form', { name: 'Create account' });
   await form.getByLabel('Account name').fill(name);
-  await form.getByRole('combobox', { name: 'Currency', exact: true }).selectOption(currency, { timeout: 5000 });
+  await chooseDropdown(form.getByRole('combobox', { name: 'Currency', exact: true }), currency);
   await form.getByLabel('Opening balance').fill('123.45');
   await form.getByRole('button', { name: 'Create account' }).click();
   await expect(page.getByText('Account created.')).toBeVisible();
@@ -58,6 +58,7 @@ async function createEntry(page: Page, bookId: string, note: string) {
   return page.request.post('/api/v1/books/' + bookId + '/entries', {
     data: {
       type: 'expense',
+      subjectId: await defaultSubjectId(page, bookId),
       accountId: account.id,
       categoryId: category.id,
       amountCents: 1230,
@@ -76,19 +77,29 @@ test('create and switch between independent ledgers directly in Accounts', async
   const second = await createBook(page, 'Synthetic travel', 'EUR');
   expect(second).not.toEqual(first);
   await createAccount(page, 'Synthetic EUR wallet', 'EUR');
-  await expect(page.getByText('Synthetic CAD wallet', { exact: true })).toHaveCount(0);
-  const select = page.getByRole('form', { name: 'Book settings' }).getByRole('combobox', { name: 'Book', exact: true });
-  await select.selectOption(first);
   await expect(page.getByText('Synthetic CAD wallet', { exact: true })).toBeVisible();
-  await expect(page.getByText('Synthetic EUR wallet', { exact: true })).toHaveCount(0);
-  await expect(
-    page.getByRole('form', { name: 'Book settings' }).getByRole('combobox', { name: 'Base currency', exact: true }),
-  ).toHaveValue('CAD');
-  await select.selectOption(second);
   await expect(page.getByText('Synthetic EUR wallet', { exact: true })).toBeVisible();
+  await page.getByRole('link', { name: 'Current ledger', exact: true }).click();
+  await expect(page.getByText('Synthetic CAD wallet', { exact: true })).toHaveCount(0);
+  await openLedgerManagement(page, first);
+  await page.getByRole('link', { name: 'Accounts', exact: true }).click();
+  await expect(page.getByText('Synthetic CAD wallet', { exact: true })).toBeVisible();
+  await expect(page.getByText('Synthetic EUR wallet', { exact: true })).toBeVisible();
+  await page.getByRole('link', { name: 'Current ledger', exact: true }).click();
+  await expect(page.getByText('Synthetic EUR wallet', { exact: true })).toHaveCount(0);
+  await page.getByRole('link', { name: 'My accounts', exact: true }).click();
+  await expect(page.getByText('Synthetic EUR wallet', { exact: true })).toBeVisible();
+  await openLedgerManagement(page);
   await expect(
     page.getByRole('form', { name: 'Book settings' }).getByRole('combobox', { name: 'Base currency', exact: true }),
-  ).toHaveValue('EUR');
+  ).toHaveAttribute('data-value', 'CAD');
+  await openLedgerManagement(page, second);
+  await page.getByRole('link', { name: 'Accounts', exact: true }).click();
+  await expect(page.getByText('Synthetic EUR wallet', { exact: true })).toBeVisible();
+  await openLedgerManagement(page);
+  await expect(
+    page.getByRole('form', { name: 'Book settings' }).getByRole('combobox', { name: 'Base currency', exact: true }),
+  ).toHaveAttribute('data-value', 'EUR');
 });
 
 test('household owner can add, update and remove a member with scoped role enforcement', async ({
@@ -108,11 +119,13 @@ test('household owner can add, update and remove a member with scoped role enfor
     expect(ownerEntry.status()).toBe(201);
     expect((await bookEntries(other, bookId)).status()).toBe(403);
 
+    await openLedgerManagement(page, bookId);
+    await page.getByRole('link', { name: 'Members' }).click();
     const members = page.getByRole('article', { name: 'Book members' });
     const add = members.getByRole('form', { name: 'Add member' });
     await add.getByLabel('Member account UID').fill(otherUid);
     await add.getByLabel('Display name (optional)').fill('Synthetic second member');
-    await add.getByRole('combobox', { name: 'Member role', exact: true }).selectOption('viewer');
+    await chooseDropdown(add.getByRole('combobox', { name: 'Member role', exact: true }), 'viewer');
     await add.getByRole('button', { name: 'Add member' }).click();
     await expect(page.getByText('Member added.')).toBeVisible();
     const memberRow = members.getByRole('listitem').filter({ hasText: 'Synthetic second member' });
@@ -125,19 +138,24 @@ test('household owner can add, update and remove a member with scoped role enfor
       accessibility.violations.filter((violation) => violation.impact === 'serious' || violation.impact === 'critical'),
     ).toEqual([]);
     await other.reload();
+    await openLedgerManagement(other, bookId);
     await expect(
       other.getByRole('form', { name: 'Book settings' }).getByRole('combobox', { name: 'Book', exact: true }),
-    ).toHaveValue(bookId);
+    ).toHaveAttribute('data-value', bookId);
+    await other.getByRole('link', { name: 'Members' }).click();
     await expect(
       other.getByRole('article', { name: 'Book members' }).getByRole('button', { name: 'Add member' }),
     ).toHaveCount(0);
+    await openLedgerManagement(other, bookId);
     await expect(other.getByRole('form', { name: 'Book settings' }).getByLabel('Book name')).toBeDisabled();
-    for (const button of await other.getByRole('button', { name: 'Prepare account', exact: true }).all())
+    await other.getByRole('link', { name: 'Accounts', exact: true }).click();
+    for (const button of await other.getByRole('button', { name: 'Set up default accounts', exact: true }).all())
       await expect(button).toBeDisabled();
     const valid = await ownerEntry.json();
     const deniedWrite = await other.request.post('/api/v1/books/' + bookId + '/entries', {
       data: {
         type: 'expense',
+        subjectId: valid.subjectId,
         accountId: valid.accountId,
         categoryId: valid.categoryId,
         amountCents: 100,
@@ -148,19 +166,34 @@ test('household owner can add, update and remove a member with scoped role enfor
     expect(deniedWrite.status()).toBe(403);
     await other.goto('/home');
     await expect(other.getByRole('region', { name: 'Transactions' }).getByText('Synthetic owner record')).toBeVisible();
+    const ownerDetail = '/entries/' + valid.id + '?book=' + bookId;
+    await other.goto('/entries/' + valid.id + '/edit?book=' + bookId);
+    await expect(other).toHaveURL(new RegExp('/entries/' + valid.id + '[?]book=' + bookId));
+    await expect(other.getByRole('button', { name: 'Edit details' })).toHaveCount(0);
+    await expect(other.getByRole('textbox', { name: 'Note', exact: true })).toHaveCount(0);
+    expect(
+      (
+        await other.request.patch('/api/v1/books/' + bookId + '/entries/' + valid.id, {
+          data: { note: 'Denied viewer change' },
+        })
+      ).status(),
+    ).toBe(403);
 
-    await memberRow.getByRole('combobox', { name: 'Member role', exact: true }).selectOption('member');
+    await chooseDropdown(memberRow.getByRole('combobox', { name: 'Member role', exact: true }), 'member');
     await memberRow.getByRole('button', { name: 'Save role' }).click();
     await expect(page.getByText('Member role updated.')).toBeVisible();
     await expect(memberRow.locator('b')).toHaveText('member');
     await other.goto('/accounts');
     await other.reload();
+    await other.goto(ownerDetail);
+    await expect(other.getByRole('button', { name: 'Edit details' })).toHaveCount(0);
+    await other.goto('/accounts');
     await createAccount(other, 'Synthetic member wallet', 'USD');
     expect((await createEntry(other, bookId, 'Synthetic member record')).status()).toBe(201);
     await page.goto('/home');
     await expect(page.getByRole('region', { name: 'Transactions' }).getByText('Synthetic member record')).toBeVisible();
 
-    await page.goto('/accounts');
+    await page.goto('/accounts?section=members');
     const row = page
       .getByRole('article', { name: 'Book members' })
       .getByRole('listitem')
@@ -173,12 +206,8 @@ test('household owner can add, update and remove a member with scoped role enfor
     await expect(row).toHaveCount(0);
     expect((await bookEntries(other, bookId)).status()).toBe(403);
     await other.reload();
-    await expect(
-      other
-        .getByRole('form', { name: 'Book settings' })
-        .locator('option')
-        .filter({ hasText: 'Synthetic household shared' }),
-    ).toHaveCount(0);
+    await other.getByRole('link', { name: 'Ledgers' }).click();
+    await expect(other.getByRole('link', { name: /Synthetic household shared/ })).toHaveCount(0);
     const ownerRecords = await (await bookEntries(page, bookId)).json();
     expect(ownerRecords.entries.map((entry: { note: string }) => entry.note)).toEqual(
       expect.arrayContaining(['Synthetic owner record', 'Synthetic member record']),

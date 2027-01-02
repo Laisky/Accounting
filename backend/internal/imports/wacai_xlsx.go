@@ -84,8 +84,8 @@ func parseWacaiXLSX(data []byte) ([][]string, wacaiMetadata, error) {
 		records = append(records, record)
 		metadata = mergeWacaiMetadata(metadata, record)
 	}
-	if len(records) < 2 {
-		return nil, wacaiMetadata{}, errors.Wrap(ErrInvalidInput, "xlsx requires header and rows")
+	if len(records) == 0 {
+		return nil, wacaiMetadata{}, errors.Wrap(ErrInvalidInput, "xlsx requires a header")
 	}
 
 	return records, metadata, nil

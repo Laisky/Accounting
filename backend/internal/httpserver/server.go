@@ -24,11 +24,12 @@ import (
 	"github.com/Laisky/Accounting/backend/internal/imports"
 	"github.com/Laisky/Accounting/backend/internal/ledger"
 	"github.com/Laisky/Accounting/backend/internal/storage"
+	"github.com/Laisky/Accounting/backend/internal/telemetry"
 )
 
 // NewServer builds an HTTP server with API routes, middleware, and SPA fallback. metricsHandler is
 // the Prometheus /metrics handler returned by telemetry.Init (nil when metrics are disabled).
-func NewServer(cfg config.Config, log glog.Logger, metricsHandler http.Handler) (*http.Server, error) {
+func NewServer(cfg config.Config, log glog.Logger, metricsHandler http.Handler, sentryRelays ...*telemetry.SentryRelay) (*http.Server, error) {
 	if log == nil {
 		return nil, errors.WithStack(errors.New("logger is nil"))
 	}
@@ -45,11 +46,11 @@ func NewServer(cfg config.Config, log glog.Logger, metricsHandler http.Handler) 
 	if err := router.SetTrustedProxies(cfg.TrustedProxies); err != nil {
 		return nil, errors.Wrap(err, "set trusted proxies")
 	}
-	middlewares := []gin.HandlerFunc{
-		sanitizeSSOCredentials,
-		gin.Recovery(),
-		requestIDMiddleware,
+	middlewares := []gin.HandlerFunc{sanitizeSSOCredentials}
+	if len(sentryRelays) > 0 && sentryRelays[0] != nil {
+		middlewares = append(middlewares, sentryRequestTelemetry(sentryRelays[0]))
 	}
+	middlewares = append(middlewares, gin.Recovery(), requestIDMiddleware)
 	if cfg.Telemetry.PrivateEdge {
 		middlewares = append(middlewares, privateRequestTelemetry(log, cfg.Telemetry.EdgeTrace))
 	} else if cfg.Telemetry.Enabled {
@@ -110,7 +111,7 @@ func NewServer(cfg config.Config, log glog.Logger, metricsHandler http.Handler) 
 	if gin.Mode() != gin.TestMode {
 		updaterCtx, cancel := context.WithCancel(context.Background())
 		cancelUpdater = cancel
-		ledgerService.StartDailyExchangeRateUpdater(updaterCtx, ledger.NewECBExchangeRateFetcher())
+		ledgerService.StartPeriodicExchangeRateUpdater(updaterCtx, ledger.NewHourlyExchangeRateFetcher())
 		ledgerService.StartPeriodicReconciliation(updaterCtx, cfg.Ledger.ReconcileInterval)
 	}
 	server.RegisterOnShutdown(cancelUpdater)

@@ -25,7 +25,11 @@ func Setup(debug bool) glog.Logger {
 		level = glog.LevelDebug
 	}
 
-	log, err := glog.NewConsoleWithName("accounting", level)
+	factory := glog.NewWithName
+	if debug {
+		factory = glog.NewConsoleWithName
+	}
+	log, err := factory("accounting", level)
 	if err != nil {
 		panic(fmt.Sprintf("create logger: %+v", err))
 	}

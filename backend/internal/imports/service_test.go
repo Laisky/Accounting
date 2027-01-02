@@ -56,11 +56,11 @@ func TestPreviewWacaiFileParsesRealXLSX(t *testing.T) {
 	})
 
 	require.NoError(t, err)
-	require.Equal(t, "wacai-preview-v2", batch.ParserVersion)
+	require.Equal(t, "wacai-preview-v3", batch.ParserVersion)
 	require.NotEmpty(t, batch.Detected.Books)
 	require.NotEmpty(t, batch.Detected.Accounts)
 	require.Contains(t, batch.Detected.Currencies, "CNY")
-	require.Len(t, batch.Rows, maxPreviewRows)
+	require.Len(t, batch.Rows, legacyPreviewRows+301)
 	require.Equal(t, 8, batch.Rows[0].RowNumber)
 	require.NotEmpty(t, batch.Rows[0].SourceType)
 	require.NotEmpty(t, batch.Rows[0].Account)
@@ -72,7 +72,7 @@ func TestPreviewWacaiFileParsesRealXLSX(t *testing.T) {
 	require.Equal(t, "Cash", batch.Rows[0].Account)
 	require.Equal(t, "Savings", batch.Rows[0].DestinationAccount)
 	require.Equal(t, "12.30", batch.Rows[0].Amount)
-	require.Equal(t, 8+maxPreviewRows-1, batch.Rows[len(batch.Rows)-1].RowNumber)
+	require.Equal(t, 8+legacyPreviewRows+301-1, batch.Rows[len(batch.Rows)-1].RowNumber)
 }
 
 // TestPreviewWacaiCSVIsIdempotentByHash verifies repeated uploads return the stored batch.
@@ -135,13 +135,14 @@ func TestFinalizeAppliedStoresCommitMetadata(t *testing.T) {
 	})
 	require.ErrorIs(t, err, ErrConflict)
 
-	_, err = service.ClaimForApply(context.Background(), BatchRequest{Actor: Actor{UserID: "user-owner"}, BatchID: created.ID})
+	claimed, err := service.ClaimForApply(context.Background(), BatchRequest{Actor: Actor{UserID: "user-owner"}, BatchID: created.ID, BookID: "book-household"})
 	require.NoError(t, err)
 
 	applied, err := service.FinalizeApplied(context.Background(), MarkAppliedRequest{
 		Actor:    Actor{UserID: "user-owner"},
 		BatchID:  created.ID,
 		BookID:   "book-household",
+		ClaimID:  claimed.ClaimID,
 		EntryIDs: []string{" entry-1 ", "entry-1", "entry-2"},
 		SkippedRows: []AppliedSkippedRow{
 			{RowNumber: 3, Reason: "account is not mapped"},
@@ -156,7 +157,7 @@ func TestFinalizeAppliedStoresCommitMetadata(t *testing.T) {
 
 	// Re-finalizing an already-applied batch conflicts (idempotent replay is the handler's job).
 	_, err = service.FinalizeApplied(context.Background(), MarkAppliedRequest{
-		Actor: Actor{UserID: "user-owner"}, BatchID: created.ID, BookID: "book-household", EntryIDs: []string{"entry-3"},
+		Actor: Actor{UserID: "user-owner"}, BatchID: created.ID, BookID: "book-household", ClaimID: claimed.ClaimID, EntryIDs: []string{"entry-3"},
 	})
 	require.ErrorIs(t, err, ErrConflict)
 }
@@ -176,7 +177,7 @@ func TestPreviewWacaiCSVRejectsInvalidInput(t *testing.T) {
 	_, err = service.PreviewWacaiCSV(context.Background(), PreviewRequest{
 		Actor:    Actor{UserID: "user-owner"},
 		Filename: "wacai.csv",
-		Data:     []byte("date,type,amount\n"),
+		Data:     []byte("date,type\n"),
 	})
 	require.Error(t, err)
 	require.True(t, errors.Is(err, ErrInvalidInput))
@@ -188,4 +189,75 @@ func TestPreviewWacaiCSVRejectsInvalidInput(t *testing.T) {
 	})
 	require.Error(t, err)
 	require.True(t, errors.Is(err, ErrInvalidInput))
+}
+
+// TestWacaiSubjectProjectionPreservesPersistedIdentity verifies the canonical
+// preview attribution is only derived presentation, never a fingerprint rewrite.
+func TestWacaiSubjectProjectionPreservesPersistedIdentity(t *testing.T) {
+	ctx := context.Background()
+	service := NewService(NewMemoryStore())
+	actor := Actor{UserID: "synthetic"}
+	source := []byte("date,type,amount,currency,account,category,book,收付款人,participants,note\n" +
+		"2026-07-01,expense,1,USD,Cash,Groceries,Fixture,Synthetic payer,Family common,singleton\n" +
+		"2026-07-02,expense,2,USD,Cash,Groceries,Fixture,Other payer,Person A|Person B,multi\n" +
+		"2026-07-03,expense,3,USD,Cash,Groceries,Fixture,Third payer,,blank\n")
+	batch, err := service.PreviewWacaiCSV(ctx, PreviewRequest{Actor: actor, Filename: "synthetic.csv", ContentType: "text/csv", Data: source})
+	require.NoError(t, err)
+	identities := WacaiRowIdentities(batch.Rows)
+	require.Equal(t, "Synthetic payer", batch.Rows[0].Member) // immutable historic normalization
+	require.Equal(t, []string{"Family common"}, batch.Detected.Members)
+	ProjectWacaiMemberMetadata(&batch)
+	require.Equal(t, "Family common", batch.Rows[0].Member)
+	require.Equal(t, "Synthetic payer", batch.Rows[0].PayerPayee)
+	require.Empty(t, batch.Rows[1].Member)
+	require.Equal(t, []string{"Person A", "Person B"}, batch.Rows[1].Participants)
+	require.Empty(t, batch.Rows[2].Member)
+	persisted, err := service.Batch(ctx, BatchRequest{Actor: actor, BatchID: batch.ID})
+	require.NoError(t, err)
+	require.Equal(t, "Synthetic payer", persisted.Rows[0].Member)
+	require.Equal(t, identities, WacaiRowIdentities(persisted.Rows))
+	explicit := []byte("date,type,amount,currency,account,category,book,member,participants,note\n" +
+		"2026-07-04,expense,4,USD,Cash,Groceries,Fixture,Explicit subject,Other person,explicit\n" +
+		"2026-07-05,expense,5,USD,Cash,Groceries,Fixture,,Other person,explicit blank\n")
+	second, err := service.PreviewWacaiCSV(ctx, PreviewRequest{Actor: actor, Filename: "explicit.csv", ContentType: "text/csv", Data: explicit})
+	require.NoError(t, err)
+	require.Equal(t, []string{"Explicit subject"}, second.Detected.Members)
+	ProjectWacaiMemberMetadata(&second)
+	require.Equal(t, "Explicit subject", second.Rows[0].Member)
+	require.Empty(t, second.Rows[1].Member)
+}
+
+// TestWacaiHeaderOnlyExportsRequireValidSchema covers the legitimate zero-row
+// source without accepting empty or malformed headers in CSV or XLSX.
+func TestWacaiHeaderOnlyExportsRequireValidSchema(t *testing.T) {
+	service := NewService(NewMemoryStore())
+	ctx := context.Background()
+	actor := Actor{UserID: "synthetic-empty"}
+	testCases := []struct {
+		name  string
+		data  []byte
+		valid bool
+	}{
+		{"empty.csv", []byte("date,type,amount,currency,account\n"), true},
+		{"invalid.csv", []byte("date,account\n"), false},
+		{"blank.csv", []byte("\n"), false},
+		{"empty.xlsx", syntheticWacaiXLSXRecords(t, [][]string{{"date", "type", "amount", "currency", "account"}}), true},
+		{"invalid.xlsx", syntheticWacaiXLSXRecords(t, [][]string{{"date", "account"}}), false},
+		{"blank.xlsx", syntheticWacaiXLSXRecords(t, nil), false},
+	}
+	for _, tc := range testCases {
+		t.Run(tc.name, func(t *testing.T) {
+			batch, err := service.PreviewWacaiFile(ctx, PreviewRequest{Actor: actor, Filename: tc.name, Data: tc.data})
+			if !tc.valid {
+				require.ErrorIs(t, err, ErrInvalidInput)
+				return
+			}
+			require.NoError(t, err)
+			require.Empty(t, batch.Rows)
+			require.Zero(t, batch.ErrorCount)
+			require.Zero(t, batch.WarningCount)
+			require.Equal(t, BatchStatusPreview, batch.Status)
+			require.Empty(t, batch.DetectedSchema.Missing)
+		})
+	}
 }

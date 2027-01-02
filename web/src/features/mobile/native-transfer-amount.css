@@ -1,0 +1,23 @@
+/* Two independently denominated amounts occupy two compact, readable lines.
+ * Each whole currency amount is indivisible, keeping the transaction text column
+ * from collapsing when both legs have long numeric strings. */
+b.nativeTransferAmount {
+  display: grid;
+  gap: 2px;
+  justify-items: end;
+  font-variant-numeric: tabular-nums;
+  text-align: end;
+}
+
+b.nativeTransferAmount > span {
+  display: block;
+  color: inherit;
+  font: inherit;
+  white-space: nowrap;
+}
+
+@media (max-width: 420px) {
+  b.nativeTransferAmount {
+    font-size: 0.9rem;
+  }
+}

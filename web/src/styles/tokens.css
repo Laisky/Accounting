@@ -100,6 +100,9 @@
 
     /* --- Interaction --- */
     --tap-target: 44px;
+    --interaction-hover-fill: color-mix(in srgb, var(--ink) 9%, transparent);
+    --interaction-active-fill: color-mix(in srgb, var(--ink) 16%, transparent);
+    --interaction-outline: color-mix(in srgb, var(--ink) 52%, transparent);
   }
 
   /* Dark theme swaps the semantic color roles; the primitive scale and non-color scales stay. */

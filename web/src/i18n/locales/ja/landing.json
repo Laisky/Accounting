@@ -1,8 +1,7 @@
 {
   "landing": {
     "header": {
-      "brand": "Accounting",
-      "brandAria": "Accounting ホーム",
+      "brandAria": "{{brand}} ホーム",
       "model": "モデル",
       "navLabel": "プロダクトセクション",
       "signIn": "サインイン",

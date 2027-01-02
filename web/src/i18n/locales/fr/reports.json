@@ -14,6 +14,8 @@
     },
     "cashflow": "trésorerie",
     "conversionIssue": "{{value}} écritures nécessitent des taux de change pour apparaître dans les totaux en devise de base.",
+    "informationalExcluded": "{{value}} écritures historiques sans mouvement d’argent sont exclues des totaux.",
+    "unvaluedTransfers": "{{value}} virements ont une valeur de référence inconnue. Les mouvements d’origine sont enregistrés hors totaux de revenus et de dépenses.",
     "donut": {
       "desc": "{{value}} tranches classées pour un total de {{amount}}.",
       "empty": "Aucune écriture pour cette période de rapport.",
@@ -24,7 +26,9 @@
       "book": "Livre",
       "flow": "Flux",
       "period": "Période",
-      "total": "Total"
+      "total": "Total",
+      "subject": "Sujet",
+      "allSubjects": "Tous les sujets"
     },
     "flow": {
       "balance": "solde"
@@ -36,7 +40,8 @@
       "noTag": "Aucune étiquette",
       "other": "Autre",
       "unassignedAccount": "Compte non attribué",
-      "uncategorized": "Non catégorisé"
+      "uncategorized": "Non catégorisé",
+      "unknownSubject": "Sujet inconnu"
     },
     "loading": "Chargement des rapports.",
     "member": {
@@ -60,7 +65,8 @@
       "merchant": "Marchand",
       "subcategory": "Sous-catégorie",
       "tag": "Étiquette",
-      "trend": "Tendance"
+      "trend": "Tendance",
+      "subject": "Sujet"
     },
     "timeMode": {
       "month": "mois",
@@ -79,6 +85,15 @@
       "range": "Plage de {{low}} à {{high}}",
       "scrubber": "Explorer la tendance de trésorerie par période",
       "summary": "Résumé de tendance"
-    }
+    },
+    "subject": {
+      "expense": "Dépenses par sujet",
+      "income": "Revenus par sujet",
+      "balance": "Solde par sujet",
+      "total": "Total"
+    },
+    "retry": "Réessayer",
+    "emptyPeriod": "Aucune transaction en {{period}}. Choisissez une autre période ou passez du mois à l’année.",
+    "latestPeriod": "Aller à la dernière période ({{period}})"
   }
 }

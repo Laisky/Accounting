@@ -15,10 +15,11 @@ import (
 
 // newTelemetryTestRouter builds a router with the request-id middleware so telemetry
 // responses carry X-Request-ID, mirroring the production middleware chain.
-func newTelemetryTestRouter(t *testing.T) *gin.Engine {
+func newTelemetryTestRouter(t *testing.T, middlewares ...gin.HandlerFunc) *gin.Engine {
 	t.Helper()
 	gin.SetMode(gin.TestMode)
 	router := gin.New()
+	router.Use(middlewares...)
 	router.Use(requestIDMiddleware)
 	router.Use(requestLoggerForTest(logger.Setup(false)))
 	cfg := testConfig()

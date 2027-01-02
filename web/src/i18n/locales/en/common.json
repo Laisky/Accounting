@@ -1,6 +1,10 @@
 {
   "common": {
-    "accessEyebrow": "Accounting access",
+    "selectOption": "Select option",
+    "filterOptions": "Filter options",
+    "noMatchingOptions": "No matching options.",
+    "accessEyebrow": "Secure sign-in",
+    "brand": "Accounting",
     "amount": "Amount",
     "balance": "Current balance",
     "baseCurrency": "Base currency",
@@ -8,7 +12,7 @@
     "checkingSession": "Checking the current session.",
     "currency": "Currency",
     "entries": "Entries",
-    "entriesCount": "{{value}} entries",
+    "entriesCount": "Transactions: {{value}}",
     "error": {
       "activityFailed": "Activity could not be loaded."
     },
@@ -23,15 +27,43 @@
     "note": "Note",
     "off": "off",
     "on": "on",
-    "postEntry": "Post entry",
+    "postEntry": "Save transaction",
     "processing": "Processing",
     "signOut": "Sign out",
     "status": {
-      "accountReady": "Account ready.",
-      "entryPosted": "Entry posted."
+      "accountReady": "Default accounts ready.",
+      "entryPosted": "Transaction saved."
     },
     "total": "Total",
+    "dismissNotification": "Dismiss notification",
     "undo": "Undo",
-    "cancel": "Cancel"
+    "cancel": "Cancel",
+    "actionHints": {
+      "expand": "Expand {{name}}",
+      "collapse": "Collapse {{name}}",
+      "select": "Select {{name}}",
+      "show": "Show {{name}}",
+      "hide": "Hide {{name}}",
+      "currencyBalance": "Show {{currency}} balance",
+      "add": "Add",
+      "subtract": "Subtract",
+      "multiply": "Multiply",
+      "divide": "Divide",
+      "decimal": "Decimal point"
+    },
+    "notifications": {
+      "title": "Notifications",
+      "inbox": "Inbox",
+      "history": "History",
+      "clear": "Clear all",
+      "empty": "No new notifications.",
+      "emptyHistory": "No dismissed notifications.",
+      "success": "Success",
+      "error": "Error",
+      "warning": "Warning",
+      "close": "Close",
+      "unread": "{{count}} unread notifications"
+    },
+    "optionUnavailable": "Option unavailable"
   }
 }

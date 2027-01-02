@@ -1,10 +1,12 @@
 .reportWorkspace {
+  font-variant-numeric: tabular-nums;
   display: grid;
   gap: 16px;
 
   /* Query container so descendant grids adapt to the panel width, not the viewport. */
   container: reportView / inline-size;
-  max-width: 1100px;
+  width: 100%;
+  min-width: 0;
   margin-inline: auto;
 }
 
@@ -31,15 +33,21 @@
   justify-content: flex-start;
 }
 
-.reportActions select,
-.reportControls select {
+.reportActions .searchSelect,
+.reportControls .searchSelect {
   min-height: 44px;
   padding: 0 12px;
-  border: 1px solid var(--tone-82-0p018-230);
+  border: 1px solid var(--border-strong);
   border-radius: 8px;
-  background: var(--tone-99-0p005-250);
-  color: var(--tone-20-0p04-242);
-  font-weight: 820;
+  background: var(--surface-raised);
+  color: var(--ink);
+  font-weight: var(--font-weight-medium);
+}
+
+.reportControls .searchSelect {
+  width: 100%;
+  min-width: 0;
+  text-overflow: ellipsis;
 }
 
 .reportControls {
@@ -48,9 +56,9 @@
   gap: 10px;
   align-items: center;
   padding: 8px;
-  border: 1px solid var(--tone-88-0p012-235);
+  border: 1px solid var(--border);
   border-radius: 8px;
-  background: var(--tone-94-0p012-238);
+  background: var(--surface-sunken);
 }
 
 .reportFilterPanel {
@@ -58,9 +66,9 @@
   grid-template-columns: 1fr;
   gap: 8px;
   padding: 10px;
-  border: 1px solid var(--tone-88-0p012-235);
+  border: 1px solid var(--border);
   border-radius: 8px;
-  background: var(--tone-96-0p012-235);
+  background: var(--surface-sunken);
 }
 
 .reportFilterPanel span {
@@ -69,15 +77,15 @@
   min-width: 0;
   padding: 8px 10px;
   border-radius: 6px;
-  background: var(--tone-99-0p005-250);
-  color: var(--tone-23-0p04-242);
+  background: var(--surface-raised);
+  color: var(--ink);
   font-size: 0.86rem;
-  font-weight: 830;
+  font-weight: var(--font-weight-semibold);
   overflow-wrap: anywhere;
 }
 
 .reportFilterPanel strong {
-  color: var(--tone-48-0p04-238);
+  color: var(--ink-muted);
   font-size: 0.72rem;
   text-transform: uppercase;
 }
@@ -88,7 +96,7 @@
   gap: 5px;
 }
 
-.reportSegmented:nth-child(2) {
+.reportSegmented.reportTimeMode {
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
@@ -100,22 +108,22 @@
 }
 
 .reportSegmented button {
-  min-height: 36px;
+  min-height: var(--tap-target);
   border-radius: 6px;
   background: transparent;
-  color: var(--tone-35-0p04-238);
-  font-weight: 880;
+  color: var(--ink-muted);
+  font-weight: var(--font-weight-semibold);
   text-transform: capitalize;
 }
 
 .reportSegmented .reportSegmentActive {
-  background: var(--tone-99-0p005-250);
-  color: var(--tone-28-0p115-164);
+  background: var(--surface-raised);
+  color: var(--selection-ink);
 }
 
 .periodStepper {
   display: grid;
-  grid-template-columns: 40px minmax(0, 1fr) 40px;
+  grid-template-columns: var(--tap-target) minmax(0, 1fr) var(--tap-target);
   gap: 6px;
   align-items: center;
 }
@@ -124,24 +132,24 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-height: 36px;
+  min-height: var(--tap-target);
   border-radius: 8px;
-  background: var(--tone-99-0p005-250);
-  color: var(--tone-31-0p1-164);
+  background: var(--surface-raised);
+  color: var(--accent);
 }
 
 .periodStepper strong {
-  color: var(--tone-21-0p04-242);
+  color: var(--ink);
   font-size: 1.02rem;
   text-align: center;
 }
 
 .reportTabs {
   display: flex;
-  gap: 18px;
-  min-height: 52px;
+  gap: var(--space-4);
+  min-height: var(--tap-target);
   overflow-x: auto;
-  border-bottom: 1px solid var(--tone-88-0p012-235);
+  border-bottom: 1px solid var(--border);
   scrollbar-width: thin;
 }
 
@@ -152,7 +160,7 @@
   background: transparent;
   color: var(--ink-muted);
   font-size: 0.98rem;
-  font-weight: 880;
+  font-weight: var(--font-weight-semibold);
   white-space: nowrap;
 }
 
@@ -167,17 +175,17 @@
   left: 0;
   height: 3px;
   border-radius: 999px;
-  background: var(--tone-65-0p135-43);
+  background: var(--accent);
   content: '';
 }
 
 .reportPanel {
   display: grid;
   gap: 20px;
-  padding: clamp(18px, 3vw, 30px);
-  border: 1px solid var(--tone-87-0p014-235);
+  padding: var(--space-5);
+  border: 1px solid var(--border);
   border-radius: 8px;
-  background: var(--tone-98-0p004-220);
+  background: var(--surface-raised);
 }
 
 .categorySplitPanel {
@@ -195,11 +203,11 @@
 .reportPanelHeader > span {
   flex: 0 0 auto;
   padding: 7px 10px;
-  border: 1px solid var(--tone-76-0p075-164);
+  border: 1px solid var(--selection-border);
   border-radius: 8px;
-  color: var(--tone-31-0p1-164);
+  color: var(--accent);
   font-size: 0.78rem;
-  font-weight: 850;
+  font-weight: var(--font-weight-semibold);
 }
 
 .reportBody {
@@ -223,15 +231,15 @@
 }
 
 .donutFigure text {
-  fill: var(--tone-50-0p035-238);
+  fill: var(--ink-muted);
   font-size: 0.72rem;
-  font-weight: 760;
+  font-weight: var(--font-weight-medium);
   transform: rotate(90deg);
   transform-origin: 94px 94px;
 }
 
 .donutFigure .donutAmount {
-  fill: var(--tone-19-0p04-242);
+  fill: var(--ink);
   font-size: 1.1rem;
   font-weight: 920;
 }
@@ -241,9 +249,9 @@
   flex-wrap: wrap;
   gap: 8px 12px;
   justify-content: center;
-  color: var(--tone-43-0p04-238);
+  color: var(--ink-muted);
   font-size: 0.8rem;
-  font-weight: 780;
+  font-weight: var(--font-weight-medium);
 }
 
 .donutFigure figcaption span {
@@ -266,9 +274,9 @@
 }
 
 .donutPercent {
-  fill: var(--tone-43-0p04-238);
+  fill: var(--ink-muted);
   font-size: 0.86rem;
-  font-weight: 850;
+  font-weight: var(--font-weight-semibold);
 }
 
 .donutFigure figcaption .donutLegend {
@@ -281,13 +289,13 @@
   background: transparent;
   color: inherit;
   font: inherit;
-  font-weight: 780;
+  font-weight: var(--font-weight-medium);
   cursor: pointer;
   transition: opacity 140ms ease;
 }
 
-.donutFigure figcaption .donutLegend:hover {
-  background: var(--tone-95-0p012-238);
+.donutFigure figcaption .donutLegend:not(:disabled, [aria-disabled='true']):hover {
+  background: var(--selection);
 }
 
 .donutFigure figcaption .donutLegend:focus-visible {
@@ -321,7 +329,7 @@
 }
 
 .rankRowActive {
-  background: var(--tone-95-0p014-238);
+  background: var(--selection);
 }
 
 .rankRowDim {
@@ -358,7 +366,7 @@
 
 .rankMain strong,
 .rankMain b {
-  color: var(--tone-18-0p04-242);
+  color: var(--ink);
   font-size: 1.08rem;
   overflow-wrap: anywhere;
 }
@@ -371,7 +379,7 @@
   height: 4px;
   overflow: hidden;
   border-radius: 999px;
-  background: var(--tone-90-0p014-238);
+  background: var(--surface-sunken);
 }
 
 .rankBar span {
@@ -383,9 +391,9 @@
 .rankMain small {
   display: flex;
   justify-content: space-between;
-  color: var(--tone-56-0p035-238);
+  color: var(--ink-muted);
   font-size: 0.84rem;
-  font-weight: 780;
+  font-weight: var(--font-weight-medium);
 }
 
 .rankMain em {
@@ -401,8 +409,8 @@
   padding: 0 14px;
   border-radius: 8px;
   background: transparent;
-  color: var(--tone-43-0p04-238);
-  font-weight: 850;
+  color: var(--ink-muted);
+  font-weight: var(--font-weight-semibold);
 }
 
 .expandReport svg {
@@ -418,9 +426,9 @@
   gap: 10px;
   justify-items: center;
   padding: 34px 18px;
-  color: var(--tone-43-0p04-238);
+  color: var(--ink-muted);
   text-align: center;
-  font-weight: 820;
+  font-weight: var(--font-weight-medium);
 }
 
 .trendPanel {
@@ -438,20 +446,20 @@
   gap: 7px;
   min-width: 0;
   padding: 14px;
-  border: 1px solid var(--tone-87-0p014-235);
+  border: 1px solid var(--border);
   border-radius: 8px;
-  background: var(--tone-99-0p005-250);
+  background: var(--surface-raised);
 }
 
 .trendMetric span {
-  color: var(--tone-43-0p04-238);
+  color: var(--ink-muted);
   font-size: 0.78rem;
-  font-weight: 820;
+  font-weight: var(--font-weight-medium);
   text-transform: uppercase;
 }
 
 .trendMetric strong {
-  color: var(--tone-18-0p04-242);
+  color: var(--ink);
   font-size: clamp(1.32rem, 4vw, 2rem);
   line-height: 1;
   overflow-wrap: anywhere;
@@ -510,7 +518,7 @@
 }
 
 .trendDot {
-  stroke: var(--tone-100-0-0);
+  stroke: var(--surface-raised);
   stroke-width: 2;
 }
 
@@ -534,16 +542,16 @@
   gap: 3px;
   min-width: 132px;
   padding: 8px 12px;
-  border: 1px solid var(--tone-90-0p014-238);
+  border: 1px solid var(--border);
   border-radius: 10px;
-  background: var(--tone-100-0-0-a97);
+  background: var(--surface-raised);
   box-shadow: 0 8px 22px var(--tone-38-0p05-240-a26);
   transform: translateX(-50%);
   pointer-events: none;
 }
 
 .trendTooltipPeriod {
-  color: var(--tone-30-0p04-242);
+  color: var(--ink);
   font-size: 0.82rem;
   font-weight: 900;
 }
@@ -561,9 +569,9 @@
   display: inline-flex;
   gap: 6px;
   align-items: center;
-  color: var(--tone-45-0p035-238);
+  color: var(--ink-muted);
   font-style: normal;
-  font-weight: 760;
+  font-weight: var(--font-weight-medium);
 }
 
 .trendTooltipRow::before {
@@ -586,8 +594,8 @@
 }
 
 .trendTooltipRow b {
-  color: var(--tone-20-0p04-242);
-  font-weight: 880;
+  color: var(--ink);
+  font-weight: var(--font-weight-semibold);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -597,7 +605,7 @@
 }
 
 .trendGridLine {
-  stroke: var(--tone-88-0p012-235);
+  stroke: var(--border);
   stroke-dasharray: 4 8;
   stroke-width: 1;
 }
@@ -627,9 +635,9 @@
 }
 
 .trendAxisLabel {
-  fill: var(--tone-48-0p04-238);
+  fill: var(--ink-muted);
   font-size: 0.76rem;
-  font-weight: 780;
+  font-weight: var(--font-weight-medium);
 }
 
 .trendChart figcaption {
@@ -637,9 +645,9 @@
   flex-wrap: wrap;
   gap: 8px 14px;
   align-items: center;
-  color: var(--tone-43-0p04-238);
+  color: var(--ink-muted);
   font-size: 0.82rem;
-  font-weight: 780;
+  font-weight: var(--font-weight-medium);
 }
 
 .trendLegend {
@@ -652,12 +660,12 @@
   background: transparent;
   color: inherit;
   font: inherit;
-  font-weight: 780;
+  font-weight: var(--font-weight-medium);
   cursor: pointer;
 }
 
-.trendLegend:hover {
-  background: var(--tone-94-0p012-238);
+.trendLegend:not(:disabled, [aria-disabled='true']):hover {
+  background: var(--surface-sunken);
 }
 
 .trendLegend:focus-visible {
@@ -666,7 +674,7 @@
 }
 
 .trendLegendOff {
-  color: var(--tone-64-0p02-238);
+  color: var(--ink-muted);
   text-decoration: line-through;
 }
 
@@ -715,7 +723,11 @@
   }
 
   .reportControls {
-    grid-template-columns: minmax(230px, 1fr) minmax(170px, 0.65fr) minmax(210px, 0.8fr);
+    grid-template-columns: minmax(0, 1fr) minmax(0, 0.65fr) minmax(0, 0.8fr);
+  }
+
+  .reportControls .searchSelect {
+    grid-column: 1 / -1;
   }
 
   .reportTabs {
@@ -736,7 +748,7 @@
 
 @container reportView (min-width: 720px) {
   .reportFilterPanel {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-columns: repeat(5, minmax(0, 1fr));
   }
 
   .reportBody {
@@ -750,6 +762,16 @@
 
   .trendMetrics {
     grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@container reportView (min-width: 1000px) {
+  .reportControls {
+    grid-template-columns: minmax(0, 0.8fr) minmax(0, 1fr) minmax(0, 0.65fr) minmax(0, 0.8fr);
+  }
+
+  .reportControls .searchSelect {
+    grid-column: auto;
   }
 }
 
@@ -779,4 +801,31 @@
   .trendMetric {
     padding: 12px;
   }
+}
+
+.reportPanel h2,
+.reportPanel h3,
+.reportPanel h4 {
+  color: var(--ink);
+}
+
+.reportPanel .eyebrow {
+  color: var(--accent);
+}
+
+.reportEmptyPeriod {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+}
+
+.reportEmptyPeriod .authStatus {
+  margin: 0;
+}
+
+.reportEmptyPeriod button {
+  flex: 0 1 auto;
+  min-width: 0;
 }

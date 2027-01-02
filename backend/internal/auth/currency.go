@@ -1,6 +1,7 @@
 package auth
 
 import (
+	"slices"
 	"strings"
 
 	"github.com/Laisky/errors/v2"
@@ -12,7 +13,8 @@ const DefaultBaseCurrency = "USD"
 var supportedBaseCurrencies = map[string]struct{}{
 	"CAD": {},
 	"CNY": {},
-	"EUR": {},
+	"HKD": {},
+	"JPY": {},
 	"USD": {},
 }
 
@@ -24,4 +26,28 @@ func NormalizeBaseCurrency(value string) (string, error) {
 	}
 
 	return currency, nil
+}
+
+// DefaultPreferredDisplayCurrencies returns an independent ordered preference list.
+func DefaultPreferredDisplayCurrencies() []string {
+	return []string{"CNY", "USD", "CAD"}
+}
+
+// NormalizePreferredDisplayCurrencies validates a nonempty list without changing its order.
+func NormalizePreferredDisplayCurrencies(values []string) ([]string, error) {
+	if len(values) < 1 || len(values) > len(supportedBaseCurrencies) {
+		return nil, errors.WithStack(errors.New("preferred display currencies must contain one to five currencies"))
+	}
+	result := make([]string, 0, len(values))
+	for _, value := range values {
+		code, err := NormalizeBaseCurrency(value)
+		if err != nil {
+			return nil, err
+		}
+		if slices.Contains(result, code) {
+			return nil, errors.WithStack(errors.New("duplicate preferred display currency"))
+		}
+		result = append(result, code)
+	}
+	return result, nil
 }

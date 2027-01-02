@@ -1,0 +1,31 @@
+.bookSubjects {
+  min-width: 0;
+}
+
+.bookSubjects > .bookMemberHint {
+  padding: var(--space-2) var(--space-4);
+}
+
+.subjectRows {
+  display: grid;
+}
+
+.subjectRow {
+  display: grid;
+  min-width: 0;
+  padding: 12px 16px;
+  gap: 8px;
+  border-bottom: 1px solid var(--border);
+}
+
+.subjectHeading {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 8px;
+  overflow-wrap: anywhere;
+}
+
+.subjectRow .bookMemberHint {
+  margin: 0;
+}

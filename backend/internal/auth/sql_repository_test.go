@@ -34,7 +34,7 @@ func TestSQLRepositoryUsersAndSessions(t *testing.T) {
 
 	created, err := repo.CreateUser(ctx, user)
 	require.NoError(t, err)
-	require.Equal(t, user, created)
+	require.Equal(t, cloneUserRecord(user), created)
 	_, err = repo.CreateUser(ctx, withEmail(user, strings.ToLower(user.Email)))
 	require.Error(t, err)
 

@@ -15,7 +15,8 @@ export function useUpdateUserProfileMutation() {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: (input: { baseCurrency?: string }): Promise<AuthUser> => updateUserProfile(input),
+    mutationFn: (input: { baseCurrency?: string; preferredDisplayCurrencies?: string[] }): Promise<AuthUser> =>
+      updateUserProfile(input),
     onSuccess: (user) => {
       queryClient.setQueryData(queryKeys.user.me(), user);
     },

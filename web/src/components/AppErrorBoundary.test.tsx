@@ -67,7 +67,7 @@ describe('AppErrorBoundary', () => {
     for (const key of Object.keys(payload)) {
       expect(ALLOWED.has(key)).toBe(true);
     }
-    // The raw message (which contained "amount 4200") is hashed, never transmitted in the clear.
+    // The raw message (which contained "amount 4200") is omitted entirely.
     expect(JSON.stringify(payload)).not.toContain('4200');
     expect(JSON.stringify(payload)).not.toContain('secret');
   });

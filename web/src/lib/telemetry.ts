@@ -6,39 +6,63 @@ import { onCLS, onINP, onLCP, type Metric } from 'web-vitals';
 const ENDPOINT = '/api/v1/telemetry/client';
 const VITALS_SAMPLE_RATE = 0.2;
 
-type ErrorReport = {
-  error: Error;
-  componentStack?: string;
-  requestId?: string;
-  routePattern?: string;
-};
+type ErrorReport = { error: Error };
 
-// hashString returns a stable non-reversible djb2 hex digest, so message/stack content is
-// never transmitted in the clear.
-function hashString(input: string): string {
-  let hash = 5381;
-  for (let i = 0; i < input.length; i += 1) {
-    hash = (hash * 33) ^ input.charCodeAt(i);
-  }
-  return (hash >>> 0).toString(16);
-}
+const staticRoutes = new Set([
+  '/',
+  '/home',
+  '/accounts',
+  '/record',
+  '/reports',
+  '/imports',
+  '/me',
+  '/me/profile',
+  '/me/security',
+  '/search',
+  '/login',
+  '/login/totp',
+  '/register',
+  '/register/verify',
+  '/recover',
+  '/recover/confirm',
+]);
+const dynamicRoutes: ReadonlyArray<readonly [RegExp, string]> = [
+  [/^\/accounts\/[^/]+\/transactions$/, '/accounts/:accountId/transactions'],
+  [/^\/reports\/[^/]+$/, '/reports/:dimension'],
+  [/^\/subjects\/[^/]+\/edit$/, '/subjects/:subjectId/edit'],
+  [/^\/subjects\/[^/]+$/, '/subjects/:subjectId'],
+  [/^\/entries\/[^/]+\/edit$/, '/entries/:entryId/edit'],
+  [/^\/entries\/[^/]+$/, '/entries/:entryId'],
+];
+const errorNames = new Set([
+  'Error',
+  'TypeError',
+  'RangeError',
+  'ReferenceError',
+  'SyntaxError',
+  'URIError',
+  'EvalError',
+  'AggregateError',
+  'AbortError',
+]);
 
-// generateEventId returns an opaque id the UI can show/copy and operators can correlate.
+// generateEventId returns an opaque id; no error text or user data is involved.
 function generateEventId(): string {
   if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
     return crypto.randomUUID();
   }
-  return `evt-${hashString(String(Date.now()))}-${hashString(String(performance.now()))}`;
+  if (typeof crypto !== 'undefined' && typeof crypto.getRandomValues === 'function') {
+    return Array.from(crypto.getRandomValues(new Uint8Array(16)), (value) => value.toString(16).padStart(2, '0')).join(
+      '',
+    );
+  }
+  return 'unavailable';
 }
 
-// routePattern collapses id-like path segments so ids never leave the client.
+// Always use an application-defined template, never an arbitrary pathname segment.
 function routePattern(pathname: string): string {
-  return (
-    pathname
-      .split('/')
-      .map((segment) => (/^[0-9]+$/.test(segment) || /^[0-9a-f-]{8,}$/i.test(segment) ? ':id' : segment))
-      .join('/') || '/'
-  );
+  if (staticRoutes.has(pathname)) return pathname;
+  return dynamicRoutes.find(([pattern]) => pattern.test(pathname))?.[1] ?? 'unmatched';
 }
 
 // userAgentFamily returns a coarse browser family, never the full user-agent string.
@@ -71,16 +95,13 @@ function send(payload: Record<string, unknown>): void {
 }
 
 // reportClientError sends a sanitized error event and returns its event id.
-export function reportClientError({ error, componentStack, requestId, routePattern: pattern }: ErrorReport): string {
+export function reportClientError({ error }: ErrorReport): string {
   const eventId = generateEventId();
   send({
     kind: 'error',
     eventId,
-    requestId: requestId ?? '',
-    routePattern: pattern ?? routePattern(window.location.pathname),
-    componentStackHash: componentStack ? hashString(componentStack) : '',
-    errorName: error.name || 'Error',
-    errorMessageHash: error.message ? hashString(error.message) : '',
+    routePattern: routePattern(window.location.pathname),
+    errorName: errorNames.has(error.name) ? error.name : 'Error',
     userAgentFamily: userAgentFamily(),
     timestamp: Date.now(),
   });
@@ -104,11 +125,11 @@ function reportVital(metric: Metric): void {
 // installTelemetry wires window error handlers and sampled Web Vitals collection.
 export function installTelemetry(): void {
   window.addEventListener('error', (event) => {
-    reportClientError({ error: event.error instanceof Error ? event.error : new Error(event.message) });
+    reportClientError({ error: event.error instanceof Error ? event.error : new Error() });
   });
   window.addEventListener('unhandledrejection', (event) => {
     const reason = event.reason;
-    reportClientError({ error: reason instanceof Error ? reason : new Error(String(reason)) });
+    reportClientError({ error: reason instanceof Error ? reason : new Error() });
   });
 
   if (Math.random() < VITALS_SAMPLE_RATE) {

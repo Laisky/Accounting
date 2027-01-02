@@ -1,4 +1,5 @@
 import { useEffect, type RefObject } from 'react';
+import { isImeKey } from '@/hooks/useImeKeyboardGuard';
 
 // useDismiss closes a transient anchored surface (popover, dropdown menu) when the user points
 // outside it or presses Escape — the close affordances users expect from any lightweight overlay.
@@ -18,6 +19,7 @@ export function useDismiss(active: boolean, ref: RefObject<HTMLElement | null>, 
     }
 
     function onKeyDown(event: KeyboardEvent) {
+      if (isImeKey(event)) return;
       if (event.key === 'Escape') {
         event.preventDefault();
         onDismiss();

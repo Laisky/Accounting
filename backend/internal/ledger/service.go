@@ -2,8 +2,11 @@ package ledger
 
 import (
 	"context"
-	"slices"
+	"sync/atomic"
 	"time"
+
+	utils "github.com/Laisky/go-utils/v6"
+	"golang.org/x/sync/singleflight"
 
 	"github.com/Laisky/errors/v2"
 	"github.com/Laisky/zap"
@@ -13,7 +16,11 @@ import (
 
 // Service owns ledger use cases and coordinates store access with policy checks.
 type Service struct {
-	store Store
+	store          Store
+	reportCache    reportCache
+	reportTTL      time.Duration
+	reportRevision atomic.Uint64
+	reportFlight   singleflight.Group
 }
 
 // NewService creates an in-memory ledger service for local development and initial API behavior.
@@ -24,7 +31,9 @@ func NewService() *Service {
 // NewServiceWithStore receives a ledger store and returns a Service that uses it.
 func NewServiceWithStore(store Store) *Service {
 	return &Service{
-		store: store,
+		store:       store,
+		reportCache: utils.NewLruCache[reportCacheKey, reportCacheValue](128, 0),
+		reportTTL:   5 * time.Minute,
 	}
 }
 
@@ -37,7 +46,7 @@ func (s *Service) Summary(ctx context.Context) Summary {
 	if err != nil {
 		log := logger.FromContext(ctx)
 		if log != nil {
-			log.Error("load default ledger summary", zap.Error(err))
+			log.Error("load default ledger summary", logger.StorageFailureFields(err)...)
 		}
 
 		return Summary{
@@ -68,58 +77,69 @@ func (s *Service) BookSummary(ctx context.Context, request SummaryRequest) (Summ
 		return Summary{}, errors.Wrapf(ErrAccessDenied, "authorize book summary for user %q", request.Actor.UserID)
 	}
 
-	entries, err := s.store.Entries(ctx, request.BookID)
-	if err != nil {
-		return Summary{}, errors.Wrap(err, "load entries")
-	}
-
 	categories, err := s.store.Categories(ctx, request.BookID)
 	if err != nil {
 		return Summary{}, errors.Wrap(err, "load categories")
 	}
 
-	accounts, err := s.visibleAccounts(ctx, request.Actor, request.BookID)
+	accounts, err := s.visibleAccounts(ctx, request.Actor)
 	if err != nil {
 		return Summary{}, err
 	}
-	rates, err := s.exchangeRateIndex(ctx)
-	if err != nil {
-		return Summary{}, err
-	}
+	rates, _ := s.exchangeRateIndex(ctx) // Native summary remains available if display rates are missing.
 
 	start, end := normalizeDateRange(request.StartDate, request.EndDate)
 	summary := Summary{
-		BookID:     book.ID,
-		BookName:   book.Name,
-		Currency:   book.ReportingCurrency,
-		Accounts:   accounts,
-		Categories: categories,
+		NativeAmounts: []NativeSummaryAmount{},
+		BookID:        book.ID,
+		BookName:      book.Name,
+		Currency:      book.ReportingCurrency,
+		Accounts:      accounts,
+		Categories:    categories,
 	}
 
-	for _, entry := range entries {
-		if !entryInRange(entry, start, end) {
-			continue
+	err = s.store.VisitSummaryAmounts(ctx, book.ID, start, end, func(row summaryAmount) error {
+		count := row.Count
+		summary.EntryCount += count
+		if row.Informational {
+			summary.InformationalCount += count
+			return nil
 		}
-
-		amountCents, err := entryAmountInCurrencyCents(entry, book.ReportingCurrency, rates)
+		if row.Type == EntryTypeTransfer {
+			if row.ValuationStatus == ValuationUnknown {
+				summary.UnknownValuationCount += count
+			}
+			summary.TransferCount += count
+			return nil
+		}
+		summary.NativeAmounts = append(summary.NativeAmounts, NativeSummaryAmount{Type: row.Type, AmountCents: row.AmountCents, Currency: row.Currency, Count: count})
+		converted, err := convertAmountCents(row.AmountCents, row.Currency, book.ReportingCurrency, "", rates)
 		if err != nil {
-			return Summary{}, errors.Wrapf(err, "convert entry %q to %s", entry.ID, book.ReportingCurrency)
+			summary.UnknownValuationCount += count
+			return nil //nolint:nilerr // Unknown rates are explicitly counted; keep native amounts and omit only unavailable valuation.
 		}
-
-		summary.EntryCount++
-		switch entry.Type {
+		amountCents := converted
+		switch row.Type {
 		case EntryTypeIncome, EntryTypeBorrow:
 			summary.IncomeCents += amountCents
 			summary.BalanceCents += amountCents
 		case EntryTypeExpense, EntryTypeLend:
 			summary.ExpenseCents += amountCents
+			summary.NetExpenseCents += amountCents
 			summary.BalanceCents -= amountCents
 		case EntryTypeRefund, EntryTypeReimbursement, EntryTypeRepayment:
+			if row.Type == EntryTypeRefund {
+				summary.NetExpenseCents -= amountCents
+			}
 			summary.RefundCents += amountCents
 			summary.BalanceCents += amountCents
 		case EntryTypeTransfer:
-			summary.TransferCount++
+			summary.TransferCount += count
 		}
+		return nil
+	})
+	if err != nil {
+		return Summary{}, errors.Wrap(err, "calculate book summary from monetary projection")
 	}
 
 	log := logger.FromContext(ctx)
@@ -164,20 +184,11 @@ func (s *Service) EntryMutationPolicy(ctx context.Context, actor Actor, bookID s
 		return MutationPolicy{}, errors.Wrapf(ErrAccessDenied, "authorize entry mutation for user %q", actor.UserID)
 	}
 
-	entries, err := s.store.Entries(ctx, bookID)
+	entry, err := s.store.Entry(ctx, bookID, entryID)
 	if err != nil {
-		return MutationPolicy{}, errors.Wrap(err, "load entries")
+		return MutationPolicy{}, errors.Wrap(err, "load scoped entry mutation target")
 	}
-
-	entryIndex := slices.IndexFunc(entries, func(entry Entry) bool {
-		return entry.ID == entryID
-	})
-	if entryIndex < 0 {
-		return MutationPolicy{}, errors.Wrapf(ErrNotFound, "entry %q not found", entryID)
-	}
-
-	allowed := member.Role == RoleOwner || member.Role == RoleAdministrator ||
-		(member.Role == RoleMember && entries[entryIndex].CreatorUserID == actor.UserID)
+	allowed := member.Role == RoleOwner || member.Role == RoleAdministrator || (member.Role == RoleMember && entry.CreatorUserID == actor.UserID)
 
 	return MutationPolicy{
 		CanUpdate: allowed,
@@ -185,8 +196,8 @@ func (s *Service) EntryMutationPolicy(ctx context.Context, actor Actor, bookID s
 	}, nil
 }
 
-// visibleAccounts receives an actor and book id and returns accounts the actor may inspect.
-func (s *Service) visibleAccounts(ctx context.Context, actor Actor, bookID string) ([]AccountSummary, error) {
+// visibleAccounts receives an actor and returns only the actor’s personal accounts.
+func (s *Service) visibleAccounts(ctx context.Context, actor Actor) ([]AccountSummary, error) {
 	accounts, err := s.store.Accounts(ctx)
 	if err != nil {
 		return nil, errors.Wrap(err, "load accounts")
@@ -194,7 +205,7 @@ func (s *Service) visibleAccounts(ctx context.Context, actor Actor, bookID strin
 
 	visible := make([]AccountSummary, 0, len(accounts))
 	for _, account := range accounts {
-		if account.UserID != actor.UserID && !slices.Contains(account.SharedBookIDs, bookID) {
+		if account.UserID != actor.UserID {
 			continue
 		}
 

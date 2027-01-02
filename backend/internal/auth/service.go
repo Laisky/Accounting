@@ -3,6 +3,7 @@ package auth
 import (
 	"context"
 	"net/mail"
+	"slices"
 	"strings"
 	"time"
 
@@ -285,24 +286,45 @@ func (s *Service) LoginWithExternalSSO(ctx context.Context, request ExternalSSOL
 		return AuthResult{}, errors.Wrap(err, "validate external sso token")
 	}
 
-	email, err := normalizeEmail(identity.Username)
-	if err != nil {
-		return AuthResult{}, errors.Wrap(err, "normalize external sso username")
-	}
 	ssoUserID, err := normalizeExternalSSOUserID(identity.Subject)
 	if err != nil {
 		return AuthResult{}, err
 	}
 
-	record, err := s.store.UserByID(ctx, ssoUserID)
+	// The issuer-verified stable subject is authoritative for an existing
+	// binding. The provider's current username/email is only needed for a
+	// new association, and must not rename or fork an existing local user.
+	record, err := s.store.UserByExternalSSOSubject(ctx, ssoUserID)
 	if err == nil {
+		if record.ExternalSSOSubject != ssoUserID {
+			return AuthResult{}, errors.WithStack(ErrInvalidCredentials)
+		}
 		return s.createExternalSSOSession(ctx, record, ssoUserID)
+	}
+	if !errors.Is(err, ErrUserNotFound) {
+		return AuthResult{}, errors.Wrap(err, "load bound external sso user")
+	}
+	email, err := normalizeEmail(identity.Username)
+	if err != nil {
+		return AuthResult{}, errors.Wrap(err, "normalize external sso username")
+	}
+	record, err = s.store.UserByID(ctx, ssoUserID)
+	if err == nil {
+		// A coincident local ID without an existing subject binding is
+		// insufficient to associate a different email address.
+		if !strings.EqualFold(record.Email, email) {
+			return AuthResult{}, errors.WithStack(ErrInvalidCredentials)
+		}
+		return s.createExternalSSOSession(ctx, record, ssoUserID)
+	}
+	if !errors.Is(err, ErrUserNotFound) {
+		return AuthResult{}, errors.Wrap(err, "load external sso user by id")
 	}
 	record, err = s.store.UserByEmail(ctx, email)
 	if err == nil {
 		return s.createExternalSSOSession(ctx, record, ssoUserID)
 	}
-	if !s.cfg.ExternalSSOAutoProvision {
+	if !errors.Is(err, ErrUserNotFound) || !s.cfg.ExternalSSOAutoProvision {
 		return AuthResult{}, errors.Wrap(err, "load external sso user")
 	}
 
@@ -367,20 +389,30 @@ func (s *Service) UpdateUserProfile(ctx context.Context, request UpdateUserProfi
 	if strings.TrimSpace(request.Actor.UserID) == "" {
 		return User{}, errors.WithStack(errors.New("actor user id is required"))
 	}
-	if request.BaseCurrency == nil {
+	if request.BaseCurrency == nil && request.PreferredDisplayCurrencies == nil {
 		return User{}, errors.WithStack(errors.New("profile update field is required"))
-	}
-
-	baseCurrency, err := NormalizeBaseCurrency(*request.BaseCurrency)
-	if err != nil {
-		return User{}, err
 	}
 	record, err := s.store.UserByID(ctx, request.Actor.UserID)
 	if err != nil {
 		return User{}, errors.Wrap(err, "load user profile")
 	}
-
-	record.BaseCurrency = baseCurrency
+	if request.PreferredDisplayCurrencies != nil {
+		record.PreferredDisplayCurrencies, err = NormalizePreferredDisplayCurrencies(*request.PreferredDisplayCurrencies)
+		if err != nil {
+			return User{}, err
+		}
+	}
+	if request.BaseCurrency != nil {
+		record.BaseCurrency, err = NormalizeBaseCurrency(*request.BaseCurrency)
+		if err != nil {
+			return User{}, err
+		}
+		if !slices.Contains(record.PreferredDisplayCurrencies, record.BaseCurrency) {
+			return User{}, errors.WithStack(errors.New("base currency must be in preferred display currencies"))
+		}
+	} else if !slices.Contains(record.PreferredDisplayCurrencies, record.BaseCurrency) {
+		record.BaseCurrency = record.PreferredDisplayCurrencies[0]
+	}
 	record.UpdatedAt = s.clock().UTC()
 	updated, err := s.store.UpdateUser(ctx, record)
 	if err != nil {

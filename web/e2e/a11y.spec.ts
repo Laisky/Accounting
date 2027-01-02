@@ -1,11 +1,11 @@
+import { openLedgerManagement, registerAndSignIn } from './helpers';
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
-import { registerAndSignIn } from './helpers';
 
 const VIEWS = [
   { path: '/home', region: 'Home' },
   { path: '/accounts', region: 'Accounts' },
-  { path: '/record', region: 'Record entry' },
+  { path: '/record', region: 'Record transaction' },
   { path: '/reports/category', region: 'Reports' },
   { path: '/me', region: 'Me' },
 ];
@@ -20,6 +20,28 @@ for (const theme of ['light', 'dark'] as const) {
     for (const view of VIEWS) {
       await page.goto(view.path);
       await expect(page.getByRole('region', { name: view.region })).toBeVisible();
+      if (view.path === '/record') {
+        const contrast = await page.locator('.recordChromeTitle').evaluate((heading) => {
+          const canvas = document.createElement('canvas');
+          canvas.width = canvas.height = 1;
+          const ctx = canvas.getContext('2d')!;
+          function luminance(color: string) {
+            ctx.clearRect(0, 0, 1, 1);
+            ctx.fillStyle = color;
+            ctx.fillRect(0, 0, 1, 1);
+            const rgb = Array.from(ctx.getImageData(0, 0, 1, 1).data.slice(0, 3), (channel) => {
+              const value = channel / 255;
+              return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
+            });
+            return 0.2126 * rgb[0]! + 0.7152 * rgb[1]! + 0.0722 * rgb[2]!;
+          }
+          const foreground = luminance(getComputedStyle(heading).color);
+          const background = luminance(getComputedStyle(heading.closest('header')!).backgroundColor);
+          return (Math.max(foreground, background) + 0.05) / (Math.min(foreground, background) + 0.05);
+        });
+        expect(contrast, 'Record header WCAG AA text contrast').toBeGreaterThanOrEqual(4.5);
+        console.log('Record heading contrast (' + theme + '): ' + contrast.toFixed(2) + ':1');
+      }
       const results = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
       const serious = results.violations.filter((v) => v.impact === 'serious' || v.impact === 'critical');
       failures.push(
@@ -40,19 +62,30 @@ test('public theme follows the OS and persists explicit choices', async ({ page 
   await page.emulateMedia({ colorScheme: 'dark' });
   await page.goto('/');
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
-  const theme = page.getByRole('combobox', { name: 'Theme', exact: true });
-  await expect(theme).toHaveValue('system');
+  const theme = page.getByRole('button', { name: 'Theme', exact: true });
+  const choose = async (name: string) => {
+    await theme.click();
+    await page.getByRole('menuitemradio', { name, exact: true }).click();
+  };
+  await theme.click();
+  await expect(page.getByRole('menuitemradio', { name: 'System', exact: true })).toHaveAttribute(
+    'aria-checked',
+    'true',
+  );
+  await page.keyboard.press('Escape');
   const dark = await page.locator('.landingShell').evaluate((element) => getComputedStyle(element).backgroundColor);
-  await theme.selectOption('light');
+  await choose('Light');
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
   const light = await page.locator('.landingShell').evaluate((element) => getComputedStyle(element).backgroundColor);
   expect(light).not.toEqual(dark);
   await page.reload();
-  await expect(theme).toHaveValue('light');
+  await theme.click();
+  await expect(page.getByRole('menuitemradio', { name: 'Light', exact: true })).toHaveAttribute('aria-checked', 'true');
+  await page.keyboard.press('Escape');
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
-  await theme.selectOption('dark');
+  await choose('Dark');
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
-  await theme.selectOption('system');
+  await choose('System');
   await page.emulateMedia({ colorScheme: 'light' });
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
 });
@@ -84,6 +117,12 @@ test('system dark and explicit light resolve the authenticated canvas and accoun
   await registerAndSignIn(page, 'theme-shell');
   await page.goto('/accounts');
   await expect(page.getByRole('region', { name: 'Accounts' })).toBeVisible();
+  await page
+    .getByRole('region', { name: 'Accounts', exact: true })
+    .getByRole('button', { name: 'Set up default accounts' })
+    .click();
+  await expect(page.getByText('Default accounts ready.')).toBeVisible();
+  await openLedgerManagement(page);
   const dark = await page
     .getByRole('form', { name: 'Book settings' })
     .evaluate((element) => getComputedStyle(element).backgroundColor);

@@ -18,7 +18,7 @@ import (
 const (
 	defaultECBRateURL    = "https://www.ecb.europa.eu/stats/eurofxref/eurofxref-daily.xml"
 	exchangeRateSource   = "ecb-eurofxref"
-	exchangeRateInterval = 24 * time.Hour
+	exchangeRateInterval = 6 * time.Hour
 )
 
 // ExchangeRateFetcher fetches current supported currency rates for storage.
@@ -98,15 +98,50 @@ func (s *Service) RefreshExchangeRates(ctx context.Context, fetcher ExchangeRate
 	if err != nil {
 		return err
 	}
-	if err := s.store.ReplaceExchangeRates(ctx, normalizeExchangeRates(rates)); err != nil {
+	normalized := normalizeExchangeRates(rates)
+	if len(normalized) != len(supportedCurrencies) {
+		return errors.Wrap(ErrInvalidInput, "incomplete supported exchange rate snapshot")
+	}
+	for _, rate := range normalized {
+		value, ok := new(big.Rat).SetString(rate.UnitsPerUSD)
+		if !ok || value.Sign() <= 0 || (rate.Currency == "USD" && value.Cmp(big.NewRat(1, 1)) != 0) {
+			return errors.Wrapf(ErrInvalidInput, "invalid exchange rate for %s", rate.Currency)
+		}
+	}
+	// Do not regress an already accepted observation or bump report cache
+	// revision for a repeated snapshot. The store replacement is atomic.
+	previous, err := s.store.ExchangeRates(ctx)
+	if err != nil {
+		return errors.Wrap(err, "load prior exchange rates")
+	}
+	if len(previous) == len(normalized) {
+		identical := true
+		prior := map[string]ExchangeRate{}
+		for _, rate := range previous {
+			prior[rate.Currency] = rate
+		}
+		for _, rate := range normalized {
+			old, ok := prior[rate.Currency]
+			if ok && old.Source != "bootstrap" && old.Source == rate.Source && old.UpdatedAt.After(rate.UpdatedAt) {
+				return errors.Wrap(ErrInvalidInput, "older exchange rate snapshot")
+			}
+			if !ok || old.Source != rate.Source || old.UnitsPerUSD != rate.UnitsPerUSD || !old.UpdatedAt.Equal(rate.UpdatedAt) {
+				identical = false
+			}
+		}
+		if identical {
+			return nil
+		}
+	}
+	if err := s.store.ReplaceExchangeRates(ctx, normalized); err != nil {
 		return errors.Wrap(err, "store exchange rates")
 	}
-
+	s.reportRevision.Add(1)
 	return nil
 }
 
-// StartDailyExchangeRateUpdater receives a context and fetcher and refreshes rates immediately and then daily.
-func (s *Service) StartDailyExchangeRateUpdater(ctx context.Context, fetcher ExchangeRateFetcher) {
+// StartPeriodicExchangeRateUpdater refreshes one shared snapshot immediately and every six hours.
+func (s *Service) StartPeriodicExchangeRateUpdater(ctx context.Context, fetcher ExchangeRateFetcher) {
 	go func() {
 		s.refreshExchangeRatesForSchedule(ctx, fetcher)
 		ticker := time.NewTicker(exchangeRateInterval)
@@ -124,7 +159,30 @@ func (s *Service) StartDailyExchangeRateUpdater(ctx context.Context, fetcher Exc
 
 // refreshExchangeRatesForSchedule receives a context and fetcher and logs scheduled refresh failures.
 func (s *Service) refreshExchangeRatesForSchedule(ctx context.Context, fetcher ExchangeRateFetcher) {
-	if err := s.RefreshExchangeRates(ctx, fetcher); err != nil {
+	// Retry once after a short delay on a failure. Both attempts use a
+	// bounded context, and never evict the last-known-good persisted snapshot.
+	var err error
+	for attempt := 0; attempt < 2; attempt++ {
+		if ctx.Err() != nil {
+			return
+		}
+		if attempt > 0 {
+			timer := time.NewTimer(30 * time.Second)
+			select {
+			case <-ctx.Done():
+				timer.Stop()
+				return
+			case <-timer.C:
+			}
+		}
+		call, cancel := context.WithTimeout(ctx, 12*time.Second)
+		err = s.RefreshExchangeRates(call, fetcher)
+		cancel()
+		if err == nil {
+			return
+		}
+	}
+	if err != nil {
 		log := logger.FromContext(ctx)
 		if log != nil {
 			log.Debug("exchange rate refresh failed", zap.Error(err))
@@ -149,12 +207,6 @@ func (s *Service) exchangeRateIndex(ctx context.Context) (map[string]*big.Rat, e
 			return nil, errors.Wrapf(ErrInvalidInput, "exchange rate for %s is invalid", rate.Currency)
 		}
 		index[rate.Currency] = parsed
-	}
-
-	for currency := range supportedCurrencies {
-		if _, ok := index[currency]; !ok {
-			return nil, errors.Wrapf(ErrInvalidInput, "exchange rate for %s is missing", currency)
-		}
 	}
 
 	return index, nil

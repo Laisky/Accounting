@@ -1,28 +1,33 @@
+import { useScopedWarning } from '@/contexts/NoticeContext';
+import { SearchSelect } from '@/components/ui/SearchSelect';
+import { useRouteQuery, withBook } from '@/lib/routeQuery';
 import { ChevronLeft, ChevronRight, Filter } from 'lucide-react';
 import type { KeyboardEvent } from 'react';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router';
-import { useAccountsQuery, useExchangeRatesQuery } from '@/hooks/useAccounts';
-import { useBookMembersQuery } from '@/hooks/useBookMembers';
+import { CalendarPeriod } from '@/components/Timestamp';
+import { useAccountsQuery } from '@/hooks/useAccounts';
+import { useBookSubjectsQuery } from '@/hooks/useBookSubjects';
 import { useBooksQuery } from '@/hooks/useBooks';
 import { useCategoriesQuery } from '@/hooks/useCategories';
-import { useAllEntriesQuery } from '@/hooks/useEntries';
-import { buildRateIndex, convertEntryAmountCents, formatMoney } from '@/lib/money';
-import { ReportBreakdownPanel, TrendPanel } from './ReportVisuals';
+import { useLatestEntryQuery } from '@/hooks/useEntries';
+import { useReportQuery, type ReportGroup, type ReportSection } from '@/lib/api/report';
+import { LoadingOverlay } from '@/components/LoadingOverlay';
+import { formatMoney, type FxSnapshot } from '@/lib/money';
+import { FxDisplayNotice } from '@/components/FxDisplayNotice';
+import { ReportBreakdownPanel, TrendPanel, type RankedItem } from './ReportVisuals';
+import { EntityLink } from '@/components/EntityLink';
 
 import {
-  buildDimensionFlowSections,
   buildDonutSegments,
-  buildMemberFlowSections,
-  buildRankedItems,
   buildTrendData,
-  filterEntries,
   flowSectionHeading,
   flowSectionTitle,
   formatPeriod,
+  periodBounds,
   isSectionReportTab,
-  memberReportHeading,
+  subjectReportHeading,
   reportHeading,
   reportTabPath,
   reportTabs,
@@ -38,128 +43,312 @@ import './reports.css';
 type ReportWorkspaceProps = {
   activeTab: ReportTab;
   baseCurrency?: string;
+  fxSnapshot?: FxSnapshot;
+  bookId?: string;
+  onBookChange?: (bookId: string) => void;
 };
 
 // ReportWorkspace renders interactive reporting over real ledger entries.
-export function ReportWorkspace({ activeTab, baseCurrency }: ReportWorkspaceProps) {
+export function ReportWorkspace({ activeTab, baseCurrency, fxSnapshot, bookId, onBookChange }: ReportWorkspaceProps) {
   const { t } = useTranslation();
   const navigate = useNavigate();
-  const [selectedBookId, setSelectedBookId] = useState('');
-  const [flowFilter, setFlowFilter] = useState<FlowFilter>('all');
-  const [timeMode, setTimeMode] = useState<TimeMode>('month');
-  const [cursorDate, setCursorDate] = useState(() => startOfMonth(new Date()));
-  const [isExpanded, setIsExpanded] = useState(false);
-  const [isFilterOpen, setIsFilterOpen] = useState(false);
+  const { params, patch } = useRouteQuery();
+  const flowParam = params.get('flow');
+  const flowFilter: FlowFilter = flowParam === 'income' || flowParam === 'expense' ? flowParam : 'all';
+  const timeMode: TimeMode = params.get('time') === 'year' ? 'year' : 'month';
+  const periodParam = params.get('period');
+  const cursorDate = useMemo(() => parseReportPeriod(periodParam, timeMode), [periodParam, timeMode]);
+  const [rankedView, setRankedView] = useState({ key: '', expanded: false, page: 1 });
+  const isFilterOpen = params.get('filters') === '1';
 
   const booksQuery = useBooksQuery();
   const accountsQuery = useAccountsQuery();
-  const ratesQuery = useExchangeRatesQuery();
   const books = useMemo(() => booksQuery.data ?? [], [booksQuery.data]);
   const accounts = useMemo(() => accountsQuery.data ?? [], [accountsQuery.data]);
-  const rates = useMemo(() => ratesQuery.data ?? [], [ratesQuery.data]);
-  const effectiveBookId = selectedBookId || books[0]?.id || '';
+  const requestedBookId = params.get('book');
+  const effectiveBookId =
+    bookId ??
+    (requestedBookId === null ? books[0]?.id || '' : (books.find((book) => book.id === requestedBookId)?.id ?? ''));
+  const [periodStart, periodEnd] = periodBounds(cursorDate, timeMode);
   const categoriesQuery = useCategoriesQuery(effectiveBookId);
-  const entriesQuery = useAllEntriesQuery(effectiveBookId);
-  const membersQuery = useBookMembersQuery(effectiveBookId);
+  const subjectsQuery = useBookSubjectsQuery(effectiveBookId);
   const categories = useMemo(() => categoriesQuery.data ?? [], [categoriesQuery.data]);
-  const entries = useMemo(() => entriesQuery.data ?? [], [entriesQuery.data]);
-  const members = useMemo(() => membersQuery.data ?? [], [membersQuery.data]);
-  const selectedBook = books.find((book) => book.id === effectiveBookId) ?? books[0];
-  const reportCurrency = baseCurrency ?? selectedBook?.reportingCurrency ?? 'USD';
-  const filteredEntries = useMemo(
-    () => filterEntries(entries, flowFilter, timeMode, cursorDate),
-    [cursorDate, entries, flowFilter, timeMode],
-  );
-  const rateIndex = useMemo(() => buildRateIndex(rates), [rates]);
-  const rankedItems = useMemo(
-    () => buildRankedItems(t, filteredEntries, activeTab, categories, accounts, reportCurrency, rateIndex),
-    [activeTab, accounts, categories, filteredEntries, rateIndex, reportCurrency, t],
-  );
-  const visibleItems = isExpanded ? rankedItems : rankedItems.slice(0, 5);
-  const totalCents = rankedItems.reduce((sum, item) => sum + item.amountCents, 0);
-  const entryCount = filteredEntries.length;
-  const conversionIssueCount = filteredEntries.filter(
-    (entry) => convertEntryAmountCents(entry, reportCurrency, rateIndex) === null,
-  ).length;
-  const segments = useMemo(() => buildDonutSegments(rankedItems), [rankedItems]);
-  const categorySections = useMemo(
-    () =>
-      buildDimensionFlowSections(
-        t,
-        entries,
-        'category',
-        categories,
-        accounts,
-        timeMode,
-        cursorDate,
-        reportCurrency,
-        rateIndex,
-      ),
-    [accounts, categories, cursorDate, entries, rateIndex, reportCurrency, t, timeMode],
-  );
-  const subcategorySections = useMemo(
-    () =>
-      buildDimensionFlowSections(
-        t,
-        entries,
-        'subcategory',
-        categories,
-        accounts,
-        timeMode,
-        cursorDate,
-        reportCurrency,
-        rateIndex,
-      ),
-    [accounts, categories, cursorDate, entries, rateIndex, reportCurrency, t, timeMode],
-  );
-  const memberSections = useMemo(
-    () => buildMemberFlowSections(t, entries, members, timeMode, cursorDate, reportCurrency, rateIndex),
-    [cursorDate, entries, members, rateIndex, reportCurrency, t, timeMode],
-  );
-  const trendRows = useMemo(
-    () => buildTrendData(entries, timeMode, cursorDate, reportCurrency, rateIndex),
-    [cursorDate, entries, rateIndex, reportCurrency, timeMode],
-  );
-  const memberSingleFlow: Extract<FlowFilter, 'expense' | 'income'> = flowFilter === 'income' ? 'income' : 'expense';
-  const memberSingleSection = memberSections.find((section) => section.flow === memberSingleFlow) ?? memberSections[0];
-  const memberSingleItems = memberSingleSection?.items ?? [];
-  const memberSingleSegments = memberSingleSection?.segments ?? [];
-  const sectionReportTab: SectionReportTab = isSectionReportTab(activeTab) ? activeTab : 'category';
-  const allFlowSections =
-    sectionReportTab === 'category'
-      ? categorySections
-      : sectionReportTab === 'subcategory'
-        ? subcategorySections
-        : memberSections;
-  const visibleTotalCents = activeTab === 'trend' || flowFilter === 'all' ? trendRows.balanceCents : totalCents;
-  const shouldShowFlowSections = flowFilter === 'all' && isSectionReportTab(activeTab);
-  const activeTabPanelId = `report-panel-${activeTab}`;
-  const activeTabButtonId = `report-tab-${activeTab}`;
-  const isLoading = booksQuery.isLoading || (Boolean(effectiveBookId) && entriesQuery.isLoading);
-  const error =
-    booksQuery.isError || accountsQuery.isError
-      ? t('reports.error.loadFailed')
-      : entriesQuery.isError || categoriesQuery.isError || membersQuery.isError
-        ? t('reports.error.dataFailed')
-        : '';
-
-  // handleTimeStep receives a direction and moves the report cursor by month or year.
-  function handleTimeStep(direction: -1 | 1) {
-    setCursorDate((current) => {
-      const next = new Date(current);
-      if (timeMode === 'year') {
-        next.setUTCFullYear(next.getUTCFullYear() + direction);
-        return startOfYear(next);
-      }
-      next.setUTCMonth(next.getUTCMonth() + direction);
-      return startOfMonth(next);
+  const subjects = useMemo(() => subjectsQuery.data ?? [], [subjectsQuery.data]);
+  const requestedSubjectId = params.get('subject');
+  const selectedSubjectId = subjects.some((subject) => subject.id === requestedSubjectId)
+    ? (requestedSubjectId ?? '')
+    : '';
+  const invalidSubject = Boolean(requestedSubjectId && subjectsQuery.isSuccess && !selectedSubjectId);
+  const selectedBook = books.find((book) => book.id === effectiveBookId);
+  const bookReportCurrency = selectedBook?.reportingCurrency ?? 'USD';
+  const requestedCurrency = baseCurrency ?? bookReportCurrency;
+  const reportCurrency = requestedCurrency;
+  const rankedKey = JSON.stringify([
+    effectiveBookId,
+    activeTab,
+    periodStart.toISOString(),
+    periodEnd.toISOString(),
+    flowFilter,
+    selectedSubjectId,
+    reportCurrency,
+  ]);
+  const initialRanked = { key: rankedKey, expanded: false, page: 1 };
+  const currentRanked = rankedView.key === rankedKey ? rankedView : initialRanked;
+  const isExpanded = currentRanked.expanded,
+    groupPage = currentRanked.page;
+  function setIsExpanded(next: boolean | ((current: boolean) => boolean)) {
+    setRankedView((previous) => {
+      const state = previous.key === rankedKey ? previous : initialRanked;
+      return { ...state, expanded: typeof next === 'function' ? next(state.expanded) : next };
+    });
+  }
+  function setGroupPage(next: number | ((current: number) => number)) {
+    setRankedView((previous) => {
+      const state = previous.key === rankedKey ? previous : initialRanked;
+      return { ...state, page: typeof next === 'function' ? next(state.page) : next };
     });
   }
 
-  // handleModeChange receives a time mode and normalizes the report cursor to that period.
+  const entriesQuery = useReportQuery(
+    effectiveBookId,
+    {
+      from: periodStart.toISOString(),
+      before: periodEnd.toISOString(),
+      currency: reportCurrency,
+      dimension: activeTab,
+      subject: selectedSubjectId,
+      page: groupPage,
+    },
+    subjectsQuery.isSuccess && booksQuery.isSuccess && !invalidSubject,
+    fxSnapshot ? fxSnapshot.source + ':' + fxSnapshot.updatedAt : 'none',
+  );
+  const aggregate = entriesQuery.data;
+  const actualReportCurrency = reportCurrency;
+  const emptyPeriod = !invalidSubject && entriesQuery.isSuccess && !selectedSubjectId && aggregate?.historyCount === 0;
+  const latestQuery = useLatestEntryQuery(emptyPeriod ? effectiveBookId : undefined);
+  const latestDate = latestQuery.data ? new Date(latestQuery.data.occurredAt) : undefined;
+  const latestPeriod =
+    latestDate && !Number.isNaN(latestDate.getTime()) && (latestDate < periodStart || latestDate >= periodEnd)
+      ? timeMode === 'year'
+        ? startOfYear(latestDate)
+        : startOfMonth(latestDate)
+      : undefined;
+  function labelFor(id: string): string {
+    switch (activeTab) {
+      case 'category':
+      case 'subcategory':
+        return categories.find((item) => item.id === id)?.name ?? t('reports.labels.uncategorized');
+      case 'account':
+        return (
+          accounts.find((item) => item.id === id)?.name ??
+          t(id === 'unassigned-account' ? 'reports.labels.unassignedAccount' : 'mobile.transactions.otherMemberAccount')
+        );
+      case 'subject':
+        return subjects.find((item) => item.id === id)?.name ?? t('reports.labels.unknownSubject');
+      case 'merchant':
+        return id === 'no-merchant' ? t('reports.labels.noMerchant') : id;
+      case 'tag':
+        return id === 'no-tag' ? t('reports.labels.noTag') : id;
+      default:
+        return t('reports.tabs.trend');
+    }
+  }
+  function rank(groups: ReportGroup[], section: ReportSection): RankedItem[] {
+    return groups.map((group) => ({
+      ...group,
+      label: labelFor(group.id),
+      percent: section.denominator > 0 ? (Math.abs(group.amountCents) / section.denominator) * 100 : 0,
+    }));
+  }
+  function renderSection(flow: ReportSection['flow']) {
+    const section = aggregate?.sections.find((item) => item.flow === flow);
+    const items = section ? rank(section.items, section) : [];
+    const top = section ? rank(section.top, section) : [];
+    const totalCents = section?.totalCents ?? 0;
+    const count = (section?.count ?? 0) - (section?.conversionIssueCount ?? 0);
+    if (activeTab === 'subject' && section?.groupCount) {
+      items.unshift({
+        id: 'subject-total',
+        label: t('reports.subject.total'),
+        amountCents: totalCents,
+        count,
+        percent: section.denominator > 0 ? 100 : 0,
+      });
+    }
+    return {
+      flow,
+      items,
+      segments: buildDonutSegments(top, section?.denominator),
+      totalCents,
+      count,
+      groupCount: section?.groupCount ?? 0,
+    };
+  }
+  const section = renderSection(flowFilter);
+  const rankedItems = section.items;
+  const visibleItems = isExpanded ? rankedItems : rankedItems.slice(0, 5);
+  function entityLabel(item: RankedItem, tab: ReportTab) {
+    const kind = tab === 'subcategory' ? 'category' : tab;
+    if (kind === 'trend' || !effectiveBookId) return item.label;
+    if (kind === 'category' && !categories.some((c) => c.id === item.id)) return item.label;
+    if (kind === 'subject' && !subjects.some((s) => s.id === item.id)) return item.label;
+    if (kind === 'account' && !accounts.some((a) => a.id === item.id)) return item.label;
+    if (kind === 'merchant' && item.id === 'no-merchant') return item.label;
+    if (kind === 'tag' && item.id === 'no-tag') return item.label;
+    return (
+      <EntityLink kind={kind} value={item.id} bookId={effectiveBookId}>
+        {item.label}
+      </EntityLink>
+    );
+  }
+  const totalCents = section.totalCents;
+  const entryCount = aggregate?.sections.find((item) => item.flow === flowFilter)?.count ?? 0;
+  const conversionIssueCount = aggregate?.sections.find((item) => item.flow === flowFilter)?.conversionIssueCount ?? 0;
+  const informationalCount = aggregate?.informationalCount ?? 0;
+  const unknownValuationCount = aggregate?.unknownValuationCount ?? 0;
+  const warningScope = JSON.stringify([
+    effectiveBookId,
+    periodStart.toISOString(),
+    periodEnd.toISOString(),
+    selectedSubjectId,
+  ]);
+  const warningContext = [
+    selectedBook?.name,
+    formatPeriod(cursorDate, timeMode),
+    subjects.find((subject) => subject.id === selectedSubjectId)?.name,
+  ]
+    .filter(Boolean)
+    .join(' · ');
+  const reportReady = entriesQuery.isSuccess && Boolean(effectiveBookId) && !invalidSubject && Boolean(aggregate);
+  useScopedWarning(
+    warningScope + ':informational',
+    reportReady ? informationalCount : undefined,
+    t('reports.informationalExcluded', { value: informationalCount }),
+    warningContext,
+  );
+  useScopedWarning(
+    warningScope + ':unvalued',
+    reportReady ? unknownValuationCount : undefined,
+    t('reports.unvaluedTransfers', { value: unknownValuationCount }),
+    warningContext,
+  );
+  useScopedWarning(
+    warningScope + ':conversion:' + reportCurrency + ':' + flowFilter,
+    reportReady ? conversionIssueCount : undefined,
+    t('reports.conversionIssue', { value: conversionIssueCount }),
+    warningContext + ' · ' + reportCurrency,
+  );
+  const segments = section.segments;
+  const trendRows = buildTrendData([], timeMode, cursorDate, actualReportCurrency, new Map());
+  const bucketIndex = new Map((aggregate?.buckets ?? []).map((bucket) => [bucket.id, bucket]));
+  for (const row of trendRows.rows) {
+    const bucket = bucketIndex.get(row.id);
+    if (bucket) {
+      row.incomeCents = bucket.incomeCents;
+      row.expenseCents = bucket.expenseCents;
+      row.balanceCents = bucket.incomeCents - bucket.expenseCents;
+      row.count = bucket.count;
+    }
+    trendRows.incomeCents += row.incomeCents;
+    trendRows.expenseCents += row.expenseCents;
+    trendRows.balanceCents += row.balanceCents;
+    trendRows.entryCount += row.count;
+  }
+  const subjectSingleFlow: Extract<FlowFilter, 'expense' | 'income'> = flowFilter === 'income' ? 'income' : 'expense';
+  const subjectSingleSection = renderSection(subjectSingleFlow);
+  const subjectSingleItems = subjectSingleSection.items;
+  const subjectSingleSegments = subjectSingleSection.segments;
+  const sectionReportTab: SectionReportTab = isSectionReportTab(activeTab) ? activeTab : 'category';
+  const allFlowSections = (['expense', 'income', 'balance'] as const).map((flow) => ({ ...renderSection(flow), flow }));
+  const visibleTotalCents =
+    activeTab === 'trend' || flowFilter === 'all'
+      ? trendRows.balanceCents
+      : activeTab === 'subject'
+        ? subjectSingleSection.totalCents
+        : totalCents;
+  const shouldShowFlowSections = flowFilter === 'all' && isSectionReportTab(activeTab);
+  const maximumGroups = shouldShowFlowSections
+    ? Math.max(...allFlowSections.map((item) => item.groupCount))
+    : activeTab === 'subject'
+      ? subjectSingleSection.groupCount
+      : section.groupCount;
+  const pageCount = Math.max(1, Math.ceil(maximumGroups / (aggregate?.pageSize ?? 100)));
+  function toggleExpanded() {
+    setIsExpanded((current) => !current);
+    setGroupPage(1);
+  }
+  const activeTabPanelId = `report-panel-${activeTab}`;
+  const activeTabButtonId = `report-tab-${activeTab}`;
+  const requiredQueries = effectiveBookId
+    ? [booksQuery, accountsQuery, categoriesQuery, entriesQuery, subjectsQuery]
+    : [booksQuery];
+  const isLoading = requiredQueries.some((query) => query.isLoading);
+  const initialFailure = requiredQueries.some((query) => query.isError && query.data === undefined);
+  const error =
+    booksQuery.isError || accountsQuery.isError
+      ? t('reports.error.loadFailed')
+      : entriesQuery.isError || categoriesQuery.isError || subjectsQuery.isError
+        ? t('reports.error.dataFailed')
+        : '';
+
+  // Never render temporary empty totals while first loading a book/period; keep cached
+  // values on a background refresh and surface failures instead of fabricated zeroes.
+  if (initialFailure || isLoading) {
+    return (
+      <section className="reportWorkspace" aria-label={t('reports.title')} aria-busy={!initialFailure}>
+        {initialFailure ? (
+          <div role="alert">
+            <p className="authError">{error}</p>
+            <button
+              type="button"
+              className="reportTab"
+              onClick={() => {
+                for (const query of requiredQueries) if (query.isError) void query.refetch();
+              }}
+            >
+              {t('reports.retry')}
+            </button>
+          </div>
+        ) : (
+          <LoadingOverlay active label={t('reports.loading')} delayMs={0} fullScreen />
+        )}
+      </section>
+    );
+  }
+  if (invalidSubject)
+    return (
+      <section className="reportWorkspace" aria-label={t('reports.title')}>
+        <p className="authError" role="alert">
+          {t('mobile.subjects.notFound')}
+        </p>
+      </section>
+    );
+  if (!effectiveBookId) {
+    return (
+      <section className="reportWorkspace" aria-label={t('reports.title')}>
+        <p className="authStatus">{t('reports.noBook')}</p>
+      </section>
+    );
+  }
+
+  // handleTimeStep receives a direction and moves the report cursor by month or year.
+  function handleTimeStep(direction: -1 | 1) {
+    const next = new Date(cursorDate);
+    if (timeMode === 'year') next.setUTCFullYear(next.getUTCFullYear() + direction);
+    else next.setUTCMonth(next.getUTCMonth() + direction);
+    setGroupPage(1);
+    patch({ period: encodeReportPeriod(next, timeMode), time: timeMode, book: effectiveBookId });
+  }
+
   function handleModeChange(nextMode: TimeMode) {
-    setTimeMode(nextMode);
-    setCursorDate((current) => (nextMode === 'year' ? startOfYear(current) : startOfMonth(current)));
+    setGroupPage(1);
+    patch({ time: nextMode, period: encodeReportPeriod(cursorDate, nextMode), book: effectiveBookId });
+  }
+
+  function openTab(tab: ReportTab) {
+    void navigate(withBook(reportTabPath(tab) + (params.size ? '?' + params.toString() : ''), effectiveBookId));
+    setIsExpanded(false);
+    setGroupPage(1);
   }
 
   // handleTabKeyDown receives a keyboard event and moves focus through report tabs.
@@ -183,8 +372,9 @@ export function ReportWorkspace({ activeTab, baseCurrency }: ReportWorkspaceProp
     if (!nextTab) {
       return;
     }
-    navigate(reportTabPath(nextTab.id));
+    openTab(nextTab.id);
     setIsExpanded(false);
+    setGroupPage(1);
     window.requestAnimationFrame(() => document.getElementById(`report-tab-${nextTab.id}`)?.focus());
   }
 
@@ -196,12 +386,14 @@ export function ReportWorkspace({ activeTab, baseCurrency }: ReportWorkspaceProp
           <h2>{t('reports.heading')}</h2>
         </div>
         <div className="reportActions">
-          <select
+          <SearchSelect
             aria-label={t('reports.a11y.book')}
             value={selectedBook?.id ?? ''}
             onChange={(event) => {
-              setSelectedBookId(event.target.value);
+              if (onBookChange) onBookChange(event.target.value);
+              else patch({ book: event.target.value, subject: null });
               setIsExpanded(false);
+              setGroupPage(1);
             }}
             disabled={!books.length}
           >
@@ -214,14 +406,14 @@ export function ReportWorkspace({ activeTab, baseCurrency }: ReportWorkspaceProp
             ) : (
               <option>{t('common.noBookYet')}</option>
             )}
-          </select>
+          </SearchSelect>
           <button
             className="iconButton"
             type="button"
             aria-expanded={isFilterOpen}
             aria-controls="report-filter-panel"
             aria-label={t('reports.a11y.filters')}
-            onClick={() => setIsFilterOpen((current) => !current)}
+            onClick={() => patch({ filters: isFilterOpen ? null : '1', book: effectiveBookId })}
           >
             <Filter size={18} />
           </button>
@@ -240,21 +432,53 @@ export function ReportWorkspace({ activeTab, baseCurrency }: ReportWorkspaceProp
             {selectedBook?.name ?? t('reports.noBook')}
           </span>
           <span>
+            <strong>{t('reports.filter.subject')}</strong>
+            {selectedSubjectId
+              ? (subjects.find((subject) => subject.id === selectedSubjectId)?.name ??
+                t('reports.labels.unknownSubject'))
+              : t('reports.filter.allSubjects')}
+          </span>
+          <span>
             <strong>{t('reports.filter.flow')}</strong>
             {t(`common.flow.${flowFilter}`)}
           </span>
           <span>
             <strong>{t('reports.filter.period')}</strong>
-            {formatPeriod(cursorDate, timeMode)}
+            <CalendarPeriod value={cursorDate.toISOString().slice(0, timeMode === 'year' ? 4 : 7)}>
+              {formatPeriod(cursorDate, timeMode)}
+            </CalendarPeriod>
           </span>
           <span>
             <strong>{t('reports.filter.total')}</strong>
-            {formatMoney(visibleTotalCents, reportCurrency)}
+            {formatMoney(visibleTotalCents, actualReportCurrency)}
           </span>
         </div>
       ) : null}
 
+      <FxDisplayNotice
+        sourceCurrency={bookReportCurrency}
+        targetCurrency={requestedCurrency}
+        snapshot={fxSnapshot}
+        available={Boolean(fxSnapshot)}
+      />
       <div className="reportControls" aria-label={t('reports.a11y.controls')}>
+        <SearchSelect
+          aria-label={t('reports.filter.subject')}
+          value={selectedSubjectId}
+          disabled={!subjects.length || subjectsQuery.isError}
+          onChange={(event) => {
+            patch({ subject: event.target.value || null, book: effectiveBookId });
+            setIsExpanded(false);
+            setGroupPage(1);
+          }}
+        >
+          <option value="">{t('reports.filter.allSubjects')}</option>
+          {subjects.map((subject) => (
+            <option key={subject.id} value={subject.id}>
+              {subject.name}
+            </option>
+          ))}
+        </SearchSelect>
         <div className="reportSegmented" aria-label={t('reports.a11y.flowFilter')}>
           {(['all', 'expense', 'income'] as FlowFilter[]).map((filter) => (
             <button
@@ -262,15 +486,16 @@ export function ReportWorkspace({ activeTab, baseCurrency }: ReportWorkspaceProp
               type="button"
               className={flowFilter === filter ? 'reportSegmentActive' : ''}
               onClick={() => {
-                setFlowFilter(filter);
+                patch({ flow: filter, book: effectiveBookId });
                 setIsExpanded(false);
+                setGroupPage(1);
               }}
             >
               {t(`common.flow.${filter}`)}
             </button>
           ))}
         </div>
-        <div className="reportSegmented" aria-label={t('reports.a11y.timeMode')}>
+        <div className="reportSegmented reportTimeMode" aria-label={t('reports.a11y.timeMode')}>
           {(['year', 'month'] as TimeMode[]).map((mode) => (
             <button
               key={mode}
@@ -286,7 +511,11 @@ export function ReportWorkspace({ activeTab, baseCurrency }: ReportWorkspaceProp
           <button type="button" aria-label={t('reports.a11y.prevPeriod')} onClick={() => handleTimeStep(-1)}>
             <ChevronLeft size={18} />
           </button>
-          <strong>{formatPeriod(cursorDate, timeMode)}</strong>
+          <strong>
+            <CalendarPeriod value={cursorDate.toISOString().slice(0, timeMode === 'year' ? 4 : 7)}>
+              {formatPeriod(cursorDate, timeMode)}
+            </CalendarPeriod>
+          </strong>
           <button type="button" aria-label={t('reports.a11y.nextPeriod')} onClick={() => handleTimeStep(1)}>
             <ChevronRight size={18} />
           </button>
@@ -306,8 +535,9 @@ export function ReportWorkspace({ activeTab, baseCurrency }: ReportWorkspaceProp
             tabIndex={activeTab === tab.id ? 0 : -1}
             onKeyDown={(event) => handleTabKeyDown(event, index)}
             onClick={() => {
-              navigate(reportTabPath(tab.id));
+              openTab(tab.id);
               setIsExpanded(false);
+              setGroupPage(1);
             }}
           >
             {t(`reports.tabs.${tab.id}`)}
@@ -316,14 +546,27 @@ export function ReportWorkspace({ activeTab, baseCurrency }: ReportWorkspaceProp
       </div>
 
       {error ? <p className="authError">{error}</p> : null}
-      {isLoading ? <p className="authStatus">{t('reports.loading')}</p> : null}
-      {conversionIssueCount > 0 ? (
-        <p className="authStatus">{t('reports.conversionIssue', { value: conversionIssueCount })}</p>
+      {emptyPeriod ? (
+        <div className="reportEmptyPeriod">
+          <p className="authStatus">{t('reports.emptyPeriod', { period: formatPeriod(cursorDate, timeMode) })}</p>
+          {latestPeriod ? (
+            <button
+              className="mobileSecondaryButton"
+              type="button"
+              onClick={() => {
+                patch({ period: encodeReportPeriod(latestPeriod, timeMode), time: timeMode, book: effectiveBookId });
+                setIsExpanded(false);
+                setGroupPage(1);
+              }}
+            >
+              {t('reports.latestPeriod', { period: formatPeriod(latestPeriod, timeMode) })}
+            </button>
+          ) : null}
+        </div>
       ) : null}
-
       {activeTab === 'trend' ? (
         <TrendPanel
-          currencyCode={reportCurrency}
+          currencyCode={actualReportCurrency}
           labelledBy={activeTabButtonId}
           panelId={activeTabPanelId}
           trend={trendRows}
@@ -336,23 +579,20 @@ export function ReportWorkspace({ activeTab, baseCurrency }: ReportWorkspaceProp
           aria-labelledby={activeTabButtonId}
         >
           {allFlowSections.map((section) => {
-            const isMemberSection = sectionReportTab === 'member';
-            const sectionTotalCents = isMemberSection
-              ? (section.items[0]?.amountCents ?? 0)
-              : section.items.reduce((sum, item) => sum + item.amountCents, 0);
-            const sectionEntryCount = isMemberSection
-              ? (section.items[0]?.count ?? 0)
-              : section.items.reduce((sum, item) => sum + item.count, 0);
+            const sectionTotalCents = section.totalCents;
+            const sectionEntryCount = section.count;
             return (
               <ReportBreakdownPanel
                 className="reportPanel categoryFlowPanel"
-                currencyCode={reportCurrency}
+                currencyCode={actualReportCurrency}
                 entryCount={sectionEntryCount}
                 heading={flowSectionHeading(t, sectionReportTab, section.flow)}
                 isExpanded={isExpanded}
                 items={section.items}
+                groupCount={section.groupCount + (activeTab === 'subject' ? 1 : 0)}
+                renderEntityLabel={(item) => entityLabel(item, sectionReportTab)}
                 key={section.flow}
-                onToggleExpanded={() => setIsExpanded((current) => !current)}
+                onToggleExpanded={toggleExpanded}
                 segments={section.segments}
                 title={flowSectionTitle(t, sectionReportTab, section.flow)}
                 totalCents={sectionTotalCents}
@@ -361,31 +601,35 @@ export function ReportWorkspace({ activeTab, baseCurrency }: ReportWorkspaceProp
             );
           })}
         </section>
-      ) : activeTab === 'member' ? (
+      ) : activeTab === 'subject' ? (
         <ReportBreakdownPanel
-          currencyCode={reportCurrency}
-          entryCount={memberSingleItems[0]?.count ?? 0}
-          heading={memberReportHeading(t, memberSingleFlow)}
+          currencyCode={actualReportCurrency}
+          entryCount={subjectSingleItems[0]?.count ?? 0}
+          heading={subjectReportHeading(t, subjectSingleFlow)}
           isExpanded={isExpanded}
-          items={memberSingleItems}
+          items={subjectSingleItems}
+          groupCount={subjectSingleSection.groupCount + 1}
+          renderEntityLabel={(item) => entityLabel(item, 'subject')}
           labelledBy={activeTabButtonId}
-          onToggleExpanded={() => setIsExpanded((current) => !current)}
+          onToggleExpanded={toggleExpanded}
           panelId={activeTabPanelId}
           role="tabpanel"
-          segments={memberSingleSegments}
-          title={memberReportHeading(t, memberSingleFlow)}
-          totalCents={memberSingleItems[0]?.amountCents ?? 0}
-          visibleItems={isExpanded ? memberSingleItems : memberSingleItems.slice(0, 5)}
+          segments={subjectSingleSegments}
+          title={subjectReportHeading(t, subjectSingleFlow)}
+          totalCents={subjectSingleItems[0]?.amountCents ?? 0}
+          visibleItems={isExpanded ? subjectSingleItems : subjectSingleItems.slice(0, 5)}
         />
       ) : (
         <ReportBreakdownPanel
-          currencyCode={reportCurrency}
+          currencyCode={actualReportCurrency}
           entryCount={entryCount}
           heading={reportHeading(t, activeTab, flowFilter)}
           isExpanded={isExpanded}
           items={rankedItems}
+          groupCount={section.groupCount}
+          renderEntityLabel={(item) => entityLabel(item, activeTab)}
           labelledBy={activeTabButtonId}
-          onToggleExpanded={() => setIsExpanded((current) => !current)}
+          onToggleExpanded={toggleExpanded}
           panelId={activeTabPanelId}
           role="tabpanel"
           segments={segments}
@@ -394,6 +638,36 @@ export function ReportWorkspace({ activeTab, baseCurrency }: ReportWorkspaceProp
           visibleItems={visibleItems}
         />
       )}
+      {isExpanded && activeTab !== 'trend' && pageCount > 1 ? (
+        <div className="reportSegmented">
+          <button type="button" disabled={groupPage === 1} onClick={() => setGroupPage((current) => current - 1)}>
+            {t('imports.preview.previousRows')}
+          </button>
+          <span>
+            {groupPage}/{pageCount}
+          </span>
+          <button
+            type="button"
+            disabled={groupPage >= pageCount}
+            onClick={() => setGroupPage((current) => current + 1)}
+          >
+            {t('imports.preview.nextRows')}
+          </button>
+        </div>
+      ) : null}
     </section>
   );
+}
+
+// Strict user-controlled calendar values avoid invalid Date objects and unbounded queries.
+function parseReportPeriod(value: string | null, mode: TimeMode): Date {
+  if (mode === 'year' ? /^\d{4}$/.test(value ?? '') : /^\d{4}-(0[1-9]|1[0-2])$/.test(value ?? '')) {
+    const year = Number(value?.slice(0, 4));
+    if (year >= 100 && year <= 9998) return new Date(value + (mode === 'year' ? '-01-01' : '-01') + 'T00:00:00Z');
+  }
+  return mode === 'year' ? startOfYear(new Date()) : startOfMonth(new Date());
+}
+
+function encodeReportPeriod(value: Date, mode: TimeMode): string {
+  return value.toISOString().slice(0, mode === 'year' ? 4 : 7);
 }

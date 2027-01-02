@@ -15,6 +15,7 @@ const authenticatedResult = {
     emailVerified: true,
     totpEnabled: true,
     baseCurrency: 'USD',
+    preferredDisplayCurrencies: ['CNY', 'USD', 'CAD'],
     createdAt: '2026-07-01T00:00:00Z',
     updatedAt: '2026-07-01T00:00:00Z',
   },

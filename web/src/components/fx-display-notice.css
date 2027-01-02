@@ -1,0 +1,7 @@
+.fxDisplayNotice {
+  margin: 4px 0;
+  color: var(--ink-muted);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-medium);
+  overflow-wrap: anywhere;
+}

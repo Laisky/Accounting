@@ -6,39 +6,35 @@ import (
 	"time"
 
 	"github.com/Laisky/errors/v2"
+	"github.com/google/uuid"
 )
 
 // Store defines import preview persistence operations required by the service layer.
 type Store interface {
-	SaveBatch(ctx context.Context, batch Batch) (Batch, error)
+	ReplaceLegacyPreview(ctx context.Context, batch Batch) (Batch, error)
 	SaveBatchIfAbsent(ctx context.Context, batch Batch) (Batch, bool, error)
-	Batch(ctx context.Context, userID string, batchID string) (Batch, error)
-	BatchByHash(ctx context.Context, userID string, source string, sourceHash string) (Batch, error)
-	// ClaimForApply atomically transitions a batch from preview to applying, returning the
-	// claimed batch. It returns ErrNotFound when the batch is absent or not owned by userID,
-	// and ErrConflict when the batch is not in preview (already applying or applied). This CAS
-	// is the single guard that serializes concurrent applies and closes the double-write window.
-	ClaimForApply(ctx context.Context, userID string, batchID string) (Batch, error)
-	// FinalizeApplied atomically transitions a claimed (applying) batch to applied, recording
-	// the commit metadata. It returns ErrConflict when the batch is not in the applying state.
+	Batch(ctx context.Context, userID, batchID string) (Batch, error)
+	BatchForBook(ctx context.Context, userID, batchID, bookID string) (Batch, error)
+	BatchByHash(ctx context.Context, userID, source, sourceHash string) (Batch, error)
+	ClaimForApply(ctx context.Context, userID, batchID, bookID string) (Batch, error)
 	FinalizeApplied(ctx context.Context, request MarkAppliedRequest) (Batch, error)
-	// RevertToPreview atomically transitions an applying batch back to preview as the
-	// compensating action for a failed apply. It is idempotent (a no-op when not applying).
-	RevertToPreview(ctx context.Context, userID string, batchID string) error
+	RevertToPreview(ctx context.Context, userID, batchID, bookID, claimID string) error
 }
 
 // MemoryStore keeps import batches in process for the initial preview implementation.
 type MemoryStore struct {
-	mu      sync.RWMutex
-	batches map[string]Batch
-	byHash  map[string]string
+	mu           sync.RWMutex
+	batches      map[string]Batch
+	byHash       map[string]string
+	applications map[string]map[string]applicationState
 }
 
 // NewMemoryStore returns an empty in-memory import Store implementation.
 func NewMemoryStore() *MemoryStore {
 	return &MemoryStore{
-		batches: map[string]Batch{},
-		byHash:  map[string]string{},
+		batches:      map[string]Batch{},
+		byHash:       map[string]string{},
+		applications: map[string]map[string]applicationState{},
 	}
 }
 
@@ -47,8 +43,18 @@ func (s *MemoryStore) SaveBatch(_ context.Context, batch Batch) (Batch, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
+	if len(s.applications[batch.ID]) > 0 {
+		return Batch{}, errors.Wrap(ErrConflict, "cannot replace a used preview artifact")
+	}
+	if current, ok := s.batches[batch.ID]; ok && current.UserID != batch.UserID {
+		return Batch{}, errors.Wrap(ErrNotFound, "import batch not found")
+	}
 	batch = cloneBatch(batch)
+	batch.ClaimID = ""
 	s.batches[batch.ID] = batch
+	if batch.Status == BatchStatusApplied && batch.AppliedBookID != "" {
+		s.setApplication(batch.ID, batch.AppliedBookID, legacyApplication(batch))
+	}
 	s.byHash[batchHashKey(batch.UserID, batch.Source, batch.SourceHash)] = batch.ID
 
 	return cloneBatch(batch), nil
@@ -66,11 +72,26 @@ func (s *MemoryStore) SaveBatchIfAbsent(_ context.Context, batch Batch) (Batch, 
 	if existingID, ok := s.byHash[key]; ok {
 		return cloneBatch(s.batches[existingID]), false, nil
 	}
-	batch = cloneBatch(batch)
+	batch = artifactView(cloneBatch(batch))
 	s.batches[batch.ID] = batch
 	s.byHash[key] = batch.ID
 
 	return cloneBatch(batch), true, nil
+}
+
+// ReplaceLegacyPreview atomically updates only the old un-applied v2 preview.
+func (s *MemoryStore) ReplaceLegacyPreview(_ context.Context, batch Batch) (Batch, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	current, ok := s.batches[batch.ID]
+	if !ok || current.UserID != batch.UserID {
+		return Batch{}, ErrNotFound
+	}
+	if current.Status != BatchStatusPreview || current.ParserVersion != legacyParserVersion || len(s.applications[batch.ID]) > 0 {
+		return Batch{}, ErrConflict
+	}
+	s.batches[batch.ID] = cloneBatch(batch)
+	return cloneBatch(batch), nil
 }
 
 // Batch receives owner and batch id values and returns the matching batch.
@@ -99,65 +120,124 @@ func (s *MemoryStore) BatchByHash(_ context.Context, userID string, source strin
 	return cloneBatch(s.batches[id]), nil
 }
 
-// ClaimForApply atomically transitions a batch from preview to applying under the store mutex.
-func (s *MemoryStore) ClaimForApply(_ context.Context, userID string, batchID string) (Batch, error) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
+type applicationState struct {
+	Status      BatchStatus
+	ClaimID     string
+	EntryIDs    []string
+	SkippedRows []AppliedSkippedRow
+	AppliedAt   *time.Time
+	UpdatedAt   time.Time
+}
 
+func legacyApplication(batch Batch) applicationState {
+	return applicationState{Status: BatchStatusApplied, EntryIDs: append([]string(nil), batch.AppliedEntryIDs...), SkippedRows: cloneAppliedSkippedRows(batch.AppliedSkippedRows), AppliedAt: batch.AppliedAt, UpdatedAt: batch.UpdatedAt}
+}
+
+// artifactView removes deprecated batch-global application metadata from the public preview.
+func artifactView(batch Batch) Batch {
+	batch.Status = BatchStatusPreview
+	batch.ClaimID = ""
+	batch.AppliedBookID = ""
+	batch.AppliedEntryIDs = nil
+	batch.AppliedSkippedRows = nil
+	batch.AppliedAt = nil
+	return batch
+}
+
+func applicationView(batch Batch, bookID string, state applicationState, includeClaim bool) Batch {
+	batch = artifactView(batch)
+	if state.Status == "" {
+		return batch
+	}
+	batch.Status = state.Status
+	batch.UpdatedAt = state.UpdatedAt
+	if includeClaim {
+		batch.ClaimID = state.ClaimID
+	}
+	if state.Status == BatchStatusApplied {
+		batch.AppliedBookID = bookID
+		batch.AppliedEntryIDs = append([]string(nil), state.EntryIDs...)
+		batch.AppliedSkippedRows = cloneAppliedSkippedRows(state.SkippedRows)
+		if state.AppliedAt != nil {
+			at := state.AppliedAt.UTC()
+			batch.AppliedAt = &at
+		}
+	}
+	return batch
+}
+
+func (s *MemoryStore) setApplication(batchID, bookID string, state applicationState) {
+	if s.applications[batchID] == nil {
+		s.applications[batchID] = map[string]applicationState{}
+	}
+	s.applications[batchID][bookID] = state
+}
+
+// BatchForBook returns the uploader's immutable preview with the specified destination's state.
+func (s *MemoryStore) BatchForBook(_ context.Context, userID, batchID, bookID string) (Batch, error) {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
 	batch, ok := s.batches[batchID]
 	if !ok || batch.UserID != userID {
 		return Batch{}, errors.Wrap(ErrNotFound, "import batch not found")
 	}
-	if batch.Status != BatchStatusPreview {
-		return Batch{}, errors.Wrapf(ErrConflict, "import batch is %s", batch.Status)
-	}
-	batch.Status = BatchStatusApplying
-	batch.UpdatedAt = time.Now().UTC()
-	s.batches[batchID] = cloneBatch(batch)
-
-	return cloneBatch(batch), nil
+	return applicationView(cloneBatch(batch), bookID, s.applications[batchID][bookID], false), nil
 }
 
-// FinalizeApplied atomically transitions a claimed batch to applied, recording commit metadata.
+// ClaimForApply creates one exclusive per-destination claim and returns its private claim generation.
+func (s *MemoryStore) ClaimForApply(_ context.Context, userID, batchID, bookID string) (Batch, error) {
+	if bookID == "" {
+		return Batch{}, errors.Wrap(ErrInvalidInput, "destination book id is required")
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	batch, ok := s.batches[batchID]
+	if !ok || batch.UserID != userID {
+		return Batch{}, errors.Wrap(ErrNotFound, "import batch not found")
+	}
+	if state, ok := s.applications[batchID][bookID]; ok {
+		return Batch{}, errors.Wrapf(ErrConflict, "import application is %s", state.Status)
+	}
+	now := time.Now().UTC()
+	state := applicationState{Status: BatchStatusApplying, ClaimID: uuid.NewString(), UpdatedAt: now}
+	s.setApplication(batchID, bookID, state)
+	return applicationView(cloneBatch(batch), bookID, state, true), nil
+}
+
+// FinalizeApplied transitions the exact claimed application to applied and records destination metadata.
 func (s *MemoryStore) FinalizeApplied(_ context.Context, request MarkAppliedRequest) (Batch, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-
 	batch, ok := s.batches[request.BatchID]
 	if !ok || batch.UserID != request.Actor.UserID {
 		return Batch{}, errors.Wrap(ErrNotFound, "import batch not found")
 	}
-	if batch.Status != BatchStatusApplying {
-		return Batch{}, errors.Wrapf(ErrConflict, "import batch is %s", batch.Status)
+	state := s.applications[request.BatchID][request.BookID]
+	if state.Status != BatchStatusApplying || request.ClaimID == "" || state.ClaimID != request.ClaimID {
+		return Batch{}, errors.Wrap(ErrConflict, "import application claim does not match")
 	}
 	now := time.Now().UTC()
-	batch.Status = BatchStatusApplied
-	batch.AppliedBookID = request.BookID
-	batch.AppliedEntryIDs = append([]string(nil), request.EntryIDs...)
-	batch.AppliedSkippedRows = cloneAppliedSkippedRows(request.SkippedRows)
-	batch.AppliedAt = &now
-	batch.UpdatedAt = now
-	s.batches[request.BatchID] = cloneBatch(batch)
-
-	return cloneBatch(batch), nil
+	state = applicationState{Status: BatchStatusApplied, EntryIDs: append([]string(nil), request.EntryIDs...), SkippedRows: cloneAppliedSkippedRows(request.SkippedRows), AppliedAt: &now, UpdatedAt: now}
+	s.setApplication(request.BatchID, request.BookID, state)
+	return applicationView(cloneBatch(batch), request.BookID, state, false), nil
 }
 
-// RevertToPreview atomically returns an applying batch to preview; it is a no-op otherwise.
-func (s *MemoryStore) RevertToPreview(_ context.Context, userID string, batchID string) error {
+// RevertToPreview compensates only the matching in-flight claim; an old claimant cannot release a newer one.
+func (s *MemoryStore) RevertToPreview(_ context.Context, userID, batchID, bookID, claimID string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-
 	batch, ok := s.batches[batchID]
 	if !ok || batch.UserID != userID {
 		return errors.Wrap(ErrNotFound, "import batch not found")
 	}
-	if batch.Status != BatchStatusApplying {
+	state := s.applications[batchID][bookID]
+	if state.Status != BatchStatusApplying {
 		return nil
 	}
-	batch.Status = BatchStatusPreview
-	batch.UpdatedAt = time.Now().UTC()
-	s.batches[batchID] = cloneBatch(batch)
-
+	if claimID == "" || state.ClaimID != claimID {
+		return errors.Wrap(ErrConflict, "import application claim does not match")
+	}
+	delete(s.applications[batchID], bookID)
 	return nil
 }
 
@@ -186,6 +266,7 @@ func cloneRows(rows []PreviewRow) []PreviewRow {
 	cloned := make([]PreviewRow, 0, len(rows))
 	for _, row := range rows {
 		row.Raw = cloneStringMap(row.Raw)
+		row.Participants = append([]string(nil), row.Participants...)
 		row.Tags = append([]string(nil), row.Tags...)
 		row.Warnings = append([]string(nil), row.Warnings...)
 		row.Errors = append([]string(nil), row.Errors...)

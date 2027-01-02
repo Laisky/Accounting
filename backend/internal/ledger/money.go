@@ -21,11 +21,8 @@ var supportedCurrencies = map[string]struct{}{
 	"EUR": {},
 	"CNY": {},
 	"CAD": {},
-}
-
-// entryAmountInCurrencyCents receives an entry, target currency, and rates and returns converted target minor units.
-func entryAmountInCurrencyCents(entry Entry, targetCurrency string, rates map[string]*big.Rat) (int64, error) {
-	return convertAmountCents(entry.AmountCents, entry.TransactionCurrency, targetCurrency, entry.ExchangeRate, rates)
+	"HKD": {},
+	"JPY": {},
 }
 
 // convertAmountCents receives an amount, source currency, target currency, exchange metadata, and rates and returns converted cents.

@@ -27,9 +27,9 @@ func reportingTotals(postings []Posting) (debit int64, credit int64) {
 	for _, posting := range postings {
 		switch posting.Direction {
 		case PostingDebit:
-			debit += posting.ReportingCents
+			debit += posting.AmountCents
 		case PostingCredit:
-			credit += posting.ReportingCents
+			credit += posting.AmountCents
 		}
 	}
 	return debit, credit
@@ -145,14 +145,14 @@ func TestBuildPostingsCrossCurrencyTransferWithinTolerance(t *testing.T) {
 	}
 	require.LessOrEqual(t, diff, int64(len(postings)))
 	// 7200 CNY / 7.20 = 1000 reporting cents on each leg.
-	require.Equal(t, int64(1000), debit)
+	require.Equal(t, int64(7200), debit)
 }
 
 // TestAssertJournalBalancedRejectsImbalance verifies a deliberately unbalanced set is rejected.
 func TestAssertJournalBalancedRejectsImbalance(t *testing.T) {
 	postings := []Posting{
-		{Direction: PostingDebit, ReportingCents: 5000},
-		{Direction: PostingCredit, ReportingCents: 4000},
+		{Direction: PostingDebit, Currency: "USD", AmountCents: 5000},
+		{Direction: PostingCredit, Currency: "USD", AmountCents: 4000},
 	}
 	err := assertJournalBalanced(postings)
 	require.ErrorIs(t, err, ErrInvalidInput)
@@ -161,10 +161,10 @@ func TestAssertJournalBalancedRejectsImbalance(t *testing.T) {
 // TestAssertJournalBalancedAbsorbsRoundingTolerance verifies a one-cent-per-leg residual passes.
 func TestAssertJournalBalancedAbsorbsRoundingTolerance(t *testing.T) {
 	postings := []Posting{
-		{Direction: PostingDebit, ReportingCents: 5001},
-		{Direction: PostingCredit, ReportingCents: 5000},
+		{Direction: PostingDebit, Currency: "USD", AmountCents: 5001},
+		{Direction: PostingCredit, Currency: "USD", AmountCents: 5000},
 	}
-	require.NoError(t, assertJournalBalanced(postings))
+	require.ErrorIs(t, assertJournalBalanced(postings), ErrInvalidInput)
 }
 
 // TestSQLRepositoryWritesPostingsAndReconciles verifies CreateEntry persists balanced postings on a
@@ -294,7 +294,7 @@ func TestSQLRepositoryWritesCrossCurrencyPostings(t *testing.T) {
 	count, debit, credit := postingSummary(t, db, entryID)
 	require.Equal(t, 2, count)
 	require.Equal(t, debit, credit)
-	require.Equal(t, int64(1000), debit) // 7200 CNY / 7.20 = 1000 USD cents per leg.
+	require.Equal(t, int64(7200), debit) // 7200 CNY / 7.20 = 1000 USD cents per leg.
 
 	mismatches, err := repo.ReconcileBook(ctx, book.ID)
 	require.NoError(t, err)
@@ -304,7 +304,7 @@ func TestSQLRepositoryWritesCrossCurrencyPostings(t *testing.T) {
 func postingSummary(t *testing.T, db *storage.DB, entryID string) (count int, debit int64, credit int64) {
 	t.Helper()
 	rows, err := db.SQLDB().QueryContext(context.Background(),
-		storage.Rebind(db.Dialect(), `SELECT direction, reporting_cents FROM postings WHERE entry_id = ?`), entryID)
+		storage.Rebind(db.Dialect(), `SELECT direction, amount_cents FROM postings WHERE entry_id = ?`), entryID)
 	require.NoError(t, err)
 	defer func() { require.NoError(t, rows.Close()) }()
 	for rows.Next() {

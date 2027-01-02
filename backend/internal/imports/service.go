@@ -17,11 +17,13 @@ import (
 )
 
 const (
-	sourceWacai     = "wacai"
-	parserVersion   = "wacai-preview-v2"
-	maxPreviewBytes = 5 * 1024 * 1024
-	maxPreviewRows  = 500
-	defaultCurrency = "CNY"
+	sourceWacai         = "wacai"
+	parserVersion       = "wacai-preview-v3"
+	legacyParserVersion = "wacai-preview-v2"
+	maxPreviewBytes     = 5 * 1024 * 1024
+	legacyPreviewRows   = 500
+	maxImportRows       = 20000
+	defaultCurrency     = "CNY"
 )
 
 // Service owns import preview use cases and coordinates parser and store access.
@@ -54,15 +56,43 @@ func (s *Service) PreviewWacaiFile(ctx context.Context, request PreviewRequest) 
 	}
 
 	sourceHash := sourceHash(request.Data)
-	if existing, err := s.store.BatchByHash(ctx, request.Actor.UserID, sourceWacai, sourceHash); err == nil {
-		return existing, nil
-	} else if !errors.Is(err, ErrNotFound) {
-		return Batch{}, errors.Wrap(err, "load import batch by hash")
+	existing, lookupErr := s.store.BatchByHash(ctx, request.Actor.UserID, sourceWacai, sourceHash)
+	if lookupErr == nil && !PossiblyTruncatedPreview(existing) {
+		return artifactView(existing), nil
+	}
+	if lookupErr != nil && !errors.Is(lookupErr, ErrNotFound) {
+		return Batch{}, errors.Wrap(lookupErr, "load import batch by hash")
 	}
 
 	rows, schema, detected, warningCount, errorCount, err := parseWacaiFile(request.Data, extension)
 	if err != nil {
 		return Batch{}, err
+	}
+
+	if lookupErr == nil {
+		if existing.Status == BatchStatusApplied {
+			// Preserve old completed result/audit metadata. A distinct full
+			// export can safely fill the missing tail using row identities.
+			if len(rows) > legacyPreviewRows {
+				return Batch{}, ErrLegacyTruncated
+			}
+			return artifactView(existing), nil
+		}
+		if existing.Status != BatchStatusPreview {
+			return Batch{}, ErrConflict
+		}
+		existing.Rows = rows
+		existing.DetectedSchema = schema
+		existing.Detected = detected
+		existing.WarningCount = warningCount
+		existing.ErrorCount = errorCount
+		existing.ParserVersion = parserVersion
+		existing.UpdatedAt = time.Now().UTC()
+		updated, err := s.store.ReplaceLegacyPreview(ctx, existing)
+		if err != nil {
+			return Batch{}, errors.Wrap(err, "replace legacy preview")
+		}
+		return artifactView(updated), nil
 	}
 
 	now := time.Now().UTC()
@@ -92,7 +122,12 @@ func (s *Service) PreviewWacaiFile(ctx context.Context, request PreviewRequest) 
 		return Batch{}, errors.Wrap(err, "save import batch")
 	}
 
-	return stored, nil
+	return artifactView(stored), nil
+}
+
+// PossiblyTruncatedPreview reports whether v2 might have silently cropped this batch.
+func PossiblyTruncatedPreview(batch Batch) bool {
+	return batch.ParserVersion == legacyParserVersion && len(batch.Rows) == legacyPreviewRows
 }
 
 // PreviewWacaiCSV receives an uploaded CSV file and returns a Wacai preview batch.
@@ -118,21 +153,39 @@ func (s *Service) Batch(ctx context.Context, request BatchRequest) (Batch, error
 		return Batch{}, errors.Wrap(err, "load import batch")
 	}
 
+	return artifactView(batch), nil
+}
+
+// BatchForBook loads the uploader preview and only the selected destination application.
+func (s *Service) BatchForBook(ctx context.Context, request BatchRequest) (Batch, error) {
+	if err := validateApplicationRequest(request); err != nil {
+		return Batch{}, errors.Wrap(err, "validate import application read")
+	}
+	batch, err := s.store.BatchForBook(ctx, request.Actor.UserID, strings.TrimSpace(request.BatchID), strings.TrimSpace(request.BookID))
+	if err != nil {
+		return Batch{}, errors.Wrap(err, "load import application")
+	}
 	return batch, nil
+}
+
+func validateApplicationRequest(request BatchRequest) error {
+	if request.Actor.UserID == "" {
+		return errors.Wrap(ErrInvalidInput, "actor user id is required")
+	}
+	if strings.TrimSpace(request.BatchID) == "" || strings.TrimSpace(request.BookID) == "" {
+		return errors.Wrap(ErrInvalidInput, "batch and book id are required")
+	}
+	return nil
 }
 
 // ClaimForApply verifies ownership and atomically transitions a batch from preview to applying,
 // returning the claimed batch. It returns ErrConflict when the batch is already applying or applied,
 // which the apply handler uses to serialize concurrent applies and to route replays.
 func (s *Service) ClaimForApply(ctx context.Context, request BatchRequest) (Batch, error) {
-	if request.Actor.UserID == "" {
-		return Batch{}, errors.Wrap(ErrInvalidInput, "actor user id is required")
+	if err := validateApplicationRequest(request); err != nil {
+		return Batch{}, errors.Wrap(err, "validate import claim")
 	}
-	if strings.TrimSpace(request.BatchID) == "" {
-		return Batch{}, errors.Wrap(ErrInvalidInput, "batch id is required")
-	}
-
-	return s.store.ClaimForApply(ctx, request.Actor.UserID, strings.TrimSpace(request.BatchID))
+	return s.store.ClaimForApply(ctx, request.Actor.UserID, strings.TrimSpace(request.BatchID), strings.TrimSpace(request.BookID))
 }
 
 // FinalizeApplied verifies commit metadata and atomically transitions a claimed (applying) batch
@@ -148,9 +201,17 @@ func (s *Service) FinalizeApplied(ctx context.Context, request MarkAppliedReques
 	if strings.TrimSpace(request.BookID) == "" {
 		return Batch{}, errors.Wrap(ErrInvalidInput, "book id is required")
 	}
+	if strings.TrimSpace(request.ClaimID) == "" {
+		return Batch{}, errors.Wrap(ErrConflict, "application claim is required")
+	}
 	entryIDs := normalizeAppliedEntryIDs(request.EntryIDs)
 	if len(entryIDs) == 0 {
-		return Batch{}, errors.Wrap(ErrInvalidInput, "applied entry ids are required")
+		// A distinct overlapping file can contain no new rows. A verified
+		// duplicate is a successful no-op, not a stuck applying batch.
+		duplicate := slices.ContainsFunc(request.SkippedRows, func(row AppliedSkippedRow) bool { return row.Reason == DuplicateSourceRowReason })
+		if !duplicate {
+			return Batch{}, errors.Wrap(ErrInvalidInput, "applied entry ids are required")
+		}
 	}
 	request.BatchID = strings.TrimSpace(request.BatchID)
 	request.BookID = strings.TrimSpace(request.BookID)
@@ -162,14 +223,13 @@ func (s *Service) FinalizeApplied(ctx context.Context, request MarkAppliedReques
 // RevertToPreview verifies ownership and returns an applying batch to preview as the
 // compensating action for a failed apply. It is idempotent.
 func (s *Service) RevertToPreview(ctx context.Context, request BatchRequest) error {
-	if request.Actor.UserID == "" {
-		return errors.Wrap(ErrInvalidInput, "actor user id is required")
+	if err := validateApplicationRequest(request); err != nil {
+		return errors.Wrap(err, "validate import reversion")
 	}
-	if strings.TrimSpace(request.BatchID) == "" {
-		return errors.Wrap(ErrInvalidInput, "batch id is required")
+	if strings.TrimSpace(request.ClaimID) == "" {
+		return errors.Wrap(ErrConflict, "application claim is required")
 	}
-
-	return s.store.RevertToPreview(ctx, request.Actor.UserID, strings.TrimSpace(request.BatchID))
+	return s.store.RevertToPreview(ctx, request.Actor.UserID, strings.TrimSpace(request.BatchID), strings.TrimSpace(request.BookID), request.ClaimID)
 }
 
 // sourceHash receives source bytes and returns a SHA-256 hex digest.
@@ -222,8 +282,8 @@ func parseWacaiCSV(data []byte) ([]PreviewRow, DetectedSchema, DetectedValues, i
 	if err != nil {
 		return nil, DetectedSchema{}, DetectedValues{}, 0, 0, errors.Wrap(ErrInvalidInput, "parse csv")
 	}
-	if len(records) < 2 {
-		return nil, DetectedSchema{}, DetectedValues{}, 0, 0, errors.Wrap(ErrInvalidInput, "csv requires header and rows")
+	if len(records) == 0 {
+		return nil, DetectedSchema{}, DetectedValues{}, 0, 0, errors.Wrap(ErrInvalidInput, "csv requires a header")
 	}
 
 	return parseWacaiRecords(records, wacaiMetadata{})
@@ -237,17 +297,17 @@ func parseWacaiRecords(records [][]string, metadata wacaiMetadata) ([]PreviewRow
 	}
 
 	headers := normalizeHeaders(records[headerIndex])
-	rows := make([]PreviewRow, 0, min(len(records)-headerIndex-1, maxPreviewRows))
+	rows := make([]PreviewRow, 0, min(len(records)-headerIndex-1, maxImportRows))
 	detected := detectedCollector{}
 	warningCount := 0
 	errorCount := 0
 	for recordIndex := headerIndex + 1; recordIndex < len(records); recordIndex++ {
-		if len(rows) >= maxPreviewRows {
-			break
-		}
 		record := records[recordIndex]
 		if isEmptyRecord(record) {
 			continue
+		}
+		if len(rows) >= maxImportRows {
+			return nil, DetectedSchema{}, DetectedValues{}, 0, 0, ErrImportRowLimit
 		}
 		row := buildPreviewRow(recordIndex+1, headers, record, schema, metadata)
 		validatePreviewRow(&row)
@@ -379,6 +439,70 @@ func buildPreviewRow(rowNumber int, headers []string, record []string, schema De
 	return row
 }
 
+// WacaiPayerPayee reads the independent source counterparty field without
+// changing the legacy normalized Member field used by v1 deduplication.
+func WacaiPayerPayee(row PreviewRow) string {
+	for key, val := range row.Raw {
+		if strings.TrimSpace(key) == "收付款人" {
+			return strings.TrimSpace(val)
+		}
+	}
+	return ""
+}
+
+// ExplicitWacaiMember preserves the literal explicit source member separately
+// from payer/payee and the derived bookkeeping subject label.
+func ExplicitWacaiMember(row PreviewRow) string {
+	for _, alias := range []string{"member", "成员"} {
+		for key, val := range row.Raw {
+			if strings.EqualFold(strings.TrimSpace(key), alias) {
+				return strings.TrimSpace(val)
+			}
+		}
+	}
+	for key := range row.Raw {
+		if strings.TrimSpace(key) == "收付款人" {
+			return ""
+		}
+	}
+	return row.Member
+}
+
+// WacaiSubjectLabel derives one attribution label without changing source
+// identity. An explicit member field wins even when blank. Historical exports
+// without that field can identify a collective subject by exactly one participant;
+// multiple participants are not an allocation and remain unassigned. A
+// payer/payee is never a bookkeeping subject.
+func WacaiSubjectLabel(row PreviewRow) string {
+	for _, alias := range []string{"member", "成员"} {
+		for key, value := range row.Raw {
+			if strings.EqualFold(strings.TrimSpace(key), alias) {
+				return strings.TrimSpace(value)
+			}
+		}
+	}
+	if explicit := strings.TrimSpace(ExplicitWacaiMember(row)); explicit != "" {
+		return explicit
+	}
+	if len(row.Participants) == 1 {
+		return strings.TrimSpace(row.Participants[0])
+	}
+	return ""
+}
+
+// ProjectWacaiMemberMetadata changes only the authorized presentation copy;
+// the original rows and v1 identity inputs remain immutable in persistence.
+func ProjectWacaiMemberMetadata(batch *Batch) {
+	var members orderedValues
+	for i := range batch.Rows {
+		row := &batch.Rows[i]
+		row.PayerPayee = WacaiPayerPayee(*row)
+		row.Member = WacaiSubjectLabel(*row)
+		members.add(row.Member)
+	}
+	batch.Detected.Members = members.items
+}
+
 // valueFor receives a schema, raw row, and field name and returns the mapped raw value.
 func valueFor(schema DetectedSchema, raw map[string]string, field string) string {
 	header := schema.Columns[field]
@@ -443,51 +567,52 @@ func canParseDate(raw string) bool {
 }
 
 type detectedCollector struct {
-	books      []string
-	accounts   []string
-	categories []string
-	currencies []string
-	members    []string
-	merchants  []string
-	tags       []string
+	books, accounts, categories, currencies, members, merchants, tags orderedValues
+}
+
+type orderedValues struct {
+	items []string
+	seen  map[string]struct{}
+}
+
+func (v *orderedValues) add(raw string) {
+	value := strings.TrimSpace(raw)
+	if value == "" {
+		return
+	}
+	if v.seen == nil {
+		v.seen = make(map[string]struct{})
+	}
+	if _, exists := v.seen[value]; exists {
+		return
+	}
+	v.seen[value] = struct{}{}
+	v.items = append(v.items, value)
 }
 
 // add receives a preview row and records unique detected values.
 func (d *detectedCollector) add(row PreviewRow) {
-	d.books = appendUnique(d.books, row.Book)
-	d.accounts = appendUnique(d.accounts, row.Account)
-	d.accounts = appendUnique(d.accounts, row.DestinationAccount)
-	d.categories = appendUnique(d.categories, row.Category)
-	d.currencies = appendUnique(d.currencies, row.Currency)
-	d.members = appendUnique(d.members, row.Member)
-	for _, participant := range row.Participants {
-		d.members = appendUnique(d.members, participant)
-	}
-	d.merchants = appendUnique(d.merchants, row.Merchant)
+	d.books.add(row.Book)
+	d.accounts.add(row.Account)
+	d.accounts.add(row.DestinationAccount)
+	d.categories.add(row.Category)
+	d.currencies.add(row.Currency)
+	d.members.add(WacaiSubjectLabel(row))
+	d.merchants.add(row.Merchant)
 	for _, tag := range row.Tags {
-		d.tags = appendUnique(d.tags, tag)
+		d.tags.add(tag)
 	}
 }
 
 // values returns the collected detected values.
 func (d detectedCollector) values() DetectedValues {
 	return DetectedValues{
-		Books:      d.books,
-		Accounts:   d.accounts,
-		Categories: d.categories,
-		Currencies: d.currencies,
-		Members:    d.members,
-		Merchants:  d.merchants,
-		Tags:       d.tags,
+		Books:      d.books.items,
+		Accounts:   d.accounts.items,
+		Categories: d.categories.items,
+		Currencies: d.currencies.items,
+		Members:    d.members.items,
+		Merchants:  d.merchants.items,
+		Tags:       d.tags.items,
 	}
-}
-
-// appendUnique receives a list and value and returns the list with the trimmed value appended once.
-func appendUnique(values []string, value string) []string {
-	value = strings.TrimSpace(value)
-	if value == "" || slices.Contains(values, value) {
-		return values
-	}
-
-	return append(values, value)
 }

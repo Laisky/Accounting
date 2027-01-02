@@ -12,10 +12,12 @@
       "prevPeriod": "Previous period",
       "timeMode": "Time mode"
     },
-    "cashflow": "cashflow",
+    "cashflow": "cash flow",
     "conversionIssue": "{{value}} entries need exchange rates to appear in base-currency totals.",
+    "informationalExcluded": "{{value}} historical records have no money movement and are excluded from totals.",
+    "unvaluedTransfers": "{{value}} transfers have no reporting value. Their native movements are recorded, outside income and expense totals.",
     "donut": {
-      "desc": "{{value}} ranked slices totaling {{amount}}.",
+      "desc": "{{value}} groups totaling {{amount}}.",
       "empty": "No entries in this report period.",
       "emptyCaption": "No entries in this period."
     },
@@ -24,19 +26,22 @@
       "book": "Book",
       "flow": "Flow",
       "period": "Period",
-      "total": "Total"
+      "total": "Total",
+      "subject": "Subject",
+      "allSubjects": "All subjects"
     },
     "flow": {
       "balance": "balance"
     },
-    "heading": "Analyze spending with interactive drilldowns.",
+    "heading": "See income, spending and balance by category.",
     "labels": {
       "noMember": "No member",
       "noMerchant": "No merchant",
       "noTag": "No tag",
       "other": "Other",
       "unassignedAccount": "Unassigned account",
-      "uncategorized": "Uncategorized"
+      "uncategorized": "Uncategorized",
+      "unknownSubject": "Unknown subject"
     },
     "loading": "Loading reports.",
     "member": {
@@ -60,7 +65,8 @@
       "merchant": "Merchant",
       "subcategory": "Subcategory",
       "tag": "Tag",
-      "trend": "Trend"
+      "trend": "Trend",
+      "subject": "Subject"
     },
     "timeMode": {
       "month": "month",
@@ -79,6 +85,15 @@
       "range": "Range {{low}} to {{high}}",
       "scrubber": "Explore cashflow trend by period",
       "summary": "Trend summary"
-    }
+    },
+    "subject": {
+      "expense": "Subject expense",
+      "income": "Subject income",
+      "balance": "Subject balance",
+      "total": "Total"
+    },
+    "retry": "Try again",
+    "emptyPeriod": "No transactions in {{period}}. Choose an earlier period or switch between month and year.",
+    "latestPeriod": "Jump to latest period ({{period}})"
   }
 }

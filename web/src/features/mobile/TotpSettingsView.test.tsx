@@ -1,3 +1,5 @@
+import { NoticeProvider } from '@/contexts/NoticeContext';
+import { NotificationToast } from '@/components/NotificationCenter';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -64,7 +66,10 @@ function renderTotpSettings() {
 
   render(
     <QueryClientProvider client={queryClient}>
-      <TotpSettingsView featureEnabled />
+      <NoticeProvider>
+        <NotificationToast />
+        <TotpSettingsView featureEnabled />
+      </NoticeProvider>
     </QueryClientProvider>,
   );
 }

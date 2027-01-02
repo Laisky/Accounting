@@ -1,7 +1,6 @@
 import {
   ArrowLeftRight,
   Banknote,
-  Calculator,
   Car,
   Flame,
   Fuel,
@@ -11,16 +10,20 @@ import {
   ParkingCircle,
   PiggyBank,
   Smartphone,
-  Trash2,
+  ShoppingBasket,
+  GraduationCap,
+  HeartPulse,
+  Plane,
+  Coffee,
   Utensils,
 } from 'lucide-react';
 import { type TFunction } from 'i18next';
 import { type ReactNode } from 'react';
-import { type Category, type Entry } from '@/lib/api/ledger';
+import { type Category, type CategoryUsage, type Entry } from '@/lib/api/ledger';
 
 export type RecordType = 'income' | 'expense' | 'transfer' | 'borrow';
 
-type CategoryShortcut = {
+export type CategoryShortcut = {
   category: Category;
   count: number;
 };
@@ -28,38 +31,53 @@ type CategoryShortcut = {
 type CategoryGroup = {
   id: string;
   title: string;
+  iconKey?: string;
   categories: Category[];
 };
 
-// amountToCents receives a decimal amount and returns whole cents.
-export function amountToCents(value: number): number {
-  if (!Number.isFinite(value) || value <= 0) {
-    return 0;
+// appendAmountKey appends a numeric key or an arithmetic operator, preserving valid operands.
+export function appendAmountKey(current: string, key: string): string {
+  if (!/^[0-9.+\-*/]$/.test(key) || current.length >= 48) return current;
+  const operator = /^[+\-*/]$/.test(key);
+  if (!current) return operator ? '0' + key : key === '.' ? '0.' : key;
+  if (operator) {
+    if (/[+\-*/]$/.test(current)) return current.slice(0, -1) + key;
+    return (current.endsWith('.') ? current + '0' : current) + key;
   }
-
-  return Math.round(value * 100);
+  const operand = current.split(/[+\-*/]/).at(-1) ?? '';
+  if (key === '.') {
+    if (operand.includes('.')) return current;
+    return current + (operand ? '.' : '0.');
+  }
+  if (operand === '0') return current.slice(0, -1) + key;
+  return (current + key).slice(0, 48);
 }
 
-// appendAmountKey receives the current expression and key and returns the next safe expression.
-export function appendAmountKey(current: string, key: string): string {
-  if (!/^[0-9.+\-*/]$/.test(key)) {
-    return current;
-  }
-  if (current === '0' && /[0-9.]/.test(key)) {
-    return key === '.' ? '0.' : key;
-  }
-  if (/[+\-*/.]$/.test(current) && /[+\-*/.]/.test(key)) {
-    return `${current.slice(0, -1)}${key}`;
-  }
+// isRecordAmountInput permits an empty editable value or a bounded decimal with up to two cents digits.
+export function isRecordAmountInput(value: string): boolean {
+  return /^(?:\d{0,13}(?:\.\d{0,2})?)?$/.test(value) && value !== '.';
+}
 
-  return `${current}${key}`.slice(0, 24);
+// appendRecordAmountKey updates a plain monetary amount, not an arithmetic expression.
+export function appendRecordAmountKey(current: string, key: string): string {
+  if (key === 'backspace') return current.slice(0, -1) || '0';
+  if (key === 'clear') return '0';
+  if (!/^[0-9.]$/.test(key)) return current;
+  const next = !current && key === '.' ? '0.' : current === '0' && key !== '.' ? key : current + key;
+  return isRecordAmountInput(next) ? next : current;
+}
+
+// parseRecordAmount returns exact integer cents for a validated non-negative monetary input.
+export function parseRecordAmount(value: string): number {
+  if (!isRecordAmountInput(value) || !value) return 0;
+  const [major, minor = ''] = value.split('.');
+  const cents = Number(major || '0') * 100 + Number(minor.padEnd(2, '0'));
+  return Number.isSafeInteger(cents) && cents >= 0 ? cents : 0;
 }
 
 // buildCategoryPreferences receives recent entries and returns last-used choices by category.
-export function buildCategoryPreferences(
-  entries: Entry[],
-): Map<string, { accountId?: string; currency?: string; member?: string }> {
-  const preferences = new Map<string, { accountId?: string; currency?: string; member?: string }>();
+export function buildCategoryPreferences(entries: Entry[]): Map<string, { accountId?: string; currency?: string }> {
+  const preferences = new Map<string, { accountId?: string; currency?: string }>();
   const sortedEntries = [...entries].sort(
     (left, right) => new Date(right.occurredAt).getTime() - new Date(left.occurredAt).getTime(),
   );
@@ -70,7 +88,6 @@ export function buildCategoryPreferences(
     preferences.set(entry.categoryId, {
       accountId: entry.accountId,
       currency: entry.transactionCurrency,
-      member: 'Family',
     });
   }
 
@@ -89,25 +106,13 @@ export function categoryParentIds(categories: Category[]): Set<string> {
   return ids;
 }
 
-// buildCategoryShortcuts receives categories and entries and returns usage-ranked category shortcuts.
-export function buildCategoryShortcuts(categories: Category[], entries: Entry[]): CategoryShortcut[] {
-  const counts = new Map<string, number>();
-  for (const entry of entries) {
-    if (entry.categoryId) {
-      counts.set(entry.categoryId, (counts.get(entry.categoryId) ?? 0) + 1);
-    }
-  }
-
-  return categories
-    .filter((category) => !category.archived)
-    .map((category) => ({ category, count: counts.get(category.id) ?? 0 }))
-    .sort(
-      (left, right) =>
-        right.count - left.count ||
-        left.category.sortOrder - right.category.sortOrder ||
-        left.category.name.localeCompare(right.category.name),
-    )
-    .slice(0, 7);
+// Preserve server ranking, matching only live selectable categories.
+export function buildCategoryShortcuts(categories: Category[], ranking: CategoryUsage[]): CategoryShortcut[] {
+  const byId = new Map(categories.map((category) => [category.id, category]));
+  return ranking.flatMap(({ categoryId, count }) => {
+    const category = byId.get(categoryId);
+    return category && !category.archived ? [{ category, count }] : [];
+  });
 }
 
 // buildCategoryGroups receives compatible categories and groups them by parent category or direction.
@@ -125,7 +130,12 @@ export function buildCategoryGroups(
     const parent = category.parentId ? parentById.get(category.parentId) : undefined;
     const groupId = parent ? `parent-${parent.id}` : `direction-${category.direction}`;
     const title = parent?.name ?? categoryDirectionLabel(category.direction, t);
-    const group: CategoryGroup = groups.get(groupId) ?? { id: groupId, title, categories: [] };
+    const group: CategoryGroup = groups.get(groupId) ?? {
+      id: groupId,
+      title,
+      iconKey: parent?.catalogKey ?? parent?.name ?? category.direction,
+      categories: [],
+    };
     group.categories.push(category);
     groups.set(groupId, group);
   }
@@ -145,53 +155,48 @@ function categoryDirectionLabel(direction: string, t: TFunction): string {
   return t('mobile.record.uncategorized');
 }
 
-// calculateExpression receives a calculator expression and returns the evaluated value without using eval.
-export function calculateExpression(expression: string): number {
-  const tokens = expression.match(/[+\-*/]|\d+(?:\.\d+)?|\.\d+/g) ?? ['0'];
-  const values: number[] = [];
-  const operators: string[] = [];
-  for (const token of tokens) {
-    if (/^[+\-*/]$/.test(token)) {
-      while (operators.length) {
-        const topOperator = operators.at(-1);
-        if (!topOperator || precedence(topOperator) < precedence(token)) {
-          break;
-        }
-        applyTopOperator(values, operators);
-      }
-      operators.push(token);
-      continue;
-    }
-    values.push(Number(token));
-  }
-  while (operators.length) {
-    applyTopOperator(values, operators);
-  }
+type Rational = { numerator: bigint; denominator: bigint };
 
-  return values[0] ?? 0;
+function decimal(value: string): Rational {
+  const [major, minor = ''] = value.split('.');
+  return { numerator: BigInt(major + minor), denominator: 10n ** BigInt(minor.length) };
 }
 
-// applyTopOperator receives value and operator stacks and reduces the top arithmetic operation.
-function applyTopOperator(values: number[], operators: string[]) {
-  const operator = operators.pop();
-  const right = values.pop() ?? 0;
-  const left = values.pop() ?? 0;
-  switch (operator) {
-    case '+':
-      values.push(left + right);
-      return;
-    case '-':
-      values.push(left - right);
-      return;
-    case '*':
-      values.push(left * right);
-      return;
-    case '/':
-      values.push(right === 0 ? left : left / right);
-      return;
-    default:
-      values.push(right);
+function rationalAdd(left: Rational, right: Rational): Rational {
+  return {
+    numerator: left.numerator * right.denominator + right.numerator * left.denominator,
+    denominator: left.denominator * right.denominator,
+  };
+}
+
+// calculateMoneyExpression evaluates bounded decimal expressions exactly, respecting precedence.
+// Returns the rounded nonnegative monetary amount, or null for malformed, negative, divided-by-zero,
+// or out-of-range results. Intermediate decimal and rational operations never use floating point.
+export function calculateMoneyExpression(expression: string): string | null {
+  if (expression.length > 48 || !/^\d+(?:\.\d*)?(?:[+\-*/]\d+(?:\.\d*)?)*$/.test(expression)) return null;
+  const tokens = expression.match(/\d+(?:\.\d*)?|[+\-*/]/g) ?? [];
+  let total = decimal('0');
+  let term = decimal(tokens[0]!);
+  for (let index = 1; index < tokens.length; index += 2) {
+    const operator = tokens[index];
+    const next = decimal(tokens[index + 1]!);
+    if (operator === '*')
+      term = { numerator: term.numerator * next.numerator, denominator: term.denominator * next.denominator };
+    else if (operator === '/') {
+      if (next.numerator === 0n) return null;
+      term = { numerator: term.numerator * next.denominator, denominator: term.denominator * next.numerator };
+    } else {
+      total = rationalAdd(total, term);
+      term = operator === '-' ? { ...next, numerator: -next.numerator } : next;
+    }
   }
+  total = rationalAdd(total, term);
+  if (total.numerator < 0n) return null;
+  const cents = (total.numerator * 200n + total.denominator) / (2n * total.denominator);
+  const major = String(cents / 100n);
+  if (major.length > 13) return null;
+  const minor = cents % 100n;
+  return minor === 0n ? major : major + '.' + String(minor).padStart(2, '0').replace(/0$/, '');
 }
 
 // categoryIcon receives category text and returns a matching shortcut icon.
@@ -206,7 +211,19 @@ export function categoryIcon(value: string): ReactNode {
   if (normalized.includes('borrow') || normalized.includes('loan')) {
     return <PiggyBank size={22} />;
   }
-  if (normalized.includes('lunch') || normalized.includes('dining') || normalized.includes('dinner')) {
+  if (normalized.includes('groceries') || normalized.includes('fruit') || normalized.includes('shopping')) {
+    return <ShoppingBasket size={22} />;
+  }
+  if (normalized.includes('coffee') || normalized.includes('drinks')) {
+    return <Coffee size={22} />;
+  }
+  if (
+    normalized.includes('food') ||
+    normalized.includes('breakfast') ||
+    normalized.includes('lunch') ||
+    normalized.includes('dining') ||
+    normalized.includes('dinner')
+  ) {
     return <Utensils size={22} />;
   }
   if (normalized.includes('fuel') || normalized.includes('gas')) {
@@ -230,6 +247,20 @@ export function categoryIcon(value: string): ReactNode {
   if (normalized.includes('gift')) {
     return <Gift size={22} />;
   }
+  if (
+    normalized.includes('school') ||
+    normalized.includes('study') ||
+    normalized.includes('tuition') ||
+    normalized.includes('education')
+  ) {
+    return <GraduationCap size={22} />;
+  }
+  if (normalized.includes('health') || normalized.includes('medical') || normalized.includes('pharmacy')) {
+    return <HeartPulse size={22} />;
+  }
+  if (normalized.includes('travel') || normalized.includes('air-travel')) {
+    return <Plane size={22} />;
+  }
   if (normalized.includes('transport') || normalized.includes('car')) {
     return <Car size={22} />;
   }
@@ -247,51 +278,6 @@ export function filterCategories(categories: Category[], recordType: RecordType)
   }
 
   return categories.filter((category) => !category.archived);
-}
-
-// formatAmountInput receives a calculated value and returns compact calculator text.
-export function formatAmountInput(value: number): string {
-  if (!Number.isFinite(value)) {
-    return '0';
-  }
-
-  return String(Math.max(0, Math.round(value * 100) / 100));
-}
-
-// keyLabel receives an internal calculator key and returns visible button text.
-export function keyLabel(key: string): ReactNode {
-  if (key === 'backspace') {
-    return <Trash2 size={18} />;
-  }
-  if (key === 'calculator') {
-    return <Calculator size={19} />;
-  }
-  if (key === 'clear') {
-    return 'C';
-  }
-
-  return key;
-}
-
-// keyAriaLabel receives an internal calculator key and returns an accessible button label.
-export function keyAriaLabel(key: string, t: TFunction): string | undefined {
-  switch (key) {
-    case 'backspace':
-      return t('mobile.record.backspace');
-    case 'calculator':
-      return t('mobile.record.openCalculator');
-    case 'clear':
-      return t('mobile.record.clearAmount');
-    case '=':
-      return t('mobile.record.applyCalculation');
-    default:
-      return undefined;
-  }
-}
-
-// precedence receives an operator and returns its arithmetic precedence.
-function precedence(operator: string): number {
-  return operator === '*' || operator === '/' ? 2 : 1;
 }
 
 // toDateTimeLocalValue receives a date and returns a datetime-local input value.

@@ -18,21 +18,18 @@ const (
 	PostingCredit PostingDirection = "credit"
 )
 
-// Posting is one leg of a double-entry journal. It is an additive, audit-only structure
-// written alongside each Entry; it never feeds the external Entry/Summary JSON. AmountCents
-// is expressed in the leg's own currency (Currency) while ReportingCents is the same leg
-// converted to the book reporting currency, which is what the balance invariant checks.
+// Posting is one native journal leg; amount and currency are original facts.
 type Posting struct {
-	ID             string           `json:"id"`
-	JournalID      string           `json:"journalId"`
-	EntryID        string           `json:"entryId"`
-	BookID         string           `json:"bookId"`
-	AccountID      string           `json:"accountId"`
-	Direction      PostingDirection `json:"direction"`
-	AmountCents    int64            `json:"amountCents"`
-	ReportingCents int64            `json:"reportingCents"`
-	Currency       string           `json:"currency"`
-	OccurredAt     time.Time        `json:"occurredAt"`
+	ID              string           `json:"id"`
+	JournalID       string           `json:"journalId"`
+	EntryID         string           `json:"entryId"`
+	BookID          string           `json:"bookId"`
+	AccountID       string           `json:"accountId"`
+	Direction       PostingDirection `json:"direction"`
+	AmountCents     int64            `json:"amountCents"`
+	ValuationStatus string           `json:"valuationStatus"`
+	Currency        string           `json:"currency"`
+	OccurredAt      time.Time        `json:"occurredAt"`
 }
 
 // buildPostings converts one entry into its balanced two-leg journal per the Appendix D
@@ -42,38 +39,47 @@ type Posting struct {
 //   - expense / lend:                                        account leg credit, nominal (category) leg debit.
 //   - transfer:                                              source account credit, destination account debit.
 //
-// Every leg shares the same reporting-currency amount (converted once from the entry's
-// transaction amount), so the journal balances exactly; assertJournalBalanced then guards
-// the ≤1-cent-per-leg rounding tolerance. The nominal counter-leg of a non-transfer entry
-// reuses the entry account as its account_id because the schema has no nominal-account table
-// and postings.account_id is a NOT NULL FK to accounts; this keeps the row valid in both
-// dialects while still recording a balanced debit/credit pair for reconciliation.
-func buildPostings(entry Entry, rates map[string]*big.Rat) ([]Posting, error) {
-	reportingCents, err := convertAmountCents(entry.AmountCents, entry.TransactionCurrency, entry.BookReportingCurrency, entry.ExchangeRate, rates)
-	if err != nil {
-		return nil, errors.Wrap(err, "convert entry to reporting currency")
+// Both nominal and real legs retain native facts; no stored FX projection.
+func buildPostings(entry Entry, _ map[string]*big.Rat) ([]Posting, error) {
+	if entry.Informational {
+		if entry.AmountCents != 0 || entry.TransferLegs != nil || entry.RawSource == "" {
+			return nil, errors.Wrap(ErrInvalidInput, "invalid informational source entry")
+		}
+		return []Posting{}, nil
 	}
-	accountCents, err := convertAmountCents(entry.AmountCents, entry.TransactionCurrency, entry.AccountCurrency, entry.ExchangeRate, rates)
-	if err != nil {
-		return nil, errors.Wrap(err, "convert entry to account currency")
+	if legs := normalizeTransferLegs(entry.TransferLegs); legs != nil {
+		if err := validateTransferLegValues(legs, entry.Type, entry.AccountID, entry.DestinationAccountID, entry.AmountCents, entry.TransactionCurrency, entry.AccountCurrency, entry.BookReportingCurrency, entry.ExchangeRate); err != nil {
+			return nil, err
+		}
+		postings := []Posting{
+			entryLeg(entry, entry.AccountID, PostingCredit, legs.SourceAmountCents, legs.SourceCurrency),
+			entryLeg(entry, entry.DestinationAccountID, PostingDebit, legs.DestinationAmountCents, legs.DestinationCurrency),
+		}
+		for i := range postings {
+			postings[i].ValuationStatus = legs.ValuationStatus
+			if legs.FeeTreatment == FeeUnclassified {
+				postings[i].ValuationStatus = ValuationUnknown
+			}
+		}
+		return postings, assertJournalBalanced(postings)
 	}
 
 	var postings []Posting
 	switch entry.Type {
 	case EntryTypeIncome, EntryTypeBorrow, EntryTypeRefund, EntryTypeReimbursement, EntryTypeRepayment:
 		postings = []Posting{
-			entryLeg(entry, entry.AccountID, PostingDebit, accountCents, entry.AccountCurrency, reportingCents),
-			entryLeg(entry, entry.AccountID, PostingCredit, accountCents, entry.AccountCurrency, reportingCents),
+			entryLeg(entry, entry.AccountID, PostingDebit, entry.AmountCents, entry.TransactionCurrency),
+			entryLeg(entry, entry.AccountID, PostingCredit, entry.AmountCents, entry.TransactionCurrency),
 		}
 	case EntryTypeExpense, EntryTypeLend:
 		postings = []Posting{
-			entryLeg(entry, entry.AccountID, PostingCredit, accountCents, entry.AccountCurrency, reportingCents),
-			entryLeg(entry, entry.AccountID, PostingDebit, accountCents, entry.AccountCurrency, reportingCents),
+			entryLeg(entry, entry.AccountID, PostingCredit, entry.AmountCents, entry.TransactionCurrency),
+			entryLeg(entry, entry.AccountID, PostingDebit, entry.AmountCents, entry.TransactionCurrency),
 		}
 	case EntryTypeTransfer:
 		postings = []Posting{
-			entryLeg(entry, entry.AccountID, PostingCredit, accountCents, entry.AccountCurrency, reportingCents),
-			entryLeg(entry, entry.DestinationAccountID, PostingDebit, entry.AmountCents, entry.TransactionCurrency, reportingCents),
+			entryLeg(entry, entry.AccountID, PostingCredit, entry.AmountCents, entry.TransactionCurrency),
+			entryLeg(entry, entry.DestinationAccountID, PostingDebit, entry.AmountCents, entry.TransactionCurrency),
 		}
 	default:
 		return nil, errors.Wrapf(ErrInvalidInput, "entry type %q cannot be posted", entry.Type)
@@ -86,44 +92,35 @@ func buildPostings(entry Entry, rates map[string]*big.Rat) ([]Posting, error) {
 }
 
 // entryLeg builds one posting leg from an entry, copying the shared journal context.
-func entryLeg(entry Entry, accountID string, direction PostingDirection, amountCents int64, currency string, reportingCents int64) Posting {
+func entryLeg(entry Entry, accountID string, direction PostingDirection, amountCents int64, currency string) Posting {
 	return Posting{
-		EntryID:        entry.ID,
-		BookID:         entry.BookID,
-		AccountID:      accountID,
-		Direction:      direction,
-		AmountCents:    amountCents,
-		ReportingCents: reportingCents,
-		Currency:       currency,
-		OccurredAt:     entry.OccurredAt,
+		EntryID:         entry.ID,
+		BookID:          entry.BookID,
+		AccountID:       accountID,
+		Direction:       direction,
+		AmountCents:     amountCents,
+		ValuationStatus: ValuationKnown,
+		Currency:        currency,
+		OccurredAt:      entry.OccurredAt,
 	}
 }
 
-// assertJournalBalanced enforces the reporting-currency balance invariant:
-// |Σ debit.ReportingCents − Σ credit.ReportingCents| ≤ len(postings), which absorbs up to
-// one cent of half-up rounding per leg. It returns ErrInvalidInput on imbalance.
+// assertJournalBalanced checks native facts, never compares unlike currencies.
 func assertJournalBalanced(postings []Posting) error {
-	if len(postings) == 0 {
-		return errors.Wrap(ErrInvalidInput, "journal has no postings")
+	if len(postings) != 2 {
+		return errors.Wrap(ErrInvalidInput, "journal requires two native legs")
 	}
-	var debit, credit int64
-	for _, posting := range postings {
-		switch posting.Direction {
-		case PostingDebit:
-			debit += posting.ReportingCents
-		case PostingCredit:
-			credit += posting.ReportingCents
-		default:
-			return errors.Wrapf(ErrInvalidInput, "posting direction %q is invalid", posting.Direction)
+	a, b := postings[0], postings[1]
+	for _, p := range postings {
+		if p.AmountCents <= 0 || p.Currency == "" || (p.Direction != PostingDebit && p.Direction != PostingCredit) {
+			return errors.Wrap(ErrInvalidInput, "invalid native leg")
 		}
 	}
-
-	diff := debit - credit
-	if diff < 0 {
-		diff = -diff
+	if a.Direction == b.Direction {
+		return errors.Wrap(ErrInvalidInput, "journal requires debit and credit")
 	}
-	if diff > int64(len(postings)) {
-		return errors.Wrapf(ErrInvalidInput, "journal imbalance %d exceeds rounding tolerance %d", diff, len(postings))
+	if a.Currency == b.Currency && a.AmountCents != b.AmountCents && a.ValuationStatus != ValuationUnknown && b.ValuationStatus != ValuationUnknown {
+		return errors.Wrap(ErrInvalidInput, "native same-currency journal imbalance")
 	}
 	return nil
 }

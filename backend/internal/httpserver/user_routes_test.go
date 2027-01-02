@@ -38,7 +38,7 @@ func TestRegisterRoutesUserProfileSupportsBaseCurrency(t *testing.T) {
 	require.NoError(t, json.Unmarshal(getRec.Body.Bytes(), &getResponse))
 	require.Equal(t, auth.DefaultBaseCurrency, getResponse.User.BaseCurrency)
 
-	patchReq := httptest.NewRequest(http.MethodPatch, "/api/v1/users/me", bytes.NewBufferString(`{"baseCurrency":"eur"}`))
+	patchReq := httptest.NewRequest(http.MethodPatch, "/api/v1/users/me", bytes.NewBufferString(`{"baseCurrency":"jpy","preferredDisplayCurrencies":["JPY","CAD"]}`))
 	patchReq.Header.Set("Content-Type", "application/json")
 	patchReq.AddCookie(sessionCookie)
 	patchRec := httptest.NewRecorder()
@@ -49,7 +49,8 @@ func TestRegisterRoutesUserProfileSupportsBaseCurrency(t *testing.T) {
 		User auth.User `json:"user"`
 	}
 	require.NoError(t, json.Unmarshal(patchRec.Body.Bytes(), &patchResponse))
-	require.Equal(t, "EUR", patchResponse.User.BaseCurrency)
+	require.Equal(t, "JPY", patchResponse.User.BaseCurrency)
+	require.Equal(t, []string{"JPY", "CAD"}, patchResponse.User.PreferredDisplayCurrencies)
 }
 
 // TestRegisterRoutesUserProfileRejectsInvalidPatch verifies user profile mutations fail closed.
@@ -62,7 +63,7 @@ func TestRegisterRoutesUserProfileRejectsInvalidPatch(t *testing.T) {
 	RegisterRoutes(router, cfg, ledger.NewService(), testAuthService(cfg))
 
 	sessionCookie := registerAndLogin(t, router, cfg)
-	for _, body := range []string{`{"baseCurrency":"JPY"}`, `{"baseCurrency":"USD","unknown":true}`, `{}`} {
+	for _, body := range []string{`{"baseCurrency":"JPY"}`, `{"preferredDisplayCurrencies":[]}`, `{"preferredDisplayCurrencies":["USD","usd"]}`, `{"preferredDisplayCurrencies":["EUR"]}`, `{"baseCurrency":"USD","unknown":true}`, `{}`} {
 		req := httptest.NewRequest(http.MethodPatch, "/api/v1/users/me", bytes.NewBufferString(body))
 		req.Header.Set("Content-Type", "application/json")
 		req.AddCookie(sessionCookie)

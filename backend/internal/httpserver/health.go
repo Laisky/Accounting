@@ -6,9 +6,9 @@ import (
 	"time"
 
 	gmw "github.com/Laisky/gin-middlewares/v7"
-	"github.com/Laisky/zap"
 	"github.com/gin-gonic/gin"
 
+	"github.com/Laisky/Accounting/backend/internal/logger"
 	"github.com/Laisky/Accounting/backend/internal/storage"
 )
 
@@ -42,7 +42,7 @@ func registerOpsRoutes(router *gin.Engine, db *storage.DB, metricsHandler http.H
 		ctx, cancel := context.WithTimeout(c.Request.Context(), readyzPingTimeout)
 		defer cancel()
 		if err := sqlDB.PingContext(ctx); err != nil {
-			gmw.GetLogger(c).Warn("readiness database ping failed", zap.Error(err))
+			gmw.GetLogger(c).Warn("readiness database ping failed", logger.StorageFailureFields(err)...)
 			c.JSON(http.StatusServiceUnavailable, gin.H{
 				"status": "unavailable",
 				"checks": gin.H{"database": "unavailable"},

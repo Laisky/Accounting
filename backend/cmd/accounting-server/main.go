@@ -39,7 +39,11 @@ func main() {
 		log.Fatal("initialize telemetry", zap.Error(err))
 	}
 
-	server, err := httpserver.NewServer(cfg, log, telemetryProviders.MetricsHandler())
+	sentryRelay, err := telemetry.NewSentryRelay(cfg.Telemetry.SentryDSN)
+	if err != nil {
+		log.Fatal("initialize Sentry relay", zap.Error(err))
+	}
+	server, err := httpserver.NewServer(cfg, log, telemetryProviders.MetricsHandler(), sentryRelay)
 	if err != nil {
 		log.Fatal("create http server", zap.Error(err))
 	}
@@ -68,6 +72,9 @@ func main() {
 			if err := pprofServer.Shutdown(shutdownCtx); err != nil {
 				log.Fatal("shutdown pprof server", zap.Error(err))
 			}
+		}
+		if !sentryRelay.Shutdown(shutdownCtx) {
+			log.Warn("Sentry relay shutdown did not complete")
 		}
 		if telemetryProviders != nil {
 			if err := telemetryProviders.Shutdown(shutdownCtx); err != nil {

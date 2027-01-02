@@ -1,14 +1,14 @@
 import type { TFunction } from 'i18next';
-import type { Account, BookMember, Category, Entry } from '@/lib/api/ledger';
-import { convertEntryAmountCents } from '@/lib/money';
+import type { Account, BookSubject, Category, Entry } from '@/lib/api/ledger';
+import { convertEntryCashflowCents, entryCashflow } from '@/lib/money';
 import type { DonutSegment, RankedItem, TrendBucket, TrendData } from './ReportVisuals';
 import { reportColors } from './reportColors';
 
 export type FlowFilter = 'all' | 'expense' | 'income';
 type ReportFlow = 'expense' | 'income' | 'balance';
 export type TimeMode = 'year' | 'month';
-export type ReportTab = 'trend' | 'category' | 'subcategory' | 'member' | 'account' | 'merchant' | 'tag';
-export type SectionReportTab = Extract<ReportTab, 'category' | 'subcategory' | 'member'>;
+export type ReportTab = 'trend' | 'category' | 'subcategory' | 'subject' | 'account' | 'merchant' | 'tag';
+export type SectionReportTab = Extract<ReportTab, 'category' | 'subcategory' | 'subject'>;
 type ReportFlowSection = {
   flow: ReportFlow;
   items: RankedItem[];
@@ -19,31 +19,31 @@ export const reportTabs: Array<{ id: ReportTab }> = [
   { id: 'trend' },
   { id: 'category' },
   { id: 'subcategory' },
-  { id: 'member' },
+  { id: 'subject' },
   { id: 'account' },
   { id: 'merchant' },
   { id: 'tag' },
 ];
 
 export function filterEntries(entries: Entry[], flowFilter: FlowFilter, timeMode: TimeMode, cursorDate: Date): Entry[] {
+  return entriesInPeriod(entries, timeMode, cursorDate).filter((entry) => {
+    const flow = entryCashflow(entry);
+    return flowFilter === 'all' ? flow !== null : flow === flowFilter;
+  });
+}
+
+export function entriesInPeriod(entries: Entry[], timeMode: TimeMode, cursorDate: Date): Entry[] {
   const [start, end] = periodBounds(cursorDate, timeMode);
   return entries.filter((entry) => {
     const occurredAt = new Date(entry.occurredAt);
-    if (Number.isNaN(occurredAt.getTime()) || occurredAt < start || occurredAt >= end) {
-      return false;
-    }
-    if (flowFilter === 'all') {
-      return entry.type === 'expense' || entry.type === 'income';
-    }
-
-    return entry.type === flowFilter;
+    return !Number.isNaN(occurredAt.getTime()) && occurredAt >= start && occurredAt < end;
   });
 }
 
 export function buildRankedItems(
   t: TFunction,
   entries: Entry[],
-  tab: ReportTab,
+  tab: Exclude<ReportTab, 'subject'>,
   categories: Category[],
   accounts: Account[],
   currencyCode: string,
@@ -52,7 +52,7 @@ export function buildRankedItems(
   const totals = new Map<string, RankedItem>();
   const categoryIndex = new Map(categories.map((item) => [item.id, item]));
   for (const entry of entries) {
-    const amountCents = convertEntryAmountCents(entry, currencyCode, rates);
+    const amountCents = convertEntryCashflowCents(entry, currencyCode, rates);
     if (amountCents === null) {
       continue;
     }
@@ -64,14 +64,14 @@ export function buildRankedItems(
     }
   }
 
-  const total = Array.from(totals.values()).reduce((sum, item) => sum + item.amountCents, 0);
+  const total = Array.from(totals.values()).reduce((sum, item) => sum + Math.abs(item.amountCents), 0);
   return Array.from(totals.values())
-    .map((item) => ({ ...item, percent: total > 0 ? (item.amountCents / total) * 100 : 0 }))
-    .sort((first, second) => second.amountCents - first.amountCents);
+    .map((item) => ({ ...item, percent: total > 0 ? (Math.abs(item.amountCents) / total) * 100 : 0 }))
+    .sort((first, second) => Math.abs(second.amountCents) - Math.abs(first.amountCents));
 }
 
-export function buildDonutSegments(items: RankedItem[]): DonutSegment[] {
-  const total = items.reduce((sum, item) => sum + Math.abs(item.amountCents), 0);
+export function buildDonutSegments(items: RankedItem[], denominator?: number): DonutSegment[] {
+  const total = denominator ?? items.reduce((sum, item) => sum + Math.abs(item.amountCents), 0);
   const circumference = 2 * Math.PI * 70;
   let offset = 0;
   return items.slice(0, 8).map((item, index) => {
@@ -90,7 +90,7 @@ export function buildDonutSegments(items: RankedItem[]): DonutSegment[] {
 export function buildDimensionFlowSections(
   t: TFunction,
   entries: Entry[],
-  tab: SectionReportTab,
+  tab: Exclude<SectionReportTab, 'subject'>,
   categories: Category[],
   accounts: Account[],
   timeMode: TimeMode,
@@ -118,7 +118,7 @@ export function buildDimensionFlowSections(
 function buildDimensionFlowItems(
   t: TFunction,
   entries: Entry[],
-  tab: SectionReportTab,
+  tab: Exclude<SectionReportTab, 'subject'>,
   flow: ReportFlow,
   categories: Category[],
   accounts: Account[],
@@ -135,13 +135,13 @@ function buildDimensionFlowItems(
       : filterEntries(entries, flow, timeMode, cursorDate);
 
   for (const entry of filtered) {
-    const converted = convertEntryAmountCents(entry, currencyCode, rates);
+    const converted = convertEntryCashflowCents(entry, currencyCode, rates);
     if (converted === null) {
       continue;
     }
     for (const key of dimensionKeys(t, entry, tab, categoryIndex, accounts)) {
       const current = rows.get(key.id) ?? { ...key, amountCents: 0, count: 0, percent: 0 };
-      current.amountCents += flow === 'balance' && entry.type === 'expense' ? -converted : converted;
+      current.amountCents += flow === 'balance' && entryCashflow(entry) === 'expense' ? -converted : converted;
       current.count += 1;
       rows.set(key.id, current);
     }
@@ -150,35 +150,32 @@ function buildDimensionFlowItems(
   const ranked = Array.from(rows.values()).sort(
     (first, second) => Math.abs(second.amountCents) - Math.abs(first.amountCents),
   );
-  const denominator =
-    flow === 'balance'
-      ? ranked.reduce((sum, item) => sum + Math.abs(item.amountCents), 0)
-      : Math.abs(ranked.reduce((sum, item) => sum + item.amountCents, 0));
+  const denominator = ranked.reduce((sum, item) => sum + Math.abs(item.amountCents), 0);
   return ranked.map((item) => ({
     ...item,
     percent: denominator > 0 ? (Math.abs(item.amountCents) / denominator) * 100 : 0,
   }));
 }
 
-export function buildMemberFlowSections(
+export function buildSubjectFlowSections(
   t: TFunction,
   entries: Entry[],
-  members: BookMember[],
+  subjects: BookSubject[],
   timeMode: TimeMode,
   cursorDate: Date,
   currencyCode: string,
   rates: Map<string, number>,
 ): ReportFlowSection[] {
   return (['expense', 'income', 'balance'] as ReportFlow[]).map((flow) => {
-    const items = buildMemberItems(t, entries, members, flow, timeMode, cursorDate, currencyCode, rates);
+    const items = buildSubjectItems(t, entries, subjects, flow, timeMode, cursorDate, currencyCode, rates);
     return { flow, items, segments: buildDonutSegments(items.slice(1)) };
   });
 }
 
-function buildMemberItems(
+function buildSubjectItems(
   t: TFunction,
   entries: Entry[],
-  members: BookMember[],
+  subjects: BookSubject[],
   flow: ReportFlow,
   timeMode: TimeMode,
   cursorDate: Date,
@@ -186,25 +183,26 @@ function buildMemberItems(
   rates: Map<string, number>,
 ): RankedItem[] {
   const rows = new Map<string, RankedItem>();
+  const subjectIndex = new Map(subjects.map((subject) => [subject.id, subject]));
   const filtered =
     flow === 'balance'
       ? filterEntries(entries, 'all', timeMode, cursorDate)
       : filterEntries(entries, flow, timeMode, cursorDate);
 
   for (const entry of filtered) {
-    const converted = convertEntryAmountCents(entry, currencyCode, rates);
+    const converted = convertEntryCashflowCents(entry, currencyCode, rates);
     if (converted === null) {
       continue;
     }
-    const key = entry.creatorUserId || 'no-member';
+    const key = entry.subjectId;
     const current = rows.get(key) ?? {
       id: key,
-      label: memberLabel(t, entry, members),
+      label: subjectIndex.get(key)?.name ?? t('reports.labels.unknownSubject'),
       amountCents: 0,
       count: 0,
       percent: 0,
     };
-    current.amountCents += flow === 'balance' && entry.type === 'expense' ? -converted : converted;
+    current.amountCents += flow === 'balance' && entryCashflow(entry) === 'expense' ? -converted : converted;
     current.count += 1;
     rows.set(key, current);
   }
@@ -218,12 +216,11 @@ function buildMemberItems(
     return [];
   }
 
-  const denominator =
-    flow === 'balance' ? ranked.reduce((sum, row) => sum + Math.abs(row.amountCents), 0) : Math.abs(totalCents);
+  const denominator = ranked.reduce((sum, row) => sum + Math.abs(row.amountCents), 0);
   return [
     {
-      id: 'shared-total',
-      label: t('reports.member.sharedTotal'),
+      id: 'subject-total',
+      label: t('reports.subject.total'),
       amountCents: totalCents,
       count: totalCount,
       percent: denominator > 0 ? 100 : 0,
@@ -253,7 +250,7 @@ export function buildTrendData(
   }));
   const index = new Map(rows.map((row) => [row.id, row]));
   for (const entry of filterEntries(entries, 'all', timeMode, cursorDate)) {
-    const amountCents = convertEntryAmountCents(entry, currencyCode, rates);
+    const amountCents = convertEntryCashflowCents(entry, currencyCode, rates);
     if (amountCents === null) {
       continue;
     }
@@ -266,7 +263,7 @@ export function buildTrendData(
     if (!current) {
       continue;
     }
-    if (entry.type === 'income') {
+    if (entryCashflow(entry) === 'income') {
       current.incomeCents += amountCents;
       current.balanceCents += amountCents;
     } else {
@@ -283,15 +280,6 @@ export function buildTrendData(
     balanceCents: rows.reduce((sum, row) => sum + row.balanceCents, 0),
     entryCount: rows.reduce((sum, row) => sum + row.count, 0),
   };
-}
-
-function memberLabel(t: TFunction, entry: Entry, members: BookMember[]): string {
-  const importedMember = (entry as Entry & { member?: string }).member;
-  if (importedMember) {
-    return importedMember;
-  }
-  const member = members.find((item) => item.userId === entry.creatorUserId);
-  return member?.displayName || entry.creatorUserId || t('reports.labels.noMember');
 }
 
 // rootCategory follows the existing category hierarchy for the high-level report.
@@ -313,7 +301,7 @@ function rootCategory(category: Category | undefined, categories: ReadonlyMap<st
 function dimensionKeys(
   t: TFunction,
   entry: Entry,
-  tab: ReportTab,
+  tab: Exclude<ReportTab, 'subject'>,
   categories: ReadonlyMap<string, Category>,
   accounts: Account[],
 ): Array<Pick<RankedItem, 'id' | 'label'>> {
@@ -324,10 +312,6 @@ function dimensionKeys(
     case 'category':
     case 'subcategory':
       return [{ id: category?.id ?? 'uncategorized', label: category?.name ?? t('reports.labels.uncategorized') }];
-    case 'member': {
-      const member = (entry as Entry & { member?: string }).member;
-      return [{ id: member || 'no-member', label: member || t('reports.labels.noMember') }];
-    }
     case 'account':
       return [
         { id: account?.id ?? 'unassigned-account', label: account?.name ?? t('reports.labels.unassignedAccount') },
@@ -345,7 +329,7 @@ function dimensionKeys(
   }
 }
 
-function periodBounds(cursorDate: Date, timeMode: TimeMode): [Date, Date] {
+export function periodBounds(cursorDate: Date, timeMode: TimeMode): [Date, Date] {
   if (timeMode === 'year') {
     const start = startOfYear(cursorDate);
     const end = new Date(start);
@@ -416,16 +400,16 @@ export function reportHeading(t: TFunction, tab: ReportTab, flowFilter: FlowFilt
 }
 
 export function flowSectionTitle(t: TFunction, tab: SectionReportTab, flow: ReportFlow): string {
-  if (tab === 'member') {
-    return memberReportHeading(t, flow);
+  if (tab === 'subject') {
+    return subjectReportHeading(t, flow);
   }
 
   return t('reports.panel.eyebrow', { dimension: t(`reports.tabs.${tab}`), flow: reportFlowLabel(t, flow) });
 }
 
 export function flowSectionHeading(t: TFunction, tab: SectionReportTab, flow: ReportFlow): string {
-  if (tab === 'member') {
-    return memberReportHeading(t, flow);
+  if (tab === 'subject') {
+    return subjectReportHeading(t, flow);
   }
 
   return t('reports.panel.heading', { dimension: t(`reports.tabs.${tab}`), target: reportFlowLabel(t, flow) });
@@ -435,12 +419,12 @@ function reportFlowLabel(t: TFunction, flow: ReportFlow): string {
   return flow === 'balance' ? t('reports.flow.balance') : t(`common.flow.${flow}`);
 }
 
-export function memberReportHeading(t: TFunction, flow: ReportFlow): string {
-  return t(`reports.member.${flow}`);
+export function subjectReportHeading(t: TFunction, flow: ReportFlow): string {
+  return t(`reports.subject.${flow}`);
 }
 
 export function isSectionReportTab(tab: ReportTab): tab is SectionReportTab {
-  return tab === 'category' || tab === 'subcategory' || tab === 'member';
+  return tab === 'category' || tab === 'subcategory' || tab === 'subject';
 }
 
 export function reportTabPath(tab: ReportTab): string {

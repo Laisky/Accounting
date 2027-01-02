@@ -1,3 +1,6 @@
+import { NoticeProvider } from '@/contexts/NoticeContext';
+import { NotificationToast } from '@/components/NotificationCenter';
+import { chooseTestDropdown } from '@/test/dropdownTestHelper';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -43,6 +46,7 @@ function renderMeView(overrides: Partial<Parameters<typeof MeView>[0]> = {}) {
       emailVerified: true,
       totpEnabled: false,
       baseCurrency: 'USD',
+      preferredDisplayCurrencies: ['CNY', 'USD', 'CAD'],
       createdAt: '2026-07-01T00:00:00Z',
       updatedAt: '2026-07-01T00:00:00Z',
     },
@@ -61,21 +65,26 @@ function renderMeView(overrides: Partial<Parameters<typeof MeView>[0]> = {}) {
   });
   render(
     <QueryClientProvider client={queryClient}>
-      <MeView
-        actor={actor}
-        baseCurrency="USD"
-        isLoggingOut={false}
-        isProfileSaving={false}
-        meSection="index"
-        onBack={onBack}
-        onLogout={onLogout}
-        onOpenImports={onOpenImports}
-        onOpenProfile={onOpenProfile}
-        onOpenSecurity={onOpenSecurity}
-        onUpdateBaseCurrency={onUpdateBaseCurrency}
-        runtimeConfig={runtimeConfig}
-        {...overrides}
-      />
+      <NoticeProvider>
+        <NotificationToast />
+        <MeView
+          preferredDisplayCurrencies={['CNY', 'USD', 'CAD']}
+          onUpdatePreferredCurrencies={() => undefined}
+          actor={actor}
+          baseCurrency="USD"
+          isLoggingOut={false}
+          isProfileSaving={false}
+          meSection="index"
+          onBack={onBack}
+          onLogout={onLogout}
+          onOpenImports={onOpenImports}
+          onOpenProfile={onOpenProfile}
+          onOpenSecurity={onOpenSecurity}
+          onUpdateBaseCurrency={onUpdateBaseCurrency}
+          runtimeConfig={runtimeConfig}
+          {...overrides}
+        />
+      </NoticeProvider>
     </QueryClientProvider>,
   );
   return { onBack, onLogout, onOpenImports, onOpenProfile, onOpenSecurity, onUpdateBaseCurrency };
@@ -105,7 +114,7 @@ describe('MeView', () => {
     expect(screen.getByText('user-1')).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Recent activity' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Preferences' })).toBeInTheDocument();
-    expect(screen.getByLabelText(/Primary currency/)).toHaveValue('USD');
+    expect(screen.getByLabelText(/Primary currency/)).toHaveAttribute('data-value', 'USD');
     expect(screen.getByText('No recent activity loaded yet.')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Sign out' })).toBeInTheDocument();
   });
@@ -113,9 +122,9 @@ describe('MeView', () => {
   it('saves the selected profile currency from the profile page', () => {
     const { onUpdateBaseCurrency } = renderMeView({ meSection: 'profile' });
 
-    fireEvent.change(screen.getByLabelText(/Primary currency/), { target: { value: 'EUR' } });
+    chooseTestDropdown(screen.getByRole('combobox', { name: /Primary currency/ }), 'CAD');
 
-    expect(onUpdateBaseCurrency).toHaveBeenCalledWith('EUR');
+    expect(onUpdateBaseCurrency).toHaveBeenCalledWith('CAD');
   });
 
   it('renders password, passkey, and authenticator settings after entering security', async () => {

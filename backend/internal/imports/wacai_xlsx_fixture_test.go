@@ -15,6 +15,20 @@ import (
 func syntheticWacaiXLSX(t *testing.T) []byte {
 	t.Helper()
 
+	records := make([][]string, 7, 7+legacyPreviewRows+301)
+	records[0] = []string{"\u5bfc\u51fa\u8d26\u672c\uff1aFixture household"}
+	records[6] = []string{"\u65e5\u671f\u65f6\u95f4", "\u7c7b\u578b", "\u91d1\u989d", "\u5e01\u79cd", "\u8d26\u6237", "\u5206\u7c7b", "\u6210\u5458", "\u5907\u6ce8"}
+	for index := range legacyPreviewRows + 301 {
+		records = append(records, []string{
+			"2026-07-01", "\u8f6c\u8d26", "12.30", "\u4eba\u6c11\u5e01",
+			"Cash: -12.30|Savings: +12.30", "", "Self", fmt.Sprintf("Synthetic transfer %d", index),
+		})
+	}
+	return syntheticWacaiXLSXRecords(t, records)
+}
+
+func syntheticWacaiXLSXRecords(t *testing.T, records [][]string) []byte {
+	t.Helper()
 	type cell struct {
 		Reference string `xml:"r,attr"`
 		Type      string `xml:"t,attr"`
@@ -28,15 +42,6 @@ func syntheticWacaiXLSX(t *testing.T) []byte {
 		XMLName   xml.Name `xml:"worksheet"`
 		Namespace string   `xml:"xmlns,attr"`
 		Rows      []row    `xml:"sheetData>row"`
-	}
-	records := make([][]string, 7, 7+maxPreviewRows+1)
-	records[0] = []string{"\u5bfc\u51fa\u8d26\u672c\uff1aFixture household"}
-	records[6] = []string{"\u65e5\u671f\u65f6\u95f4", "\u7c7b\u578b", "\u91d1\u989d", "\u5e01\u79cd", "\u8d26\u6237", "\u5206\u7c7b", "\u6210\u5458", "\u5907\u6ce8"}
-	for index := range maxPreviewRows + 1 {
-		records = append(records, []string{
-			"2026-07-01", "\u8f6c\u8d26", "12.30", "\u4eba\u6c11\u5e01",
-			"Cash: -12.30|Savings: +12.30", "", "Self", fmt.Sprintf("Synthetic transfer %d", index),
-		})
 	}
 	sheet := worksheet{Namespace: "http://schemas.openxmlformats.org/spreadsheetml/2006/main"}
 	for index, record := range records {

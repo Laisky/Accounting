@@ -10,6 +10,7 @@ import (
 // Store defines audit persistence operations required by the service layer.
 type Store interface {
 	SaveEvent(ctx context.Context, event Event) (Event, error)
+	AppendEvents(ctx context.Context, events []Event) ([]Event, error)
 	EventsByActor(ctx context.Context, actorID string) ([]Event, error)
 	AllEvents(ctx context.Context) ([]Event, error)
 	Tail(ctx context.Context) (Event, error)
@@ -34,6 +35,24 @@ func (s *MemoryStore) SaveEvent(_ context.Context, event Event) (Event, error) {
 	stored := cloneEvent(event)
 	s.events = append(s.events, stored)
 	return cloneEvent(stored), nil
+}
+
+// AppendEvents assigns a contiguous chain under the same lock used for writes.
+func (s *MemoryStore) AppendEvents(_ context.Context, events []Event) ([]Event, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	var tail Event
+	if len(s.events) > 0 {
+		tail = s.events[len(s.events)-1]
+	}
+	linked, err := linkEvents(tail, events)
+	if err != nil {
+		return nil, err
+	}
+	for _, event := range linked {
+		s.events = append(s.events, cloneEvent(event))
+	}
+	return linked, nil
 }
 
 // EventsByActor receives an actor id and returns matching events newest first.

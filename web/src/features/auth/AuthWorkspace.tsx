@@ -2,7 +2,10 @@ import type { TFunction } from 'i18next';
 import { KeyRound, LogIn, Mail, ShieldCheck, UserPlus } from 'lucide-react';
 import { type FormEvent, useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useLocation, useNavigate } from 'react-router';
+import { normalizeImeNumber, useImeInput } from '@/hooks/useImeInput';
+import { Link, useLocation, useNavigate } from 'react-router';
+import { AccountingBrand } from '@/components/AccountingBrand';
+import { isNewPasswordLengthValid } from '@/lib/password-length';
 import {
   beginPasskeyLogin,
   confirmEmailVerification,
@@ -42,8 +45,11 @@ export function AuthWorkspace({ runtimeConfig, onAuthenticated }: AuthWorkspaceP
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [totpCode, setTOTPCode] = useState('');
+  const totpCodeInput = useImeInput(totpCode, (raw) => setTOTPCode(normalizeImeNumber(raw)));
   const [verificationCode, setVerificationCode] = useState('');
+  const verificationCodeInput = useImeInput(verificationCode, (raw) => setVerificationCode(normalizeImeNumber(raw)));
   const [resetCode, setResetCode] = useState('');
+  const resetCodeInput = useImeInput(resetCode, (raw) => setResetCode(normalizeImeNumber(raw)));
   const [newPassword, setNewPassword] = useState('');
   const [status, setStatus] = useState('');
   const [error, setError] = useState('');
@@ -60,17 +66,28 @@ export function AuthWorkspace({ runtimeConfig, onAuthenticated }: AuthWorkspaceP
     // pending email challenge). On a cold direct load that state is gone, so send the
     // visitor back to step one instead of a dead-end form.
     if (loginStep === 'totp' && !password) {
-      navigate('/login', { replace: true });
+      navigate('/login', { replace: true, state: location.state });
     } else if (verificationStep === 'confirm' && !email) {
-      navigate('/register', { replace: true });
+      navigate('/register', { replace: true, state: location.state });
     } else if (recoveryStep === 'confirm' && !email) {
-      navigate('/recover', { replace: true });
+      navigate('/recover', { replace: true, state: location.state });
     }
-  }, [loginStep, verificationStep, recoveryStep, password, email, navigate]);
+  }, [loginStep, verificationStep, recoveryStep, password, email, navigate, location.state]);
 
   // handleSubmit receives a form submit event and runs the selected authentication workflow.
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    const candidate =
+      mode === 'register' && verificationStep === 'credentials'
+        ? password
+        : mode === 'recover' && recoveryStep === 'confirm'
+          ? newPassword
+          : null;
+    if (candidate !== null && !isNewPasswordLengthValid(candidate)) {
+      setStatus('');
+      setError(t('auth.error.passwordLength'));
+      return;
+    }
     setIsBusy(true);
     setError('');
     setStatus('');
@@ -92,7 +109,7 @@ export function AuthWorkspace({ runtimeConfig, onAuthenticated }: AuthWorkspaceP
         if (result.kind === 'totpRequired') {
           // Password verified and the account has TOTP enabled; advance to the code step.
           setStatus(t('auth.status.totpRequired'));
-          navigate('/login/totp');
+          navigate('/login/totp', { state: location.state });
           return;
         }
         onAuthenticated({
@@ -109,7 +126,7 @@ export function AuthWorkspace({ runtimeConfig, onAuthenticated }: AuthWorkspaceP
           setVerificationCode('');
           setPassword('');
           setStatus(t('auth.status.emailVerified'));
-          navigate('/login');
+          navigate('/login', { state: location.state });
           return;
         }
 
@@ -119,11 +136,11 @@ export function AuthWorkspace({ runtimeConfig, onAuthenticated }: AuthWorkspaceP
           await requestEmailVerification(email);
           setVerificationCode('');
           setStatus(t('auth.status.verificationRequested'));
-          navigate('/register/verify');
+          navigate('/register/verify', { state: location.state });
         } else {
           setStatus(t('auth.status.registrationComplete'));
           if (result.user.status === 'active') {
-            navigate('/login');
+            navigate('/login', { state: location.state });
           }
         }
         return;
@@ -132,7 +149,7 @@ export function AuthWorkspace({ runtimeConfig, onAuthenticated }: AuthWorkspaceP
       if (recoveryStep === 'request') {
         await requestPasswordReset(email);
         setStatus(t('auth.status.resetRequested'));
-        navigate('/recover/confirm');
+        navigate('/recover/confirm', { state: location.state });
         return;
       }
 
@@ -141,7 +158,7 @@ export function AuthWorkspace({ runtimeConfig, onAuthenticated }: AuthWorkspaceP
       setResetCode('');
       setNewPassword('');
       setStatus(t('auth.status.passwordUpdated'));
-      navigate('/login');
+      navigate('/login', { state: location.state });
     } catch (err) {
       if (mode === 'login' && config.features.turnstileEnabled && config.turnstile.loginMode === 'after_failure') {
         setLoginTurnstileRequired(true);
@@ -195,7 +212,7 @@ export function AuthWorkspace({ runtimeConfig, onAuthenticated }: AuthWorkspaceP
     resetTurnstileChallenge();
     setError('');
     setStatus('');
-    navigate(next === 'login' ? '/login' : `/${next}`);
+    navigate(next === 'login' ? '/login' : `/${next}`, { state: location.state });
   }
 
   // resetLoginChallenge receives no parameters and routes back from a pending TOTP step after credentials change.
@@ -204,7 +221,7 @@ export function AuthWorkspace({ runtimeConfig, onAuthenticated }: AuthWorkspaceP
       setTOTPCode('');
       setStatus('');
       setError('');
-      navigate('/login');
+      navigate('/login', { state: location.state });
     }
   }
 
@@ -233,6 +250,9 @@ export function AuthWorkspace({ runtimeConfig, onAuthenticated }: AuthWorkspaceP
     <main className="shell authShell">
       <section className="authLayout" aria-label={t('auth.a11y.authentication')}>
         <div className="authBrief">
+          <Link className="authBrand" to="/" aria-label={t('landing.header.brandAria', { brand: t('common.brand') })}>
+            <AccountingBrand />
+          </Link>
           <p className="eyebrow">{t('common.accessEyebrow')}</p>
           <h1>{t('auth.heading')}</h1>
           <div className="authMethods" aria-label={t('auth.a11y.availableLoginMethods')}>
@@ -303,7 +323,7 @@ export function AuthWorkspace({ runtimeConfig, onAuthenticated }: AuthWorkspaceP
                   value={password}
                   autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
                   required
-                  minLength={12}
+                  aria-describedby={mode === 'register' ? 'auth-password-length-hint' : undefined}
                   onChange={(event) => {
                     setPassword(event.target.value);
                     resetLoginChallenge();
@@ -312,17 +332,22 @@ export function AuthWorkspace({ runtimeConfig, onAuthenticated }: AuthWorkspaceP
               </label>
             ) : null}
 
+            {mode === 'register' && verificationStep !== 'confirm' ? (
+              <small id="auth-password-length-hint" className="passwordLengthHint">
+                {t('auth.fields.passwordLengthHint')}
+              </small>
+            ) : null}
+
             {mode === 'register' && verificationStep === 'confirm' ? (
               <label>
                 <span>{t('auth.fields.verificationCode')}</span>
                 <input
                   type="text"
-                  value={verificationCode}
+                  {...verificationCodeInput}
                   inputMode="numeric"
                   autoComplete="one-time-code"
                   required
                   autoFocus
-                  onChange={(event) => setVerificationCode(event.target.value)}
                 />
               </label>
             ) : null}
@@ -332,12 +357,11 @@ export function AuthWorkspace({ runtimeConfig, onAuthenticated }: AuthWorkspaceP
                 <span>{t('auth.fields.totpCode')}</span>
                 <input
                   type="text"
-                  value={totpCode}
+                  {...totpCodeInput}
                   inputMode="numeric"
                   autoComplete="one-time-code"
                   required
                   autoFocus
-                  onChange={(event) => setTOTPCode(event.target.value)}
                 />
               </label>
             ) : null}
@@ -346,14 +370,7 @@ export function AuthWorkspace({ runtimeConfig, onAuthenticated }: AuthWorkspaceP
               <>
                 <label>
                   <span>{t('auth.fields.resetCode')}</span>
-                  <input
-                    type="text"
-                    value={resetCode}
-                    inputMode="numeric"
-                    autoComplete="one-time-code"
-                    required
-                    onChange={(event) => setResetCode(event.target.value)}
-                  />
+                  <input type="text" {...resetCodeInput} inputMode="numeric" autoComplete="one-time-code" required />
                 </label>
                 <label>
                   <span>{t('auth.fields.newPassword')}</span>
@@ -362,10 +379,13 @@ export function AuthWorkspace({ runtimeConfig, onAuthenticated }: AuthWorkspaceP
                     value={newPassword}
                     autoComplete="new-password"
                     required
-                    minLength={12}
+                    aria-describedby="auth-new-password-length-hint"
                     onChange={(event) => setNewPassword(event.target.value)}
                   />
                 </label>
+                <small id="auth-new-password-length-hint" className="passwordLengthHint">
+                  {t('auth.fields.passwordLengthHint')}
+                </small>
               </>
             ) : null}
 
@@ -379,8 +399,16 @@ export function AuthWorkspace({ runtimeConfig, onAuthenticated }: AuthWorkspaceP
               />
             ) : null}
 
-            {error ? <p className="authError">{error}</p> : null}
-            {status ? <p className="authStatus">{status}</p> : null}
+            {error ? (
+              <p className="authError" role="alert">
+                {error}
+              </p>
+            ) : null}
+            {status ? (
+              <p className="authStatus" role="status">
+                {status}
+              </p>
+            ) : null}
 
             <button className="primaryButton" type="submit" disabled={!canSubmit}>
               <span>{submitLabel(t, mode, recoveryStep, loginStep, verificationStep, isBusy)}</span>
@@ -394,7 +422,14 @@ export function AuthWorkspace({ runtimeConfig, onAuthenticated }: AuthWorkspaceP
             </button>
           ) : null}
           {config.features.externalSsoEnabled && config.sso.startPath ? (
-            <a className="secondaryAuthButton" href={config.sso.startPath} aria-disabled={isBusy}>
+            <a
+              className="secondaryAuthButton"
+              href={config.sso.startPath}
+              aria-disabled={isBusy}
+              onClick={(event) => {
+                if (isBusy) event.preventDefault();
+              }}
+            >
               <ShieldCheck size={17} />
               <span>{t('auth.actions.useSso')}</span>
             </a>

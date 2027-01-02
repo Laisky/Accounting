@@ -1,0 +1,320 @@
+/* At compact heights the category viewport is permitted to shrink before other
+   controls. Extremely short/zoomed viewports can scroll the composer safely. */
+@media (max-width: 767px) {
+  .recordGrid {
+    flex: 1 1 auto;
+    height: auto;
+  }
+
+  .recordComposer {
+    box-sizing: border-box;
+  }
+
+  .categoryShortcutGrid {
+    min-height: calc(var(--shortcut-row-height) + 35px);
+  }
+
+  .recordGridTransfer .recordTransferEntry {
+    flex-shrink: 0;
+  }
+}
+
+@media (max-height: 790px) and (max-width: 767px) {
+  .categoryShortcutScroll {
+    max-height: calc(var(--shortcut-row-height) * 3 + 10px);
+  }
+
+  .calculatorGrid {
+    grid-template-rows: repeat(4, 40px);
+  }
+
+  .calculatorGridOpen {
+    grid-template-rows: repeat(5, 32px);
+  }
+
+  .recordComposer,
+  .recordFields,
+  .recordGrid {
+    gap: 5px;
+  }
+}
+
+@media (max-width: 380px) {
+  .recordComposer {
+    padding-inline: 8px;
+  }
+
+  .recordAmountInput {
+    font-size: 1.5rem;
+  }
+
+  .recordTransferLeg {
+    padding-inline: 6px;
+  }
+}
+
+@container appMain (min-width: 680px) {
+  .recordEntryPanel {
+    height: auto;
+    overflow: visible;
+    max-width: 1160px;
+    margin-inline: auto;
+  }
+
+  .recordComposer {
+    height: auto;
+    overflow: visible;
+    padding: 8px 0 16px;
+  }
+
+  .recordFields {
+    height: auto;
+    gap: 10px;
+  }
+
+  .recordTypeTabs {
+    width: max-content;
+    max-width: 100%;
+  }
+
+  .recordTypeTabs button {
+    min-height: 38px;
+    padding: 7px 15px;
+    font-size: 0.88rem;
+  }
+
+  .recordGrid {
+    display: grid;
+    grid-template:
+      'categories amount' auto
+      'categories context' auto
+      'categories pad' min-content / minmax(0, 1fr) minmax(300px, 350px);
+    gap: 10px 20px;
+    align-content: start;
+    height: auto;
+  }
+
+  .recordGridTransfer {
+    grid-template-areas: 'transfer pad';
+    grid-template-rows: auto;
+    align-items: start;
+  }
+
+  .selectedCategoryCard {
+    grid-area: amount;
+    min-height: 65px;
+    padding: 12px;
+  }
+
+  .recordContext {
+    grid-area: context;
+    padding: 6px 10px;
+    border: 1px solid var(--record-border);
+    border-radius: 8px;
+    background: var(--record-surface);
+  }
+
+  .categoryShortcutGrid {
+    grid-area: categories;
+    align-self: start;
+    padding: 12px;
+
+    --shortcut-icon-size: 23px;
+    --shortcut-row-height: max(54px, calc(var(--shortcut-icon-size) + 8px + 1.3rem));
+  }
+
+  .categoryShortcutScroll {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+
+  .recordTransferEntry {
+    grid-area: transfer;
+    padding: 12px;
+    gap: 9px;
+    border: 1px solid var(--record-border);
+  }
+
+  .recordTransferLeg {
+    min-height: 106px;
+    padding: 12px;
+  }
+
+  .recordTransferLeg .recordAmountInput {
+    font-size: clamp(1.75rem, 3vw, 2.5rem);
+  }
+
+  .recordLegContext strong {
+    font-size: 0.92rem;
+  }
+
+  .recordTransferFlow {
+    min-height: 34px;
+    font-size: 0.82rem;
+  }
+
+  .calculatorPad {
+    grid-area: pad;
+    align-self: start;
+    margin: 0;
+    padding: 12px;
+    border: 1px solid var(--record-border);
+    border-radius: 9px;
+    background: var(--record-surface);
+  }
+
+  .calculatorGrid {
+    grid-template-rows: repeat(4, 47px);
+  }
+
+  .calculatorGridOpen {
+    grid-template-rows: repeat(5, 44px);
+  }
+
+  .calculatorDisplay {
+    min-height: 78px;
+  }
+}
+
+/* Transfer arithmetic adds a fifth keypad row and a result preview. Compact
+   the existing leg cards while it is open, without hiding confirmation,
+   account/currency selectors, the active amount or the Use result action. */
+@media (max-width: 767px) {
+  .recordGridTransfer:has(.calculatorPadExpanded) {
+    gap: 5px;
+  }
+
+  .recordGridTransfer:has(.calculatorPadExpanded) .recordTransferEntry {
+    gap: 4px;
+    padding: 5px;
+  }
+
+  .recordGridTransfer:has(.calculatorPadExpanded) .recordTransferLeg {
+    min-height: 62px;
+    padding-block: 4px;
+  }
+
+  .recordGridTransfer:has(.calculatorPadExpanded) .recordLegContext {
+    gap: 3px;
+  }
+
+  .recordGridTransfer:has(.calculatorPadExpanded) .recordFeeCheck {
+    min-height: 28px;
+    padding-block: 2px;
+    font-size: 0.7rem;
+    line-height: 1.2;
+  }
+
+  .recordGridTransfer:has(.calculatorPadExpanded) .recordCompactChoice {
+    min-height: 30px;
+  }
+
+  .recordGridTransfer:has(.calculatorPadExpanded) .recordChoice-currency {
+    min-height: 23px;
+  }
+
+  .recordGridTransfer:has(.calculatorPadExpanded) .noteLine {
+    min-height: 26px;
+  }
+
+  .recordGridTransfer:has(.calculatorPadExpanded) .noteLine input {
+    min-height: 25px;
+  }
+
+  .recordGridTransfer .calculatorGridOpen {
+    grid-template-rows: repeat(5, 32px);
+  }
+
+  .recordGridTransfer .calculatorPadExpanded {
+    gap: 4px;
+  }
+}
+
+@media (max-width: 767px) {
+  .recordTypeTabs button {
+    min-height: 44px;
+  }
+
+  /* The calculator is a secondary entry mode. Preserve the selected category
+     and all details; its collapsed frequent list returns intact on close. */
+  .recordGrid:not(.recordGridTransfer):has(.calculatorPadExpanded) .categoryShortcutGrid {
+    min-height: 0;
+    padding-block: 2px;
+  }
+
+  .recordGrid:not(.recordGridTransfer):has(.calculatorPadExpanded) .categoryShortcutScroll {
+    display: none;
+  }
+
+  .recordGrid:not(.recordGridTransfer):has(.calculatorPadExpanded) .selectedCategoryCard {
+    min-height: 44px;
+    padding-block: 3px;
+  }
+
+  .recordGrid:not(.recordGridTransfer):has(.calculatorPadExpanded) .recordContextChips .recordCompactChoice {
+    min-height: 30px;
+  }
+
+  .recordGrid:not(.recordGridTransfer):has(.calculatorPadExpanded) .noteLine {
+    min-height: 26px;
+  }
+
+  .recordGrid:not(.recordGridTransfer):has(.calculatorPadExpanded) .noteLine input {
+    min-height: 25px;
+  }
+
+  .recordGrid:not(.recordGridTransfer):has(.calculatorPadExpanded) .calculatorPad {
+    gap: 4px;
+  }
+
+  .recordGrid:not(.recordGridTransfer):has(.calculatorPadExpanded) .calculatorGridOpen {
+    grid-template-rows: repeat(5, 30px);
+  }
+
+  .recordGrid:not(.recordGridTransfer):has(.calculatorPadExpanded) .calculatorDisplay {
+    min-height: 46px;
+    padding-block: 3px;
+  }
+}
+
+/* Editing has more contextual fields than creation. On desktop keep the
+   calculator beside the categories, with metadata below those categories. */
+@media (min-width: 1024px) {
+  .recordEditPanel .recordGrid:not(.recordGridTransfer) {
+    grid-template:
+      'categories amount' auto
+      'categories pad' auto
+      'context pad' auto / minmax(0, 1fr) minmax(300px, 380px);
+  }
+}
+
+@container appMain (min-width: 680px) {
+  .recordCategoryBrowser {
+    height: clamp(300px, calc(100dvh - 190px), 900px);
+    align-self: start;
+  }
+
+  .recordEditPanel .recordCategoryBrowser {
+    height: clamp(300px, calc(100dvh - 340px), 760px);
+  }
+}
+
+@media (max-width: 767px) {
+  /* The unified panel needs room for search, disclosure and complete
+     category rows even on compact phones. Short screens scroll the composer
+     to the keypad rather than clipping option labels into half a row. */
+  .recordFields:has(.recordCategoryBrowser) {
+    flex: none;
+    height: auto;
+    min-height: 100%;
+  }
+
+  .recordEntryPanel .recordCategoryBrowser {
+    flex: none;
+    height: clamp(220px, 32dvh, 320px);
+    min-height: 0;
+  }
+
+  .recordGrid:not(.recordGridTransfer):has(.calculatorPadExpanded) .recordCategoryBrowser {
+    display: none;
+  }
+}

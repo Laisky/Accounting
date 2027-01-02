@@ -7,9 +7,10 @@
   gap: 16px;
   overflow: hidden;
   padding: 20px;
-  border-radius: 12px;
-  background: var(--tone-42-0p13-250);
-  color: var(--tone-100-0-0);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface-raised);
+  color: var(--ink);
 }
 
 .accountBalanceHeroText {
@@ -19,15 +20,15 @@
 
 .accountBalanceHeroText span,
 .accountBalanceHero footer span {
-  color: var(--tone-93-0p008-250);
+  color: var(--ink-muted);
   font-size: 0.86rem;
-  font-weight: 820;
+  font-weight: var(--font-weight-semibold);
 }
 
 .accountBalanceHeroText strong {
-  color: var(--tone-100-0-0);
+  color: var(--ink);
   font-size: 2rem;
-  font-weight: 920;
+  font-weight: var(--font-weight-bold);
   line-height: 1;
 }
 
@@ -48,7 +49,7 @@
 
 .accountBalanceLine {
   fill: none;
-  stroke: var(--tone-100-0-0);
+  stroke: var(--accent);
   stroke-linecap: round;
   stroke-linejoin: round;
   stroke-width: 2.4;
@@ -59,7 +60,7 @@
   top: 0;
   bottom: 0;
   width: 0;
-  border-left: 1px dashed var(--tone-100-0-0-a58);
+  border-left: 1px dashed var(--border-strong);
   transform: translateX(-0.5px);
   pointer-events: none;
 }
@@ -68,9 +69,9 @@
   position: absolute;
   width: 13px;
   height: 13px;
-  border: 2.5px solid var(--tone-42-0p13-250);
+  border: 2.5px solid var(--accent);
   border-radius: 999px;
-  background: var(--tone-100-0-0);
+  background: var(--surface-raised);
   box-shadow: 0 2px 8px var(--tone-5-0p018-250-a45);
   transform: translate(-50%, -50%);
   pointer-events: none;
@@ -88,23 +89,24 @@
   justify-items: center;
   padding: 6px 12px;
   border-radius: 10px;
-  background: var(--tone-100-0-0-a96);
+  background: var(--surface-raised);
   box-shadow: 0 6px 18px var(--tone-5-0p018-250-a28);
   transform: translateX(-50%);
   pointer-events: none;
-  white-space: nowrap;
+  max-width: 100%;
+  overflow-wrap: anywhere;
 }
 
 .accountBalanceTooltipDate {
-  color: var(--tone-52-0p02-250);
+  color: var(--ink-muted);
   font-size: 0.72rem;
-  font-weight: 780;
+  font-weight: var(--font-weight-medium);
 }
 
 .accountBalanceTooltip strong {
-  color: var(--tone-30-0p05-250);
+  color: var(--ink);
   font-size: 1.02rem;
-  font-weight: 920;
+  font-weight: var(--font-weight-bold);
   font-variant-numeric: tabular-nums;
 }
 
@@ -112,7 +114,7 @@
   color: var(--tone-52-0p17-31);
   font-size: 0.76rem;
   font-style: normal;
-  font-weight: 820;
+  font-weight: var(--font-weight-semibold);
   font-variant-numeric: tabular-nums;
 }
 
@@ -132,7 +134,7 @@
 }
 
 .accountBalanceChartTrack:focus-visible {
-  outline: 2px solid var(--tone-100-0-0-a85);
+  outline: 2px solid var(--focus);
   outline-offset: 3px;
   border-radius: 8px;
 }
@@ -156,7 +158,8 @@
 
 .accountMonth {
   overflow: hidden;
-  border-radius: 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
   background: var(--surface-raised);
 }
 
@@ -224,9 +227,10 @@
 .accountTransactionList li {
   display: grid;
   grid-template-columns: 42px minmax(0, 1fr) auto;
-  gap: 12px;
+  gap: 0 12px;
   align-items: center;
-  min-height: 72px;
+  min-height: 64px;
+  padding-bottom: 6px;
   border-top: 1px solid var(--tone-93-0p006-185);
 }
 
@@ -236,7 +240,7 @@
   grid-template-columns: 42px minmax(0, 1fr) auto;
   gap: 12px;
   align-items: center;
-  min-height: inherit;
+  min-height: 48px;
   background: transparent;
   color: inherit;
   cursor: pointer;
@@ -264,7 +268,7 @@
   color: var(--tone-41-0p13-158);
 }
 
-.accountTransactionList div {
+.accountTransactionButton > div {
   display: grid;
   gap: 3px;
   min-width: 0;
@@ -311,5 +315,78 @@
   .accountMonthHeader b,
   .accountTransactionList b {
     font-variant-numeric: tabular-nums;
+  }
+}
+
+.accountCurrencyChoices {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 125px), 1fr));
+  gap: 8px;
+}
+
+.accountCurrencyChoices button {
+  min-width: 0;
+  min-height: var(--tap-target);
+  display: grid;
+  gap: 4px;
+  padding: 8px 10px;
+  text-align: start;
+  color: var(--ink);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--surface-raised);
+  font: inherit;
+  overflow-wrap: anywhere;
+}
+
+.accountCurrencyChoices button[aria-pressed='true'] {
+  border-color: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+
+.accountCurrencyChoices button span {
+  color: var(--ink-muted);
+}
+
+.accountHistoryPager {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  padding: var(--space-2);
+}
+
+/* The movement annotation must not reserve an unbreakable width that forces
+   the title into a vertical column on compact phones. */
+@media (max-width: 560px) {
+  .accountMonthHeader {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 18px;
+    gap: 4px 8px;
+  }
+
+  .accountMonthHeader > em {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+
+  .accountMonthHeader > b {
+    grid-column: 2;
+    grid-row: 1;
+  }
+
+  .accountMonthHeader > svg {
+    grid-column: 3;
+    grid-row: 1;
+  }
+
+  .accountMonthHeader b small,
+  .accountTransactionList b small {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .accountTransactionButton {
+    grid-template-columns: 34px minmax(0, 1fr) minmax(90px, 0.82fr);
+    gap: 8px;
   }
 }

@@ -67,6 +67,62 @@ func (s *SQLRepository) SaveEvent(ctx context.Context, event Event) (Event, erro
 	return cloneEvent(stored), nil
 }
 
+// AppendEvents serializes the chain tail and appends a contiguous batch in
+// one transaction, preserving the existing event hash and sequence contract.
+func (s *SQLRepository) AppendEvents(ctx context.Context, events []Event) ([]Event, error) {
+	var linked []Event
+	if err := s.db.WithTx(ctx, func(tx storage.DBTX) error {
+		if s.dialect == storage.DialectPostgres {
+			if _, err := tx.ExecContext(ctx, `LOCK TABLE audit_events IN SHARE ROW EXCLUSIVE MODE`); err != nil {
+				return errors.Wrap(err, "lock audit chain")
+			}
+		}
+		chain, err := s.loadChainFrom(ctx, tx)
+		if err != nil {
+			return err
+		}
+		var tail Event
+		if len(chain) > 0 {
+			tail = chain[len(chain)-1]
+		}
+		if s.dialect == storage.DialectPostgres {
+			for i := range events {
+				events[i].CreatedAt = events[i].CreatedAt.Truncate(time.Microsecond)
+			}
+		}
+
+		linked, err = linkEvents(tail, events)
+		if err != nil {
+			return err
+		}
+		const chunkSize = 64
+		for start := 0; start < len(linked); start += chunkSize {
+			end := min(start+chunkSize, len(linked))
+			args := make([]any, 0, (end-start)*9)
+			for _, event := range linked[start:end] {
+				metadata, err := marshalAuditMetadata(event.Metadata)
+				if err != nil {
+					return err
+				}
+				args = append(args, event.ID, event.Seq, auditNullString(event.ActorID), event.ActorEmail, string(event.Action),
+					event.TargetType, event.TargetID, metadata, event.CreatedAt.UTC())
+			}
+			prefix := `INSERT INTO audit_events (id,seq,actor_id,actor_email,action,target_type,target_id,metadata,created_at) `
+			if s.dialect == storage.DialectPostgres {
+				prefix += "OVERRIDING SYSTEM VALUE "
+			}
+			query := storage.Rebind(s.dialect, prefix+"VALUES "+strings.Repeat("(?,?,?,?,?,?,?,?,?),", end-start-1)+"(?,?,?,?,?,?,?,?,?)")
+			if _, err := tx.ExecContext(ctx, query, args...); err != nil {
+				return errors.Wrap(err, "insert audit event batch")
+			} //nolint:gosec // fixed identifiers and bounded placeholders
+		}
+		return nil
+	}); err != nil {
+		return nil, err
+	}
+	return linked, nil
+}
+
 // EventsByActor receives an actor id and returns matching events newest first.
 func (s *SQLRepository) EventsByActor(ctx context.Context, actorID string) ([]Event, error) {
 	if actorID == "" {
@@ -114,7 +170,11 @@ func (s *SQLRepository) Tail(ctx context.Context) (Event, error) {
 
 // loadChain reads every event ordered by ascending seq and reconstructs the hash chain.
 func (s *SQLRepository) loadChain(ctx context.Context) ([]Event, error) {
-	rows, err := s.db.SQLDB().QueryContext(ctx, `
+	return s.loadChainFrom(ctx, s.db.SQLDB())
+}
+
+func (s *SQLRepository) loadChainFrom(ctx context.Context, tx storage.DBTX) ([]Event, error) {
+	rows, err := tx.QueryContext(ctx, `
 		SELECT id, seq, actor_id, actor_email, action, target_type, target_id, metadata, created_at
 		FROM audit_events ORDER BY seq ASC`)
 	if err != nil {

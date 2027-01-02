@@ -90,20 +90,24 @@ The core product model is user-centered bookkeeping:
 - A user can create multiple books.
 - A book can invite other users and can represent a personal, family, shared living, trip, project, or small-business scenario.
 - Book membership must be explicit. The minimum roles are owner, administrator, member, and viewer.
-- Book owners and administrators can manage book settings, categories, members, and all entries in the book.
+- Book owners and administrators can manage book settings, categories, accounting subjects, members, and all entries in the book.
 - Book owner role changes must preserve at least one owner. Promoting a member to owner makes that user the book's primary `ownerUserId`; demoting or removing the primary owner chooses another remaining owner, and demoting or removing the sole owner is rejected.
 - Book members can create entries and can edit or delete only entries they created.
 - Book viewers can read book data but cannot create or mutate entries.
-- Each entry belongs to exactly one book and has a creator.
+- Each entry belongs to exactly one book, has an immutable authenticated creator, and is explicitly attributed to one accounting subject in that book. A subject represents who or what the transaction concerns, such as a household common fund, a child, or a project; it need not have a login account. An optional association to an existing member conveys no access rights. Removing the member removes the association, not the subject or its historical entries. Reports aggregate by stable subject ID, not the current linked user or label. A new book seeds one stable owner subject, using a meaningful member display name or the human-readable default Me; raw UID and email are never automatic subject labels.
+- Members (access control) and bookkeeping subjects (attribution) are independently navigable account sections. Subject links open the exact ledger-scoped detail route `/subjects/:subjectId?book=...`; managers edit names and optional existing-member associations on the separate `/subjects/:subjectId/edit` route. Creation is unlinked by default. Detail exposes explicit transaction and report actions pre-filtered by the stable subject ID; opening detail itself does not read transaction history. Missing/mismatched ledger or subject identity fails closed, including report filter deep links.
 - Each entry has a server-generated globally unique UUIDv7 identifier. Clients, imports, and persistence drivers must not accept caller-supplied non-UUID entry ids.
 - Entries must support income and expense as first-class directions. The model must also leave room for transfer, refund, reimbursement, borrow, lend, and repayment flows because imported bookkeeping data commonly contains those concepts.
 - Income and expense categories are separate trees. Top-level categories group subcategories such as dining, groceries, household goods, salary, bonus, interest, and reimbursements.
 - Newly created books are seeded with a broad editable default category tree so normal household bookkeeping can start without manual category setup.
 - Categories must be book-configurable and importable. Imports must preserve raw source category names when a normalized category mapping is uncertain.
+- The Record category manager lists the ledger’s category tree by direction, with groups initially collapsed and search revealing matching paths. Category creation and editing each use their own single form. Shareable Record URLs use `categories=select|manage|create|edit`, `categoryBook`, and `categoryId` for edit. Browser history and refresh preserve the requested route and ledger, and server authorization remains authoritative.
+- The compact Record composer uses single-line, accessible book/date/account/currency/subject controls, with the ledger-wide top 30 ranked categories in a separate bounded scrolling area. On desktop the category region and numeric pad are side by side; on mobile the keypad stays reachable below the transaction details. Opening arithmetic temporarily collapses the frequent-category list without changing its selection.
+- A transfer has independently selected source and destination account/currency legs and native amounts; swapping exchanges both complete legs. Same-currency transfers share the one principal. Distinct currencies require explicitly entered amounts and no-fee confirmation, plus an explicit historical reporting value when neither leg uses the ledger currency. The displayed implied rate is derived only from those entered amounts, not a market FX value. The arithmetic calculator keeps an independent bounded expression draft, evaluates decimal rational operations with normal precedence and rounds the result to cents; only an explicit Use result writes to the highlighted amount. Cancel, invalid/incomplete, negative, divide-by-zero or out-of-range arithmetic never modifies the draft.
 - Accounts are personal to a user by default. A book entry can reference an account owned by the entry creator without making that account visible to every book member unless the user explicitly shares or exposes it through an aggregate view.
 - Book owners and administrators can remove a book share from an account. Removing a book member does not implicitly unshare accounts owned by that user; account visibility changes must be explicit and audited.
 - Accounts can be grouped by user-defined groups such as cash, savings, credit cards, loans, investments, payment platforms, stored-value cards, and receivables.
-- Accounts must carry currency. Entries must carry transaction currency, account currency, book reporting currency, and exchange-rate metadata when they differ.
+- Accounts have an immutable default currency, one or more enabled native currencies, and a separate native balance for each currency. The opening balance is denominated only in the default currency. Enabled currencies are extended without deleting historical currency balances. Entries carry transaction currency, selected enabled account currency, book reporting currency, and exchange-rate metadata when they differ. Explicit transfers preserve independent source and destination account/currency/amount legs; the same physical account may exchange between distinct enabled native currencies, but a same-account same-currency transfer is invalid. Native balances are never summed without explicit reporting valuation. Category account suggestions count non-informational entries for the exact active category in the current book, visible accounts only, capped at ten with stable account-ID tie breaking.
 - The webapp is the primary interface. CLI workflows should support administration, diagnostics, import automation, and future batch operations.
 
 ## Import Compatibility
@@ -117,14 +121,14 @@ The import system should support:
 - A staging preview that shows parsed rows, detected books, accounts, categories, currencies, members, merchants, tags, and unmapped fields before writing committed ledger records.
 - Idempotent preview batches keyed by user, source, and source file hash, with later committed imports also considering source row identity when present, normalized timestamp, amount, account, book, and source-specific identifiers.
 - Per-row validation errors and warnings. Invalid rows must not block valid rows from being reviewed, but committed imports must remain explicit.
-- Mapping tables for source book, account, category, member, merchant, tag, and currency values.
+- Mapping tables for source book, account, category, accounting subject, merchant, tag, and currency values. Source subject names and payer/payee or participant metadata never automatically create membership or a user.
 - Raw-source retention for imported rows so future parser improvements can repair or enrich historical imports.
 - Rollback or compensating delete for an import batch before the user starts editing imported entries individually.
 
 The importer should expect these bookkeeping concepts:
 
 - Books scoped by scenario and time range.
-- Bills or transactions with type, datetime, amount, category, account, book, note, and creator/member.
+- Bills or transactions with type, datetime, amount, category, account, book, note, and an accounting subject. Source member and participant text is evidence, not authenticated creator identity.
 - Transfers with source and destination accounts.
 - Refund and reimbursement states.
 - Borrowing, lending, repayment, counterparty, due date, and interest metadata.
@@ -361,6 +365,10 @@ Initial endpoints:
 | `GET` | `/api/v1/books/{bookID}/ledger/summary` | Authenticated book-scoped summary using explicit membership policy and optional UTC `start_date` / `end_date` day filters. |
 | `GET` | `/api/v1/accounts` | Authenticated paginated list of personal accounts owned by the current user. |
 | `POST` | `/api/v1/accounts` | Authenticated personal account creation with server-controlled id, owner, and timestamps. |
+| `PATCH` | `/api/v1/accounts/{accountID}` | Owner-only atomic account name, type, group and additive currency settings update; immutable default currency, original opening balance, shares and transactions are preserved. |
+| `PATCH` | `/api/v1/accounts/{accountID}/currencies` | Extend the owning user’s enabled native currency set while retaining historical currencies. |
+| `GET` | `/api/v1/accounts/balances` | Owner-scoped native balance rows, one per enabled account currency. |
+| `GET` | `/api/v1/books/{bookID}/categories/{categoryID}/account-usage` | At most ten visible source accounts ranked by exact category usage. |
 | `DELETE` | `/api/v1/accounts/{accountID}/shares/{bookID}` | Authenticated account unshare for book owners and administrators. |
 | `GET` | `/api/v1/accounts/groups` | Authenticated paginated list of personal account groups owned by the current user. |
 | `POST` | `/api/v1/accounts/groups` | Authenticated personal account group creation with server-controlled id, owner, and timestamps. |
@@ -369,11 +377,14 @@ Initial endpoints:
 | `POST` | `/api/v1/books/{bookID}/categories` | Authenticated category creation for book owners and administrators. |
 | `PATCH` | `/api/v1/books/{bookID}/categories/{categoryID}` | Authenticated category update and soft archive for book owners and administrators. |
 | `GET` | `/api/v1/books/{bookID}/entries` | Authenticated paginated entry list for explicit book members. |
-| `POST` | `/api/v1/books/{bookID}/entries` | Authenticated entry creation for owners, administrators, and members, with server-controlled UUIDv7 id, creator, and book fields. |
+| `GET` | `/api/v1/books/{bookID}/subjects` | Paginated ledger-scoped attribution subjects; authorized book members only. |
+| `POST` | `/api/v1/books/{bookID}/subjects` | Create subject with optional association to existing member; book managers only. |
+| `PATCH` | `/api/v1/books/{bookID}/subjects/{subjectID}` | Rename, archive, or explicitly link/unlink subject; book managers only. |
+| `POST` | `/api/v1/books/{bookID}/entries` | Authenticated entry creation for owners, administrators, and members, requiring a book-scoped `subjectId`, with server-controlled UUIDv7 id, creator, and book fields. |
 | `PATCH` | `/api/v1/books/{bookID}/entries/{entryID}` | Authenticated partial entry update with owner/administrator override and member creator-only policy. |
 | `DELETE` | `/api/v1/books/{bookID}/entries/{entryID}` | Authenticated entry deletion with owner/administrator override and member creator-only policy. |
 | `POST` | `/api/v1/imports/wacai/preview` | Authenticated Wacai CSV or `.xlsx` import preview from multipart field `file`, returning `201` with a staged preview batch. |
-| `POST` | `/api/v1/books/{bookID}/imports/{batchID}/apply` | Authenticated Wacai import commit with source-hash confirmation and optional member mappings for non-self source names. |
+| `POST` | `/api/v1/books/{bookID}/imports/{batchID}/apply` | Authenticated Wacai import commit for the selected ledger with source-hash confirmation and optional subject/account mappings. |
 
 Future APIs stay grouped by domain under the `/api/v1` base; a breaking contract change requires a new version prefix rather than an in-place edit:
 
@@ -409,14 +420,15 @@ Initial auth, book, account, category, entry, and import request contracts:
 - `POST /api/v1/books` accepts `name` and `reportingCurrency`. The response returns the created book as a role-aware book list item with owner role for the creator.
 - `PATCH /api/v1/books/{bookID}` accepts optional `name` and `reportingCurrency`. At least one field is required. The server controls book id, owner, role, and timestamps.
 - `GET /api/v1/books/{bookID}/members` returns paginated explicit members for the book. `POST /api/v1/books/{bookID}/members` lets owners and administrators add explicit administrators, members, and viewers. `PATCH /api/v1/books/{bookID}/members/{userID}` updates a member role, including owner promotion, while rejecting sole-owner demotion. `DELETE /api/v1/books/{bookID}/members/{userID}` removes a member while rejecting sole-owner removal. Invitation and invite acceptance contracts remain future work until user lookup and invite contracts are defined.
+- `GET /api/v1/books/{bookID}/subjects` returns a paginated list of ledger-scoped accounting subjects, including archived subjects for historical reporting. `POST /api/v1/books/{bookID}/subjects` creates a named subject; `PATCH /api/v1/books/{bookID}/subjects/{subjectID}` changes its name, archival state, or optional existing member association. A null association explicitly unlinks it. Only existing members may be linked; the ledger's ACL is unchanged by any subject operation. Existing entries retain their subject IDs when the label or association changes.
 - `POST /api/v1/accounts` accepts `groupId`, `name`, `type`, `currency`, `sharedBookIds`, and `openingBalanceCents`. The supported initial account types are `cash`, `savings`, `credit_card`, `loan`, `investment`, and `payment_platform`; stored-value, receivable, and payable variants remain import/modeling targets until explicit product contracts are added.
 - `DELETE /api/v1/accounts/{accountID}/shares/{bookID}` removes a book id from an account's `sharedBookIds` when the actor is an owner or administrator of that book. The response returns the updated account.
 - `POST /api/v1/accounts/groups` accepts `name` and `sortOrder`; `PATCH /api/v1/accounts/groups/{groupID}` accepts optional `name` and `sortOrder`. Account groups are personal to the authenticated user, and ownership is server-controlled.
 - `POST /api/v1/books/{bookID}/categories` accepts `parentId`, `name`, `direction`, `sortOrder`, and `rawSourceName`. Category direction must be `income` or `expense`.
 - `PATCH /api/v1/books/{bookID}/categories/{categoryID}` accepts optional `parentId`, `name`, `direction`, `sortOrder`, `archived`, and `rawSourceName`. Category removal is archival by setting `archived=true`; hard delete is deferred to avoid breaking historical entry references.
-- `PATCH /api/v1/books/{bookID}/entries/{entryID}` accepts optional `type`, `accountId`, `destinationAccountId`, `categoryId`, `amountCents`, `transactionCurrency`, `exchangeRate`, `occurredAt`, `note`, `merchant`, and `tags`. At least one field is required. The server controls id, book id, creator, account currency, book reporting currency, raw source, and timestamps.
+- `PATCH /api/v1/books/{bookID}/entries/{entryID}` accepts optional `subjectId`, `type`, `accountId`, `destinationAccountId`, `categoryId`, `amountCents`, `transactionCurrency`, `exchangeRate`, `occurredAt`, `note`, `merchant`, and `tags`. At least one field is required. The server controls id, book id, creator, account currency, book reporting currency, raw source, and timestamps.
 - `POST /api/v1/imports/wacai/preview` accepts authenticated `multipart/form-data` with a required `file` field. Initial support accepts CSV and `.xlsx`, including Wacai workbooks with metadata rows before the table header, and returns `201 Created` with a preview batch containing source hash, parser version, detected schema, preview rows, row-level warnings/errors, source type, transfer destination account, participants, attributes, and detected books, accounts, categories, currencies, members, merchants, and tags. Re-uploading the same file for the same user and source returns the same idempotent preview batch.
-- `POST /api/v1/books/{bookID}/imports/{batchID}/apply` applies a reviewed Wacai batch to one explicit destination book. The request accepts `sourceHash` and optional `memberMappings`, a source member-name to existing UID/email map. Blank, `Self`, `Me`, `Myself`, the authenticated UID, and the authenticated email are treated as the importer. Other row members and participants require a mapping; mapped active users are added to the destination book as members when needed, and a mapped row member becomes the created entry's `creatorUserId`. During apply, the server supplements missing imported account references by creating user-owned accounts under a Wacai import account group, shares those accounts with the destination book, creates missing category trees from slash-separated Wacai category paths, and maps transfers to source and destination accounts when both endpoints are present. Apply is serialized per batch by a compare-and-swap status transition: the handler claims the batch `preview` → `applying` (a conditional `UPDATE ... WHERE status = 'preview'` on SQL drivers, a mutex on the memory driver) before writing ledger rows, finalizes `applying` → `applied` with the committed entry ids, and reverts `applying` → `preview` when the commit fails so the apply can be retried. A concurrent apply that loses the claim receives the stored commit summary (`200`) when the winner already finished, or `409` with code `conflict` while the winner is still in flight. Re-applying an applied batch to the same book replays the stored commit summary.
+- `POST /api/v1/books/{bookID}/imports/{batchID}/apply` applies a reviewed Wacai batch to one explicit destination book. The request accepts `sourceHash` and optional `subjectMappings`, a source subject-name to existing destination subject ID map. A previously resolved source label is reused in the same book; otherwise the importer creates a distinct unlinked subject. A missing primary source subject maps to a deterministic unlinked Unspecified subject. No user lookup or membership creation occurs, even when a source label matches a person's name; the authenticated importer is the immutable entry creator. An explicit source member field takes precedence, including a blank value; when that field is absent and exactly one participant is present, that label is the primary accounting subject. Multiple participants and payer/payee text remain source context, never authorization or an inferred allocation. Original participant metadata and source identity are unchanged. During apply, the server supplements missing imported account references by creating user-owned accounts under a Wacai import account group, shares those accounts with the destination book, creates missing category trees from slash-separated Wacai category paths, and maps transfers to source and destination accounts when both endpoints are present. The uploader-owned parsed source artifact is reusable independently for each explicitly authorized destination ledger. Apply is serialized by a compare-and-swap claim on the pair (batch, destination book), with a private claim token protecting stale compensation/finalization. The handler claims an absent/preview application, finalizes its own applying claim with committed entry IDs and skipped rows, or reverts its own failed claim. A concurrent same-book loser receives the stored ledger-specific commit summary (HTTP 200) once complete, or HTTP 409 while the winner is in flight. Different authorized books have independent receipts and durable source claims. Current writer membership is checked before receipt lookup or mutation; no viewer or other ledger receives another destination's saved result. Automatic imported account resolution matches a target-book-exclusive account or creates a separate target account; global or multi-book accounts require explicit choice. Exact same-ledger replay returns original summary with zero newly imported.
 - Mutating book, account, category, and entry requests reject unknown JSON fields, return `201` for creates and `200` for updates, map validation failures to `400`, policy failures to `403`, and missing referenced resources to `404`.
 
 API design rules:
@@ -442,13 +454,14 @@ Core entities:
 - Session: authenticated browser session with expiry, rotation, and revocation.
 - Book: bookkeeping workspace with owner, settings, base reporting currency, category policy, and membership.
 - Book member: user-to-book relationship with role, display name, invite status, and timestamps.
+- Accounting subject: ledger-scoped stable identity, editable display name and archival state, optional association to an existing member; not a user or access grant. Source subject mappings use the destination book plus source and source label identity.
 - Book invitation: invite token metadata, role, inviter, expiry, accepted user, and revocation state.
-- Entry: user-facing bill or transaction with book, creator, type, occurred-at time in UTC, amount, currency, category, account references, note, merchant, tags, and source metadata.
+- Entry: user-facing bill or transaction with book, authenticated creator, accounting subject, type, occurred-at time in UTC, amount, currency, category, account references, note, merchant, tags, and source metadata.
 - Category: book-owned income or expense tree node with parent, display metadata, sort order, and archived state.
 - Account group: user-owned grouping for personal accounts.
 - Account: user-owned financial account with type, group, currency, name, provider metadata, balance settings, and optional credit or statement settings.
 - Exchange rate: rate source, base currency, quote currency, effective time, and precision metadata.
-- Import batch: source upload metadata, parser version, source hash, detected schema, preview rows, row diagnostics, and a `preview` → `applying` → `applied` status lifecycle with the applied book, entry ids, and skipped rows, with mapping decisions, raw-file object storage, and rollback state added later.
+- Import source batch: immutable uploader-owned upload metadata, parser version, source hash, detected schema, preview rows and diagnostics. Application receipt: independently scoped batch/book lifecycle and private claim token, committed entry IDs, skipped rows and timestamp; source identities are ledger-local.
 - Audit event: security-relevant and data-changing events with actor, target, action, timestamp, and sanitized metadata.
 
 Book `reportingCurrency` remains the accounting context for the book and recorded entries. User `baseCurrency` is a profile preference for display: dashboard, account, and report summaries convert visible aggregate totals into the authenticated user's selected currency when exchange-rate data is available.
@@ -511,6 +524,10 @@ dialect placeholder rebinding. Migrations exist for both dialects under
   `users` or `sessions` tables.
 - `00003_posting_reporting`: additive `postings.reporting_cents` column (default `0`) for the
   reporting-currency balance invariant.
+- `00004_import_row_identity` through `00006_import_account_mappings`: durable row claims, exact native transfer legs, and remembered import account choices.
+- `00007_book_subjects`: ledger-scoped subjects, optional membership association, source subject mappings, and transaction attribution. The entry/subject relation is written atomically with the entry and scoped by composite foreign keys; the separate one-to-one relation avoids rebuilding the existing SQLite table and its child foreign keys.
+- `00008_source_faithful_monetary`: nullable explicit reporting valuation and zero informational source records, without fabricated native amounts or fees.
+- `00009_import_applications`: immutable uploader source artifact with independent destination-ledger application receipts and a per-claim generation token; prior successful global receipts are copied without deleting historical metadata.
 
 PostgreSQL uses `database/sql` through pgx stdlib, stores JSON as `jsonb`, and sets the session time zone to UTC on startup. SQLite uses the `mattn/go-sqlite3` `database/sql` driver with WAL, foreign keys, a busy timeout, `synchronous=NORMAL`, and immediate write transactions; the SQLite pool is serialized with one open connection until a broader concurrent-write design is tested. These choices follow the current Go `database/sql` contract, pgx stdlib driver documentation, PostgreSQL timestamp/transaction guidance, and SQLite WAL/foreign-key/transaction guidance.
 
@@ -704,3 +721,43 @@ pnpm --dir web run test:e2e
   the root `/metrics` endpoint (`ACCOUNTING_OTEL_METRICS_ENABLED`, default `true`).
 - CI gate `pnpm --dir web run check:tokens` enforces zero raw color literals outside token files;
   `test:coverage` enforces web coverage thresholds.
+
+### Optional Sentry error reporting
+
+The canonical private OTLP edge remains the primary log, trace and metric
+pipeline. Accounting optionally relays a tightly bounded, errors-only event
+to the approved Accounting-specific Sentry project, using the official Go
+SDK. Set `ACCOUNTING_SENTRY_DSN` from protected deployment configuration;
+an empty value (the default) disables SDK initialization and all Sentry
+traffic. The validated HTTPS ingest DSN follows the existing Laisky Sentry
+hostname/key/project convention. Never reuse another application's project
+or expose the DSN in runtime browser config or logs.
+
+Only completed HTTP 5xx responses and accepted same-origin browser error
+reports are classified. A process-wide budget admits at most one event per
+ten seconds, the asynchronous transport holds at most 16 events, uses a
+five-second timeout, refuses redirects and proxies, and drains on graceful
+shutdown. The event is rebuilt from fixed messages and bounded method/status
+or browser origin; a valid OpenTelemetry trace ID allows operators to locate
+the correlated private trace. No browser-provided fields, raw URL, path,
+request/response body, headers, cookie, source data, exception message,
+stack, user/account identifiers, attachment, breadcrumb, SDK integration,
+session or tracing/replay data is included. The release is retained only
+when a build-derived Git revision is available. Sentry is intentionally
+less detailed than private OTLP because Accounting handles financial data.
+
+Client telemetry still terminates at the same-origin API: no direct browser
+Sentry connection is enabled. Browser route templates and error names are
+finite application-defined labels. Raw error messages, component stacks and
+unused weak hashes are not transmitted. The API enforces a 4 KiB body limit, strict
+JSON field and trailing-data validation and finite vital labels. Production
+stdout logging uses JSON; debug-only console format and private request log
+trace/span correlation remain available. Existing private OTLP and optional
+alertpusher behavior is unchanged.
+
+Sentry transport and envelope acceptance use synthetic local transports only;
+an actual Accounting Sentry project/DSN is a separate protected deployment
+prerequisite. Do not send a test production event without the approved
+project and authorization. Missing DSN does not block the existing private
+observability pipeline. Rollback clears the DSN and restarts Accounting
+through the normal guarded release workflow.

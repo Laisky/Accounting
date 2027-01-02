@@ -51,6 +51,11 @@ components:
       in: path
       required: true
       schema: { type: string }
+    SubjectID:
+      name: subjectID
+      in: path
+      required: true
+      schema: { type: string }
     EntryID:
       name: entryID
       in: path
@@ -117,6 +122,7 @@ components:
     PasskeyUpdateRequest: { $ref: "./schemas.yaml#/PasskeyUpdateRequest" }
     RuntimeConfig: { $ref: "./schemas.yaml#/RuntimeConfig" }
     PageInfo: { $ref: "./schemas.yaml#/PageInfo" }
+    ReportAggregate: { $ref: "./report-schemas.yaml#/ReportAggregate" }
     LedgerSummary: { $ref: "./schemas.yaml#/LedgerSummary" }
     BookListItem: { $ref: "./schemas.yaml#/BookListItem" }
     BookList: { $ref: "./schemas.yaml#/BookList" }
@@ -127,6 +133,12 @@ components:
     BookMemberCreateRequest: { $ref: "./schemas.yaml#/BookMemberCreateRequest" }
     BookMemberRoleUpdateRequest:
       { $ref: "./schemas.yaml#/BookMemberRoleUpdateRequest" }
+    BookSubject: { $ref: "./schemas.yaml#/BookSubject" }
+    BookSubjectList: { $ref: "./schemas.yaml#/BookSubjectList" }
+    BookSubjectCreateRequest:
+      { $ref: "./schemas.yaml#/BookSubjectCreateRequest" }
+    BookSubjectUpdateRequest:
+      { $ref: "./schemas.yaml#/BookSubjectUpdateRequest" }
     AccountGroup: { $ref: "./schemas.yaml#/AccountGroup" }
     AccountGroupList: { $ref: "./schemas.yaml#/AccountGroupList" }
     AccountGroupCreateRequest:
@@ -137,12 +149,17 @@ components:
     AccountBalance: { $ref: "./schemas.yaml#/AccountBalance" }
     AccountList: { $ref: "./schemas.yaml#/AccountList" }
     AccountCreateRequest: { $ref: "./schemas.yaml#/AccountCreateRequest" }
+    AccountSettingsUpdateRequest: { $ref: "./schemas.yaml#/AccountSettingsUpdateRequest" }
+    AccountCurrenciesUpdateRequest: { $ref: "./schemas.yaml#/AccountCurrenciesUpdateRequest" }
+    AccountUsage: { $ref: "./schemas.yaml#/AccountUsage" }
     Category: { $ref: "./schemas.yaml#/Category" }
     CategoryList: { $ref: "./schemas.yaml#/CategoryList" }
     CategoryCreateRequest: { $ref: "./schemas.yaml#/CategoryCreateRequest" }
     CategoryUpdateRequest: { $ref: "./schemas.yaml#/CategoryUpdateRequest" }
+    TransferLegs: { $ref: "./schemas.yaml#/TransferLegs" }
     Entry: { $ref: "./schemas.yaml#/Entry" }
     EntryList: { $ref: "./schemas.yaml#/EntryList" }
+    EntryFeed: { $ref: "./schemas.yaml#/EntryFeed" }
     EntryCreateRequest: { $ref: "./schemas.yaml#/EntryCreateRequest" }
     EntryUpdateRequest: { $ref: "./schemas.yaml#/EntryUpdateRequest" }
     ExchangeRate: { $ref: "./schemas.yaml#/ExchangeRate" }
@@ -150,11 +167,14 @@ components:
     AuditEventList: { $ref: "./schemas.yaml#/AuditEventList" }
     ImportPreviewRow: { $ref: "./schemas.yaml#/ImportPreviewRow" }
     ImportPreviewBatch: { $ref: "./schemas.yaml#/ImportPreviewBatch" }
+    ImportAccountPlanRequest: { $ref: "./schemas.yaml#/ImportAccountPlanRequest" }
+    ImportAccountPlan: { $ref: "./schemas.yaml#/ImportAccountPlan" }
     ImportApplyRequest: { $ref: "./schemas.yaml#/ImportApplyRequest" }
     ImportApplyResponse: { $ref: "./schemas.yaml#/ImportApplyResponse" }
 paths:
   /health: { $ref: "./paths/system.yaml#/~1health" }
   /runtime-config: { $ref: "./paths/system.yaml#/~1runtime-config" }
+  /books/{bookID}/report: { $ref: "./paths/report.yaml#/~1books~1{bookID}~1report" }
   /ledger/summary: { $ref: "./paths/ledger.yaml#/~1ledger~1summary" }
   /exchange-rates: { $ref: "./paths/ledger.yaml#/~1exchange-rates" }
   /auth/register: { $ref: "./paths/system.yaml#/~1auth~1register" }
@@ -193,6 +213,10 @@ paths:
     { $ref: "./paths/ledger.yaml#/~1books~1{bookID}~1members" }
   /books/{bookID}/members/{userID}:
     { $ref: "./paths/ledger.yaml#/~1books~1{bookID}~1members~1{userID}" }
+  /books/{bookID}/subjects:
+    { $ref: "./paths/ledger.yaml#/~1books~1{bookID}~1subjects" }
+  /books/{bookID}/subjects/{subjectID}:
+    { $ref: "./paths/ledger.yaml#/~1books~1{bookID}~1subjects~1{subjectID}" }
   /books/{bookID}/ledger/summary:
     { $ref: "./paths/ledger.yaml#/~1books~1{bookID}~1ledger~1summary" }
   /accounts/groups: { $ref: "./paths/ledger.yaml#/~1accounts~1groups" }
@@ -200,20 +224,33 @@ paths:
     { $ref: "./paths/ledger.yaml#/~1accounts~1groups~1{groupID}" }
   /accounts/balances: { $ref: "./paths/ledger.yaml#/~1accounts~1balances" }
   /accounts: { $ref: "./paths/ledger.yaml#/~1accounts" }
+  /accounts/{accountID}: { $ref: "./paths/ledger.yaml#/~1accounts~1{accountID}" }
+  /accounts/{accountID}/currencies:
+    { $ref: "./paths/ledger.yaml#/~1accounts~1{accountID}~1currencies" }
+  /books/{bookID}/categories/{categoryID}/account-usage:
+    { $ref: "./paths/ledger.yaml#/~1books~1{bookID}~1categories~1{categoryID}~1account-usage" }
   /accounts/{accountID}/shares/{bookID}:
     {
       $ref: "./paths/ledger.yaml#/~1accounts~1{accountID}~1shares~1{bookID}",
     }
+  /books/{bookID}/category-shortcuts:
+    { $ref: "./paths/ledger.yaml#/~1books~1{bookID}~1category-shortcuts" }
   /books/{bookID}/categories:
     { $ref: "./paths/ledger.yaml#/~1books~1{bookID}~1categories" }
   /books/{bookID}/categories/{categoryID}:
     { $ref: "./paths/ledger.yaml#/~1books~1{bookID}~1categories~1{categoryID}" }
+  /books/{bookID}/account-history:
+    { $ref: "./paths/ledger.yaml#/~1books~1{bookID}~1account-history" }
+  /books/{bookID}/entry-feed:
+    { $ref: "./paths/ledger.yaml#/~1books~1{bookID}~1entry-feed" }
   /books/{bookID}/entries:
     { $ref: "./paths/ledger.yaml#/~1books~1{bookID}~1entries" }
   /books/{bookID}/entries/{entryID}:
     { $ref: "./paths/ledger.yaml#/~1books~1{bookID}~1entries~1{entryID}" }
   /imports/wacai/preview:
     { $ref: "./paths/ledger.yaml#/~1imports~1wacai~1preview" }
+  /books/{bookID}/imports/{batchID}/account-plan:
+    { $ref: "./paths/ledger.yaml#/~1books~1{bookID}~1imports~1{batchID}~1account-plan" }
   /books/{bookID}/imports/{batchID}/apply:
     {
       $ref: "./paths/ledger.yaml#/~1books~1{bookID}~1imports~1{batchID}~1apply",

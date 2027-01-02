@@ -8,10 +8,10 @@
   place-items: center;
   min-height: 150px;
   padding: 22px 18px;
-  border: 1px dashed var(--tone-74-0p055-190);
+  border: 1px dashed var(--border-strong);
   border-radius: 12px;
-  background: var(--tone-99-0p006-180);
-  color: var(--tone-26-0p04-230);
+  background: var(--surface-raised);
+  color: var(--ink);
   text-align: center;
   cursor: pointer;
 }
@@ -25,26 +25,26 @@
 }
 
 .mobileImportDrop svg {
-  color: var(--tone-57-0p11-190);
+  color: var(--accent);
 }
 
 .mobileImportDrop strong {
   font-size: 1rem;
-  font-weight: 890;
+  font-weight: var(--font-weight-semibold);
   overflow-wrap: anywhere;
 }
 
 .mobileImportDrop span,
 .mobileImportEmpty span,
 .mobileImportRows small {
-  color: var(--tone-61-0p026-230);
+  color: var(--ink-muted);
   font-size: 0.84rem;
-  font-weight: 760;
+  font-weight: var(--font-weight-medium);
 }
 
 .mobileImportDropReady {
-  border-color: var(--tone-64-0p12-165);
-  background: var(--tone-96-0p024-165);
+  border-color: var(--selection-border);
+  background: var(--selection);
 }
 
 .mobileImportActions {
@@ -63,7 +63,7 @@
   background: var(--tone-95-0p032-165);
   color: var(--tone-34-0p09-160);
   font-size: 0.86rem;
-  font-weight: 830;
+  font-weight: var(--font-weight-semibold);
 }
 
 .mobileImportMessageError {
@@ -89,24 +89,25 @@
 .mobileImportMetrics,
 .mobileImportDetected,
 .mobileImportDestination,
-.mobileImportMemberMappings {
+.mobileImportSubjectMappings {
   display: grid;
   gap: 8px;
-  padding: 12px;
-  border-radius: 12px;
-  background: var(--tone-100-0-0);
+  padding: var(--space-4);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface-raised);
 }
 
 .mobileImportDestination {
   gap: 10px;
 }
 
-.mobileImportMemberMappings {
+.mobileImportSubjectMappings {
   gap: 10px;
 }
 
 .mobileImportMetrics {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 
 .mobileImportMetrics div,
@@ -118,17 +119,17 @@
 
 .mobileImportMetrics span,
 .mobileImportDetected span {
-  color: var(--tone-58-0p025-230);
+  color: var(--ink-muted);
   font-size: 0.72rem;
-  font-weight: 860;
+  font-weight: var(--font-weight-semibold);
   text-transform: uppercase;
 }
 
 .mobileImportMetrics strong,
 .mobileImportDetected strong {
-  color: var(--tone-22-0p034-235);
+  color: var(--ink);
   font-size: 0.95rem;
-  font-weight: 860;
+  font-weight: var(--font-weight-semibold);
   overflow-wrap: anywhere;
 }
 
@@ -141,23 +142,23 @@
 }
 
 .mobileImportSectionHeader span {
-  color: var(--tone-22-0p034-235);
+  color: var(--ink);
   font-size: 0.96rem;
-  font-weight: 880;
+  font-weight: var(--font-weight-semibold);
 }
 
 .mobileImportSectionHeader strong {
-  color: var(--tone-56-0p095-165);
+  color: var(--accent);
   font-size: 0.78rem;
-  font-weight: 860;
+  font-weight: var(--font-weight-semibold);
   white-space: nowrap;
 }
 
-.mobileImportMemberMappings p {
+.mobileImportSubjectMappings p {
   margin: 0;
-  color: var(--tone-48-0p03-230);
+  color: var(--ink-muted);
   font-size: 0.82rem;
-  font-weight: 720;
+  font-weight: var(--font-weight-regular);
 }
 
 .mobileImportDestination label,
@@ -169,28 +170,28 @@
 
 .mobileImportDestination label > span,
 .mobileImportCreateBook label > span {
-  color: var(--tone-58-0p025-230);
+  color: var(--ink-muted);
   font-size: 0.72rem;
-  font-weight: 860;
+  font-weight: var(--font-weight-semibold);
   text-transform: uppercase;
 }
 
-.mobileImportDestination select,
+.mobileImportDestination .searchSelect,
 .mobileImportCreateBook input {
   width: 100%;
   min-width: 0;
-  height: 38px;
+  min-height: var(--tap-target);
   padding: 0 10px;
-  border: 1px solid var(--tone-88-0p013-220);
+  border: 1px solid var(--border-strong);
   border-radius: 8px;
-  background: var(--tone-98-0p004-220);
-  color: var(--tone-22-0p034-235);
+  background: var(--surface-raised);
+  color: var(--ink);
   font: inherit;
   font-size: 0.88rem;
-  font-weight: 760;
+  font-weight: var(--font-weight-medium);
 }
 
-.mobileImportDestination select:focus,
+.mobileImportDestination .searchSelect:focus,
 .mobileImportCreateBook input:focus {
   border-color: var(--tone-61-0p11-170);
   outline: 3px solid var(--tone-88-0p05-170);
@@ -210,44 +211,36 @@
 
 .mobileImportMappingRow {
   display: grid;
-  grid-template-columns: minmax(88px, 0.38fr) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr);
   gap: 6px 10px;
   align-items: center;
   min-width: 0;
 }
 
 .mobileImportMappingRow span {
-  color: var(--tone-30-0p04-235);
+  color: var(--ink);
   font-size: 0.86rem;
-  font-weight: 840;
+  font-weight: var(--font-weight-medium);
   overflow-wrap: anywhere;
 }
 
-.mobileImportMappingRow input {
+.mobileImportMappingRow .searchSelect {
   width: 100%;
   min-width: 0;
-  height: 38px;
+  min-height: var(--tap-target);
   padding: 0 10px;
-  border: 1px solid var(--tone-88-0p013-220);
+  border: 1px solid var(--border-strong);
   border-radius: 8px;
-  background: var(--tone-98-0p004-220);
-  color: var(--tone-22-0p034-235);
+  background: var(--surface-raised);
+  color: var(--ink);
   font: inherit;
   font-size: 0.88rem;
-  font-weight: 720;
+  font-weight: var(--font-weight-regular);
 }
 
-.mobileImportMappingRow input:focus {
+.mobileImportMappingRow .searchSelect:focus {
   border-color: var(--tone-61-0p11-170);
   outline: 3px solid var(--tone-88-0p05-170);
-}
-
-.mobileImportMappingRow small {
-  grid-column: 2;
-  color: var(--tone-56-0p04-220);
-  font-size: 0.75rem;
-  font-weight: 720;
-  overflow-wrap: anywhere;
 }
 
 .mobileImportEmpty {
@@ -257,7 +250,7 @@
   justify-content: center;
   min-height: 80px;
   border-radius: 12px;
-  background: var(--tone-100-0-0);
+  background: var(--surface-raised);
 }
 
 .mobileImportRows {
@@ -266,7 +259,7 @@
   margin: 0;
   list-style: none;
   border-radius: 12px;
-  background: var(--tone-100-0-0);
+  background: var(--surface-raised);
 }
 
 .mobileImportRows li {
@@ -290,19 +283,19 @@
 }
 
 .mobileImportRows span {
-  color: var(--tone-62-0p025-230);
+  color: var(--ink-muted);
   font-size: 0.76rem;
   font-weight: 810;
 }
 
 .mobileImportRows strong {
-  color: var(--tone-23-0p034-235);
+  color: var(--ink);
   font-size: 0.98rem;
   overflow-wrap: anywhere;
 }
 
 .mobileImportRows b {
-  color: var(--tone-20-0p035-235);
+  color: var(--ink);
   font-size: 0.94rem;
   font-weight: 870;
   white-space: nowrap;
@@ -315,9 +308,9 @@
 .mobileImportRows p {
   grid-column: 1 / -1;
   margin: 0;
-  color: var(--tone-46-0p03-230);
+  color: var(--ink-muted);
   font-size: 0.8rem;
-  font-weight: 760;
+  font-weight: var(--font-weight-medium);
   overflow-wrap: anywhere;
 }
 
@@ -326,12 +319,7 @@
    concurrently; a fuller two-pane config/review split is a follow-up once that
    settles. All rules target leaf blocks with a stable structure. */
 @media (min-width: 1024px) {
-  /* Four metrics fit one row instead of a 2x2 block. */
-  .mobileImportMetrics {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-  }
-
-  /* Member mappings pack two-up instead of a long single-column stack. */
+  /* Subject mappings pack two-up instead of a long single-column stack. */
   .mobileImportMappingRows {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 8px 16px;
@@ -343,9 +331,9 @@
     max-width: 520px;
   }
 
-  .mobileImportDestination select,
+  .mobileImportDestination .searchSelect,
   .mobileImportCreateBook input,
-  .mobileImportMappingRow input {
+  .mobileImportMappingRow .searchSelect {
     max-width: 420px;
   }
 
@@ -353,4 +341,460 @@
   .mobileImportRows b {
     font-variant-numeric: tabular-nums;
   }
+}
+
+.importReviewChecklist {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+  padding: var(--space-4);
+  border: 1px solid var(--border-strong);
+  border-inline-start: 3px solid var(--accent);
+  border-radius: var(--radius-md);
+  background: var(--surface-raised);
+  color: var(--ink);
+  scroll-margin-block-start: 12px;
+}
+
+.importChecklistHeading {
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr);
+  gap: 8px;
+  align-items: start;
+}
+
+.importChecklistHeading svg {
+  color: var(--accent);
+}
+
+.importReviewChecklist h2 {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: var(--font-weight-bold);
+}
+
+.importReviewChecklist p {
+  margin: 0;
+  color: var(--ink-muted);
+  font-size: var(--font-size-sm);
+}
+
+.importReviewChecklist ul {
+  display: grid;
+  gap: 6px;
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+
+.importReviewChecklist li button {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 16px;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: var(--tap-target);
+  padding: 6px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--ink);
+  text-align: start;
+  cursor: pointer;
+}
+
+.importReviewChecklist li button:not(:disabled, [aria-disabled='true']):hover {
+  border-color: var(--accent);
+  background: var(--selection);
+}
+
+.importReviewChecklist li button svg {
+  color: var(--accent);
+}
+
+/* Import review is a vertical workflow: summaries first, then actionable cards.
+   Never fit a long diagnostic list and remediation controls into a flex message. */
+.importReviewSection,
+.importDisclosure {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+  padding: var(--space-4);
+  background: var(--surface-raised);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  scroll-margin-block-start: 12px;
+}
+
+.importReviewSectionHeader {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+}
+
+.importReviewSection h3,
+.importReviewSection p,
+.importDisclosure p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.importReviewSection h3 {
+  font-size: 1rem;
+  color: var(--ink);
+}
+
+.importReviewSectionHeader > strong {
+  font-variant-numeric: tabular-nums;
+  color: var(--accent);
+}
+
+.importReviewSection p {
+  color: var(--ink-muted);
+  font-size: 0.875rem;
+}
+
+.importReviewCounts {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  margin: 0;
+}
+
+.importReviewCounts > div {
+  display: grid;
+  grid-template-rows: 1fr auto;
+  gap: 4px;
+  min-width: 0;
+  padding: 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+}
+
+.importReviewCounts dt {
+  font-size: 0.75rem;
+  color: var(--ink-muted);
+  text-transform: none;
+  overflow-wrap: normal;
+  word-break: normal;
+}
+
+.importReviewCounts dd {
+  margin: 0;
+  color: var(--ink);
+  font-size: 1.125rem;
+  font-weight: var(--font-weight-bold);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.importDisclosure > summary,
+.importIssueGroup > summary {
+  cursor: pointer;
+  min-height: var(--tap-target);
+  color: var(--ink);
+  font-weight: var(--font-weight-semibold);
+  padding-block: 8px;
+  overflow-wrap: anywhere;
+}
+
+.importDisclosure > :not(summary) {
+  margin-top: 12px;
+}
+
+.importReviewSection .importDisclosure {
+  padding: 8px 12px;
+  background: var(--surface);
+}
+
+.mobileImportMappingGroup,
+.importIssueGroup {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+  padding: 12px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+}
+
+.mobileImportMappingGroup label,
+.importReviewFieldGrid {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  color: var(--ink);
+  font-size: 0.875rem;
+}
+
+.mobileImportMappingGroup label > span {
+  color: var(--ink-muted);
+}
+
+.mobileImportMappingGroup .searchSelect,
+.mobileImportMappingGroup input:not([type='checkbox']) {
+  width: 100%;
+  min-width: 0;
+  min-height: var(--tap-target);
+  padding: 0 10px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--surface-raised);
+  color: var(--ink);
+  font: inherit;
+}
+
+.mobileImportMappingGroup input[type='checkbox'] {
+  accent-color: var(--accent);
+  width: 18px;
+  height: 18px;
+  margin: 0;
+}
+
+.mobileImportMappingGroup label.importReviewCheckbox {
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr);
+  align-items: center;
+  min-height: var(--tap-target);
+}
+
+.importTransferLegs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.importTransferLegs > div {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+  padding: 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  overflow-wrap: anywhere;
+}
+
+.importTransferLegs small,
+.importIssueRows small {
+  color: var(--ink-muted);
+}
+
+.importTransferLegs b,
+.importIssueRows b {
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.importReviewPagination {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  gap: 8px;
+  align-items: center;
+}
+
+.importReviewPagination button {
+  min-width: 0;
+  white-space: normal;
+}
+
+.importIssueGroup summary span {
+  margin-inline-start: 10px;
+  color: var(--accent);
+  font-variant-numeric: tabular-nums;
+}
+
+.importIssueRows {
+  list-style: none;
+  display: grid;
+  margin: 0;
+  padding: 0;
+}
+
+.importIssueRows li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, auto);
+  gap: 8px;
+  padding: 10px 0;
+  border-block-start: 1px solid var(--border);
+  align-items: center;
+  overflow-wrap: anywhere;
+}
+
+.importIssueRows li > div {
+  min-width: 0;
+  display: grid;
+  gap: 3px;
+}
+
+@media (min-width: 720px) {
+  .importReviewFieldGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .mobileImportMappingGroup > button {
+    justify-self: start;
+  }
+}
+
+.importAutomaticSummary {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+  padding: 8px 0;
+  color: var(--ink-muted);
+  border-top: 1px solid var(--border);
+  font-size: 0.82rem;
+}
+
+.importAutomaticSummary > span {
+  font-weight: var(--font-weight-semibold);
+  color: var(--ink);
+}
+
+.importAutomaticSummary ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+}
+
+.importAutomaticSummary li strong {
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.mobileImportDropCompact {
+  grid-template-columns: 20px minmax(0, 1fr);
+  place-items: center start;
+  gap: 4px 10px;
+  min-height: 0;
+  padding: 10px 12px;
+  border-style: solid;
+  text-align: start;
+}
+
+.mobileImportDropCompact svg {
+  grid-row: 1 / 3;
+}
+
+.mobileImportDropCompact strong {
+  font-size: 0.9rem;
+}
+
+.mobileImportDropCompact span {
+  grid-column: 2;
+}
+
+.importNewBookDisclosure {
+  max-width: 520px;
+  min-width: 0;
+}
+
+.importNewBookDisclosure summary {
+  cursor: pointer;
+  min-height: var(--tap-target);
+  padding-block: 8px;
+  font-weight: var(--font-weight-semibold);
+  color: var(--ink);
+}
+
+.importNewBookDisclosure p {
+  margin: 0 0 10px;
+  color: var(--ink-muted);
+  overflow-wrap: anywhere;
+}
+
+.importNewBookDisclosure .mobileImportCreateBook {
+  max-width: 520px;
+}
+
+#import-amounts > button {
+  justify-self: start;
+}
+
+.importSubjectLink {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  align-items: end;
+}
+
+.importSubjectLink label {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+
+.importSubjectLink input,
+.importSubjectLink button {
+  min-height: var(--tap-target);
+  min-width: 0;
+  width: 100%;
+  padding: 0 10px;
+  border: 1px solid var(--border-strong);
+  border-radius: 8px;
+  background: var(--surface-raised);
+  color: var(--ink);
+  font: inherit;
+}
+
+.importSubjectLink p {
+  margin: 0;
+  font-size: 0.86rem;
+}
+
+.importSubjectLinked {
+  margin: 0;
+  color: var(--ink);
+  font-size: 0.86rem;
+}
+
+.importAccountReviewGroup {
+  border: 1px solid var(--border);
+  padding: var(--space-3);
+  border-radius: var(--radius-sm);
+}
+
+.importAccountReviewGroup[data-blocking='true'],
+.importReviewChecklist[data-blocking='true'] {
+  border-inline-start: 4px solid var(--warning);
+}
+
+.importAccountReviewGroup header,
+.importAccountReviewRow > div:first-child {
+  display: grid;
+  gap: var(--space-1);
+  overflow-wrap: anywhere;
+}
+
+.importRequiredMarker {
+  font-weight: var(--font-weight-semibold);
+}
+
+.importUnassignedExplanation {
+  color: var(--ink-muted);
+}
+
+.importAccountReviewRow {
+  display: grid;
+  gap: var(--space-2);
+  padding-block: var(--space-3);
+  border-block-end: 1px solid var(--border);
+}
+
+.importAccountReviewPagination {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.importUnknownValue {
+  color: var(--flow-negative);
+  font-weight: var(--font-weight-bold);
+}
+
+.importIssueGroup summary[data-import-required='true'] {
+  border-inline-start: 3px solid var(--warning);
 }

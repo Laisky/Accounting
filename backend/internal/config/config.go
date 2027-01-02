@@ -156,6 +156,7 @@ type ShutdownConfig struct {
 
 // TelemetryConfig contains OpenTelemetry tracing exporter settings.
 type TelemetryConfig struct {
+	SentryDSN                                     string // optional project-specific ingest DSN; never log or expose to clients
 	PrivateEdge                                   bool
 	EdgeTrace                                     bool
 	EdgeURL, EdgeHost, EdgeEnvironment, EdgeToken string
@@ -281,6 +282,7 @@ func LoadFromEnv() (Config, error) {
 			Timeout: loader.readDuration("ACCOUNTING_SHUTDOWN_TIMEOUT", 10*time.Second),
 		},
 		Telemetry: TelemetryConfig{
+			SentryDSN:       loader.readString("ACCOUNTING_SENTRY_DSN", ""),
 			PrivateEdge:     os.Getenv("APP_LOG_OTLP_ENDPOINT") != "",
 			EdgeTrace:       loader.readBool("APP_TRACE_OTLP_ENABLED", false),
 			EdgeURL:         os.Getenv("APP_LOG_OTLP_ENDPOINT"),
@@ -307,6 +309,9 @@ func LoadFromEnv() (Config, error) {
 // Validate receives a complete config and returns an error when cross-field settings are invalid.
 func (cfg Config) Validate() error {
 	var errs []error
+	if err := ValidateSentryDSN(cfg.Telemetry.SentryDSN); err != nil {
+		errs = append(errs, err)
+	}
 	driver := strings.ToLower(strings.TrimSpace(cfg.Persistence.Driver))
 	switch driver {
 	case "", "memory", "postgres", "postgresql", "sqlite":

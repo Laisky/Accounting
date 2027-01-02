@@ -5,6 +5,10 @@ export type PageQuery = {
 
 export type EntryQuery = PageQuery & {
   accountId?: string;
+  categoryId?: string;
+  subjectId?: string;
+  merchant?: string;
+  tag?: string;
   query?: string;
   revision?: number;
 };
@@ -27,15 +31,12 @@ export const queryKeys = {
     detail: (bookId: string) => ['books', 'detail', bookId] as const,
     list: (page: PageQuery = {}) => ['books', 'list', page] as const,
     members: (bookId: string, page: PageQuery = {}) => ['books', bookId, 'members', page] as const,
+    subjects: (bookId: string) => ['books', bookId, 'subjects'] as const,
   },
   categories: {
     list: (bookId: string, page: PageQuery = {}) => ['books', bookId, 'categories', page] as const,
   },
   entries: {
-    // all is the single canonical full-ledger query for a book. Reports, search,
-    // account-detail, and entry-detail all read from this one cache entry and filter
-    // client-side, so a book never triggers more than one full-ledger download.
-    all: (bookId: string) => ['books', bookId, 'entries', 'all'] as const,
     detail: (bookId: string, entryId: string, revision = 0) => ['books', bookId, 'entries', entryId, revision] as const,
     list: (bookId: string, filters: EntryQuery = {}) => ['books', bookId, 'entries', filters] as const,
     // recent is the light first-page query that feeds the home and record views.

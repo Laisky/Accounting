@@ -1,6 +1,10 @@
 {
   "common": {
+    "selectOption": "Seleccionar opción",
+    "filterOptions": "Filtrar opciones",
+    "noMatchingOptions": "No hay opciones coincidentes.",
     "accessEyebrow": "Acceso a Contabilidad",
+    "brand": "Accounting",
     "amount": "Importe",
     "balance": "Saldo actual",
     "baseCurrency": "Moneda base",
@@ -31,7 +35,35 @@
       "entryPosted": "Movimiento registrado."
     },
     "total": "Total",
+    "dismissNotification": "Cerrar notificación",
     "undo": "Deshacer",
-    "cancel": "Cancelar"
+    "cancel": "Cancelar",
+    "actionHints": {
+      "expand": "Expandir {{name}}",
+      "collapse": "Contraer {{name}}",
+      "select": "Seleccionar {{name}}",
+      "show": "Mostrar {{name}}",
+      "hide": "Ocultar {{name}}",
+      "currencyBalance": "Mostrar saldo en {{currency}}",
+      "add": "Sumar",
+      "subtract": "Restar",
+      "multiply": "Multiplicar",
+      "divide": "Dividir",
+      "decimal": "Separador decimal"
+    },
+    "notifications": {
+      "title": "Notificaciones",
+      "inbox": "Bandeja",
+      "history": "Historial",
+      "clear": "Borrar todo",
+      "empty": "No hay notificaciones nuevas.",
+      "emptyHistory": "No hay notificaciones descartadas.",
+      "success": "Éxito",
+      "error": "Error",
+      "warning": "Advertencia",
+      "close": "Cerrar",
+      "unread": "{{count}} notificaciones sin leer"
+    },
+    "optionUnavailable": "Opción no disponible"
   }
 }

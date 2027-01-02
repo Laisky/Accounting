@@ -3,6 +3,8 @@ package httpserver
 import (
 	"context"
 	"encoding/json"
+	"errors"
+	"io"
 	"net/http"
 	"strings"
 	"time"
@@ -93,10 +95,14 @@ func registerTelemetryRoutes(api *gin.RouterGroup, metrics *telemetry.Metrics) {
 		}
 
 		log := gmw.GetLogger(c)
-		dec := json.NewDecoder(c.Request.Body)
+		dec := json.NewDecoder(http.MaxBytesReader(c.Writer, c.Request.Body, 4096))
 		dec.DisallowUnknownFields()
 		var payload clientTelemetryPayload
 		if err := dec.Decode(&payload); err != nil {
+			respondAPIMessage(c, http.StatusBadRequest, "invalid telemetry payload")
+			return
+		}
+		if err := dec.Decode(&struct{}{}); !errors.Is(err, io.EOF) {
 			respondAPIMessage(c, http.StatusBadRequest, "invalid telemetry payload")
 			return
 		}
@@ -119,6 +125,7 @@ func registerTelemetryRoutes(api *gin.RouterGroup, metrics *telemetry.Metrics) {
 			// Error-level logs feed the existing alertpusher, so a synthetic frontend error
 			// reaches operators without any sensitive field (Phase 6 alert drill).
 			log.Error("client telemetry error", fields...)
+			c.Set(browserErrorMarker, true)
 			metrics.RecordClientError(c.Request.Context())
 		} else {
 			log.Info("client telemetry vitals", fields...)

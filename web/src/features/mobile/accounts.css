@@ -1,101 +1,387 @@
 /*
- * accounts.css — desktop responsive layer for the Accounts tab, imported by AccountsView.tsx.
- *
- * Import order & cascade safety: this file loads AFTER mobile-shell.css (which owns the base
- * .account* rules), so overrides here already win on source order. Every override that shares a
- * base selector's specificity is additionally scoped (`.tabPanel.accountPanel`, `.accountPanel
- * .child`) to raise specificity above the base rule, so the result is correct even if a bundler
- * were to reorder the two stylesheets.
- *
- * Mobile safety: below 1024px nothing here changes layout. The new left-column wrapper
- * `.accountPrimaryColumn` is `display: contents`, so at <768 (phone) and 768-1023 (rail) the
- * hero, forms, section list and Prepare button stay direct grid children of `.accountPanel`
- * exactly as in mobile-shell.css — pixel-identical to today. All desktop behaviour is gated
- * behind `@media (min-width: 1024px)` or the `appMain` container (which only exists at >=1024px).
+ * Responsive account overview. Reading order is balance, accounts, then administration.
+ * Keep the list full-width on phone and narrow content canvases; promote settings to
+ * a second column only once both surfaces have adequate room.
  */
+.accountPanel {
+  align-content: start;
+}
 
-/* Transparent below desktop: the wrapped children remain in the .accountPanel grid unchanged. */
 .accountPrimaryColumn {
-  display: contents;
+  display: grid;
+  gap: var(--panel-gap);
+  min-width: 0;
+  align-content: start;
 }
 
-/* >=1024px: split the tab into a controls column (left) and a section-card column (right). */
-@media (min-width: 1024px) {
-  .tabPanel.accountPanel {
-    display: grid;
-    grid-template-columns: minmax(340px, 0.9fr) 1.6fr;
-    gap: var(--panel-gap);
-    align-items: start;
-  }
-
-  /* Left column: hero + book/group/create forms stacked with panel spacing. */
-  .accountPanel .accountPrimaryColumn {
-    display: grid;
-    gap: var(--panel-gap);
-    align-content: start;
-  }
-
-  /* Hero stays a single card in the narrower left column; keep the decorative chip tucked
-   * into the corner (the hero already clips overflow, so it never floats outside). */
-  .accountPanel .accountHero {
-    max-width: 100%;
-  }
-
-  .accountPanel .accountHero::after {
-    right: -46px;
-    bottom: -50px;
-  }
-
-  /* Right column: tile the member + section cards on the pane's own width. auto-fill reacts
-   * to the list's rendered width intrinsically, so cards go 2-up only when the pane is wide. */
-  .accountPanel .accountSectionList {
-    grid-template-columns: repeat(auto-fill, minmax(min(320px, 100%), 1fr));
-    gap: var(--panel-gap);
-    align-items: start;
-    align-content: start;
-  }
-
-  /* Keep the Prepare-account action anchored in the controls column, below the forms. */
-  .accountPanel > .mobilePrimaryButton {
-    grid-column: 1;
-    align-self: start;
-  }
-
-  /* Align money figures with tabular digits so balances line up on desktop. */
-  .accountPanel .accountHero strong,
-  .accountPanel .accountHero footer span,
-  .accountPanel .accountSection > header strong,
-  .accountPanel .accountSection li b {
-    font-variant-numeric: tabular-nums;
-  }
+.accountFormTitle {
+  grid-column: 1 / -1;
+  margin: 0;
+  color: var(--ink);
+  font-size: var(--font-size-md);
+  font-weight: var(--font-weight-semibold);
+  line-height: 1.4;
 }
 
-/*
- * Only when the working canvas is genuinely wide (left column ~430px) do the forms pack into
- * three columns. Driven by Foundation's existing `appMain` query container, which is only
- * declared at >=1024px, so phone/rail layouts are never affected. Full-span fields
- * (Account name / Book name / submit buttons) keep their existing `grid-column: 1 / -1`.
- */
-@container appMain (min-width: 1200px) {
-  .accountPanel .accountControls,
-  .accountPanel .accountCreateForm {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
+.accountCreateForm > label:only-of-type,
+.accountCreateForm > label:last-of-type:nth-of-type(even) {
+  grid-column: 1 / -1;
 }
 
-/* Household membership controls share the existing on-light account form surface. */
+.accountListHeader {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--space-2);
+  align-items: center;
+}
+
+.accountListHeader h2 {
+  color: var(--ink);
+  font-size: var(--font-size-lg);
+  font-weight: var(--font-weight-semibold);
+}
+
+.accountPrepareButton {
+  justify-self: start;
+  min-height: var(--tap-target);
+  padding-inline: var(--space-4);
+}
+
+.accountPrepareButton[data-empty='false'] {
+  border: 1px solid var(--border-strong);
+  background: var(--surface-raised);
+  color: var(--ink);
+}
+
+.accountGroupList {
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface-raised);
+}
+
+.accountGroupList .accountSection {
+  border: 0;
+  border-radius: 0;
+}
+
+.accountGroupList .accountSection + .accountSection {
+  border-top: 1px solid var(--border);
+}
+
+.accountSection .accountCreateForm {
+  border: 0;
+  border-top: 1px solid var(--border);
+  border-radius: 0;
+}
+
 .accountSection .bookMemberActions {
   grid-column: 1 / -1;
-  padding: 0 0 12px;
-}
-
-.accountSection .bookMemberActions span {
-  color: var(--ink-on-light-muted);
+  padding: 0 0 var(--space-3);
+  border: 0;
 }
 
 .bookMemberHint {
   grid-column: 1 / -1;
-  color: var(--ink-on-light-muted);
-  font-size: 0.82rem;
   margin: 0;
+  color: var(--ink-muted);
+  font-size: var(--font-size-xs);
+  line-height: 1.4;
+}
+
+.accountSection .bookMemberHeader {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.accountHero footer span {
+  font-variant-numeric: tabular-nums;
+}
+
+@container appMain (min-width: 760px) {
+  .tabPanel.accountPanel {
+    grid-template-columns: minmax(0, 1.25fr) minmax(300px, 0.85fr);
+    align-items: start;
+  }
+
+  .accountPanel .accountHero {
+    grid-column: 1 / -1;
+    grid-template-columns: minmax(0, 1fr) minmax(200px, 0.65fr);
+    gap: var(--space-2) var(--space-8);
+    align-items: center;
+  }
+
+  .accountPanel .accountHero footer {
+    grid-column: 2;
+    grid-row: 1 / 3;
+    display: grid;
+    align-content: center;
+    gap: var(--space-3);
+    min-height: 100%;
+    padding: 0 0 0 var(--space-6);
+    border-top: 0;
+    border-left: 1px solid var(--border);
+  }
+
+  .accountPanel .accountSectionList {
+    grid-column: 1;
+    align-content: start;
+  }
+
+  .accountPanel .accountPrimaryColumn {
+    grid-column: 2;
+  }
+}
+
+@media (max-width: 360px) {
+  .accountControls,
+  .accountCreateForm {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .accountSectionHeader,
+  .accountSectionToggle {
+    gap: var(--space-1);
+  }
+}
+
+.accountBalanceNote {
+  grid-column: 1 / -1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  margin: 0;
+}
+
+.accountBalanceNote button {
+  min-height: var(--tap-target);
+  color: var(--ink);
+}
+
+.accountSectionToggle strong,
+.accountRowButton b {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  text-align: end;
+}
+
+.accountRowButton b small {
+  display: block;
+}
+
+.accountSubnav,
+.accountSettingsPane {
+  grid-column: 1 / -1;
+  min-width: 0;
+}
+
+.accountSubnav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  border-bottom: 1px solid var(--border);
+}
+
+.accountSubnav a {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--tap-target);
+  padding-inline: var(--space-3);
+  color: var(--ink-muted);
+  text-decoration: none;
+  border-bottom: 2px solid transparent;
+  font-weight: var(--font-weight-semibold);
+}
+
+.accountSubnav a[aria-current='page'] {
+  border-bottom-color: var(--accent);
+  color: var(--ink);
+}
+
+.accountSettingsPane {
+  display: grid;
+  gap: var(--panel-gap);
+  align-items: start;
+}
+
+.accountNativeBalances {
+  display: grid;
+  gap: var(--space-2);
+  justify-items: end;
+  min-width: 0;
+}
+
+.accountCurrenciesEdit {
+  grid-column: 2 / -1;
+  justify-self: end;
+  width: fit-content;
+  max-width: 100%;
+  min-height: var(--tap-target);
+  padding-inline: var(--space-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  color: var(--accent);
+  background: transparent;
+  text-align: end;
+  overflow-wrap: anywhere;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.accountDetailActions {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.accountCurrencyChoices {
+  grid-column: 1 / -1;
+  min-width: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+}
+
+.accountCurrencyChip {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding-inline: var(--space-2);
+  min-height: var(--tap-target);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+}
+
+.accountCurrencyAdd {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+}
+
+.accountCurrencyAdd button.searchSelect {
+  flex: 1 1 120px;
+  width: auto;
+}
+
+.accountCurrencyAdd button,
+.accountCurrencyChip button {
+  min-height: var(--tap-target);
+  padding-inline: var(--space-3);
+}
+
+.accountCreateForm > p {
+  grid-column: 1 / -1;
+  margin: 0;
+}
+
+@container appMain (min-width: 760px) {
+  .accountSettingsPane {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.ledgerManagementList {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  overflow-wrap: anywhere;
+}
+
+.bookMemberHeader + .bookMemberHint {
+  overflow-wrap: anywhere;
+}
+
+/* A ledger has one header and one active content panel at every viewport. */
+.accountSettingsPane.ledgerWorkspace {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.ledgerWorkspaceHeader {
+  display: grid;
+  gap: var(--space-3);
+  min-width: 0;
+  padding: var(--space-4) var(--space-4) 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface-raised);
+  overflow-wrap: anywhere;
+}
+
+.ledgerWorkspaceHeader .accountFormTitle {
+  font-size: var(--font-size-lg);
+}
+
+.ledgerWorkspaceTabs {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0;
+  border-bottom: 0;
+  min-width: 0;
+}
+
+.ledgerWorkspaceTabs a {
+  justify-content: center;
+  text-align: center;
+  padding-inline: var(--space-1);
+  overflow-wrap: anywhere;
+}
+
+.ledgerWorkspaceTabs a:focus-visible {
+  outline-offset: -2px;
+}
+
+.bookMembers > .bookMemberHint {
+  padding: var(--space-2) var(--space-4) var(--space-3);
+}
+
+.bookMembers .bookMemberActions {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-2);
+  align-items: end;
+  padding-bottom: var(--space-3);
+}
+
+.bookMembers .bookMemberActions > label {
+  grid-column: 1 / -1;
+}
+
+.bookMembers .bookMemberActions > button {
+  grid-column: auto;
+  align-self: stretch;
+  padding-inline: var(--space-2);
+}
+
+.bookMembers .bookMemberActions > button:last-child {
+  border: 1px solid var(--border-strong);
+  color: var(--ink);
+  background: var(--surface-raised);
+}
+
+.bookMemberInvite > label:first-of-type {
+  grid-column: 1 / -1;
+}
+
+.bookMembers .bookMemberInvite > label:last-of-type {
+  grid-column: auto;
+}
+
+@container appMain (min-width: 760px) {
+  .bookMembers .bookMemberActions {
+    grid-template-columns: minmax(0, 1fr) auto auto;
+  }
+
+  .bookMembers .bookMemberActions > label {
+    grid-column: auto;
+  }
+}
+
+@media (max-width: 420px) {
+  .bookMembers .bookMemberInvite {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }

@@ -1,10 +1,11 @@
-import { ArrowRight, BookOpenCheck, FileCheck2, Landmark, Route, ShieldCheck, UsersRound } from 'lucide-react';
+import { ArrowRight, FileCheck2, Landmark, Laptop, Moon, Route, ShieldCheck, Sun, UsersRound } from 'lucide-react';
 import { type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 import { useThemeContext } from '@/contexts/ThemeContext';
-import { type ThemeMode } from '@/features/mobile/mobile-workspace-utils';
+import { IconChoiceMenu } from '@/components/IconChoiceMenu';
 import { LanguageSelector } from '@/components/LanguageSelector';
+import { AccountingBrand } from '@/components/AccountingBrand';
 import { type RuntimeConfig } from '@/lib/api/runtimeConfig';
 import './landing.css';
 
@@ -26,9 +27,12 @@ export function LandingPage({ runtimeConfig }: LandingPageProps) {
   return (
     <main className="landingShell">
       <header className="landingHeader">
-        <a className="landingBrand" href="#top" aria-label={t('landing.header.brandAria')}>
-          <BookOpenCheck size={24} aria-hidden="true" />
-          <span>{t('landing.header.brand')}</span>
+        <a
+          className="landingBrand"
+          href="#top"
+          aria-label={t('landing.header.brandAria', { brand: t('common.brand') })}
+        >
+          <AccountingBrand />
         </a>
         <nav className="landingNav" aria-label={t('landing.header.navLabel')}>
           <a href="#workflows">{t('landing.header.workflows')}</a>
@@ -36,17 +40,19 @@ export function LandingPage({ runtimeConfig }: LandingPageProps) {
           <a href="#model">{t('landing.header.model')}</a>
         </nav>
         <div className="landingActions">
-          <LanguageSelector className="landingLanguage" />
-          <select
+          <LanguageSelector className="landingLanguage" compact />
+          <IconChoiceMenu
             className="landingTheme"
-            aria-label={t('mobile.menu.theme')}
+            label={t('mobile.menu.theme')}
+            icon={{ system: Laptop, light: Sun, dark: Moon }[themeMode]}
             value={themeMode}
-            onChange={(event) => setThemeMode(event.target.value as ThemeMode)}
-          >
-            <option value="system">{t('mobile.menu.themeSystem')}</option>
-            <option value="light">{t('mobile.menu.themeLight')}</option>
-            <option value="dark">{t('mobile.menu.themeDark')}</option>
-          </select>
+            choices={[
+              { value: 'system', label: t('mobile.menu.themeSystem'), icon: Laptop },
+              { value: 'light', label: t('mobile.menu.themeLight'), icon: Sun },
+              { value: 'dark', label: t('mobile.menu.themeDark'), icon: Moon },
+            ]}
+            onChange={setThemeMode}
+          />
           <AuthLink href={signInHref} className="landingSignIn">
             {t('landing.header.signIn')}
           </AuthLink>

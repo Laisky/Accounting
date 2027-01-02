@@ -5,6 +5,7 @@ import (
 	stderrors "errors"
 	"io"
 	"net/http"
+	"slices"
 	"strconv"
 	"time"
 
@@ -168,8 +169,10 @@ func registerRoutes(router *gin.Engine, cfg config.Config, ledgerService *ledger
 	})
 
 	registerBookRoutes(api, ledgerService, auditService)
+	registerReportRoutes(api, ledgerService)
+	registerBookSubjectRoutes(api, ledgerService, authService, auditService)
 	registerAccountCategoryRoutes(api, ledgerService, auditService)
-	registerImportRoutes(api, importService, ledgerService, authService, auditService)
+	registerImportRoutes(api, importService, ledgerService, auditService)
 	registerAuditRoutes(api, cfg, auditService)
 	registerUserRoutes(api, authService, auditService)
 
@@ -210,6 +213,36 @@ func registerRoutes(router *gin.Engine, cfg config.Config, ledgerService *ledger
 		c.JSON(http.StatusOK, summary)
 	})
 
+	api.GET("/books/:bookID/entry-feed", RequireSession(), func(c *gin.Context) {
+		actor, ok := auth.ActorFromContext(c.Request.Context())
+		if !ok {
+			respondAPIMessage(c, http.StatusUnauthorized, "authentication required")
+			return
+		}
+		for key, values := range c.Request.URL.Query() {
+			if (key != "cursor" && key != "page_size") || len(values) != 1 {
+				respondAPIMessage(c, http.StatusBadRequest, "invalid query filter")
+				return
+			}
+		}
+		pageSize := 20
+		if raw := c.Query("page_size"); raw != "" {
+			value, err := strconv.Atoi(raw)
+			if err != nil || value < 1 || value > 100 {
+				respondAPIMessage(c, http.StatusBadRequest, "invalid page_size")
+				return
+			}
+			pageSize = value
+		}
+		result, err := ledgerService.ListEntryFeed(c.Request.Context(), ledger.Actor{UserID: actor.UserID}, c.Param("bookID"), c.Query("cursor"), pageSize)
+		if err != nil {
+			respondLedgerError(c, gmw.GetLogger(c), err)
+			return
+		}
+		redactForeignEntrySources(result.Entries, actor.UserID)
+		c.JSON(http.StatusOK, result)
+	})
+
 	api.GET("/books/:bookID/entries", RequireSession(), func(c *gin.Context) {
 		log := gmw.GetLogger(c)
 
@@ -220,16 +253,35 @@ func registerRoutes(router *gin.Engine, cfg config.Config, ledgerService *ledger
 			return
 		}
 
-		pagination, ok := parseEntryPagination(c)
+		pagination, ok := parseEntryPagination(c, "occurred_from", "occurred_before", "query", "account_id", "category_id", "subject_id", "merchant", "tag")
 		if !ok {
 			return
 		}
 
+		var occurredFrom, occurredBefore time.Time
+		for key, dest := range map[string]*time.Time{"occurred_from": &occurredFrom, "occurred_before": &occurredBefore} {
+			if value := c.Query(key); value != "" {
+				parsed, err := time.Parse(time.RFC3339, value)
+				if err != nil {
+					respondAPIMessage(c, http.StatusBadRequest, "invalid entry time range")
+					return
+				}
+				*dest = parsed.UTC()
+			}
+		}
 		list, err := ledgerService.ListEntries(c.Request.Context(), ledger.ListEntriesRequest{
-			Actor:    ledger.Actor{UserID: actor.UserID},
-			BookID:   c.Param("bookID"),
-			Page:     pagination.Page,
-			PageSize: pagination.PageSize,
+			Actor:          ledger.Actor{UserID: actor.UserID},
+			BookID:         c.Param("bookID"),
+			Page:           pagination.Page,
+			PageSize:       pagination.PageSize,
+			OccurredFrom:   occurredFrom,
+			OccurredBefore: occurredBefore,
+			Query:          c.Query("query"),
+			AccountID:      c.Query("account_id"),
+			CategoryID:     c.Query("category_id"),
+			SubjectID:      c.Query("subject_id"),
+			Merchant:       c.Query("merchant"),
+			Tag:            c.Query("tag"),
 		})
 		if err != nil {
 			respondLedgerError(c, log, err)
@@ -237,6 +289,7 @@ func registerRoutes(router *gin.Engine, cfg config.Config, ledgerService *ledger
 		}
 
 		log.Debug("book entries requested", zap.String("book_id", c.Param("bookID")))
+		redactForeignEntrySources(list.Entries, actor.UserID)
 		c.JSON(http.StatusOK, list)
 	})
 
@@ -263,14 +316,17 @@ func registerRoutes(router *gin.Engine, cfg config.Config, ledgerService *ledger
 		entry, err := ledgerService.CreateEntry(c.Request.Context(), ledger.CreateEntryRequest{
 			Actor:                 ledger.Actor{UserID: actor.UserID},
 			BookID:                c.Param("bookID"),
+			SubjectID:             request.SubjectID,
 			Type:                  ledger.EntryType(request.Type),
 			AccountID:             request.AccountID,
 			DestinationAccountID:  request.DestinationAccountID,
 			CategoryID:            request.CategoryID,
 			AmountCents:           request.AmountCents,
 			TransactionCurrency:   request.TransactionCurrency,
+			AccountCurrency:       request.AccountCurrency,
 			BookReportingCurrency: request.BookReportingCurrency,
 			ExchangeRate:          request.ExchangeRate,
+			TransferLegs:          request.TransferLegs,
 			OccurredAt:            occurredAt,
 			Note:                  request.Note,
 			Merchant:              request.Merchant,
@@ -294,6 +350,47 @@ func registerRoutes(router *gin.Engine, cfg config.Config, ledgerService *ledger
 			},
 		})
 		c.JSON(http.StatusCreated, entry)
+	})
+
+	api.GET("/books/:bookID/account-history", RequireSession(), func(c *gin.Context) {
+		actor, ok := auth.ActorFromContext(c.Request.Context())
+		if !ok {
+			respondAPIMessage(c, http.StatusUnauthorized, "authentication required")
+			return
+		}
+		monthPage, err := strconv.Atoi(c.DefaultQuery("month_page", "1"))
+		if err != nil {
+			respondAPIMessage(c, http.StatusBadRequest, "invalid month page")
+			return
+		}
+		rowPage, err := strconv.Atoi(c.DefaultQuery("row_page", "1"))
+		if err != nil {
+			respondAPIMessage(c, http.StatusBadRequest, "invalid row page")
+			return
+		}
+		result, err := ledgerService.AccountHistory(c.Request.Context(), ledger.AccountHistoryRequest{Actor: ledger.Actor{UserID: actor.UserID}, BookID: c.Param("bookID"), AccountID: c.Query("account_id"), Currency: c.Query("currency"), Month: c.Query("month"), MonthPage: monthPage, RowPage: rowPage})
+		if err != nil {
+			respondLedgerError(c, gmw.GetLogger(c), err)
+			return
+		}
+		for i := range result.Rows {
+			result.Rows[i].Entry = redactForeignEntrySource(result.Rows[i].Entry, actor.UserID)
+		}
+		c.JSON(http.StatusOK, result)
+	})
+
+	api.GET("/books/:bookID/entries/:entryID", RequireSession(), func(c *gin.Context) {
+		actor, ok := auth.ActorFromContext(c.Request.Context())
+		if !ok {
+			respondAPIMessage(c, http.StatusUnauthorized, "authentication required")
+			return
+		}
+		entry, err := ledgerService.GetEntry(c.Request.Context(), ledger.Actor{UserID: actor.UserID}, c.Param("bookID"), c.Param("entryID"))
+		if err != nil {
+			respondLedgerError(c, gmw.GetLogger(c), err)
+			return
+		}
+		c.JSON(http.StatusOK, redactForeignEntrySource(entry, actor.UserID))
 	})
 
 	api.PATCH("/books/:bookID/entries/:entryID", RequireSession(), func(c *gin.Context) {
@@ -320,13 +417,16 @@ func registerRoutes(router *gin.Engine, cfg config.Config, ledgerService *ledger
 			Actor:                ledger.Actor{UserID: actor.UserID},
 			BookID:               c.Param("bookID"),
 			EntryID:              c.Param("entryID"),
+			SubjectID:            request.SubjectID,
 			Type:                 entryTypePointer(request.Type),
 			AccountID:            request.AccountID,
 			DestinationAccountID: request.DestinationAccountID,
 			CategoryID:           request.CategoryID,
 			AmountCents:          request.AmountCents,
 			TransactionCurrency:  request.TransactionCurrency,
+			AccountCurrency:      request.AccountCurrency,
 			ExchangeRate:         request.ExchangeRate,
+			TransferLegs:         request.TransferLegs,
 			OccurredAt:           occurredAt,
 			Note:                 request.Note,
 			Merchant:             request.Merchant,
@@ -349,7 +449,7 @@ func registerRoutes(router *gin.Engine, cfg config.Config, ledgerService *ledger
 				"type":    string(entry.Type),
 			},
 		})
-		c.JSON(http.StatusOK, entry)
+		c.JSON(http.StatusOK, redactForeignEntrySource(entry, actor.UserID))
 	})
 
 	api.DELETE("/books/:bookID/entries/:entryID", RequireSession(), func(c *gin.Context) {
@@ -396,32 +496,38 @@ type entryPagination struct {
 }
 
 type entryCreateRequest struct {
-	Type                  string   `json:"type"`
-	AccountID             string   `json:"accountId"`
-	DestinationAccountID  string   `json:"destinationAccountId"`
-	CategoryID            string   `json:"categoryId"`
-	AmountCents           int64    `json:"amountCents"`
-	TransactionCurrency   string   `json:"transactionCurrency"`
-	BookReportingCurrency string   `json:"bookReportingCurrency"`
-	ExchangeRate          string   `json:"exchangeRate"`
-	OccurredAt            string   `json:"occurredAt"`
-	Note                  string   `json:"note"`
-	Merchant              string   `json:"merchant"`
-	Tags                  []string `json:"tags"`
+	SubjectID             string               `json:"subjectId"`
+	TransferLegs          *ledger.TransferLegs `json:"transferLegs"`
+	Type                  string               `json:"type"`
+	AccountID             string               `json:"accountId"`
+	DestinationAccountID  string               `json:"destinationAccountId"`
+	CategoryID            string               `json:"categoryId"`
+	AmountCents           int64                `json:"amountCents"`
+	TransactionCurrency   string               `json:"transactionCurrency"`
+	AccountCurrency       string               `json:"accountCurrency"`
+	BookReportingCurrency string               `json:"bookReportingCurrency"`
+	ExchangeRate          string               `json:"exchangeRate"`
+	OccurredAt            string               `json:"occurredAt"`
+	Note                  string               `json:"note"`
+	Merchant              string               `json:"merchant"`
+	Tags                  []string             `json:"tags"`
 }
 
 type entryUpdateRequest struct {
-	Type                 *string   `json:"type"`
-	AccountID            *string   `json:"accountId"`
-	DestinationAccountID *string   `json:"destinationAccountId"`
-	CategoryID           *string   `json:"categoryId"`
-	AmountCents          *int64    `json:"amountCents"`
-	TransactionCurrency  *string   `json:"transactionCurrency"`
-	ExchangeRate         *string   `json:"exchangeRate"`
-	OccurredAt           *string   `json:"occurredAt"`
-	Note                 *string   `json:"note"`
-	Merchant             *string   `json:"merchant"`
-	Tags                 *[]string `json:"tags"`
+	SubjectID            *string              `json:"subjectId"`
+	TransferLegs         *ledger.TransferLegs `json:"transferLegs"`
+	Type                 *string              `json:"type"`
+	AccountID            *string              `json:"accountId"`
+	DestinationAccountID *string              `json:"destinationAccountId"`
+	CategoryID           *string              `json:"categoryId"`
+	AmountCents          *int64               `json:"amountCents"`
+	TransactionCurrency  *string              `json:"transactionCurrency"`
+	AccountCurrency      *string              `json:"accountCurrency"`
+	ExchangeRate         *string              `json:"exchangeRate"`
+	OccurredAt           *string              `json:"occurredAt"`
+	Note                 *string              `json:"note"`
+	Merchant             *string              `json:"merchant"`
+	Tags                 *[]string            `json:"tags"`
 }
 
 // buildRuntimeConfigResponse receives backend config and returns public frontend settings only.
@@ -522,10 +628,10 @@ func parseLedgerSummaryFilter(c *gin.Context) (ledgerSummaryFilter, bool) {
 }
 
 // parseEntryPagination receives a Gin context and returns validated entry pagination values.
-func parseEntryPagination(c *gin.Context) (entryPagination, bool) {
+func parseEntryPagination(c *gin.Context, extraFilters ...string) (entryPagination, bool) {
 	query := c.Request.URL.Query()
 	for key := range query {
-		if key != "page" && key != "page_size" {
+		if key != "page" && key != "page_size" && !slices.Contains(extraFilters, key) {
 			respondAPIMessage(c, http.StatusBadRequest, "invalid query filter")
 			return entryPagination{}, false
 		}

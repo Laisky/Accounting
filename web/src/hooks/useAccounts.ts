@@ -6,8 +6,8 @@ import {
   fetchAccounts,
   fetchAccountBalances,
   fetchExchangeRates,
-  fetchLedgerSummary,
   updateAccountGroup,
+  updateAccountSettings,
   type Account,
   type AccountGroup,
   type AccountGroupUpdateInput,
@@ -20,7 +20,8 @@ type AccountCreateRequest = components['schemas']['AccountCreateRequest'];
 // useAccountsQuery loads the actor-owned accounts through the shared Query cache.
 export function useAccountsQuery() {
   return useQuery({
-    queryFn: fetchAccounts,
+    queryFn: ({ signal }) => fetchAccounts(signal),
+    staleTime: 5 * 60_000,
     queryKey: queryKeys.accounts.list(),
   });
 }
@@ -33,7 +34,8 @@ export function useAccountBalancesQuery() {
 // useAccountGroupsQuery loads the actor-owned account groups through the shared Query cache.
 export function useAccountGroupsQuery() {
   return useQuery({
-    queryFn: fetchAccountGroups,
+    queryFn: ({ signal }) => fetchAccountGroups(signal),
+    staleTime: 5 * 60_000,
     queryKey: queryKeys.accounts.groups(),
   });
 }
@@ -41,17 +43,10 @@ export function useAccountGroupsQuery() {
 // useExchangeRatesQuery loads USD-relative exchange rates through the shared Query cache.
 export function useExchangeRatesQuery() {
   return useQuery({
-    queryFn: fetchExchangeRates,
+    queryFn: ({ signal }) => fetchExchangeRates(signal),
     queryKey: queryKeys.exchangeRates.list(),
     staleTime: 5 * 60_000,
-  });
-}
-
-// useLedgerSummaryQuery loads the cross-book balance summary through the shared Query cache.
-export function useLedgerSummaryQuery() {
-  return useQuery({
-    queryFn: ({ signal }) => fetchLedgerSummary(signal),
-    queryKey: queryKeys.ledger.summary(),
+    refetchInterval: 6 * 60 * 60_000,
   });
 }
 
@@ -90,6 +85,25 @@ export function useUpdateAccountGroupMutation() {
       updateAccountGroup(groupId, input),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ['accounts', 'groups'] });
+    },
+  });
+}
+
+// useUpdateAccountSettingsMutation updates account settings and refreshes native balances.
+export function useUpdateAccountSettingsMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      accountId,
+      input,
+    }: {
+      accountId: string;
+      input: components['schemas']['AccountSettingsUpdateRequest'];
+    }) => updateAccountSettings(accountId, input),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['accounts'] });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.ledger.summary() });
+      void queryClient.invalidateQueries({ queryKey: ['reports'] });
     },
   });
 }

@@ -1,0 +1,22 @@
+.accountingBrand {
+  display: inline-grid;
+  grid-template-columns: 24px max-content;
+  align-items: center;
+  gap: 10px;
+  flex: 0 0 auto;
+  color: inherit;
+  font-weight: var(--font-weight-bold);
+  line-height: 1.25;
+}
+
+.accountingBrand > svg {
+  display: block;
+  width: 24px;
+  height: 24px;
+  color: var(--accent);
+}
+
+.accountingBrandLabel {
+  display: block;
+  white-space: nowrap;
+}

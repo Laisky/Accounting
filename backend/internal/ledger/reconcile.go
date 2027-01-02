@@ -20,19 +20,22 @@ type BookReconciler interface {
 	ReconcileBook(ctx context.Context, bookID string) (int, error)
 }
 
-// ReconcileBook counts journals in a book whose reporting-currency debits and credits differ
-// by more than the per-leg rounding tolerance. A balanced ledger returns 0. The query is pure
-// SQL over the postings table grouped by journal and does not touch the Entry/Summary path.
+// ReconcileBook checks each native posting against its original entry or explicit transfer leg.
+// A faithful native journal returns 0; cross-currency transfers need not balance in one synthetic currency.
 func (s *SQLRepository) ReconcileBook(ctx context.Context, bookID string) (int, error) {
 	var mismatches int
 	err := s.db.SQLDB().QueryRowContext(ctx, storage.Rebind(s.dialect, `
 		SELECT COUNT(*) FROM (
-			SELECT journal_id
-			FROM postings
-			WHERE book_id = ?
-			GROUP BY journal_id
-			HAVING ABS(SUM(CASE WHEN direction = 'debit' THEN reporting_cents ELSE -reporting_cents END)) > COUNT(*)
-		) AS imbalanced_journals`), bookID).Scan(&mismatches)
+		 SELECT j.entry_id FROM journal_entries j JOIN entries e ON e.id=j.entry_id
+		 LEFT JOIN entry_transfer_legs l ON l.entry_id=e.id LEFT JOIN postings p ON p.journal_id=j.id
+		 WHERE j.book_id=?
+		 GROUP BY j.entry_id,e.account_id,e.destination_account_id,e.type,e.amount_cents,e.transaction_currency,l.source_amount_cents,l.source_currency,l.destination_amount_cents,l.destination_currency,l.fee_treatment,l.valuation_status
+		 HAVING COUNT(p.id)<>2 OR SUM(CASE WHEN p.direction='debit' THEN 1 ELSE 0 END)<>1
+		 OR SUM(CASE WHEN p.currency<>CASE WHEN l.source_amount_cents IS NOT NULL AND p.direction='debit' THEN l.destination_currency WHEN l.source_amount_cents IS NOT NULL THEN l.source_currency ELSE e.transaction_currency END
+		 OR p.amount_cents<>CASE WHEN l.source_amount_cents IS NOT NULL AND p.direction='debit' THEN l.destination_amount_cents WHEN l.source_amount_cents IS NOT NULL THEN l.source_amount_cents ELSE e.amount_cents END
+		 OR p.account_id<>CASE WHEN e.type='transfer' AND p.direction='debit' THEN e.destination_account_id ELSE e.account_id END
+ OR p.valuation_status<>CASE WHEN l.fee_treatment='unclassified' THEN 'unknown' ELSE COALESCE(l.valuation_status,'known') END THEN 1 ELSE 0 END)>0
+		 ) AS imbalanced_journals`), bookID).Scan(&mismatches)
 	if err != nil {
 		return 0, errors.Wrap(err, "reconcile book journals")
 	}
@@ -51,7 +54,7 @@ func (s *Service) ReconcileBook(ctx context.Context, bookID string) (int, error)
 
 // StartPeriodicReconciliation launches a shutdown-aware loop that reconciles every book on the
 // given interval, logging an Error and bumping the mismatch counter whenever a journal imbalance
-// is found. It mirrors StartDailyExchangeRateUpdater: one immediate sweep, then ticker-driven
+// is found. It mirrors StartPeriodicExchangeRateUpdater: one immediate sweep, then ticker-driven
 // sweeps until ctx is cancelled. It is a no-op for stores without posting support.
 func (s *Service) StartPeriodicReconciliation(ctx context.Context, interval time.Duration) {
 	if interval <= 0 {
@@ -87,7 +90,7 @@ func (s *Service) reconcileAllBooks(ctx context.Context) {
 	books, err := s.store.Books(ctx)
 	if err != nil {
 		if log != nil {
-			log.Error("reconciliation could not list books", zap.Error(err))
+			log.Error("reconciliation could not list books", logger.StorageFailureFields(err)...)
 		}
 		return
 	}
@@ -96,7 +99,7 @@ func (s *Service) reconcileAllBooks(ctx context.Context) {
 		mismatches, err := reconciler.ReconcileBook(ctx, book.ID)
 		if err != nil {
 			if log != nil {
-				log.Error("reconciliation query failed", zap.String("book_id", book.ID), zap.Error(err))
+				log.Error("reconciliation query failed", logger.StorageFailureFields(err)...)
 			}
 			continue
 		}
@@ -104,7 +107,7 @@ func (s *Service) reconcileAllBooks(ctx context.Context) {
 			recordReconciliationMismatch(ctx, "journal_imbalance", int64(mismatches))
 			if log != nil {
 				log.Error("ledger journal imbalance detected",
-					zap.String("book_id", book.ID),
+					zap.String("error_kind", "journal_imbalance"),
 					zap.Int("mismatches", mismatches))
 			}
 		}

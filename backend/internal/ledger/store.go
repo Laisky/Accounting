@@ -3,7 +3,10 @@ package ledger
 import (
 	"context"
 	"slices"
+	"strconv"
+	"strings"
 	"sync"
+	"time"
 
 	"github.com/Laisky/errors/v2"
 )
@@ -20,12 +23,28 @@ type Store interface {
 	UpdateBookMember(ctx context.Context, member BookMember) (BookMember, error)
 	DeleteBookMember(ctx context.Context, bookID string, userID string) error
 	Member(ctx context.Context, bookID string, userID string) (BookMember, error)
+	BookSubjects(ctx context.Context, bookID string) ([]BookSubject, error)
+	BookSubject(ctx context.Context, bookID, subjectID string) (BookSubject, error)
+	CreateBookSubject(ctx context.Context, subject BookSubject) (BookSubject, error)
+	UpdateBookSubject(ctx context.Context, subject BookSubject) (BookSubject, error)
+	ResolveImportSubject(ctx context.Context, source, sourceKey, subjectID string, candidate BookSubject) (BookSubject, error)
 	Entry(ctx context.Context, bookID string, entryID string) (Entry, error)
 	Entries(ctx context.Context, bookID string) ([]Entry, error)
+	EntriesByIDs(ctx context.Context, bookID string, ids []string) ([]Entry, error)
+	VisitSummaryAmounts(ctx context.Context, bookID string, start, end time.Time, visit func(summaryAmount) error) error
+	EntriesPage(ctx context.Context, request ListEntriesRequest) (EntryList, error)
+	EntriesBefore(ctx context.Context, bookID string, before *EntryFeedPosition, limit int) ([]Entry, error)
 	CreateEntry(ctx context.Context, entry Entry) (Entry, error)
+	CreateImportedEntry(ctx context.Context, entry Entry, identity string) (Entry, error)
+	CreateImportedEntries(ctx context.Context, entries []ImportEntry) ([]ImportEntryResult, error)
+	ExistingImportKeys(ctx context.Context, bookID string, identities []string) (map[string]bool, error)
+	ExistingImportIdentityPrefixes(ctx context.Context, bookID string, prefixes []string) (map[string]bool, error)
+	ImportAccountMappings(ctx context.Context, bookID string) (map[string]string, error)
+	SaveImportAccountMappings(ctx context.Context, bookID string, mappings map[string]string) error
 	UpdateEntry(ctx context.Context, entry Entry) (Entry, error)
 	DeleteEntry(ctx context.Context, bookID string, entryID string) error
 	Categories(ctx context.Context, bookID string) ([]Category, error)
+	CategoryShortcuts(ctx context.Context, bookID string, direction CategoryDirection) ([]CategoryShortcut, error)
 	CreateCategory(ctx context.Context, category Category) (Category, error)
 	UpdateCategory(ctx context.Context, category Category) (Category, error)
 	AccountGroups(ctx context.Context) ([]AccountGroup, error)
@@ -33,6 +52,10 @@ type Store interface {
 	UpdateAccountGroup(ctx context.Context, group AccountGroup) (AccountGroup, error)
 	Accounts(ctx context.Context) ([]Account, error)
 	AccountBalances(ctx context.Context, userID string) ([]AccountBalance, error)
+	AccountHistory(ctx context.Context, request AccountHistoryRequest, account Account) (AccountHistory, error)
+	PatchAccountSettings(ctx context.Context, request AccountSettingsRequest) error
+	EnableAccountCurrencies(ctx context.Context, userID, accountID string, currencies []string) error
+	CategoryAccountUsage(ctx context.Context, userID, bookID, categoryID string) ([]AccountUsage, error)
 	CreateAccount(ctx context.Context, account Account) (Account, error)
 	UpdateAccount(ctx context.Context, account Account) (Account, error)
 	ExchangeRates(ctx context.Context) ([]ExchangeRate, error)
@@ -41,14 +64,18 @@ type Store interface {
 
 // MemoryStore keeps ledger data in process for the first architecture-shaped implementation.
 type MemoryStore struct {
-	mu         sync.RWMutex
-	books      map[string]Book
-	members    map[string]map[string]BookMember
-	entries    []Entry
-	categories []Category
-	groups     []AccountGroup
-	accounts   []Account
-	rates      []ExchangeRate
+	mu                    sync.RWMutex
+	books                 map[string]Book
+	members               map[string]map[string]BookMember
+	entries               []Entry
+	categories            []Category
+	groups                []AccountGroup
+	accounts              []Account
+	rates                 []ExchangeRate
+	importKeys            map[string]map[string]bool
+	importAccountMappings map[string]map[string]string
+	subjects              map[string]map[string]BookSubject
+	importSubjectMappings map[string]map[[2]string]string
 }
 
 // NewMemoryStore receives seed data and returns an in-memory Store implementation.
@@ -66,15 +93,33 @@ func NewMemoryStore(data SeedData) *MemoryStore {
 		members[member.BookID][member.UserID] = member
 	}
 
-	return &MemoryStore{
-		books:      books,
-		members:    members,
-		entries:    cloneEntries(data.Entries),
-		categories: cloneCategories(data.Categories),
-		groups:     slices.Clone(data.Groups),
-		accounts:   cloneAccounts(data.Accounts),
-		rates:      cloneExchangeRates(data.Rates),
+	store := &MemoryStore{
+		books:                 books,
+		members:               members,
+		entries:               cloneEntries(data.Entries),
+		categories:            cloneCategories(data.Categories),
+		groups:                slices.Clone(data.Groups),
+		accounts:              cloneAccounts(data.Accounts),
+		rates:                 cloneExchangeRates(data.Rates),
+		importKeys:            make(map[string]map[string]bool),
+		importAccountMappings: make(map[string]map[string]string),
+		subjects:              make(map[string]map[string]BookSubject),
+		importSubjectMappings: make(map[string]map[[2]string]string),
 	}
+	for _, subject := range data.Subjects {
+		store.putSubject(subject)
+	}
+	for _, book := range data.Books {
+		member := members[book.ID][book.OwnerUserID]
+		store.ensureCreatorSubject(book.ID, book.OwnerUserID, member.CreatedAt, member.UpdatedAt)
+	}
+	for i := range store.entries {
+		if store.entries[i].SubjectID == "" {
+			e := &store.entries[i]
+			e.SubjectID = store.ensureCreatorSubject(e.BookID, e.CreatorUserID, e.CreatedAt, e.UpdatedAt).ID
+		}
+	}
+	return store
 }
 
 // Snapshot returns a detached durable representation of the store.
@@ -103,7 +148,20 @@ func (s *MemoryStore) Snapshot() SeedData {
 		return cmpString(left.UserID, right.UserID)
 	})
 
+	subjects := []BookSubject{}
+	for _, byID := range s.subjects {
+		for _, subject := range byID {
+			subjects = append(subjects, subject)
+		}
+	}
+	slices.SortFunc(subjects, func(a, b BookSubject) int {
+		if c := cmpString(a.BookID, b.BookID); c != 0 {
+			return c
+		}
+		return cmpString(a.ID, b.ID)
+	})
 	return SeedData{
+		Subjects:   subjects,
 		Books:      books,
 		Members:    members,
 		Entries:    cloneEntries(s.entries),
@@ -224,6 +282,7 @@ func (s *MemoryStore) CreateBook(_ context.Context, book Book, owner BookMember,
 		s.members[book.ID] = map[string]BookMember{}
 	}
 	s.members[book.ID][owner.UserID] = owner
+	s.ensureCreatorSubject(book.ID, owner.UserID, owner.CreatedAt, owner.UpdatedAt)
 	s.categories = append(s.categories, categories...)
 
 	return cloneBook(book), cloneBookMember(owner), nil
@@ -285,6 +344,12 @@ func (s *MemoryStore) DeleteBookMember(_ context.Context, bookID string, userID 
 	}
 
 	delete(bookMembers, userID)
+	for id, subject := range s.subjects[bookID] {
+		if subject.LinkedMemberUserID == userID {
+			subject.LinkedMemberUserID = ""
+			s.subjects[bookID][id] = subject
+		}
+	}
 	return nil
 }
 
@@ -348,17 +413,241 @@ func (s *MemoryStore) Entries(_ context.Context, bookID string) ([]Entry, error)
 	}
 
 	slices.SortFunc(entries, func(left Entry, right Entry) int {
-		return left.OccurredAt.Compare(right.OccurredAt)
+		if cmp := left.OccurredAt.Compare(right.OccurredAt); cmp != 0 {
+			return cmp
+		}
+		return strings.Compare(left.ID, right.ID)
 	})
 
 	return entries, nil
+}
+
+// entrySnapshot copies entry values under the lock, avoiding deep-cloning tags and
+// transfer legs for the entire ledger. Writes replace entries rather than mutate
+// their referenced values; callers clone the bounded returned page.
+func (s *MemoryStore) entrySnapshot(bookID string) []Entry {
+	s.mu.RLock()
+	entries := make([]Entry, 0)
+	for _, e := range s.entries {
+		if e.BookID == bookID {
+			entries = append(entries, e)
+		}
+	}
+	s.mu.RUnlock()
+	slices.SortFunc(entries, func(a, b Entry) int {
+		if cmp := a.OccurredAt.Compare(b.OccurredAt); cmp != 0 {
+			return cmp
+		}
+		return strings.Compare(a.ID, b.ID)
+	})
+	return entries
+}
+
+// EntriesPage returns one chronologically ordered page restricted to the requested half-open period.
+func (s *MemoryStore) EntriesPage(ctx context.Context, request ListEntriesRequest) (EntryList, error) {
+	entries := s.entrySnapshot(request.BookID)
+	entries = slices.DeleteFunc(entries, func(entry Entry) bool {
+		return (!request.OccurredFrom.IsZero() && entry.OccurredAt.Before(request.OccurredFrom)) ||
+			(!request.OccurredBefore.IsZero() && !entry.OccurredAt.Before(request.OccurredBefore))
+	})
+	if request.AccountID != "" {
+		entries = slices.DeleteFunc(entries, func(e Entry) bool {
+			return e.AccountID != request.AccountID && e.DestinationAccountID != request.AccountID
+		})
+	}
+	categoryIDs := map[string]bool{request.CategoryID: true}
+	if request.CategoryID != "" {
+		categories, err := s.Categories(ctx, request.BookID)
+		if err != nil {
+			return EntryList{}, err
+		}
+		for _, c := range categories {
+			if c.ParentID == request.CategoryID {
+				categoryIDs[c.ID] = true
+			}
+		}
+	}
+	entries = slices.DeleteFunc(entries, func(e Entry) bool {
+		return (request.CategoryID != "" && !categoryIDs[e.CategoryID]) ||
+			(request.SubjectID != "" && e.SubjectID != request.SubjectID) ||
+			(request.Merchant != "" && e.Merchant != request.Merchant) ||
+			(request.Tag != "" && !slices.Contains(e.Tags, request.Tag))
+	})
+	if request.Query != "" {
+		accounts, err := s.Accounts(ctx)
+		if err != nil {
+			return EntryList{}, err
+		}
+		categories, err := s.Categories(ctx, request.BookID)
+		if err != nil {
+			return EntryList{}, err
+		}
+		subjects, err := s.BookSubjects(ctx, request.BookID)
+		if err != nil {
+			return EntryList{}, err
+		}
+		names := map[string]string{}
+		cats := map[string]Category{}
+		sub := map[string]string{}
+		for _, a := range accounts {
+			if a.UserID == request.Actor.UserID {
+				names[a.ID] = a.Name
+			}
+		}
+		for _, c := range categories {
+			cats[c.ID] = c
+		}
+		for _, b := range subjects {
+			sub[b.ID] = b.Name
+		}
+		query := strings.ToLower(request.Query)
+		entries = slices.DeleteFunc(entries, func(e Entry) bool {
+			c := cats[e.CategoryID]
+			fields := []string{e.Note, e.Merchant, string(e.Type), e.TransactionCurrency, strconv.FormatFloat(float64(e.AmountCents)/100, 'f', -1, 64), names[e.AccountID], names[e.DestinationAccountID], c.Name, c.RawSourceName, cats[c.ParentID].Name, sub[e.SubjectID]}
+			fields = append(fields, e.Tags...)
+			if l := e.TransferLegs; l != nil {
+				fields = append(fields, l.SourceCurrency, l.DestinationCurrency, strconv.FormatFloat(float64(l.SourceAmountCents)/100, 'f', -1, 64), strconv.FormatFloat(float64(l.DestinationAmountCents)/100, 'f', -1, 64))
+			}
+			return !strings.Contains(strings.ToLower(strings.Join(fields, " ")), query)
+		})
+	}
+	if request.Query != "" || request.AccountID != "" || request.CategoryID != "" || request.SubjectID != "" || request.Merchant != "" || request.Tag != "" {
+		slices.Reverse(entries)
+	}
+	total := len(entries)
+	page, size := normalizeEntryPage(request.Page, request.PageSize)
+	if page-1 > total/size || (page-1)*size >= total {
+		return EntryList{Entries: []Entry{}, Page: page, PageSize: size, Total: total}, nil
+	}
+	start := (page - 1) * size
+	return EntryList{Entries: cloneEntries(entries[start:min(start+size, total)]), Page: page, PageSize: size, Total: total}, nil
+}
+
+// EntriesBefore returns a bounded newest-first page, using the same timestamp and ID ordering as SQL.
+func (s *MemoryStore) EntriesBefore(ctx context.Context, bookID string, before *EntryFeedPosition, limit int) ([]Entry, error) {
+	entries := s.entrySnapshot(bookID)
+	result := make([]Entry, 0, min(limit, len(entries)))
+	for i := len(entries) - 1; i >= 0 && len(result) < limit; i-- {
+		entry := entries[i]
+		if before != nil && (entry.OccurredAt.After(before.OccurredAt) || (entry.OccurredAt.Equal(before.OccurredAt) && entry.ID >= before.ID)) {
+			continue
+		}
+		result = append(result, cloneEntry(entry))
+	}
+	return result, nil
 }
 
 // CreateEntry receives an entry and stores it when its id is unique.
 func (s *MemoryStore) CreateEntry(_ context.Context, entry Entry) (Entry, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if err := validateStoredSourceCreation(entry, ""); err != nil {
+		return Entry{}, errors.Wrap(err, "validate source record")
+	}
+	return s.createEntry(entry)
+}
 
+func (s *MemoryStore) ExistingImportKeys(_ context.Context, bookID string, identities []string) (map[string]bool, error) {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	result := make(map[string]bool)
+	for _, identity := range identities {
+		if s.importKeys[bookID][identity] {
+			result[identity] = true
+		}
+	}
+	return result, nil
+}
+
+// CreateImportedEntries atomically writes a bounded chunk and its source claims.
+func (s *MemoryStore) CreateImportedEntries(_ context.Context, entries []ImportEntry) ([]ImportEntryResult, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if len(entries) > MaxImportWriteBatch {
+		return nil, errors.Wrap(ErrInvalidInput, "import batch too large")
+	}
+	results := make([]ImportEntryResult, len(entries))
+	type pendingImport struct {
+		index int
+		ImportEntry
+	}
+	pending := make([]pendingImport, 0, len(entries))
+	ids := make(map[string]bool, len(s.entries)+len(entries))
+	for _, entry := range s.entries {
+		ids[entry.ID] = true
+	}
+	claims := make(map[string]map[string]bool)
+	for i, input := range entries {
+		entry := input.Entry
+		if err := validateStoredSourceCreation(entry, input.Identity); err != nil {
+			return nil, errors.Wrap(err, "validate imported source record")
+		}
+		if input.Identity == "" {
+			return nil, errors.Wrap(ErrInvalidInput, "import identity is required")
+		}
+		if claims[entry.BookID] == nil {
+			claims[entry.BookID] = make(map[string]bool)
+		}
+		if s.importKeys[entry.BookID][input.Identity] || claims[entry.BookID][input.Identity] {
+			results[i].Duplicate = true
+			continue
+		}
+		id, err := normalizeEntryID(entry.ID)
+		if err != nil {
+			return nil, err
+		}
+		if ids[id] {
+			return nil, errors.WithStack(errors.New("entry id already exists"))
+		}
+		entry.ID = id
+		ids[id] = true
+		entry = cloneEntry(entry)
+		if entry.SubjectID != "" {
+			if _, ok := s.subjects[entry.BookID][entry.SubjectID]; !ok {
+				return nil, errors.Wrap(ErrNotFound, "entry subject not found")
+			}
+		}
+		pending = append(pending, pendingImport{index: i, ImportEntry: ImportEntry{Entry: entry, Identity: input.Identity}})
+		claims[entry.BookID][input.Identity] = true
+		results[i].Entry = cloneEntry(entry)
+	}
+	for _, input := range pending {
+		entry := input.Entry
+		if entry.SubjectID == "" {
+			entry.SubjectID = s.ensureCreatorSubject(entry.BookID, entry.CreatorUserID, entry.CreatedAt, entry.UpdatedAt).ID
+			results[input.index].Entry.SubjectID = entry.SubjectID
+		}
+		if s.importKeys[entry.BookID] == nil {
+			s.importKeys[entry.BookID] = make(map[string]bool)
+		}
+		s.importKeys[entry.BookID][input.Identity] = true
+		s.entries = append(s.entries, entry)
+		s.associateEntryAccounts(entry)
+	}
+	return results, nil
+}
+
+func (s *MemoryStore) CreateImportedEntry(_ context.Context, entry Entry, identity string) (Entry, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.importKeys[entry.BookID] == nil {
+		s.importKeys[entry.BookID] = make(map[string]bool)
+	}
+	if s.importKeys[entry.BookID][identity] {
+		return Entry{}, ErrImportDuplicate
+	}
+	if err := validateStoredSourceCreation(entry, identity); err != nil {
+		return Entry{}, errors.Wrap(err, "validate source record")
+	}
+	result, err := s.createEntry(entry)
+	if err != nil {
+		return Entry{}, err
+	}
+	s.importKeys[entry.BookID][identity] = true
+	return result, nil
+}
+
+func (s *MemoryStore) createEntry(entry Entry) (Entry, error) {
 	entryID, err := normalizeEntryID(entry.ID)
 	if err != nil {
 		return Entry{}, err
@@ -372,7 +661,14 @@ func (s *MemoryStore) CreateEntry(_ context.Context, entry Entry) (Entry, error)
 	}
 
 	entry = cloneEntry(entry)
+	if entry.SubjectID == "" {
+		entry.SubjectID = s.ensureCreatorSubject(entry.BookID, entry.CreatorUserID, entry.CreatedAt, entry.UpdatedAt).ID
+	}
+	if _, ok := s.subjects[entry.BookID][entry.SubjectID]; !ok {
+		return Entry{}, errors.Wrap(ErrNotFound, "entry subject not found")
+	}
 	s.entries = append(s.entries, entry)
+	s.associateEntryAccounts(entry)
 
 	return cloneEntry(entry), nil
 }
@@ -390,8 +686,22 @@ func (s *MemoryStore) UpdateEntry(_ context.Context, entry Entry) (Entry, error)
 	}
 
 	entry = cloneEntry(entry)
+	if entry.SubjectID == "" {
+		entry.SubjectID = s.entries[entryIndex].SubjectID
+	}
+	if _, ok := s.subjects[entry.BookID][entry.SubjectID]; !ok {
+		return Entry{}, errors.Wrap(ErrNotFound, "entry subject not found")
+	}
+	previous := s.entries[entryIndex]
 	s.entries[entryIndex] = entry
-
+	changed := entry
+	if changed.AccountID == previous.AccountID {
+		changed.AccountID = ""
+	}
+	if changed.DestinationAccountID == previous.DestinationAccountID {
+		changed.DestinationAccountID = ""
+	}
+	s.associateEntryAccounts(changed)
 	return cloneEntry(entry), nil
 }
 
@@ -611,6 +921,7 @@ func cloneBookMember(member BookMember) BookMember {
 // cloneEntry receives an entry and returns a detached copy.
 func cloneEntry(entry Entry) Entry {
 	entry.Tags = slices.Clone(entry.Tags)
+	entry.TransferLegs = normalizeTransferLegs(entry.TransferLegs)
 	return entry
 }
 
@@ -647,6 +958,7 @@ func cloneAccountGroup(group AccountGroup) AccountGroup {
 // cloneAccount receives an account and returns a detached copy.
 func cloneAccount(account Account) Account {
 	account.SharedBookIDs = slices.Clone(account.SharedBookIDs)
+	account.Currencies = accountCurrencySet(account)
 	return account
 }
 
@@ -677,4 +989,21 @@ func cloneExchangeRates(rates []ExchangeRate) []ExchangeRate {
 	})
 
 	return cloned
+}
+
+// Caller holds the memory store lock; association is not a grant of access.
+func (s *MemoryStore) associateEntryAccounts(entry Entry) {
+	member, ok := s.members[entry.BookID][entry.CreatorUserID]
+	if !ok || member.Role == RoleViewer {
+		return
+	}
+	for i, account := range s.accounts {
+		if account.UserID != entry.CreatorUserID || (account.ID != entry.AccountID && account.ID != entry.DestinationAccountID) {
+			continue
+		}
+		if !slices.Contains(account.SharedBookIDs, entry.BookID) {
+			account.SharedBookIDs = normalizeIDs(append(account.SharedBookIDs, entry.BookID))
+			s.accounts[i] = account
+		}
+	}
 }

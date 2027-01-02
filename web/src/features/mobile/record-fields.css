@@ -1,0 +1,164 @@
+.recordChoiceOptions {
+  padding: var(--space-2);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.recordChoiceOption {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  width: 100%;
+  padding: var(--space-3);
+  min-height: 48px;
+  background: transparent;
+  border: 0;
+  border-radius: var(--radius-sm);
+  color: var(--ink);
+  text-align: left;
+  font-size: var(--font-size-sm);
+}
+
+.recordChoiceOption span {
+  overflow-wrap: anywhere;
+}
+
+.recordChoiceOption svg {
+  flex: none;
+}
+
+.recordChoiceOption:not(:disabled, [aria-disabled='true']):hover,
+.recordChoiceOption[aria-pressed='true'] {
+  background: var(--selection);
+  color: var(--selection-ink);
+}
+
+@media (min-width: 780px) {
+  .ui-sheet:has(.recordChoiceOptions) {
+    width: min(380px, calc(100vw - 48px));
+  }
+}
+
+/* The accessible label is retained on the control; only its current value
+   and a recognizable icon are painted. No repeated two-line field heading. */
+.recordFields .recordCompactChoice {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 35px;
+  min-width: 0;
+  padding: 5px 7px;
+  border: 1px solid var(--record-border);
+  border-radius: 7px;
+  background: var(--record-surface);
+  color: var(--record-ink);
+  font-size: 0.78rem;
+  font-weight: 600;
+  text-align: start;
+  white-space: nowrap;
+}
+
+.recordCompactChoice > svg,
+.recordFieldIcon {
+  display: inline-flex;
+  flex: none;
+  color: var(--record-muted);
+}
+
+.recordFieldIcon svg,
+.recordCompactChoice > svg {
+  width: 17px;
+  height: 17px;
+}
+
+.recordCompactChoice .recordFieldValue {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.recordFieldText,
+.recordFieldValue {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.recordFieldText {
+  flex: 1;
+}
+
+.recordCompactChoice .recordFieldValue > svg {
+  flex: none;
+  color: var(--record-muted);
+  width: 13px;
+  height: 13px;
+}
+
+.recordFields .recordFieldTrigger {
+  cursor: pointer;
+}
+
+.recordFields .recordFieldTrigger:not(:disabled, [aria-disabled='true']):hover {
+  background: var(--selection);
+}
+
+.recordFields .recordChoice-currency {
+  min-height: 25px;
+  flex: none;
+  gap: 2px;
+  padding: 2px 0;
+  align-self: center;
+  border: 0;
+  border-bottom: 1px dashed var(--border-strong);
+  border-radius: 0;
+  color: var(--record-muted);
+  background: transparent;
+  font-size: 0.75rem;
+}
+
+.recordFields .recordDateControl {
+  position: relative;
+  justify-content: flex-start;
+  min-width: 0;
+  flex: none;
+  cursor: pointer;
+}
+
+.recordDateControl input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  min-width: 0;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.recordDateControl:focus-within {
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
+}
+
+.recordTopBar .recordCompactChoice:first-child {
+  flex: 0 1 auto;
+  max-width: 56%;
+}
+
+@container appMain (min-width: 680px) {
+  .recordFields .recordCompactChoice {
+    min-height: 38px;
+    padding: 7px 10px;
+    font-size: 0.88rem;
+  }
+
+  .recordFields .recordChoice-currency {
+    padding: 3px 0;
+    min-height: 24px;
+    font-size: 0.88rem;
+  }
+}

@@ -1,0 +1,169 @@
+.notificationCenter {
+  display: inline-flex;
+}
+
+.notificationBell {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: var(--tap-target);
+  height: var(--tap-target);
+  padding: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--ink);
+}
+
+.notificationBell:not(:disabled, [aria-disabled='true']):hover {
+  background: var(--surface-sunken);
+}
+
+.notificationBadge {
+  position: absolute;
+  top: 1px;
+  right: 0;
+  min-width: 17px;
+  padding: 1px 4px;
+  border: 1px solid var(--surface-raised);
+  border-radius: 12px;
+  background: var(--ink);
+  color: var(--surface-raised);
+  font-size: 0.65rem;
+  font-weight: var(--font-weight-semibold);
+  line-height: 1.25;
+  text-align: center;
+}
+
+.notificationPanel {
+  position: absolute;
+  z-index: 35;
+  top: 58px;
+  right: 12px;
+  display: grid;
+  width: min(380px, calc(100% - 24px));
+  max-height: min(520px, calc(100% - 120px));
+  overflow: auto;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md);
+  background: var(--surface-raised);
+  color: var(--ink);
+  box-shadow: 0 14px 40px var(--tone-5-0p018-250-a28);
+  cursor: auto;
+}
+
+.notificationHeading,
+.notificationTabs {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+}
+
+.notificationHeading {
+  justify-content: space-between;
+  padding-bottom: 0;
+}
+
+.notificationHeading h2 {
+  margin: 0;
+  color: var(--ink);
+  font-size: 1rem;
+}
+
+.notificationPanel button {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 4px 8px;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--ink);
+  font-size: 0.8rem;
+}
+
+.notificationPanel button:not(:disabled, [aria-disabled='true']):hover {
+  background: var(--surface-sunken);
+}
+
+.notificationTabs button[aria-pressed='true'] {
+  background: var(--selection);
+  color: var(--selection-ink);
+}
+
+.notificationTabs {
+  flex-wrap: wrap;
+  border-bottom: 1px solid var(--border);
+}
+
+.notificationClear {
+  margin-left: auto;
+}
+
+.notificationList {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.notificationRow {
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr) auto;
+  align-items: start;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border-bottom: 1px solid var(--border);
+}
+
+.notificationRow > svg {
+  margin-top: 2px;
+}
+
+.notificationRow-warning > svg {
+  color: var(--warning);
+}
+
+.notificationRow-error > svg {
+  color: var(--negative);
+}
+
+.notificationMessage {
+  margin: 3px 0;
+  color: var(--ink);
+  font-size: 0.85rem;
+  font-weight: var(--font-weight-medium);
+  overflow-wrap: anywhere;
+}
+
+.notificationTone,
+.notificationText small {
+  color: var(--ink-muted);
+  font-size: 0.72rem;
+}
+
+.notificationEmpty {
+  padding: var(--space-4);
+  color: var(--ink-muted);
+  text-align: center;
+}
+
+.globalNotificationToast {
+  position: absolute;
+  pointer-events: none;
+  z-index: 30;
+  top: 64px;
+  right: 12px;
+  width: min(380px, calc(100% - 24px));
+  margin: 0;
+  box-shadow: 0 8px 24px var(--tone-5-0p018-250-a28);
+}
+
+.globalNotificationToast button {
+  pointer-events: auto;
+}
+
+.phoneFrame:has(.notificationPanel) .globalNotificationToast {
+  display: none;
+}
+
+.globalNotificationToast.ui-notice-warning {
+  color: var(--ink);
+}

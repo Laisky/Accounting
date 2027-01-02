@@ -36,6 +36,7 @@ func TestSQLRepositoryPostgresPostingsAndReconcile(t *testing.T) {
 	bookID := "book-" + suffix
 	groupID := "group-" + suffix
 	accountID := "account-" + suffix
+	destinationID := "destination-" + suffix
 	categoryID := "category-" + suffix
 	now := time.Now().UTC().Truncate(time.Second)
 
@@ -47,6 +48,7 @@ func TestSQLRepositoryPostgresPostingsAndReconcile(t *testing.T) {
 		cleanupCtx := context.Background()
 		_, _ = db.SQLDB().ExecContext(cleanupCtx, storage.Rebind(db.Dialect(), `DELETE FROM books WHERE id = ?`), bookID)
 		_, _ = db.SQLDB().ExecContext(cleanupCtx, storage.Rebind(db.Dialect(), `DELETE FROM accounts WHERE id = ?`), accountID)
+		_, _ = db.SQLDB().ExecContext(cleanupCtx, storage.Rebind(db.Dialect(), `DELETE FROM accounts WHERE id = ?`), destinationID)
 		_, _ = db.SQLDB().ExecContext(cleanupCtx, storage.Rebind(db.Dialect(), `DELETE FROM account_groups WHERE id = ?`), groupID)
 		_, _ = db.SQLDB().ExecContext(cleanupCtx, storage.Rebind(db.Dialect(), `DELETE FROM users WHERE id = ?`), userID)
 	})
@@ -74,7 +76,7 @@ func TestSQLRepositoryPostgresPostingsAndReconcile(t *testing.T) {
 	var count int
 	var debit, credit int64
 	rows, err := db.SQLDB().QueryContext(ctx,
-		storage.Rebind(db.Dialect(), `SELECT direction, reporting_cents FROM postings WHERE entry_id = ?`), entryID)
+		storage.Rebind(db.Dialect(), `SELECT direction, amount_cents FROM postings WHERE entry_id = ?`), entryID)
 	require.NoError(t, err)
 	defer func() { require.NoError(t, rows.Close()) }()
 	for rows.Next() {
@@ -99,4 +101,27 @@ func TestSQLRepositoryPostgresPostingsAndReconcile(t *testing.T) {
 	mismatches, err := repo.ReconcileBook(ctx, bookID)
 	require.NoError(t, err)
 	require.Equal(t, 0, mismatches)
+
+	// Explicit USD→EUR native principal and frozen USD reporting value.
+	_, err = repo.CreateAccount(ctx, ledger.Account{ID: destinationID, UserID: userID, GroupID: groupID, Name: "Euro cash", Type: ledger.AccountTypeCash, Currency: "EUR", SharedBookIDs: []string{bookID}, CreatedAt: now, UpdatedAt: now})
+	require.NoError(t, err)
+	service := ledger.NewServiceWithStore(repo)
+	legs := &ledger.TransferLegs{SourceAmountCents: 1000, SourceCurrency: "USD", DestinationAmountCents: 900, DestinationCurrency: "EUR", ReportingAmountCents: ledger.ReportingAmount(1000), ValuationStatus: ledger.ValuationKnown, ReportingCurrency: "USD", FeeTreatment: "none"}
+	explicit, err := service.CreateEntry(ctx, ledger.CreateEntryRequest{Actor: ledger.Actor{UserID: userID}, BookID: bookID, SubjectID: "creator:" + userID, Type: ledger.EntryTypeTransfer, AccountID: accountID, DestinationAccountID: destinationID, AmountCents: 1000, TransactionCurrency: "USD", OccurredAt: now, TransferLegs: legs})
+	require.NoError(t, err)
+	roundtrip, err := repo.Entry(ctx, bookID, explicit.ID)
+	require.NoError(t, err)
+	require.Equal(t, legs, roundtrip.TransferLegs)
+	var native int64
+	var currency string
+	require.NoError(t, db.SQLDB().QueryRowContext(ctx, storage.Rebind(db.Dialect(), `SELECT amount_cents,currency FROM postings WHERE entry_id=? AND direction='debit'`), explicit.ID).Scan(&native, &currency))
+	require.Equal(t, int64(900), native)
+	require.Equal(t, "EUR", currency)
+	note := "metadata-only"
+	updated, err := service.UpdateEntry(ctx, ledger.UpdateEntryRequest{Actor: ledger.Actor{UserID: userID}, BookID: bookID, EntryID: explicit.ID, Note: &note})
+	require.NoError(t, err)
+	require.Equal(t, legs, updated.TransferLegs)
+	mismatches, err = repo.ReconcileBook(ctx, bookID)
+	require.NoError(t, err)
+	require.Zero(t, mismatches)
 }

@@ -4,6 +4,7 @@ import (
 	"context"
 	"os"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -142,4 +143,29 @@ func runAuditSQLRepositoryRoundTrip(t *testing.T, db *storage.DB) {
 	require.Len(t, listAll.Items, len(requests))
 	require.Equal(t, recorded[4].ID, listAll.Items[0].ID)
 	require.NoError(t, VerifyChain(listAll.Items))
+	bulk := make([]RecordRequest, 801)
+	for i := range bulk {
+		bulk[i] = RecordRequest{ActorID: actorA, Action: ActionEntryCreated, TargetType: "entry", TargetID: uuid.NewString()}
+	}
+	batch, err := svc.RecordMany(ctx, bulk)
+	require.NoError(t, err)
+	require.Len(t, batch, 801)
+	require.Equal(t, recorded[4].Hash, batch[0].PrevHash)
+	var wg sync.WaitGroup
+	errs := make(chan error, 4)
+	for range 4 {
+		wg.Go(func() { _, err := svc.Record(ctx, bulk[0]); errs <- err })
+	}
+	wg.Wait()
+	close(errs)
+	for err := range errs {
+		require.NoError(t, err)
+	}
+	_, err = svc.RecordMany(ctx, []RecordRequest{bulk[0], {}})
+	require.ErrorIs(t, err, ErrInvalidInput)
+	all, err = repo.AllEvents(ctx)
+	require.NoError(t, err)
+	require.Len(t, all, 810)
+	require.Equal(t, batch[800].Hash, all[4].Hash)
+	require.NoError(t, VerifyChain(all))
 }
