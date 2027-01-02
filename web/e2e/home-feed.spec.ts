@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { defaultSubjectId, registerAndSignIn } from './helpers';
+import { chooseDropdown, defaultSubjectId, registerAndSignIn } from './helpers';
 
 test('Home loads newest transactions on scroll, without gaps, repeats or cross-book spill', async ({ page }) => {
   test.setTimeout(90_000);
@@ -56,7 +56,7 @@ test('Home loads newest transactions on scroll, without gaps, repeats or cross-b
   expect(initial.entries.map((item: { id: string }) => item.id)).toEqual(expected.slice(0, 20).map((x) => x.id));
   expect(initial.nextCursor).toBeTruthy();
   await page.goto('/home');
-  await page.locator('.bookSwitcher select').selectOption(book.id);
+  await chooseDropdown(page.locator('.bookSwitcher [role=combobox]'), book.id);
   const rows = page.locator('.transactionList .transactionRowButton');
   await expect(rows).toHaveCount(20);
   await expect(rows.first()).toContainText(expected[0]!.note);
@@ -66,9 +66,9 @@ test('Home loads newest transactions on scroll, without gaps, repeats or cross-b
   }
   await expect(page.getByText('You’re all caught up.')).toBeVisible();
   expect(await rows.locator('strong').allTextContents()).toEqual(expected.map((x) => x.note));
-  await page.locator('.bookSwitcher select').selectOption(other.id);
+  await chooseDropdown(page.locator('.bookSwitcher [role=combobox]'), other.id);
   await expect(page.locator('.transactionList')).not.toContainText('Feed row');
   await expect(rows).toHaveCount(0);
-  await page.locator('.bookSwitcher select').selectOption(book.id);
+  await chooseDropdown(page.locator('.bookSwitcher [role=combobox]'), book.id);
   await expect(rows.first()).toContainText(expected[0]!.note);
 });

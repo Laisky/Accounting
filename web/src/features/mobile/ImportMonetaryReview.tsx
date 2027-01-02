@@ -62,11 +62,28 @@ export function ImportMonetaryReview({ issues, onReplace }: { issues: Issue[]; o
                         </span>
                       ) : null}
                     </div>
-                    {issue.sourceAmount != null ? (
+                    {issue.sourceAmount != null || reason === 'invalid_amount' || reason === 'unsupported_currency' ? (
                       <b>
-                        {[issue.sourceCurrency, issue.sourceAmount]
-                          .filter((part) => part != null && part !== '')
-                          .join(' ')}
+                        {issue.sourceAmount != null && issue.sourceAmount !== '' ? (
+                          issue.sourceAmount
+                        ) : (
+                          <span
+                            className={reason === 'invalid_amount' ? 'importUnknownValue' : undefined}
+                            role="img"
+                            aria-label={t('imports.review.unknownAmount')}
+                          >
+                            ?
+                          </span>
+                        )}{' '}
+                        {issue.sourceCurrency || (
+                          <span
+                            className={reason === 'unsupported_currency' ? 'importUnknownValue' : undefined}
+                            role="img"
+                            aria-label={t('imports.review.unknownCurrency')}
+                          >
+                            ?
+                          </span>
+                        )}
                       </b>
                     ) : null}
                   </li>

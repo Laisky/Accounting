@@ -1,6 +1,9 @@
 import { CalendarDays } from 'lucide-react';
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
+import { ConfirmDialog } from '@/components/ui';
+import { entryCanRecreate } from './entry-detail-utils';
 import { useTranslation } from 'react-i18next';
+import { EntityLink } from '@/components/EntityLink';
 import { Timestamp } from '@/components/Timestamp';
 import {
   type Account,
@@ -9,12 +12,12 @@ import {
   type BookSubject,
   type Category,
   type Entry,
-  type EntryUpdateInput,
 } from '@/lib/api/ledger';
 import { formatMoney } from '@/lib/money';
 import { enabledAccountCurrencies } from '@/lib/accountCurrencies';
 import { EntryNativeAmount } from './EntryNativeAmount';
-import { EntryDetailEditor } from './EntryDetailEditor';
+import { useSession } from '@/contexts/SessionContext';
+import { subjectMemberLabel } from './subject-member-label';
 import { subjectName } from './subject-label';
 import './entry-detail.css';
 
@@ -23,15 +26,14 @@ type EntryDetailViewProps = {
   books: BookListItem[];
   categories: Category[];
   entry?: Entry;
-  editorOpen?: boolean;
-  onEditorOpenChange?: (open: boolean) => void;
+  canEdit?: boolean;
+  onEdit?: () => void;
   error?: string;
   isLoading: boolean;
   isSaving: boolean;
   members: BookMember[];
   subjects: BookSubject[];
   onDeleteEntry: (entryId: string) => Promise<void>;
-  onUpdateEntry: (entryId: string, input: EntryUpdateInput) => Promise<void>;
 };
 
 type DetailRow = {
@@ -44,8 +46,8 @@ export function EntryDetailView({
   accounts,
   books,
   categories,
-  editorOpen,
-  onEditorOpenChange,
+  canEdit = true,
+  onEdit,
   entry,
   error,
   isLoading,
@@ -53,9 +55,10 @@ export function EntryDetailView({
   members,
   subjects,
   onDeleteEntry,
-  onUpdateEntry,
 }: EntryDetailViewProps) {
   const { t } = useTranslation();
+  const { actor } = useSession();
+  const [confirmDelete, setConfirmDelete] = useState(false);
 
   if (isLoading) {
     return (
@@ -90,25 +93,55 @@ export function EntryDetailView({
     },
     {
       label: t('mobile.entryDetail.account'),
-      value: account
-        ? account.name +
-          (entry.type === 'transfer' && entry.transferLegs
+      value: account ? (
+        <EntityLink
+          kind="account"
+          value={account.id}
+          bookId={entry.bookId}
+          currency={entry.transferLegs?.sourceCurrency || entry.accountCurrency}
+        >
+          {account.name}
+          {entry.type === 'transfer' && entry.transferLegs
             ? ' · ' + entry.transferLegs.sourceCurrency
             : enabledAccountCurrencies(account).length > 1 && entry.accountCurrency
               ? ' · ' + entry.accountCurrency
-              : '')
-        : t(
-            entry.informational && !entry.accountId
-              ? 'mobile.transactions.noAccountRecorded'
-              : 'mobile.transactions.accountFallback',
-          ),
+              : ''}
+        </EntityLink>
+      ) : (
+        t(
+          entry.informational && !entry.accountId
+            ? 'mobile.transactions.noAccountRecorded'
+            : 'mobile.transactions.otherMemberAccount',
+        )
+      ),
     },
     {
       label: t('mobile.entryDetail.subject'),
-      value: subjectName(entry.subjectId, subjects, t('mobile.subjects.unknown')),
+      value: subjects.some((subject) => subject.id === entry.subjectId) ? (
+        <EntityLink kind="subject" value={entry.subjectId} bookId={entry.bookId}>
+          {subjectName(entry.subjectId, subjects, t('mobile.subjects.unknown'))}
+        </EntityLink>
+      ) : (
+        t('mobile.subjects.unknown')
+      ),
     },
-    { label: t('mobile.entryDetail.merchant'), value: entry.merchant || t('mobile.entryDetail.noMerchant') },
-    { label: t('mobile.entryDetail.reimbursement'), value: t('mobile.entryDetail.notReimbursed') },
+    {
+      label: t('mobile.entryDetail.merchant'),
+      value: entry.merchant ? (
+        <EntityLink kind="merchant" value={entry.merchant} bookId={entry.bookId}>
+          {entry.merchant}
+        </EntityLink>
+      ) : (
+        t('mobile.entryDetail.noMerchant')
+      ),
+    },
+    {
+      label: t('mobile.entryDetail.reimbursement'),
+      value:
+        entry.type === 'reimbursement'
+          ? t('mobile.transactions.types.reimbursement')
+          : t('mobile.entryDetail.notReimbursed'),
+    },
   ];
   if (entry.informational) {
     rows.push({ label: t('mobile.entryDetail.history'), value: t('mobile.transactions.informational') });
@@ -120,9 +153,13 @@ export function EntryDetailView({
     const destination = accounts.find((item) => item.id === entry.destinationAccountId);
     rows.push({
       label: t('mobile.record.destination'),
-      value: destination
-        ? destination.name + (legs ? ' · ' + legs.destinationCurrency : '')
-        : t('mobile.transactions.accountFallback'),
+      value: destination ? (
+        <EntityLink kind="account" value={destination.id} bookId={entry.bookId} currency={legs?.destinationCurrency}>
+          {destination.name + (legs ? ' · ' + legs.destinationCurrency : '')}
+        </EntityLink>
+      ) : (
+        t('mobile.transactions.otherMemberAccount')
+      ),
     });
   }
   if (legs) {
@@ -145,8 +182,24 @@ export function EntryDetailView({
     }
   }
   const auditRows: DetailRow[] = [
-    { label: t('mobile.entryDetail.book'), value: book?.name ?? entry.bookId },
-    { label: t('mobile.entryDetail.creator'), value: memberName(entry.creatorUserId, members) },
+    {
+      label: t('mobile.entryDetail.book'),
+      value: book ? (
+        <EntityLink kind="book" value={book.id} bookId={entry.bookId}>
+          {book.name}
+        </EntityLink>
+      ) : (
+        entry.bookId
+      ),
+    },
+    {
+      label: t('mobile.entryDetail.creator'),
+      value: subjectMemberLabel(
+        members.find((member) => member.userId === entry.creatorUserId) ?? { userId: entry.creatorUserId },
+        actor,
+        t,
+      ),
+    },
     {
       label: t('mobile.entryDetail.recordedAt'),
       value: (
@@ -165,7 +218,25 @@ export function EntryDetailView({
         </span>
         <div>
           <strong>{title}</strong>
-          <small>{categoryPath(category, parentCategory) || t('mobile.transactions.category')}</small>
+          <small>
+            {category ? (
+              <>
+                {parentCategory ? (
+                  <>
+                    <EntityLink kind="category" value={parentCategory.id} bookId={entry.bookId}>
+                      {parentCategory.name}
+                    </EntityLink>
+                    {' / '}
+                  </>
+                ) : null}
+                <EntityLink kind="category" value={category.id} bookId={entry.bookId}>
+                  {category.name}
+                </EntityLink>
+              </>
+            ) : (
+              t('mobile.transactions.category')
+            )}
+          </small>
         </div>
         <EntryNativeAmount entry={entry} />
       </section>
@@ -182,7 +253,18 @@ export function EntryDetailView({
       <section className="entryDetailCard" aria-label={t('mobile.entryDetail.source')}>
         <div className="entryDetailRow">
           <span>{t('mobile.entryDetail.source')}</span>
-          <strong>{entry.tags?.length ? entry.tags.join(', ') : t('mobile.entryDetail.manualSource')}</strong>
+          <strong>
+            {entry.tags?.length
+              ? entry.tags.map((tag, index) => (
+                  <span key={tag}>
+                    {index ? ', ' : ''}
+                    <EntityLink kind="tag" value={tag} bookId={entry.bookId}>
+                      {tag}
+                    </EntityLink>
+                  </span>
+                ))
+              : t('mobile.entryDetail.manualSource')}
+          </strong>
         </div>
       </section>
 
@@ -190,22 +272,44 @@ export function EntryDetailView({
         {entry.note || t('mobile.entryDetail.noNote')}
       </section>
 
-      <ul className="entryDetailEditorList">
-        <EntryDetailEditor
-          key={entry.id + ':' + entry.updatedAt}
-          account={account}
-          accounts={accounts}
-          categories={categories}
-          entry={entry}
-          subjects={subjects}
-          isBusy={isSaving}
-          reportingCurrency={book?.reportingCurrency ?? entry.bookReportingCurrency}
-          open={editorOpen}
-          onOpenChange={onEditorOpenChange}
-          onDeleteEntry={onDeleteEntry}
-          onUpdateEntry={onUpdateEntry}
-        />
-      </ul>
+      {canEdit ? (
+        <div className="entryDetailActions">
+          <button type="button" className="mobilePrimaryButton" disabled={isSaving} onClick={onEdit}>
+            {t('mobile.transactions.editDetails')}
+          </button>
+          <button
+            type="button"
+            className="mobileDangerButton"
+            disabled={isSaving}
+            onClick={() => setConfirmDelete(true)}
+          >
+            {t('mobile.transactions.deleteEntry')}
+          </button>
+          <ConfirmDialog
+            open={confirmDelete}
+            title={t('mobile.transactions.deleteConfirmTitle')}
+            description={t(
+              !entryCanRecreate(entry) ||
+                [entry.accountId, entry.destinationAccountId].some(
+                  (id) => id && !accounts.some((account) => account.id === id),
+                )
+                ? 'mobile.transactions.deleteHistoricalNoUndo'
+                : subjects.some((subject) => subject.id === entry.subjectId && !subject.archived)
+                  ? 'mobile.transactions.deleteConfirmBody'
+                  : 'mobile.transactions.deleteNoUndo',
+              { title },
+            )}
+            confirmLabel={t('mobile.transactions.deleteEntry')}
+            cancelLabel={t('common.cancel')}
+            destructive
+            onCancel={() => setConfirmDelete(false)}
+            onConfirm={() => {
+              setConfirmDelete(false);
+              void onDeleteEntry(entry.id);
+            }}
+          />
+        </div>
+      ) : null}
 
       <footer className="entryDetailAudit">
         {auditRows.map((row) => (
@@ -233,12 +337,6 @@ function entryTitle(
 // categoryPath receives an optional category and parent and returns their readable hierarchy.
 function categoryPath(category: Category | undefined, parentCategory: Category | undefined): string {
   return [parentCategory?.name, category?.name].filter(Boolean).join(' / ');
-}
-
-// memberName receives a user id and members, then returns the display name used in detail rows.
-function memberName(userId: string, members: BookMember[]): string {
-  const member = members.find((item) => item.userId === userId);
-  return member?.displayName || userId;
 }
 
 // formatDetailDate receives an ISO timestamp and returns a stable UTC detail timestamp.

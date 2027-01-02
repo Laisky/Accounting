@@ -29,7 +29,8 @@
       "none": "No book",
       "placeholder": "Book name",
       "select": "Import into",
-      "title": "Destination book"
+      "title": "Destination book",
+      "choose": "Choose a ledger"
     },
     "detected": {
       "accounts": "Accounts",
@@ -62,10 +63,11 @@
       "accounts": "{{value}} accounts",
       "categories": "{{value}} categories",
       "errors": "Errors",
-      "warnings": "Warnings",
+      "warnings": "Source data notes",
       "sampled": "Showing {{shown}} of {{total}} transactions. All transactions will be checked when you confirm.",
       "previousRows": "Previous page",
-      "nextRows": "Next page"
+      "nextRows": "Next page",
+      "warningExplanation": "Source notes describe the original export and do not independently block import. The required decisions above determine whether import can proceed."
     },
     "readyForMapping": "Ready for mapping",
     "recentActivity": "Recent activity",
@@ -87,7 +89,10 @@
       "applying": "Importing transactions…",
       "stage": "Upload",
       "staged": "File uploaded.",
-      "staging": "Uploading file…"
+      "staging": "Uploading file…",
+      "applyReady": "Import ready transactions ({{count}})",
+      "partialExplanation": "Unresolved transfers ({{count}}) stay pending. Upload the same file again later to resume without duplicates.",
+      "partialApplied": "Imported: {{imported}} · Pending: {{pending}}"
     },
     "totalEvents": "{{value}} total events",
     "unmappedRow": "Unmapped row",
@@ -98,17 +103,17 @@
       "saved_account_unavailable": "Previously selected account is unavailable; select again.",
       "monetaryReview": "{{count}} transactions need monetary review before import (rows {{rows}}): nonpositive, invalid or unequal transfer amounts need explicit reversal, currency or fee treatment. Original data is retained; account mapping does not resolve these amounts.",
       "title": "Account review",
-      "explanation": "Confirm missing or ambiguous accounts before importing. An unassigned account does not represent a real account.",
+      "explanation": "Only required groups block import. Choose an account for the group, or inspect and assign individual transactions.",
       "source": "Source",
       "destination": "Destination",
       "blank": "Blank in source",
       "choose": "Choose an account",
-      "placeholder": "Use an explicit unassigned account",
+      "placeholder": "Leave account unassigned (not a real account)",
       "create": "Create named account",
       "missing_account": "Source account not recorded",
       "ambiguous_account": "Multiple or out-of-scope accounts",
       "transfer_requires_review": "Transfer needs review",
-      "rowOverrides": "Choose accounts individually",
+      "rowOverrides": "Inspect and choose individual transactions ({{count}})",
       "rows": "Source rows",
       "rowNumber": "Row number",
       "rowAccount": "Row account",
@@ -120,18 +125,39 @@
       "reviewDetails": "View transactions requiring review",
       "invalid_amount": "Invalid or nonpositive amount",
       "distinct_transfer_legs": "Different outgoing and incoming transfer amounts",
-      "legacy_identity_conflict": "Conflicts with earlier transactions; review before importing"
+      "legacy_identity_conflict": "Conflicts with earlier transactions; review before importing",
+      "outgoing": "Outgoing/source account",
+      "incoming": "Incoming/destination account",
+      "transactionCount": "Transactions: {{count}}",
+      "missingSource": "The original export did not record the outgoing account.",
+      "missingDestination": "The original export did not record the incoming account.",
+      "bulkChoice": "Choose where these {{count}} transactions belong",
+      "applyBulk": "Apply to all {{count}} transactions",
+      "bulkApplied": "Group choice saved; individual selections take priority.",
+      "individualExplanation": "Open the source transactions below and assign only those you recognize. Individual choices override the group.",
+      "resolved": "No blocking account decision remains in this group. You may still review it.",
+      "unassignedExplanation": "Leave unassigned only if you cannot identify the real account. The original transaction stays in ledger history. Income and expense still count in reports; transfers are not income or expense. Its native posting contributes to balance totals through a separate non-physical unassigned account, not a verified bank balance.",
+      "previous": "Previous",
+      "next": "Next",
+      "page": "Page {{page}} of {{total}}",
+      "rowNeedsAction": "Account choice required",
+      "rowResolved": "Account resolved; optional change",
+      "bulkChoiceOne": "Choose the account for this transaction",
+      "applyBulkOne": "Apply to this transaction"
     },
     "transferReview": {
       "title": "Review transfer amounts",
-      "explanation": "Confirm the actual receiving currency. A historical converted amount or fee is optional when known.",
+      "explanation": "Select the receiving currency.",
       "row": "Row {{row}}",
-      "destinationCurrency": "Destination currency",
+      "destinationCurrency": "Receiving currency",
       "reportingAmount": "Historical converted amount ({{currency}})",
       "noFee": "I confirm no separate fee or adjustment is included",
       "feeRequired": "Unequal amounts in the same currency require a separate fee or adjustment; cannot apply yet.",
       "confirm": "Confirm transfer",
-      "confirmed": "Confirmed"
+      "confirmed": "Confirmed",
+      "chooseCurrency": "Choose currency",
+      "unknownCurrency": "Receiving currency unknown",
+      "suggestedCurrency": "Suggested: {{currency}}. Matches this account’s only known currency."
     },
     "checklist": {
       "title": "Import summary",
@@ -145,7 +171,10 @@
       "fileErrors": "File errors: {{count}}",
       "checkFailed": "Could not check accounts. Try again.",
       "retry": "Try again",
-      "back": "Back to import"
+      "back": "Back to import",
+      "actionRequired": "Action required before import ({{count}})",
+      "fullImportRequired": "Action required for full import ({{count}})",
+      "partialBlocked": "Resolve the remaining issues or import the ready transactions."
     },
     "subjectMapping": {
       "title": "Bookkeeping subjects",
@@ -167,7 +196,7 @@
       "fileDetails": "File preview and details",
       "sourceIssues": "Transactions needing source correction",
       "sourceExplanation": "These transactions cannot be imported safely as written. Check the original records and upload a corrected file. No money or transactions have been changed.",
-      "reviewedAccounts": "Reviewed account groups ({{count}})",
+      "reviewedAccounts": "Optional account review ({{count}} groups)",
       "reviewedTransfers": "Reviewed transfers ({{count}})",
       "outgoing": "Money out",
       "incoming": "Money in",
@@ -215,7 +244,12 @@
       "completedTitle": "Import complete",
       "newTransactions": "New",
       "alreadyImported": "Already imported. No new records.",
-      "empty": "No transactions in this file."
+      "empty": "No transactions in this file.",
+      "automaticUnassigned": "Account sides kept unassigned",
+      "automaticUnassignedExplanation": "Missing account labels with sufficient original monetary evidence are preserved under separate non-physical unassigned balances. No real account is guessed. You can optionally review these assignments below.",
+      "notRecorded": "Not recorded",
+      "unknownAmount": "Unknown amount",
+      "unknownCurrency": "Unknown currency"
     }
   }
 }

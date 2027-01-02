@@ -1,5 +1,8 @@
 {
   "common": {
+    "selectOption": "选择选项",
+    "filterOptions": "筛选选项",
+    "noMatchingOptions": "没有匹配的选项。",
     "accessEyebrow": "安全登录",
     "brand": "记账",
     "amount": "金额",
@@ -34,6 +37,33 @@
     "total": "合计",
     "dismissNotification": "关闭通知",
     "undo": "撤销",
-    "cancel": "取消"
+    "cancel": "取消",
+    "actionHints": {
+      "expand": "展开{{name}}",
+      "collapse": "折叠{{name}}",
+      "select": "选择{{name}}",
+      "show": "显示{{name}}",
+      "hide": "隐藏{{name}}",
+      "currencyBalance": "显示 {{currency}} 余额",
+      "add": "加",
+      "subtract": "减",
+      "multiply": "乘",
+      "divide": "除",
+      "decimal": "小数点"
+    },
+    "notifications": {
+      "title": "通知",
+      "inbox": "收件箱",
+      "history": "历史",
+      "clear": "全部清除",
+      "empty": "没有新通知。",
+      "emptyHistory": "没有已关闭的通知。",
+      "success": "成功",
+      "error": "错误",
+      "warning": "警告",
+      "close": "关闭",
+      "unread": "{{count}} 条未读通知"
+    },
+    "optionUnavailable": "选项不可用"
   }
 }

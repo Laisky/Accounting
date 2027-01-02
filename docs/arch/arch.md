@@ -95,12 +95,15 @@ The core product model is user-centered bookkeeping:
 - Book members can create entries and can edit or delete only entries they created.
 - Book viewers can read book data but cannot create or mutate entries.
 - Each entry belongs to exactly one book, has an immutable authenticated creator, and is explicitly attributed to one accounting subject in that book. A subject represents who or what the transaction concerns, such as a household common fund, a child, or a project; it need not have a login account. An optional association to an existing member conveys no access rights. Removing the member removes the association, not the subject or its historical entries. Reports aggregate by stable subject ID, not the current linked user or label. A new book seeds one stable owner subject, using a meaningful member display name or the human-readable default Me; raw UID and email are never automatic subject labels.
+- Members (access control) and bookkeeping subjects (attribution) are independently navigable account sections. Subject links open the exact ledger-scoped detail route `/subjects/:subjectId?book=...`; managers edit names and optional existing-member associations on the separate `/subjects/:subjectId/edit` route. Creation is unlinked by default. Detail exposes explicit transaction and report actions pre-filtered by the stable subject ID; opening detail itself does not read transaction history. Missing/mismatched ledger or subject identity fails closed, including report filter deep links.
 - Each entry has a server-generated globally unique UUIDv7 identifier. Clients, imports, and persistence drivers must not accept caller-supplied non-UUID entry ids.
 - Entries must support income and expense as first-class directions. The model must also leave room for transfer, refund, reimbursement, borrow, lend, and repayment flows because imported bookkeeping data commonly contains those concepts.
 - Income and expense categories are separate trees. Top-level categories group subcategories such as dining, groceries, household goods, salary, bonus, interest, and reimbursements.
 - Newly created books are seeded with a broad editable default category tree so normal household bookkeeping can start without manual category setup.
 - Categories must be book-configurable and importable. Imports must preserve raw source category names when a normalized category mapping is uncertain.
 - The Record category manager lists the ledger’s category tree by direction, with groups initially collapsed and search revealing matching paths. Category creation and editing each use their own single form. Shareable Record URLs use `categories=select|manage|create|edit`, `categoryBook`, and `categoryId` for edit. Browser history and refresh preserve the requested route and ledger, and server authorization remains authoritative.
+- The compact Record composer uses single-line, accessible book/date/account/currency/subject controls, with the ledger-wide top 30 ranked categories in a separate bounded scrolling area. On desktop the category region and numeric pad are side by side; on mobile the keypad stays reachable below the transaction details. Opening arithmetic temporarily collapses the frequent-category list without changing its selection.
+- A transfer has independently selected source and destination account/currency legs and native amounts; swapping exchanges both complete legs. Same-currency transfers share the one principal. Distinct currencies require explicitly entered amounts and no-fee confirmation, plus an explicit historical reporting value when neither leg uses the ledger currency. The displayed implied rate is derived only from those entered amounts, not a market FX value. The arithmetic calculator keeps an independent bounded expression draft, evaluates decimal rational operations with normal precedence and rounds the result to cents; only an explicit Use result writes to the highlighted amount. Cancel, invalid/incomplete, negative, divide-by-zero or out-of-range arithmetic never modifies the draft.
 - Accounts are personal to a user by default. A book entry can reference an account owned by the entry creator without making that account visible to every book member unless the user explicitly shares or exposes it through an aggregate view.
 - Book owners and administrators can remove a book share from an account. Removing a book member does not implicitly unshare accounts owned by that user; account visibility changes must be explicit and audited.
 - Accounts can be grouped by user-defined groups such as cash, savings, credit cards, loans, investments, payment platforms, stored-value cards, and receivables.
@@ -718,3 +721,43 @@ pnpm --dir web run test:e2e
   the root `/metrics` endpoint (`ACCOUNTING_OTEL_METRICS_ENABLED`, default `true`).
 - CI gate `pnpm --dir web run check:tokens` enforces zero raw color literals outside token files;
   `test:coverage` enforces web coverage thresholds.
+
+### Optional Sentry error reporting
+
+The canonical private OTLP edge remains the primary log, trace and metric
+pipeline. Accounting optionally relays a tightly bounded, errors-only event
+to the approved Accounting-specific Sentry project, using the official Go
+SDK. Set `ACCOUNTING_SENTRY_DSN` from protected deployment configuration;
+an empty value (the default) disables SDK initialization and all Sentry
+traffic. The validated HTTPS ingest DSN follows the existing Laisky Sentry
+hostname/key/project convention. Never reuse another application's project
+or expose the DSN in runtime browser config or logs.
+
+Only completed HTTP 5xx responses and accepted same-origin browser error
+reports are classified. A process-wide budget admits at most one event per
+ten seconds, the asynchronous transport holds at most 16 events, uses a
+five-second timeout, refuses redirects and proxies, and drains on graceful
+shutdown. The event is rebuilt from fixed messages and bounded method/status
+or browser origin; a valid OpenTelemetry trace ID allows operators to locate
+the correlated private trace. No browser-provided fields, raw URL, path,
+request/response body, headers, cookie, source data, exception message,
+stack, user/account identifiers, attachment, breadcrumb, SDK integration,
+session or tracing/replay data is included. The release is retained only
+when a build-derived Git revision is available. Sentry is intentionally
+less detailed than private OTLP because Accounting handles financial data.
+
+Client telemetry still terminates at the same-origin API: no direct browser
+Sentry connection is enabled. Browser route templates and error names are
+finite application-defined labels. Raw error messages, component stacks and
+unused weak hashes are not transmitted. The API enforces a 4 KiB body limit, strict
+JSON field and trailing-data validation and finite vital labels. Production
+stdout logging uses JSON; debug-only console format and private request log
+trace/span correlation remain available. Existing private OTLP and optional
+alertpusher behavior is unchanged.
+
+Sentry transport and envelope acceptance use synthetic local transports only;
+an actual Accounting Sentry project/DSN is a separate protected deployment
+prerequisite. Do not send a test production event without the approved
+project and authorization. Missing DSN does not block the existing private
+observability pipeline. Rollback clears the DSN and restarts Accounting
+through the normal guarded release workflow.

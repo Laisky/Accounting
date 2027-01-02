@@ -18,3 +18,15 @@ backend/cmd/accounting-server/__debug_*
 **/test-results/
 **/playwright-report/
 **/*.tsbuildinfo
+**/.pnpm-recovery-store/
+**/*.sqlite
+**/*.sqlite3
+**/*.sqlite-wal
+**/*.sqlite-shm
+**/*.sqlite3-wal
+**/*.sqlite3-shm
+**/*.db
+**/*.xlsx
+**/*.xls
+**/*.csv
+**/*.zip

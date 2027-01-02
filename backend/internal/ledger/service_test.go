@@ -69,8 +69,16 @@ func TestBookSummaryConvertsToReportingCurrency(t *testing.T) {
 
 	require.NoError(t, err)
 	require.Equal(t, "USD", summary.Currency)
-	require.Equal(t, int64(3900), summary.ExpenseCents)
-	require.Equal(t, int64(6800), summary.BalanceCents)
+	require.Equal(t, int64(3889), summary.ExpenseCents)
+	require.Equal(t, int64(6811), summary.BalanceCents)
+	require.Contains(t, summary.NativeAmounts, NativeSummaryAmount{Type: EntryTypeExpense, AmountCents: 10000, Currency: "CNY", Count: 1})
+	require.NoError(t, service.store.ReplaceExchangeRates(context.Background(), []ExchangeRate{
+		{Currency: "USD", UnitsPerUSD: "1", UpdatedAt: now}, {Currency: "CNY", UnitsPerUSD: "5", UpdatedAt: now}, {Currency: "CAD", UnitsPerUSD: "1.4", UpdatedAt: now}, {Currency: "EUR", UnitsPerUSD: "0.9", UpdatedAt: now},
+	}))
+	refreshed, err := service.BookSummary(context.Background(), SummaryRequest{Actor: Actor{UserID: "owner"}, BookID: "book", StartDate: time.Date(2026, 7, 1, 0, 0, 0, 0, time.UTC), EndDate: time.Date(2026, 7, 1, 0, 0, 0, 0, time.UTC)})
+	require.NoError(t, err)
+	require.Equal(t, int64(4500), refreshed.ExpenseCents)
+	require.ElementsMatch(t, summary.NativeAmounts, refreshed.NativeAmounts)
 }
 
 // TestBookSummaryRejectsNonMembers verifies book summaries require explicit membership.
@@ -86,7 +94,7 @@ func TestBookSummaryRejectsNonMembers(t *testing.T) {
 	require.Contains(t, err.Error(), "authorize book summary")
 }
 
-// TestBookSummaryLimitsVisibleAccounts verifies personal accounts stay private unless shared.
+// TestBookSummaryLimitsVisibleAccounts verifies personal accounts remain private despite ledger association.
 func TestBookSummaryLimitsVisibleAccounts(t *testing.T) {
 	service := NewServiceWithStore(NewMemoryStore(testSeedData()))
 
@@ -96,9 +104,8 @@ func TestBookSummaryLimitsVisibleAccounts(t *testing.T) {
 	})
 
 	require.NoError(t, err)
-	require.Len(t, summary.Accounts, 2)
+	require.Len(t, summary.Accounts, 1)
 	require.Equal(t, "account-member", summary.Accounts[0].ID)
-	require.Equal(t, "account-shared", summary.Accounts[1].ID)
 }
 
 // TestEntryMutationPolicyEnforcesRolesAndCreators verifies owner, member, and viewer mutation rules.

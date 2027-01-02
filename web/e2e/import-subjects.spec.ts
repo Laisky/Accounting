@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import type { components } from '../src/lib/api/generated/schema';
-import { registerAndSignIn } from './helpers';
+import { chooseDropdown, openDropdown, registerAndSignIn } from './helpers';
 
 type BookSubject = components['schemas']['BookSubject'];
 type Entry = components['schemas']['Entry'];
@@ -58,8 +58,10 @@ test('Wacai source subjects import without users, remain stable across overlappi
 
   await upload('shared-first.csv', firstRow);
   const sourceMapping = page.getByRole('combobox', { name: 'Subject for ' + sourceSubject });
-  await expect(sourceMapping).toHaveValue('');
-  await expect(sourceMapping.locator('option', { hasText: 'Create unlinked subject automatically' })).toBeAttached();
+  await expect(sourceMapping).toHaveAttribute('data-value', '');
+  const sourceOptions = await openDropdown(sourceMapping);
+  await expect(sourceOptions.getByRole('option', { name: 'Create unlinked subject automatically' })).toBeVisible();
+  await page.keyboard.press('Escape');
   await expect(page.getByRole('button', { name: 'Import', exact: true })).toBeEnabled();
   expect(await entries()).toHaveLength(0);
   expect(await subjects()).toHaveLength(1);
@@ -70,7 +72,7 @@ test('Wacai source subjects import without users, remain stable across overlappi
   expect(sharedSubject?.linkedMemberUserId).toBeFalsy();
 
   await upload('shared-overlap.csv', firstRow + secondRow);
-  await expect(sourceMapping).toHaveValue('');
+  await expect(sourceMapping).toHaveAttribute('data-value', '');
   await page.getByRole('button', { name: 'Import', exact: true }).click();
   await expect(page.getByText('Imported: 1 · Already imported: 1')).toBeVisible();
   expect((await subjects()).filter((subject) => subject.name === sourceSubject)).toHaveLength(1);
@@ -78,8 +80,8 @@ test('Wacai source subjects import without users, remain stable across overlappi
 
   await upload('shared-explicit.csv', thirdRow);
   const explicitMapping = page.getByRole('combobox', { name: 'Subject for Shared category' });
-  await explicitMapping.selectOption(sharedSubject!.id);
-  await expect(explicitMapping).toHaveValue(sharedSubject!.id);
+  await chooseDropdown(explicitMapping, sharedSubject!.id);
+  await expect(explicitMapping).toHaveAttribute('data-value', sharedSubject!.id);
   const responsePromise = page.waitForRequest(
     (request) => request.url().endsWith('/apply') && request.method() === 'POST',
   );
@@ -126,7 +128,7 @@ test('Wacai singleton participant becomes the source subject only when no member
       .click();
     const mappings = page.getByRole('region', { name: 'Bookkeeping subjects' });
     await expect(mappings.getByRole('combobox')).toHaveCount(1);
-    await expect(mappings.getByRole('combobox', { name: 'Subject for ' + primary })).toHaveValue('');
+    await expect(mappings.getByRole('combobox', { name: 'Subject for ' + primary })).toHaveAttribute('data-value', '');
     await page.getByRole('button', { name: 'Import', exact: true }).click();
     await expect(page.getByText('Imported: 2 · Already imported: 0')).toBeVisible();
   }
@@ -212,7 +214,7 @@ test('Wacai source mapping accepts exact active ledger-member email or UID witho
     expect(membership.status()).toBe(201);
     await row.getByRole('button', { name: 'Link existing member' }).click();
     const mapping = page.getByRole('combobox', { name: 'Subject for ' + sourceSubject });
-    await expect(mapping).not.toHaveValue('');
+    await expect(mapping).not.toHaveAttribute('data-value', '');
     const uid = page.getByLabel('Email or UID for Shared category', { exact: true });
     await uid.fill(ownerId);
     await uid
@@ -220,7 +222,7 @@ test('Wacai source mapping accepts exact active ledger-member email or UID witho
       .getByRole('button', { name: 'Link existing member' })
       .click();
     const uidMapping = page.getByRole('combobox', { name: 'Subject for Shared category' });
-    await expect(uidMapping).not.toHaveValue('');
+    await expect(uidMapping).not.toHaveAttribute('data-value', '');
     const linkedSubjects: BookSubject[] = (await (await page.request.get(base + '/subjects')).json()).items;
     expect(linkedSubjects.find((item) => item.name === sourceSubject)?.linkedMemberUserId).toBe(otherId);
     expect(linkedSubjects.find((item) => item.name === 'Shared category')?.linkedMemberUserId).toBe(ownerId);

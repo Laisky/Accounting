@@ -42,10 +42,10 @@ func (s *SQLRepository) CreateUser(ctx context.Context, user UserRecord) (UserRe
 	user = cloneUserRecord(user)
 	_, err := s.db.SQLDB().ExecContext(ctx, storage.Rebind(s.dialect, `
 		INSERT INTO users (
-			id, email, status, email_verified, totp_enabled, base_currency, password_hash,
+			id, email, status, email_verified, totp_enabled, base_currency, preferred_display_currencies, password_hash,
 			totp_secret, external_sso_subject, created_at, updated_at
-		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`),
-		user.ID, user.Email, user.Status, user.EmailVerified, user.TOTPEnabled, user.BaseCurrency,
+		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`),
+		user.ID, user.Email, user.Status, user.EmailVerified, user.TOTPEnabled, user.BaseCurrency, strings.Join(user.PreferredDisplayCurrencies, ","),
 		user.PasswordHash, user.TOTPSecret, user.ExternalSSOSubject, user.CreatedAt, user.UpdatedAt)
 	if err != nil {
 		return UserRecord{}, errors.Wrap(err, "insert user")
@@ -56,7 +56,7 @@ func (s *SQLRepository) CreateUser(ctx context.Context, user UserRecord) (UserRe
 // UserByEmail receives an email and returns the matching user record using case-insensitive lookup.
 func (s *SQLRepository) UserByEmail(ctx context.Context, email string) (UserRecord, error) {
 	row := s.db.SQLDB().QueryRowContext(ctx, storage.Rebind(s.dialect, `
-		SELECT id, email, status, email_verified, totp_enabled, base_currency, password_hash,
+		SELECT id, email, status, email_verified, totp_enabled, base_currency, preferred_display_currencies, password_hash,
 			totp_secret, external_sso_subject, created_at, updated_at
 		FROM users WHERE lower(email) = lower(?)`), email)
 	return scanUserRecord(row)
@@ -65,9 +65,21 @@ func (s *SQLRepository) UserByEmail(ctx context.Context, email string) (UserReco
 // UserByID receives a user id and returns the matching user record.
 func (s *SQLRepository) UserByID(ctx context.Context, userID string) (UserRecord, error) {
 	row := s.db.SQLDB().QueryRowContext(ctx, storage.Rebind(s.dialect, `
-		SELECT id, email, status, email_verified, totp_enabled, base_currency, password_hash,
+		SELECT id, email, status, email_verified, totp_enabled, base_currency, preferred_display_currencies, password_hash,
 			totp_secret, external_sso_subject, created_at, updated_at
 		FROM users WHERE id = ?`), userID)
+	return scanUserRecord(row)
+}
+
+// UserByExternalSSOSubject returns the exact already-bound external identity using the unique subject index.
+func (s *SQLRepository) UserByExternalSSOSubject(ctx context.Context, subject string) (UserRecord, error) {
+	if subject == "" {
+		return UserRecord{}, errors.WithStack(ErrUserNotFound)
+	}
+	row := s.db.SQLDB().QueryRowContext(ctx, storage.Rebind(s.dialect, `
+		SELECT id, email, status, email_verified, totp_enabled, base_currency, preferred_display_currencies, password_hash,
+			totp_secret, external_sso_subject, created_at, updated_at
+		FROM users WHERE external_sso_subject = ? AND external_sso_subject <> ''`), subject)
 	return scanUserRecord(row)
 }
 
@@ -82,11 +94,11 @@ func (s *SQLRepository) UpdateUser(ctx context.Context, user UserRecord) (UserRe
 	}
 	user = cloneUserRecord(user)
 	result, err := s.db.SQLDB().ExecContext(ctx, storage.Rebind(s.dialect, `
-		UPDATE users SET status = ?, email_verified = ?, totp_enabled = ?, base_currency = ?,
+		UPDATE users SET status = ?, email_verified = ?, totp_enabled = ?, base_currency = ?, preferred_display_currencies = ?,
 			password_hash = ?, totp_secret = ?, external_sso_subject = ?, updated_at = ?
-		WHERE id = ?`),
-		user.Status, user.EmailVerified, user.TOTPEnabled, user.BaseCurrency, user.PasswordHash,
-		user.TOTPSecret, user.ExternalSSOSubject, user.UpdatedAt, user.ID)
+		WHERE id = ? AND (external_sso_subject = ? OR external_sso_subject = ?)`),
+		user.Status, user.EmailVerified, user.TOTPEnabled, user.BaseCurrency, strings.Join(user.PreferredDisplayCurrencies, ","), user.PasswordHash,
+		user.TOTPSecret, user.ExternalSSOSubject, user.UpdatedAt, user.ID, "", user.ExternalSSOSubject)
 	if err != nil {
 		return UserRecord{}, errors.Wrap(err, "update user")
 	}
@@ -407,7 +419,7 @@ func (s *SQLRepository) DeletePasskeyCeremony(ctx context.Context, ceremonyID st
 
 func (s *SQLRepository) listUsers(ctx context.Context) ([]UserRecord, error) {
 	rows, err := s.db.SQLDB().QueryContext(ctx, `
-		SELECT id, email, status, email_verified, totp_enabled, base_currency, password_hash,
+		SELECT id, email, status, email_verified, totp_enabled, base_currency, preferred_display_currencies, password_hash,
 			totp_secret, external_sso_subject, created_at, updated_at
 		FROM users ORDER BY id`)
 	if err != nil {
@@ -431,20 +443,24 @@ func (s *SQLRepository) listUsers(ctx context.Context) ([]UserRecord, error) {
 
 func scanUserRecord(row *sql.Row) (UserRecord, error) {
 	var user UserRecord
-	if err := row.Scan(&user.ID, &user.Email, &user.Status, (*authSQLBool)(&user.EmailVerified), (*authSQLBool)(&user.TOTPEnabled), &user.BaseCurrency, &user.PasswordHash, &user.TOTPSecret, &user.ExternalSSOSubject, (*authSQLTime)(&user.CreatedAt), (*authSQLTime)(&user.UpdatedAt)); err != nil {
+	var preferences string
+	if err := row.Scan(&user.ID, &user.Email, &user.Status, (*authSQLBool)(&user.EmailVerified), (*authSQLBool)(&user.TOTPEnabled), &user.BaseCurrency, &preferences, &user.PasswordHash, &user.TOTPSecret, &user.ExternalSSOSubject, (*authSQLTime)(&user.CreatedAt), (*authSQLTime)(&user.UpdatedAt)); err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
-			return UserRecord{}, errors.WithStack(errors.New("user not found"))
+			return UserRecord{}, errors.WithStack(ErrUserNotFound)
 		}
 		return UserRecord{}, errors.Wrap(err, "scan user")
 	}
+	user.PreferredDisplayCurrencies = strings.Split(preferences, ",")
 	return cloneUserRecord(user), nil
 }
 
 func scanUserRows(rows *sql.Rows) (UserRecord, error) {
 	var user UserRecord
-	if err := rows.Scan(&user.ID, &user.Email, &user.Status, (*authSQLBool)(&user.EmailVerified), (*authSQLBool)(&user.TOTPEnabled), &user.BaseCurrency, &user.PasswordHash, &user.TOTPSecret, &user.ExternalSSOSubject, (*authSQLTime)(&user.CreatedAt), (*authSQLTime)(&user.UpdatedAt)); err != nil {
+	var preferences string
+	if err := rows.Scan(&user.ID, &user.Email, &user.Status, (*authSQLBool)(&user.EmailVerified), (*authSQLBool)(&user.TOTPEnabled), &user.BaseCurrency, &preferences, &user.PasswordHash, &user.TOTPSecret, &user.ExternalSSOSubject, (*authSQLTime)(&user.CreatedAt), (*authSQLTime)(&user.UpdatedAt)); err != nil {
 		return UserRecord{}, errors.Wrap(err, "scan user")
 	}
+	user.PreferredDisplayCurrencies = strings.Split(preferences, ",")
 	return cloneUserRecord(user), nil
 }
 

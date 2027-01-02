@@ -1,3 +1,4 @@
+import { SearchSelect } from '@/components/ui/SearchSelect';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Sheet } from '@/components/ui';
@@ -44,7 +45,7 @@ export function CurrencyChoices({
           </span>
         ))}
       <div className="accountCurrencyAdd">
-        <select
+        <SearchSelect
           value={choice}
           onChange={(event) => setChoice(event.target.value)}
           aria-label={t('mobile.accounts.additionalCurrencies')}
@@ -55,7 +56,7 @@ export function CurrencyChoices({
               {code}
             </option>
           ))}
-        </select>
+        </SearchSelect>
         <button
           type="button"
           disabled={!remaining.some((code) => code === choice)}
@@ -120,25 +121,33 @@ export function AccountSettingsSheet({ account, onClose }: { account: Account; o
         </label>
         <label>
           <span>{t('mobile.accounts.type')}</span>
-          <select value={type} onChange={(event) => setType(event.target.value as AccountType)}>
+          <SearchSelect
+            aria-label={t('mobile.accounts.type')}
+            value={type}
+            onChange={(event) => setType(event.target.value as AccountType)}
+          >
             <option value="cash">{t('mobile.accounts.types.cash')}</option>
             <option value="credit_card">{t('mobile.accounts.types.creditCard')}</option>
             <option value="savings">{t('mobile.accounts.types.savings')}</option>
             <option value="loan">{t('mobile.accounts.types.loan')}</option>
             <option value="payment_platform">{t('mobile.accounts.types.paymentPlatform')}</option>
             <option value="investment">{t('mobile.accounts.types.investment')}</option>
-          </select>
+          </SearchSelect>
         </label>
         {groups.length ? (
           <label>
             <span>{t('mobile.accounts.accountGroup')}</span>
-            <select value={groupId} onChange={(event) => setGroupId(event.target.value)}>
+            <SearchSelect
+              aria-label={t('mobile.accounts.accountGroup')}
+              value={groupId}
+              onChange={(event) => setGroupId(event.target.value)}
+            >
               {groups.map((group) => (
                 <option key={group.id} value={group.id}>
                   {group.name}
                 </option>
               ))}
-            </select>
+            </SearchSelect>
           </label>
         ) : null}
         <p>{t('mobile.accounts.defaultCurrencyHint', { currency: account.currency })}</p>

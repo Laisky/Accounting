@@ -1,3 +1,4 @@
+import { SearchSelect } from '@/components/ui/SearchSelect';
 import { Languages } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { changeAppLanguage, supportedLanguages, type SupportedLanguage } from '../i18n';
@@ -26,7 +27,7 @@ export function LanguageSelector({ className, compact = false }: LanguageSelecto
   const label = t('mobile.a11y.selectLanguage');
 
   // handleChange receives a select change event and switches the active application language.
-  const handleChange = (event: React.ChangeEvent<HTMLSelectElement>) => {
+  const handleChange = (event: { target: { value: string } }) => {
     void changeAppLanguage(event.target.value);
   };
 
@@ -49,13 +50,13 @@ export function LanguageSelector({ className, compact = false }: LanguageSelecto
         <Languages size={16} aria-hidden="true" />
         {label}
       </span>
-      <select aria-label={label} value={current} onChange={handleChange}>
+      <SearchSelect aria-label={label} value={current} onChange={handleChange}>
         {languages.map((language) => (
           <option key={language.code} value={language.code}>
             {language.label}
           </option>
         ))}
-      </select>
+      </SearchSelect>
     </label>
   );
 }

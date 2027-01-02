@@ -1,3 +1,4 @@
+import { chooseTestDropdown, openTestDropdown } from './test/dropdownTestHelper';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { installAppTestFetchMock, renderApp } from './test/appTestHarness';
@@ -10,19 +11,22 @@ describe('Account native currency controls', () => {
     const form = await screen.findByRole('form', { name: 'Create account' });
     fireEvent.change(within(form).getByLabelText('Account name'), { target: { value: 'Global wallet' } });
     const currency = within(form).getByRole('combobox', { name: 'Currency' });
-    fireEvent.change(currency, { target: { value: 'USD' } });
+    chooseTestDropdown(currency, 'USD');
     const additional = within(form).getByRole('combobox', { name: 'Additional currencies' });
     const add = within(form).getByRole('button', { name: 'Add currency' });
     expect(add).toBeDisabled();
-    expect(within(additional).queryByRole('option', { name: 'USD' })).not.toBeInTheDocument();
-    fireEvent.change(additional, { target: { value: 'CAD' } });
+    expect(within(openTestDropdown(additional)).queryByRole('option', { name: 'USD' })).not.toBeInTheDocument();
+    fireEvent.keyDown(screen.getByRole('searchbox'), { key: 'Escape' });
+    chooseTestDropdown(additional, 'CAD');
     expect(add).toBeEnabled();
     fireEvent.click(add);
-    expect(within(additional).queryByRole('option', { name: 'CAD' })).not.toBeInTheDocument();
-    fireEvent.change(additional, { target: { value: 'EUR' } });
+    expect(within(openTestDropdown(additional)).queryByRole('option', { name: 'CAD' })).not.toBeInTheDocument();
+    fireEvent.keyDown(screen.getByRole('searchbox'), { key: 'Escape' });
+    chooseTestDropdown(additional, 'EUR');
     fireEvent.click(add);
     fireEvent.click(within(form).getByRole('button', { name: 'Remove EUR' }));
-    expect(within(additional).getByRole('option', { name: 'EUR' })).toBeInTheDocument();
+    expect(within(openTestDropdown(additional)).getByRole('option', { name: 'EUR' })).toBeInTheDocument();
+    fireEvent.keyDown(screen.getByRole('searchbox'), { key: 'Escape' });
     fireEvent.change(within(form).getByRole('textbox', { name: 'Opening balance' }), { target: { value: '123.45' } });
     fireEvent.click(within(form).getByRole('button', { name: 'Create account' }));
 
@@ -40,9 +44,7 @@ describe('Account native currency controls', () => {
     expect(within(dialog).getByRole('button', { name: 'Save account' })).toBeDisabled();
     expect(within(dialog).queryByRole('button', { name: 'Remove CAD' })).not.toBeInTheDocument();
     expect(within(dialog).getByText(/Default currency: USD/)).toBeInTheDocument();
-    fireEvent.change(within(dialog).getByRole('combobox', { name: 'Additional currencies' }), {
-      target: { value: 'EUR' },
-    });
+    chooseTestDropdown(within(dialog).getByRole('combobox', { name: 'Additional currencies' }), 'EUR');
     fireEvent.click(within(dialog).getByRole('button', { name: 'Add currency' }));
 
     const original = vi.mocked(fetch).getMockImplementation() as typeof fetch;

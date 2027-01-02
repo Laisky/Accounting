@@ -37,10 +37,6 @@ func (s *Service) CreateImportedEntries(ctx context.Context, requests []CreateEn
 	if err != nil {
 		return nil, errors.Wrap(err, "load categories")
 	}
-	rates, err := s.exchangeRateIndex(ctx)
-	if err != nil {
-		return nil, err
-	}
 	subjects := map[string]bool{}
 	pending := make([]ImportEntry, 0, len(requests))
 	for _, request := range requests {
@@ -61,14 +57,14 @@ func (s *Service) CreateImportedEntries(ctx context.Context, requests []CreateEn
 		request.TransferLegs = normalizeTransferLegs(request.TransferLegs)
 		var account Account
 		if !request.Informational || strings.TrimSpace(request.AccountID) != "" {
-			account, err = visibleAccountFromList(accounts, actor, bookID, request.AccountID)
+			account, err = visibleAccountFromList(accounts, actor, request.AccountID)
 			if err != nil {
 				return nil, errors.Wrap(err, "load imported account")
 			}
 		}
 		var destination Account
 		if strings.TrimSpace(request.DestinationAccountID) != "" {
-			destination, err = visibleAccountFromList(accounts, actor, bookID, request.DestinationAccountID)
+			destination, err = visibleAccountFromList(accounts, actor, request.DestinationAccountID)
 			if err != nil {
 				return nil, err
 			}
@@ -90,7 +86,7 @@ func (s *Service) CreateImportedEntries(ctx context.Context, requests []CreateEn
 		if err := validateImplicitTransferDestination(request.Type, request.TransferLegs, request.Informational, request.TransactionCurrency, account, destination); err != nil {
 			return nil, err
 		}
-		if err := validateCreateEntryRequest(request, account, book, category, rates, trustedImportSource(request)); err != nil {
+		if err := validateCreateEntryRequest(request, account, book, category, trustedImportSource(request)); err != nil {
 			return nil, err
 		}
 		entry, err := newEntryFromRequest(request, book, account, creator)
@@ -99,5 +95,9 @@ func (s *Service) CreateImportedEntries(ctx context.Context, requests []CreateEn
 		}
 		pending = append(pending, ImportEntry{Entry: entry, Identity: request.ImportIdentity})
 	}
-	return s.store.CreateImportedEntries(ctx, pending)
+	result, err := s.store.CreateImportedEntries(ctx, pending)
+	if err == nil {
+		s.reportRevision.Add(1)
+	}
+	return result, err
 }

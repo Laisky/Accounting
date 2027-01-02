@@ -14,7 +14,7 @@ function MeRoute() {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const { actor, onLogout, runtimeConfig } = useSession();
-  const { displayCurrency, selectedBookId } = useBook();
+  const { displayCurrency, preferredDisplayCurrencies, selectedBookId } = useBook();
   const { meSection } = useShellChrome();
   const { notifyError, notifyStatus } = useNotice();
   const updateProfile = useUpdateUserProfileMutation();
@@ -44,6 +44,13 @@ function MeRoute() {
     <MeView
       actor={actor}
       baseCurrency={displayCurrency}
+      preferredDisplayCurrencies={preferredDisplayCurrencies}
+      onUpdatePreferredCurrencies={(currencies) => {
+        void updateProfile.mutateAsync({ preferredDisplayCurrencies: currencies }).then(
+          () => notifyStatus(t('mobile.status.profileCurrencyUpdated')),
+          () => notifyError(t('mobile.error.profileCurrencyFailed')),
+        );
+      }}
       isLoggingOut={isLoggingOut}
       isProfileSaving={updateProfile.isPending}
       meSection={meSection}

@@ -1,4 +1,4 @@
-import { AlertCircle, CheckCircle2, ArrowDown } from 'lucide-react';
+import { AlertCircle, CheckCircle2, ArrowDown, Info } from 'lucide-react';
 import { type ReactNode, useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 
@@ -21,9 +21,11 @@ export function jumpToImportSection(id: string) {
 export function ImportReviewChecklist({
   batchId,
   items,
+  blockingCount,
   checking,
   checkFailed,
   ready,
+  partialReady,
   completed,
   terminal,
   working,
@@ -33,9 +35,11 @@ export function ImportReviewChecklist({
 }: {
   batchId: string;
   items: ImportReviewItem[];
+  blockingCount: number;
   checking: boolean;
   checkFailed: boolean;
   ready: boolean;
+  partialReady?: boolean;
   completed: boolean;
   terminal?: 'alreadyImported' | 'empty';
   working: boolean;
@@ -60,7 +64,7 @@ export function ImportReviewChecklist({
         : checkFailed
           ? t('imports.checklist.checkFailed')
           : items.length
-            ? t('imports.checklist.blocked')
+            ? t(partialReady ? 'imports.checklist.partialBlocked' : 'imports.checklist.blocked')
             : checking
               ? t('imports.checklist.checking')
               : ready
@@ -72,17 +76,30 @@ export function ImportReviewChecklist({
       ref={summaryRef}
       className="importReviewChecklist"
       data-ready={ready || completed || terminal === 'alreadyImported'}
+      data-blocking={items.length > 0 || checkFailed}
       aria-label={t('imports.checklist.title')}
       tabIndex={-1}
     >
       <div className="importChecklistHeading">
         {ready || completed || terminal === 'alreadyImported' ? (
           <CheckCircle2 size={20} aria-hidden="true" />
-        ) : (
+        ) : items.length || checkFailed ? (
           <AlertCircle size={20} aria-hidden="true" />
+        ) : (
+          <Info size={20} aria-hidden="true" />
         )}
         <div>
-          <h2>{completed && !terminal ? t('imports.review.completedTitle') : t('imports.checklist.title')}</h2>
+          <h2>
+            {completed && !terminal
+              ? t('imports.review.completedTitle')
+              : checkFailed
+                ? t('imports.checklist.checkFailed')
+                : items.length
+                  ? t(partialReady ? 'imports.checklist.fullImportRequired' : 'imports.checklist.actionRequired', {
+                      count: blockingCount,
+                    })
+                  : t('imports.checklist.title')}
+          </h2>
           {!completed ? <p>{t('imports.stage.staged')}</p> : null}
         </div>
       </div>

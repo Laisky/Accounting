@@ -1,17 +1,17 @@
 import { expect, test } from '@playwright/test';
-import { registerAndSignIn } from './helpers';
+import { chooseDropdown, registerAndSignIn } from './helpers';
 
 test('primary currency operation notification expires rather than remaining forever', async ({ page }) => {
   await registerAndSignIn(page, 'notice-expiry');
   await page.goto('/me/profile');
   const currency = page.getByLabel('Primary currency');
   await expect(currency).toBeVisible();
-  await currency.selectOption('EUR');
+  await chooseDropdown(currency, 'CNY');
   const message = page.getByText('Primary currency updated.', { exact: true });
   await expect(message).toBeVisible();
   await expect(message).toHaveAttribute('role', 'status');
   await expect(message).toBeHidden({ timeout: 7_000 });
-  await expect(currency).toHaveValue('EUR');
+  await expect(currency).toHaveAttribute('data-value', 'CNY');
 });
 
 test('operation notifications can be dismissed by keyboard, and a repeated message gets a fresh window', async ({
@@ -23,7 +23,7 @@ test('operation notifications can be dismissed by keyboard, and a repeated messa
   const message = page.getByText('Primary currency updated.', { exact: true });
   const dismiss = page.getByRole('button', { name: 'Dismiss notification' });
 
-  await currency.selectOption('EUR');
+  await chooseDropdown(currency, 'CNY');
   await expect(message).toBeVisible();
   await expect(dismiss).toBeVisible();
   const box = await dismiss.boundingBox();
@@ -32,17 +32,17 @@ test('operation notifications can be dismissed by keyboard, and a repeated messa
   await dismiss.focus();
   await page.keyboard.press('Enter');
   await expect(message).toBeHidden();
-  await expect(currency).toHaveValue('EUR');
+  await expect(currency).toHaveAttribute('data-value', 'CNY');
 
   // Control browser time only after the first real update so the same repeated success can be
   // verified across its old deadline without relying on real-time sleeps.
   await page.clock.install();
-  await currency.selectOption('CAD');
+  await chooseDropdown(currency, 'CAD');
   await expect(message).toBeVisible();
-  await expect(currency).toHaveValue('CAD');
+  await expect(currency).toHaveAttribute('data-value', 'CAD');
   await page.clock.runFor(4_000);
-  await currency.selectOption('USD');
-  await expect(currency).toHaveValue('USD');
+  await chooseDropdown(currency, 'USD');
+  await expect(currency).toHaveAttribute('data-value', 'USD');
   await expect(message).toBeVisible();
   await page.clock.runFor(1_500);
   await expect(message).toBeVisible();

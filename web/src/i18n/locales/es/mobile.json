@@ -11,6 +11,10 @@
       "workspaceTools": "Herramientas del espacio de trabajo"
     },
     "accountDetail": {
+      "historyRestricted": "Los detalles del libro no están disponibles. Se conserva su saldo personal.",
+      "previousPage": "Página anterior",
+      "nextPage": "Página siguiente",
+      "sampledChart": "Tendencia muestreada para historiales largos; totales exactos.",
       "back": "Volver a cuentas",
       "balance": "Saldo",
       "balanceAfter": "Saldo {{amount}}",
@@ -36,6 +40,12 @@
       "currencyBalances": "Saldos en moneda original"
     },
     "accounts": {
+      "accountScope": "Alcance de cuentas",
+      "myAccounts": "Mis cuentas",
+      "currentLedgerAccounts": "Libro actual",
+      "ledgerNavigation": "Secciones del libro",
+      "backToLedgers": "Volver a los libros",
+      "membersExplanation": "Los miembros son cuentas con acceso al libro; los sujetos contables no conceden acceso.",
       "sectionNavigation": "Secciones de cuentas",
       "additionalCurrencies": "Monedas adicionales",
       "selectCurrency": "Seleccionar moneda",
@@ -46,7 +56,8 @@
       "tabs": {
         "accounts": "Cuentas",
         "ledgers": "Libros",
-        "members": "Miembros y sujetos"
+        "members": "Miembros",
+        "subjects": "Sujetos"
       },
       "accountName": "Nombre de la cuenta",
       "accountNamePlaceholder": "Cartera de viaje",
@@ -126,7 +137,7 @@
       "unassignedHint": "No se indicó la cuenta de origen",
       "unassignedGroup": "Cuentas sin asignar",
       "balanceUnavailable": "No disponible",
-      "balanceScope": "En los libros actualmente accesibles",
+      "balanceScope": "El saldo personal incluye todos los movimientos registrados, incluso después de perder acceso al libro.",
       "editAccount": "Editar cuenta",
       "editAccountNamed": "Editar {{name}}",
       "accountGroup": "Grupo de cuentas",
@@ -312,7 +323,7 @@
       "applyCalculation": "Apply calculation",
       "backspace": "Backspace",
       "book": "Book",
-      "calculator": "Calculator",
+      "calculator": "Calculadora",
       "categoryFallback": "General",
       "categorySheetTitle": "Select category",
       "categoryShortcuts": "Category shortcuts",
@@ -323,7 +334,7 @@
       "fields": "Entry fields",
       "manageCategories": "Manage categories",
       "notePlaceholder": "Add a note...",
-      "openCalculator": "Open calculator",
+      "openCalculator": "Abrir calculadora",
       "save": "Save",
       "searchCategories": "Search categories",
       "searchCategoriesPlaceholder": "Search categories...",
@@ -339,14 +350,27 @@
       },
       "uncategorized": "Uncategorized",
       "useCalculatorResult": "Use calculator result",
-      "useResult": "Use",
+      "useResult": "Usar resultado",
       "transferSourceAmount": "Principal de origen",
       "transferDestinationAmount": "Principal de destino",
       "transferReportingAmount": "Importe histórico de reporte",
       "transferNoFee": "Confirmo que estos importes no tienen una comisión separada.",
-      "subject": "Sujeto"
+      "subject": "Sujeto",
+      "from": "Desde",
+      "to": "Hacia",
+      "swap": "Intercambiar",
+      "editingAmount": "Editando",
+      "frequentCategories": "Frecuentes",
+      "calculatorShort": "Calc",
+      "closeCalculator": "Cerrar calculadora",
+      "impliedRate": "1 {{source}} ≈ {{rate}} {{destination}}",
+      "enterBothAmounts": "Introduce ambos importes",
+      "sameCurrency": "Misma moneda"
     },
     "search": {
+      "clearFilters": "Borrar filtros",
+      "previous": "Página anterior",
+      "submit": "Buscar",
       "close": "Close search",
       "empty": "Search any saved transaction.",
       "error": "Transactions could not be searched.",
@@ -378,6 +402,11 @@
       "entryRestored": "Registro restaurado."
     },
     "transactions": {
+      "otherMemberAccount": "Cuenta de otro miembro",
+      "otherMemberAccountEdit": "Esta transacción utiliza la cuenta personal de otro miembro. Puede editar los detalles, pero no los importes ni las cuentas.",
+      "historicalLocked": "Se conservan los importes históricos; puede editar la atribución, la fecha y las notas.",
+      "discardEdit": "¿Descartar los cambios?",
+      "discardEditBody": "Se perderán las modificaciones no guardadas.",
       "monthTotalPending": "Total de gastos mensuales pendiente.",
       "feedLoading": "Cargando transacciones…",
       "feedError": "No se pudieron cargar las transacciones.",
@@ -439,6 +468,10 @@
       "close": "Cerrar diálogos"
     },
     "subjects": {
+      "memberPrerequisite": "Solo se pueden vincular miembros de este libro. Añada primero a la persona al libro.",
+      "openMembers": "Abrir miembros (nueva pestaña)",
+      "searchMembers": "Buscar miembros del libro",
+      "noMatchingMembers": "No hay miembros coincidentes.",
       "title": "Sujetos contables",
       "name": "Nombre del sujeto",
       "linkedMember": "Miembro vinculado (opcional)",
@@ -461,7 +494,21 @@
       "archivedName": "Sujeto archivado: {{name}}",
       "archiveConfirm": "¿Archivar {{name}}? Las transacciones existentes conservan su atribución.",
       "yourAccount": "Tu cuenta",
-      "memberAccount": "Miembro · {{id}}"
+      "memberAccount": "Miembro · {{id}}",
+      "detail": "Detalles del sujeto",
+      "edit": "Editar sujeto",
+      "back": "Volver",
+      "notFound": "Este sujeto no está disponible en el libro seleccionado.",
+      "transactions": "Ver transacciones",
+      "reports": "Ver informes"
+    },
+    "fx": {
+      "displayCurrency": "Moneda de visualización",
+      "preferredCurrencies": "Monedas rápidas",
+      "preferredHint": "Elige al menos una moneda para cambiar rápidamente.",
+      "estimate": "Estimado al tipo actual · {{source}}",
+      "stale": "Tipos posiblemente desactualizados · {{source}}",
+      "unavailable": "Tipo de cambio no disponible"
     }
   }
 }

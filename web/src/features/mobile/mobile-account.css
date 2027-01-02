@@ -77,7 +77,7 @@
 }
 
 .accountControls input,
-.accountControls select {
+.accountControls .searchSelect {
   width: 100%;
   min-width: 0;
   min-height: var(--tap-target);
@@ -135,7 +135,7 @@
 }
 
 .accountCreateForm input,
-.accountCreateForm select {
+.accountCreateForm .searchSelect {
   width: 100%;
   min-width: 0;
   min-height: var(--tap-target);

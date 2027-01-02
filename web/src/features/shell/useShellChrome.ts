@@ -6,6 +6,7 @@ export type ShellChrome = {
   accountDetailId: string | null;
   activeTab: MobileTab;
   entryDetailId: string | null;
+  entryEditMode: boolean;
   isSearchOpen: boolean;
   meSection: MeSection;
   reportTab: ReportTab;
@@ -18,7 +19,10 @@ export function useShellChrome(): ShellChrome {
   const [searchParams] = useSearchParams();
   const accountDetail = useMatch('/accounts/:accountId/transactions');
   const accountsList = useMatch('/accounts');
+  const subjectDetail = useMatch('/subjects/:subjectId');
+  const subjectEdit = useMatch('/subjects/:subjectId/edit');
   const entryDetail = useMatch('/entries/:entryId');
+  const entryEdit = useMatch('/entries/:entryId/edit');
   const reports = useMatch('/reports/:dimension');
   const record = useMatch('/record');
   const imports = useMatch('/imports');
@@ -28,7 +32,7 @@ export function useShellChrome(): ShellChrome {
   const search = useMatch('/search');
 
   let activeTab: MobileTab = 'home';
-  if (accountsList || accountDetail) {
+  if (accountsList || accountDetail || subjectDetail || subjectEdit) {
     activeTab = 'accounts';
   } else if (record) {
     activeTab = 'record';
@@ -45,7 +49,8 @@ export function useShellChrome(): ShellChrome {
   return {
     accountDetailId: accountDetail?.params.accountId ?? null,
     activeTab,
-    entryDetailId: entryDetail?.params.entryId ?? null,
+    entryDetailId: entryEdit?.params.entryId ?? entryDetail?.params.entryId ?? null,
+    entryEditMode: Boolean(entryEdit),
     isSearchOpen: Boolean(search),
     meSection: meProfile ? 'profile' : meSecurity ? 'security' : 'index',
     reportTab: isReportTab(dimension) ? dimension : 'category',

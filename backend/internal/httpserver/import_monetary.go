@@ -118,6 +118,8 @@ var wacaiCurrencyMarkers = []struct {
 	{"CAD", regexp.MustCompile(`(?i)(^|[^a-z0-9])CAD([^a-z0-9]|$)`), []string{"加元", "加拿大元", "加币"}},
 	{"CNY", regexp.MustCompile(`(?i)(^|[^a-z0-9])(CNY|RMB)([^a-z0-9]|$)`), []string{"人民币"}},
 	{"USD", regexp.MustCompile(`(?i)(^|[^a-z0-9])USD([^a-z0-9]|$)`), []string{"美元", "美金"}},
+	{"HKD", regexp.MustCompile(`(?i)(^|[^a-z0-9])HKD([^a-z0-9]|$)`), []string{"港币", "港元"}},
+	{"JPY", regexp.MustCompile(`(?i)(^|[^a-z0-9])JPY([^a-z0-9]|$)`), []string{"日元", "日币"}},
 	{"EUR", regexp.MustCompile(`(?i)(^|[^a-z0-9])EUR([^a-z0-9]|$)`), []string{"欧元"}},
 }
 
@@ -227,4 +229,20 @@ func automaticWacaiTransfer(row importsvc.PreviewRow, schema importsvc.DetectedS
 		legs.ValuationStatus = "known"
 	}
 	return legs, true
+}
+
+// wacaiSingleSidedTransfer permits an unassigned nonphysical counterpart only
+// when the file records exactly one signed leg matching its headline principal
+// and an explicit source currency. Blank, malformed or contradictory transfers
+// must retain their explicit-review behavior.
+func wacaiSingleSidedTransfer(row importsvc.PreviewRow, schema importsvc.DetectedSchema, src, dst wacaiAccountSide) bool {
+	if src.uncertain || dst.uncertain || (src.name == "") == (dst.name == "") || strings.TrimSpace(wacaiSourceLiteral(row, schema, "currency", "")) == "" {
+		return false
+	}
+	raw := strings.TrimSpace(wacaiSourceLiteral(row, schema, "account", ""))
+	match := strictWacaiTransferLeg.FindStringSubmatch(raw)
+	if len(match) != 3 || len(match[0]) != len(raw) || wacaiTransferMonetaryReview(row, schema) {
+		return false
+	}
+	return strings.HasPrefix(match[2], "-") == (src.name != "")
 }

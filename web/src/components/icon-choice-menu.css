@@ -16,7 +16,7 @@
   cursor: pointer;
 }
 
-.iconChoiceTrigger:hover,
+.iconChoiceTrigger:not(:disabled, [aria-disabled='true']):hover,
 .iconChoiceTrigger[aria-expanded='true'] {
   border-color: var(--border-strong);
   background: var(--surface-raised);
@@ -62,7 +62,7 @@
   color: var(--accent);
 }
 
-.iconChoicePanel button:hover {
+.iconChoicePanel button:not(:disabled, [aria-disabled='true']):hover {
   background: var(--surface);
 }
 
@@ -76,4 +76,11 @@
   .landingLanguage .iconChoicePanel {
     inset-inline: 0 auto;
   }
+}
+
+.iconChoiceTriggerText {
+  width: auto;
+  min-width: var(--tap-target);
+  padding-inline: 6px;
+  font-weight: var(--font-weight-medium);
 }

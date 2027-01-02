@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { defaultSubjectId, registerAndSignIn } from './helpers';
+import { chooseDropdown, openDropdown, chooseRecordBook, defaultSubjectId, registerAndSignIn } from './helpers';
 
 test('explicit cross-currency transfer requires both amounts and fee review and preserves both legs', async ({
   page,
@@ -33,17 +33,15 @@ test('explicit cross-currency transfer requires both amounts and fee review and 
   }
   await page.goto('/record');
   await page.getByRole('tab', { name: 'Transfer' }).click();
-  await page.getByRole('combobox', { name: 'Switch book' }).selectOption(book.id);
+  await chooseRecordBook(page, book.id);
   await page.getByRole('button', { name: 'Account', exact: true }).click();
-  await page
-    .getByRole('dialog', { name: 'Account', exact: true })
-    .getByRole('button', { name: /Synthetic CNY/ })
-    .click();
+  const sourcePicker = page.getByRole('dialog', { name: 'Account', exact: true });
+  await sourcePicker.getByRole('textbox', { name: 'Search accounts' }).fill('Synthetic CNY');
+  await sourcePicker.getByRole('button', { name: /Synthetic CNY/ }).click();
   await page.getByRole('button', { name: 'To account', exact: true }).click();
-  await page
-    .getByRole('dialog', { name: 'To account', exact: true })
-    .getByRole('button', { name: /Synthetic USD/ })
-    .click();
+  const destinationPicker = page.getByRole('dialog', { name: 'To account', exact: true });
+  await destinationPicker.getByRole('textbox', { name: 'Search accounts' }).fill('Synthetic USD');
+  await destinationPicker.getByRole('button', { name: /Synthetic USD/ }).click();
   await page.getByRole('button', { name: '7', exact: true }).click();
   await page.getByRole('button', { name: '2', exact: true }).click();
   const save = page.getByRole('button', { name: 'Save', exact: true });
@@ -67,10 +65,10 @@ test('explicit cross-currency transfer requires both amounts and fee review and 
     sourceCurrency: 'CNY',
     destinationAmountCents: 1000,
     destinationCurrency: 'USD',
-    reportingAmountCents: 1000,
+    reportingAmountCents: null,
     reportingCurrency: 'USD',
     feeTreatment: 'none',
-    valuationStatus: 'known',
+    valuationStatus: 'unknown',
   });
   expect(
     (
@@ -143,9 +141,11 @@ test('two native transfer amounts remain intact on 320px and 390px history, sear
   async function checkLayout(width: number, route: string, scope: string) {
     await page.setViewportSize({ width, height: 844 });
     await page.goto('/home');
-    const bookSwitcher = page.locator('.bookSwitcher select');
-    await expect(bookSwitcher.locator('option[value="' + book.id + '"]')).toHaveCount(1);
-    await bookSwitcher.selectOption(book.id);
+    const bookSwitcher = page.locator('.bookSwitcher [role=combobox]');
+    const bookOptions = await openDropdown(bookSwitcher);
+    await expect(bookOptions.locator('[role=option][data-value=' + JSON.stringify(book.id) + ']')).toHaveCount(1);
+    await page.keyboard.press('Escape');
+    await chooseDropdown(bookSwitcher, book.id);
     const transaction = page.getByRole('button', { name: 'Open ' + note + ' detail' });
     await expect(transaction).toBeVisible();
     if (route.startsWith('/entries/')) {
@@ -154,6 +154,7 @@ test('two native transfer amounts remain intact on 320px and 390px history, sear
     } else if (route.startsWith('/search')) {
       await page.locator('.mobileHeader').getByRole('button', { name: 'Search transactions' }).click();
       await page.getByRole('textbox', { name: 'Search transactions' }).fill(note);
+      await page.getByRole('button', { name: 'Search', exact: true }).click();
       await expect(page).toHaveURL(/\/search\?.*\bquery=/);
     }
     const amount = page.locator(scope + ' .nativeTransferAmount').first();

@@ -4,7 +4,6 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
-	"math/big"
 	"slices"
 	"strings"
 	"time"
@@ -237,6 +236,47 @@ func (s *SQLRepository) EntriesPage(ctx context.Context, request ListEntriesRequ
 		filter += " AND e.occurred_at < ?"
 		args = append(args, request.OccurredBefore.UTC())
 	}
+	order := " ORDER BY e.occurred_at ASC, e.id ASC"
+	if request.AccountID != "" {
+		filter += " AND (e.account_id = ? OR e.destination_account_id = ?)"
+		args = append(args, request.AccountID, request.AccountID)
+		order = " ORDER BY e.occurred_at DESC, e.id DESC"
+	}
+	if request.CategoryID != "" {
+		filter += " AND (e.category_id = ? OR EXISTS (SELECT 1 FROM categories cc WHERE cc.book_id=e.book_id AND cc.id=e.category_id AND cc.parent_id=?))"
+		args = append(args, request.CategoryID, request.CategoryID)
+	}
+	if request.SubjectID != "" {
+		filter += " AND EXISTS (SELECT 1 FROM entry_subjects sx WHERE sx.book_id=e.book_id AND sx.entry_id=e.id AND sx.subject_id=?)"
+		args = append(args, request.SubjectID)
+	}
+	if request.Merchant != "" {
+		filter += " AND e.merchant = ?"
+		args = append(args, request.Merchant)
+	}
+	if request.Tag != "" {
+		if s.dialect == storage.DialectPostgres {
+			filter += " AND EXISTS (SELECT 1 FROM jsonb_array_elements_text(e.tags) AS tag(value) WHERE tag.value=?)"
+		} else {
+			filter += " AND EXISTS (SELECT 1 FROM json_each(e.tags) AS tag WHERE tag.value=?)"
+		}
+		args = append(args, request.Tag)
+	}
+	if request.CategoryID != "" || request.SubjectID != "" || request.Merchant != "" || request.Tag != "" {
+		order = " ORDER BY e.occurred_at DESC, e.id DESC"
+	}
+	if request.Query != "" {
+		pattern := "%" + strings.NewReplacer("!", "!!", "%", "!%", "_", "!_").Replace(strings.ToLower(request.Query)) + "%"
+		filter += ` AND (
+			LOWER(e.note || ' ' || e.merchant || ' ' || e.type || ' ' || e.transaction_currency || ' ' || CAST(e.tags AS TEXT) || ' ' || CAST(e.amount_cents / 100.0 AS TEXT)) LIKE ? ESCAPE '!'
+			OR EXISTS (SELECT 1 FROM accounts a WHERE (a.id=e.account_id OR a.id=e.destination_account_id) AND a.user_id=? AND LOWER(a.name) LIKE ? ESCAPE '!')
+			OR EXISTS (SELECT 1 FROM categories c LEFT JOIN categories p ON p.id=c.parent_id AND p.book_id=c.book_id WHERE c.id=e.category_id AND c.book_id=e.book_id AND LOWER(c.name || ' ' || c.raw_source_name || ' ' || COALESCE(p.name,'')) LIKE ? ESCAPE '!')
+			OR EXISTS (SELECT 1 FROM entry_subjects x JOIN book_subjects b ON b.book_id=x.book_id AND b.id=x.subject_id WHERE x.book_id=e.book_id AND x.entry_id=e.id AND LOWER(b.name) LIKE ? ESCAPE '!')
+			OR EXISTS (SELECT 1 FROM entry_transfer_legs l WHERE l.entry_id=e.id AND LOWER(l.source_currency || ' ' || l.destination_currency || ' ' || CAST(l.source_amount_cents / 100.0 AS TEXT) || ' ' || CAST(l.destination_amount_cents / 100.0 AS TEXT)) LIKE ? ESCAPE '!')
+		)`
+		args = append(args, pattern, request.Actor.UserID, pattern, pattern, pattern, pattern)
+		order = " ORDER BY e.occurred_at DESC, e.id DESC"
+	}
 	result := EntryList{Entries: []Entry{}, Page: page, PageSize: size}
 	if err := s.db.SQLDB().QueryRowContext(ctx, storage.Rebind(s.dialect, "SELECT COUNT(*) FROM entries e WHERE e.book_id = ?"+filter), args...).Scan(&result.Total); err != nil { //nolint:gosec // fixed SQL fragments and bound parameters
 		return EntryList{}, errors.Wrap(err, "count entries in period")
@@ -244,7 +284,7 @@ func (s *SQLRepository) EntriesPage(ctx context.Context, request ListEntriesRequ
 	if page-1 > result.Total/size || (page-1)*size >= result.Total {
 		return result, nil
 	}
-	query := entryListSelect + filter + " ORDER BY e.occurred_at ASC, e.id ASC LIMIT ? OFFSET ?"
+	query := entryListSelect + filter + order + " LIMIT ? OFFSET ?"
 	args = append(args, size, (page-1)*size)
 	rows, err := s.db.SQLDB().QueryContext(ctx, storage.Rebind(s.dialect, query), args...) //nolint:gosec // fixed SQL fragments and bound parameters
 	if err != nil {
@@ -376,16 +416,12 @@ func (s *SQLRepository) CreateImportedEntries(ctx context.Context, rows []Import
 			}
 			return nil
 		}
-		rates, err := s.postingRates(ctx, tx)
-		if err != nil {
-			return err
-		}
 		entryArgs := make([]any, 0, len(rows)*20)
 		subjectArgs := make([]any, 0, len(rows)*3)
 		defaultSubjects := map[[2]string]string{}
 		legArgs := make([]any, 0, len(rows)*9)
 		journalArgs := make([]any, 0, len(rows)*4)
-		postingArgs := make([]any, 0, len(rows)*22)
+		postingArgs := make([]any, 0, len(rows)*20)
 		for i, row := range rows {
 			if !claimed[row.Identity] {
 				results[i].Duplicate = true
@@ -421,7 +457,7 @@ func (s *SQLRepository) CreateImportedEntries(ctx context.Context, rows []Import
 				legArgs = append(legArgs, entry.ID, legs.SourceAmountCents, legs.SourceCurrency, legs.DestinationAmountCents, legs.DestinationCurrency, legs.ReportingAmountCents, legs.ReportingCurrency, legs.FeeTreatment, legs.ValuationStatus)
 			}
 
-			postings, err := buildPostings(entry, rates)
+			postings, err := buildPostings(entry, nil)
 			if err != nil {
 				return err
 			}
@@ -439,7 +475,7 @@ func (s *SQLRepository) CreateImportedEntries(ctx context.Context, rows []Import
 				if err != nil {
 					return err
 				}
-				postingArgs = append(postingArgs, pid, jid, entry.ID, entry.BookID, posting.AccountID, string(posting.Direction), posting.AmountCents, posting.Currency, posting.ReportingCents, entry.OccurredAt, posting.ValuationStatus)
+				postingArgs = append(postingArgs, pid, jid, entry.ID, entry.BookID, posting.AccountID, string(posting.Direction), posting.AmountCents, posting.Currency, entry.OccurredAt, posting.ValuationStatus)
 				directions = append(directions, posting.Direction)
 			}
 			results[i].Entry = entry
@@ -453,7 +489,7 @@ func (s *SQLRepository) CreateImportedEntries(ctx context.Context, rows []Import
 			{"INSERT INTO entry_subjects (book_id,entry_id,subject_id) VALUES ", 3, subjectArgs},
 			{"INSERT INTO entry_transfer_legs (entry_id,source_amount_cents,source_currency,destination_amount_cents,destination_currency,reporting_amount_cents,reporting_currency,fee_treatment,valuation_status) VALUES ", 9, legArgs},
 			{"INSERT INTO journal_entries (id,entry_id,book_id,occurred_at) VALUES ", 4, journalArgs},
-			{"INSERT INTO postings (id,journal_id,entry_id,book_id,account_id,direction,amount_cents,currency,reporting_cents,occurred_at,valuation_status) VALUES ", 11, postingArgs},
+			{"INSERT INTO postings (id,journal_id,entry_id,book_id,account_id,direction,amount_cents,currency,occurred_at,valuation_status) VALUES ", 10, postingArgs},
 		} {
 			if len(b.args) == 0 {
 				continue
@@ -468,7 +504,13 @@ func (s *SQLRepository) CreateImportedEntries(ctx context.Context, rows []Import
 				} //nolint:gosec // static identifiers with bound values
 			}
 		}
-		return nil
+		created := make([]Entry, 0, len(results))
+		for _, result := range results {
+			if !result.Duplicate {
+				created = append(created, result.Entry)
+			}
+		}
+		return s.associateEntryAccounts(ctx, tx, created)
 	})
 	if err != nil {
 		return nil, err
@@ -521,7 +563,10 @@ func (s *SQLRepository) createEntry(ctx context.Context, entry Entry, identity s
 		if err := s.writeEntrySubject(ctx, tx, entry); err != nil {
 			return errors.Wrap(err, "assign entry subject")
 		}
-		return s.writeEntryPostings(ctx, tx, entry)
+		if err := s.writeEntryPostings(ctx, tx, entry); err != nil {
+			return err
+		}
+		return s.associateEntryAccounts(ctx, tx, []Entry{entry})
 	}); err != nil {
 		return Entry{}, err
 	}
@@ -537,6 +582,14 @@ func (s *SQLRepository) UpdateEntry(ctx context.Context, entry Entry) (Entry, er
 		return Entry{}, errors.Wrap(err, "encode entry tags")
 	}
 	if err := s.db.WithTx(ctx, func(tx storage.DBTX) error {
+		var previousSource, previousDestination sql.NullString
+		if err := tx.QueryRowContext(ctx, storage.Rebind(s.dialect, "SELECT account_id,destination_account_id FROM entries WHERE id=? AND book_id=?"), entry.ID, entry.BookID).Scan(&previousSource, &previousDestination); err != nil {
+			if err == sql.ErrNoRows {
+				return errors.Wrap(ErrNotFound, "entry not found")
+			}
+			return errors.Wrap(err, "load prior entry account associations")
+		}
+
 		result, err := tx.ExecContext(ctx, storage.Rebind(s.dialect, `
 			UPDATE entries SET type = ?, account_id = ?, destination_account_id = ?, category_id = ?,
 				amount_cents = ?, transaction_currency = ?, account_currency = ?, book_reporting_currency = ?,
@@ -572,7 +625,17 @@ func (s *SQLRepository) UpdateEntry(ctx context.Context, entry Entry) (Entry, er
 		if err := s.deleteEntryPostings(ctx, tx, entry.ID); err != nil {
 			return err
 		}
-		return s.writeEntryPostings(ctx, tx, entry)
+		if err := s.writeEntryPostings(ctx, tx, entry); err != nil {
+			return err
+		}
+		changed := entry
+		if changed.AccountID == previousSource.String {
+			changed.AccountID = ""
+		}
+		if changed.DestinationAccountID == previousDestination.String {
+			changed.DestinationAccountID = ""
+		}
+		return s.associateEntryAccounts(ctx, tx, []Entry{changed})
 	}); err != nil {
 		return Entry{}, err
 	}
@@ -880,15 +943,7 @@ func (s *SQLRepository) insertEntry(ctx context.Context, tx storage.DBTX, entry 
 // writeEntryPostings builds the entry's balanced journal and inserts one journal_entries row
 // plus its posting legs on the supplied transaction. A build or insert failure aborts the tx.
 func (s *SQLRepository) writeEntryPostings(ctx context.Context, tx storage.DBTX, entry Entry) error {
-	var rates map[string]*big.Rat
-	if entry.TransferLegs == nil && !entry.Informational {
-		var err error
-		rates, err = s.postingRates(ctx, tx)
-		if err != nil {
-			return err
-		}
-	}
-	postings, err := buildPostings(entry, rates)
+	postings, err := buildPostings(entry, nil)
 	if err != nil {
 		return err
 	}
@@ -912,10 +967,10 @@ func (s *SQLRepository) writeEntryPostings(ctx context.Context, tx storage.DBTX,
 			return err
 		}
 		if _, err := tx.ExecContext(ctx, storage.Rebind(s.dialect, `
-			INSERT INTO postings (id, journal_id, entry_id, book_id, account_id, direction, amount_cents, currency, reporting_cents, occurred_at,valuation_status)
-			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`),
+			INSERT INTO postings (id, journal_id, entry_id, book_id, account_id, direction, amount_cents, currency, occurred_at,valuation_status)
+			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`),
 			postingID, journalID, entry.ID, entry.BookID, posting.AccountID, string(posting.Direction),
-			posting.AmountCents, posting.Currency, posting.ReportingCents, entry.OccurredAt, posting.ValuationStatus); err != nil {
+			posting.AmountCents, posting.Currency, entry.OccurredAt, posting.ValuationStatus); err != nil {
 			return errors.Wrap(err, "insert posting")
 		}
 		recordPostingWritten(ctx, posting.Direction)
@@ -932,44 +987,6 @@ func (s *SQLRepository) deleteEntryPostings(ctx context.Context, tx storage.DBTX
 		return errors.Wrap(err, "delete journal entry")
 	}
 	return nil
-}
-
-// postingRates loads the supported exchange rates indexed by currency for posting conversion,
-// falling back to the built-in defaults when the rate table is empty. Same-currency entries
-// never consult the map, so an empty table still works for the common case.
-func (s *SQLRepository) postingRates(ctx context.Context, tx storage.DBTX) (map[string]*big.Rat, error) {
-	rows, err := tx.QueryContext(ctx, `SELECT currency, units_per_usd FROM exchange_rates`)
-	if err != nil {
-		return nil, errors.Wrap(err, "load posting exchange rates")
-	}
-	defer func() { _ = rows.Close() }()
-
-	index := map[string]*big.Rat{}
-	for rows.Next() {
-		var currency string
-		var unitsPerUSD string
-		if err := rows.Scan(&currency, &unitsPerUSD); err != nil {
-			return nil, errors.Wrap(err, "scan posting exchange rate")
-		}
-		parsed, ok := new(big.Rat).SetString(unitsPerUSD)
-		if !ok || parsed.Sign() <= 0 {
-			continue
-		}
-		index[strings.ToUpper(strings.TrimSpace(currency))] = parsed
-	}
-	if err := rows.Err(); err != nil {
-		return nil, errors.Wrap(err, "iterate posting exchange rates")
-	}
-
-	if len(index) == 0 {
-		for _, rate := range defaultExchangeRates(time.Now().UTC()) {
-			parsed, ok := new(big.Rat).SetString(rate.UnitsPerUSD)
-			if ok && parsed.Sign() > 0 {
-				index[strings.ToUpper(strings.TrimSpace(rate.Currency))] = parsed
-			}
-		}
-	}
-	return index, nil
 }
 
 func (s *SQLRepository) entryByID(ctx context.Context, entryID string) (Entry, error) {
@@ -1148,3 +1165,38 @@ func (b *sqlBool) Scan(value any) error {
 }
 
 var _ Store = (*SQLRepository)(nil)
+
+// associateEntryAccounts records a convenience association only for an owned
+// account used in a ledger where its recorder is a current writer. The posting
+// and association are committed together; membership confers no account ACL.
+func (s *SQLRepository) associateEntryAccounts(ctx context.Context, tx storage.DBTX, entries []Entry) error {
+	keys := map[[3]string]bool{}
+	for _, entry := range entries {
+		for _, accountID := range []string{entry.AccountID, entry.DestinationAccountID} {
+			if accountID != "" {
+				keys[[3]string{entry.BookID, entry.CreatorUserID, accountID}] = true
+			}
+		}
+	}
+	ordered := make([][3]string, 0, len(keys))
+	for key := range keys {
+		ordered = append(ordered, key)
+	}
+	slices.SortFunc(ordered, func(a, b [3]string) int {
+		for i := range a {
+			if cmp := strings.Compare(a[i], b[i]); cmp != 0 {
+				return cmp
+			}
+		}
+		return 0
+	})
+	for _, key := range ordered {
+		if _, err := tx.ExecContext(ctx, storage.Rebind(s.dialect, `INSERT INTO account_shared_books(account_id,book_id)
+			SELECT a.id,? FROM accounts a WHERE a.id=? AND a.user_id=? AND EXISTS (
+				SELECT 1 FROM book_members m WHERE m.book_id=? AND m.user_id=? AND m.role<>?
+			) ON CONFLICT(account_id,book_id) DO NOTHING`), key[0], key[2], key[1], key[0], key[1], RoleViewer); err != nil {
+			return errors.Wrap(err, "associate owned account with recorded ledger")
+		}
+	}
+	return nil
+}

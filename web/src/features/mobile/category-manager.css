@@ -34,7 +34,7 @@
 
 .categoryManagerSearch input,
 .categoryEditorForm input,
-.categoryEditorForm select {
+.categoryEditorForm .searchSelect {
   min-width: 0;
   width: 100%;
   min-height: var(--tap-target);
@@ -46,18 +46,40 @@
   font: inherit;
 }
 
-.categoryManagerGroups,
-.categoryManagerDirection {
+.categoryManagerTabs {
   display: grid;
-  min-width: 0;
-  gap: var(--space-2);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-1);
+  padding: var(--space-1);
+  border-radius: var(--radius-sm);
+  background: var(--surface-sunken);
 }
 
-.categoryManagerDirection h3 {
-  margin: var(--space-1) 0;
+.categoryManagerTabs button {
+  min-height: var(--tap-target);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
   color: var(--ink-muted);
-  font-size: var(--font-size-sm);
+  font: inherit;
+  cursor: pointer;
+}
+
+.categoryManagerTabs button[aria-selected='true'] {
+  background: var(--surface-raised);
+  color: var(--selection-ink);
+  box-shadow: 0 1px 4px var(--border-subtle);
   font-weight: var(--font-weight-semibold);
+}
+
+.categoryManagerPanel {
+  display: grid;
+  min-width: 0;
+  gap: var(--space-3);
+}
+
+.categoryManagerDirection {
+  min-width: 0;
 }
 
 .categoryManagerTree {
@@ -107,7 +129,7 @@
 }
 
 .categoryTreeToggle:disabled {
-  cursor: default;
+  cursor: not-allowed;
 }
 
 .categoryTreeEdit {
@@ -137,12 +159,12 @@
 
 .categoryManager button:focus-visible,
 .categoryManager input:focus-visible,
-.categoryManager select:focus-visible {
+.categoryManager .searchSelect:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: -2px;
 }
 
-.categoryTreeEdit:hover,
+.categoryTreeEdit:not(:disabled, [aria-disabled='true']):hover,
 .categoryTreeToggle:not(:disabled):hover {
   background: var(--surface);
 }

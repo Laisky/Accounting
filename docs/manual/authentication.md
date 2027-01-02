@@ -198,7 +198,7 @@ Current `sso.laisky.com` tokens are EdDSA JWTs signed with an Ed25519 key. Accou
 - `sub` and `uid` are present and equal.
 - `username` is present.
 
-Accounting maps `username` to the local user email and binds the first verified SSO subject to that user record. Future logins for that email must use the same subject. When auto-provisioning is enabled, the local user id is the UUIDv7 carried in `sub` and `uid`.
+Accounting resolves an existing, issuer-verified external SSO subject before considering the current `username`. A renamed issuer username does not create a second account or change the stored local email; an established binding also works when `username` is no longer an email address. First-time association or auto-provisioning still requires a valid verified username email, and an existing binding cannot be reused by a different subject. When auto-provisioning is enabled, the local user id is the UUIDv7 carried in `sub` and `uid`.
 
 ### SSO Configuration
 
@@ -233,6 +233,9 @@ SSO-only deployment:
 ```bash
 ACCOUNTING_AUTH_EMAIL_LOGIN_ENABLED=false
 ACCOUNTING_AUTH_EMAIL_REGISTER_ENABLED=false
+ACCOUNTING_AUTH_PASSKEY_ENABLED=false
+ACCOUNTING_AUTH_TOTP_ENABLED=false
+ACCOUNTING_AUTH_EXTERNAL_SSO_AUTO_PROVISION_ENABLED=true
 ACCOUNTING_AUTH_EXTERNAL_SSO_ENABLED=true
 ACCOUNTING_AUTH_EXTERNAL_SSO_LOGIN_URL=https://sso.laisky.com/
 ACCOUNTING_AUTH_EXTERNAL_SSO_CALLBACK_URL=https://accounting.example.com/api/v1/auth/sso/callback

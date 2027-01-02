@@ -1,3 +1,4 @@
+import { chooseDropdown } from './helpers';
 import { expect, test, type Page } from '@playwright/test';
 
 async function signIn(page: Page) {
@@ -65,7 +66,7 @@ test('category analytics roll nested child entries into parent; subcategory disp
   });
   expect(created.status()).toBe(201);
   await page.goto('/reports/category');
-  await page.getByLabel('Report book').selectOption(book);
+  await chooseDropdown(page.getByLabel('Report book'), book);
   await page.getByRole('button', { name: 'year', exact: true }).click();
   await page.getByRole('tab', { name: 'Subcategory' }).click();
   await expect(
@@ -87,9 +88,9 @@ test('category analytics roll nested child entries into parent; subcategory disp
   });
   expect(archive.status()).toBe(200);
   await page.reload();
-  await page.getByLabel('Report book').selectOption(book);
+  await chooseDropdown(page.getByLabel('Report book'), book);
   await expect(subjects.getByText('Fixture shared subject').first()).toBeVisible();
-  await page.getByRole('combobox', { name: 'Subject' }).selectOption(subjectId);
+  await chooseDropdown(page.getByRole('combobox', { name: 'Subject' }), subjectId);
   await expect(subjects.getByText('Fixture shared subject').first()).toBeVisible();
   await page.getByRole('tab', { name: 'Trend' }).click();
   await expect(
@@ -110,9 +111,9 @@ test('report masks only incomplete initial period and reveals correct empty stat
     release = resolve;
   });
   const seen: URL[] = [];
-  await page.route('**/api/v1/books/*/entries?*', async (route) => {
+  await page.route('**/api/v1/books/*/report?*', async (route) => {
     const url = new URL(route.request().url());
-    if (!url.searchParams.has('occurred_from')) {
+    if (!url.searchParams.has('from')) {
       await route.continue();
       return;
     }
@@ -131,11 +132,11 @@ test('report masks only incomplete initial period and reveals correct empty stat
   expect(size?.height).toBe(viewport?.height);
   await expect(page.getByRole('tabpanel')).toHaveCount(0);
   release();
-  await page.getByLabel('Report book').selectOption(ledger);
+  await chooseDropdown(page.getByLabel('Report book'), ledger);
   const panel = page.getByRole('tabpanel', { name: 'Category' });
   await expect(panel).toBeVisible();
   await expect(panel.getByText('No entries match this period and filter.').first()).toBeVisible();
   await expect(overlay).toHaveCount(0);
   expect(seen.length).toBeGreaterThan(0);
-  expect(seen.every((url) => Boolean(url.searchParams.get('occurred_before')))).toBeTruthy();
+  expect(seen.every((url) => Boolean(url.searchParams.get('before')))).toBeTruthy();
 });

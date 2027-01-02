@@ -19,7 +19,7 @@ body {
 
 button,
 input,
-select,
+.searchSelect,
 a {
   font: inherit;
 }
@@ -28,12 +28,12 @@ button {
   border: 0;
 }
 
-:where(button, input, select, textarea, a):focus-visible {
+:where(button, input, .searchSelect, textarea, a):focus-visible {
   outline: 2px solid var(--focus);
   outline-offset: 2px;
 }
 
-:where(button, input, select, textarea):disabled {
+:where(button, input, .searchSelect, textarea):disabled {
   cursor: not-allowed;
 }
 
@@ -250,10 +250,10 @@ h4 {
   color: var(--tone-23-0p04-242);
 }
 
-.iconButton:hover,
-.quickGrid button:hover,
-.primaryButton:hover,
-.ghostButton:hover {
+.iconButton:not(:disabled, [aria-disabled='true']):hover,
+.quickGrid button:not(:disabled, [aria-disabled='true']):hover,
+.primaryButton:not(:disabled, [aria-disabled='true']):hover,
+.ghostButton:not(:disabled, [aria-disabled='true']):hover {
   transform: translateY(-1px);
 }
 
@@ -339,7 +339,7 @@ dt {
   gap: 9px;
 }
 
-.sourceField select {
+.sourceField .searchSelect {
   width: min(100%, 360px);
   min-height: 44px;
   padding: 0 14px;
@@ -639,8 +639,8 @@ dd {
   font-weight: 850;
 }
 
-.quickGrid button:hover,
-.iconButton:hover {
+.quickGrid button:not(:disabled, [aria-disabled='true']):hover,
+.iconButton:not(:disabled, [aria-disabled='true']):hover {
   border-color: var(--tone-57-0p11-164);
 }
 
@@ -706,7 +706,7 @@ dd {
   text-transform: uppercase;
 }
 
-.languageSelector select {
+.languageSelector .searchSelect {
   width: 100%;
   min-height: 38px;
   padding: 0 10px;

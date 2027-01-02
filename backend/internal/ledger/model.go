@@ -384,6 +384,12 @@ type ListEntriesRequest struct {
 	PageSize       int
 	OccurredFrom   time.Time
 	OccurredBefore time.Time
+	Query          string
+	AccountID      string
+	CategoryID     string
+	SubjectID      string
+	Merchant       string
+	Tag            string
 }
 
 // EntryList contains one page of entries for a book.
@@ -435,21 +441,29 @@ type SummaryRequest struct {
 }
 
 // Summary describes ledger totals and visible context for a book.
+type NativeSummaryAmount struct {
+	Type        EntryType `json:"type"`
+	AmountCents int64     `json:"amountCents"`
+	Currency    string    `json:"currency"`
+	Count       int       `json:"count"`
+}
+
 type Summary struct {
-	BookID                string           `json:"bookId"`
-	BookName              string           `json:"bookName"`
-	BalanceCents          int64            `json:"balanceCents"`
-	Currency              string           `json:"currency"`
-	EntryCount            int              `json:"entryCount"`
-	IncomeCents           int64            `json:"incomeCents"`
-	ExpenseCents          int64            `json:"expenseCents"`
-	NetExpenseCents       int64            `json:"netExpenseCents"`
-	InformationalCount    int              `json:"informationalCount"`
-	UnknownValuationCount int              `json:"unknownValuationCount"`
-	RefundCents           int64            `json:"refundCents"`
-	TransferCount         int              `json:"transferCount"`
-	Accounts              []AccountSummary `json:"accounts"`
-	Categories            []Category       `json:"categories"`
+	NativeAmounts         []NativeSummaryAmount `json:"nativeAmounts"`
+	BookID                string                `json:"bookId"`
+	BookName              string                `json:"bookName"`
+	BalanceCents          int64                 `json:"balanceCents"`
+	Currency              string                `json:"currency"`
+	EntryCount            int                   `json:"entryCount"`
+	IncomeCents           int64                 `json:"incomeCents"`
+	ExpenseCents          int64                 `json:"expenseCents"`
+	NetExpenseCents       int64                 `json:"netExpenseCents"`
+	InformationalCount    int                   `json:"informationalCount"`
+	UnknownValuationCount int                   `json:"unknownValuationCount"`
+	RefundCents           int64                 `json:"refundCents"`
+	TransferCount         int                   `json:"transferCount"`
+	Accounts              []AccountSummary      `json:"accounts"`
+	Categories            []Category            `json:"categories"`
 }
 
 // AccountSummary describes an account that is visible to the actor in the current book.

@@ -1,3 +1,4 @@
+import { fixtureReport } from './reportFixture';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router';
@@ -21,6 +22,7 @@ export const fixtureUser = {
   emailVerified: true,
   totpEnabled: false,
   baseCurrency: 'USD',
+  preferredDisplayCurrencies: ['CNY', 'USD', 'CAD'],
   createdAt: '2026-07-01T00:00:00Z',
   updatedAt: '2026-07-01T00:00:00Z',
 };
@@ -119,6 +121,11 @@ const fixtureEntry = {
 };
 
 let currentEntry = fixtureEntry;
+
+export function setEditFixture(entry: Partial<typeof fixtureEntry>, subjects: Partial<typeof fixtureSubject>[] = []) {
+  currentEntry = { ...fixtureEntry, ...entry };
+  if (subjects.length) currentSubjects = subjects.map((subject) => ({ ...fixtureSubject, ...subject }));
+}
 let currentTotpEnabled = false;
 
 const fixtureCNYEntry = {
@@ -205,7 +212,8 @@ function entryPeriod(entries: (typeof fixtureEntry)[], params: URLSearchParams) 
   if (Number.isNaN(min) || Number.isNaN(max) || max <= min) throw new Error('Invalid test fixture entry period');
   return entries.filter((entry) => {
     const occurred = Date.parse(entry.occurredAt);
-    return occurred >= min && occurred < max;
+    const query = params.get('query')?.toLowerCase();
+    return occurred >= min && occurred < max && (!query || (entry.note ?? '').toLowerCase().includes(query));
   });
 }
 
@@ -395,7 +403,7 @@ export function ledgerResponse(url: string, init?: RequestInit): Response | null
       entries: [importedEntry],
     });
   }
-  if (url.startsWith('/api/v1/books/book-1/ledger/summary?')) {
+  if (pathname === '/api/v1/books/book-1/ledger/summary') {
     return response({
       currency: 'USD',
       balanceCents: 0,
@@ -407,6 +415,27 @@ export function ledgerResponse(url: string, init?: RequestInit): Response | null
   }
   if (url.startsWith('/api/v1/books/book-1/entry-feed?')) {
     return response({ entries: [currentEntry] });
+  }
+  if (pathname === '/api/v1/books/book-1/report') {
+    return response(
+      fixtureReport(
+        [currentEntry, fixtureCNYEntry],
+        {
+          from: searchParams.get('from')!,
+          before: searchParams.get('before')!,
+          currency: searchParams.get('currency')!,
+          dimension: searchParams.get('dimension')!,
+          subject: searchParams.get('subject') ?? '',
+          page: Number(searchParams.get('page') ?? 1),
+        },
+        currentCategories as import('@/lib/api/ledger').Category[],
+        [fixtureAccount, ...fixtureCreditAccounts, ...createdAccounts].map((account) => ({
+          ...account,
+          name: account.name ?? '',
+        })),
+        currentSubjects,
+      ),
+    );
   }
   if (url.startsWith('/api/v1/books/book-1/entries')) {
     if (init?.method === 'POST') {
@@ -422,6 +451,12 @@ export function ledgerResponse(url: string, init?: RequestInit): Response | null
     }
     if (init?.method === 'DELETE') {
       return response({ status: 'ok' });
+    }
+    if (pathname === '/api/v1/books/book-1/entries/' + currentEntry.id && !init?.method) {
+      return response(currentEntry);
+    }
+    if (pathname === '/api/v1/books/book-1/entries/' + fixtureCNYEntry.id && !init?.method) {
+      return response(fixtureCNYEntry);
     }
     if (pathname === '/api/v1/books/book-1/entries' && !init?.method) {
       const { items: entries, ...page } = paginate(

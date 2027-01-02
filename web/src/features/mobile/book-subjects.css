@@ -29,28 +29,3 @@
 .subjectRow .bookMemberHint {
   margin: 0;
 }
-
-.bookSubjects .subjectRow .subjectEditForm {
-  padding: 0;
-  border: 0;
-  box-shadow: none;
-  background: transparent;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
-}
-
-.bookSubjects .subjectRow .subjectEditForm > label {
-  grid-column: auto;
-}
-
-.bookSubjects .subjectRow .subjectEditForm button {
-  min-width: 0;
-  grid-column: auto;
-  white-space: normal;
-}
-
-@media (max-width: 420px) {
-  .bookSubjects .subjectRow .subjectEditForm {
-    grid-template-columns: 1fr;
-  }
-}

@@ -60,6 +60,12 @@ func TestCreateBookControlsOwnerAndMembership(t *testing.T) {
 	member, err := store.Member(context.Background(), book.ID, "owner")
 	require.NoError(t, err)
 	require.Equal(t, RoleOwner, member.Role)
+	require.Empty(t, member.DisplayName)
+	invite, err := service.AddBookMember(context.Background(), AddBookMemberRequest{
+		Actor: Actor{UserID: "owner"}, BookID: book.ID, UserID: "invited", Role: RoleViewer,
+	})
+	require.NoError(t, err)
+	require.Empty(t, invite.DisplayName)
 }
 
 // TestCreateBookSeedsDefaultCategoryTree verifies new books are ready for normal personal bookkeeping.

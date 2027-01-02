@@ -1,5 +1,5 @@
+import { openLedgerManagement, defaultSubjectId } from './helpers';
 import { expect, test } from '@playwright/test';
-import { defaultSubjectId } from './helpers';
 
 test('owned wallet balance reflects authorized transactions across all shared books', async ({ page }) => {
   test.setTimeout(60000);
@@ -69,16 +69,11 @@ test('owned wallet balance reflects authorized transactions across all shared bo
     ).status(),
   ).toBe(201);
   await page.goto('/accounts');
-  await page.getByRole('link', { name: 'Ledgers' }).click();
-  const bookSelect = page
-    .getByRole('form', { name: 'Book settings' })
-    .getByRole('combobox', { name: 'Book', exact: true });
-  await bookSelect.selectOption(books[0].id);
+  await openLedgerManagement(page, books[0].id);
   await page.getByRole('link', { name: 'Accounts', exact: true }).click();
   const wallet = page.getByRole('listitem').filter({ hasText: 'Synthetic shared wallet' });
   await expect(wallet.getByText('$85.00', { exact: true })).toBeVisible();
-  await page.getByRole('link', { name: 'Ledgers' }).click();
-  await bookSelect.selectOption(books[1].id);
+  await openLedgerManagement(page, books[1].id);
   await page.getByRole('link', { name: 'Accounts', exact: true }).click();
   await expect(wallet.getByText('$85.00', { exact: true })).toBeVisible();
   await wallet.getByRole('button', { name: 'Open Synthetic shared wallet transactions' }).click();

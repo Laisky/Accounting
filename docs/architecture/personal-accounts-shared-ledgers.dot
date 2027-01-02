@@ -1,0 +1,31 @@
+digraph P {
+  graph [layout=neato,bgcolor="#F5F7FB",pad="0.25",overlap=true,splines=true,outputorder=edgesfirst];
+  node [shape=box,style="rounded,filled",fontname="DejaVu Sans",fontsize=12,margin="0.20,0.15",color="#B8C6D7",fillcolor="#FFFFFF",fontcolor="#17304A",penwidth=1.2,fixedsize=true];
+  edge [fontname="DejaVu Sans",fontsize=10,color="#53718D",fontcolor="#314B67",arrowsize=.7,penwidth=1.6];
+  title [shape=plaintext,style="",fixedsize=true,width=13,height=.6,fontsize=24,label="Shared ledgers, independent personal accounts",pos="510,555!"];
+  subtitle [shape=plaintext,style="",fixedsize=true,width=13,height=.35,fontsize=12,fontcolor="#415975",label="Two users • one household ledger • two private ledgers",pos="510,515!"];
+  a [label="USER A\nPersonal scope",width=2.7,height=.9,fillcolor="#D6E9FF",color="#77A5D8",fontsize=15,pos="160,435!"];
+  b [label="USER B\nPersonal scope",width=2.7,height=.9,fillcolor="#D6E9FF",color="#77A5D8",fontsize=15,pos="860,435!"];
+  gate [label="HOUSEHOLD LEDGER\nA: Owner   ·   B: Member\nViewer: read only",width=4.1,height=.9,fillcolor="#DEE9F3",color="#6688AA",fontsize=14,pos="510,435!"];
+  aa [label="A's personal accounts\nVisa and cash\nOwner-only balance & settings",width=3,height=1.05,pos="160,300!"];
+  ab [label="B's personal accounts\nBank and cash\nOwner-only balance & settings",width=3,height=1.05,pos="860,300!"];
+  txa [label="A records groceries\n$25 from A's Visa",width=2.15,height=.92,pos="411,300!"];
+  txb [label="B records dinner\n$40 from B's cash",width=2.15,height=.92,pos="609,300!"];
+  la [label="A's private ledger\nVisible only to A",width=2.7,height=.9,fillcolor="#EAF3FF",pos="160,160!"];
+  lb [label="B's private ledger\nVisible only to B",width=2.7,height=.9,fillcolor="#EAF3FF",pos="860,160!"];
+  report [label="SHARED RECORDS & REPORTS\nBoth see both transactions\n$65 shared expense",width=4.2,height=.99,fillcolor="#DEE9F3",color="#6688AA",fontsize=13,pos="510,160!"];
+  foot [shape=box,style="rounded,filled",fixedsize=true,width=13,height=.65,fillcolor="#FFF0EE",color="#E3BAB4",fontcolor="#903C36",fontsize=12,label="Membership grants ledger visibility, not access to another person's accounts.",pos="510,68!"];
+  foot2 [shape=plaintext,style="",fixedsize=true,width=13,height=.35,fontcolor="#42566C",fontsize=11,label="When a member leaves, ledger access ends; existing ledger records and their own posted balance remain.",pos="510,20!"];
+  a -> gate [label="membership"];
+  b -> gate [label="membership"];
+  a -> aa [label="owns"];
+  b -> ab [label="owns"];
+  aa -> la [label="own postings"];
+  ab -> lb [label="own postings"];
+  aa -> txa [color="#356CB0",label="own funding"];
+  ab -> txb [color="#356CB0",label="own funding"];
+  gate -> txa [label="write"];
+  gate -> txb [label="write"];
+  txa -> report;
+  txb -> report;
+}

@@ -2,8 +2,7 @@ import { KeyRound, Pencil, Trash2 } from 'lucide-react';
 import { useQueryClient } from '@tanstack/react-query';
 import { type FormEvent, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Notification } from '@/components/ui/Notification';
-import { useTransientNotice } from '@/hooks/useTransientNotice';
+import { useNotice } from '@/contexts/NoticeContext';
 import { Timestamp } from '@/components/Timestamp';
 import { passkeyListQueryKey, usePasskeysQuery } from '@/hooks/usePasskeys';
 import {
@@ -33,7 +32,7 @@ export function PasskeySettingsView({ featureEnabled }: PasskeySettingsViewProps
   const passkeys = passkeysQuery.data?.items ?? [];
   const [labelDrafts, setLabelDrafts] = useState<Record<string, string>>({});
   const [newLabel, setNewLabel] = useState(t('mobile.me.defaultPasskeyLabel'));
-  const { value: status, show: setStatus, dismiss: clearStatus } = useTransientNotice('');
+  const { notifyStatus: setStatus } = useNotice();
   const [error, setError] = useState('');
   const [isBusy, setIsBusy] = useState(false);
 
@@ -42,7 +41,6 @@ export function PasskeySettingsView({ featureEnabled }: PasskeySettingsViewProps
     event.preventDefault();
     setIsBusy(true);
     setError('');
-    clearStatus();
     try {
       const unavailable = webAuthnUnavailableReason();
       if (unavailable === 'insecure') {
@@ -90,7 +88,6 @@ export function PasskeySettingsView({ featureEnabled }: PasskeySettingsViewProps
   async function handleRename(passkeyId: string) {
     setIsBusy(true);
     setError('');
-    clearStatus();
     try {
       const existing = passkeys.find((passkey) => passkey.id === passkeyId);
       const nextLabel = (labelDrafts[passkeyId] ?? existing?.label ?? '').trim();
@@ -114,7 +111,6 @@ export function PasskeySettingsView({ featureEnabled }: PasskeySettingsViewProps
   async function handleDelete(passkeyId: string) {
     setIsBusy(true);
     setError('');
-    clearStatus();
     try {
       await deletePasskey(passkeyId);
       queryClient.setQueryData<PasskeyList>(passkeyListQueryKey, (current) =>
@@ -218,7 +214,6 @@ export function PasskeySettingsView({ featureEnabled }: PasskeySettingsViewProps
 
       {passkeysQuery.isError ? <p className="mobileInlineError">{t('mobile.error.passkeysFailed')}</p> : null}
       {error ? <p className="mobileInlineError">{error}</p> : null}
-      {status ? <Notification message={status} className="mobileInlineStatus" onDismiss={clearStatus} /> : null}
     </article>
   );
 }

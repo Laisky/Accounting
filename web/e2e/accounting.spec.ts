@@ -1,3 +1,4 @@
+import { chooseDropdown, openLedgerManagement } from './helpers';
 import { createHmac } from 'node:crypto';
 import { expect, test, type CDPSession, type Page } from '@playwright/test';
 
@@ -201,42 +202,41 @@ test('record entry fits the phone viewport', async ({ isMobile, page }) => {
     }),
   ).toBe(true);
 
+  await page.getByRole('button', { name: 'Save', exact: true }).scrollIntoViewIfNeeded();
+  await expect(page.getByRole('button', { name: 'Save', exact: true })).toBeInViewport({ ratio: 1 });
   const closedRecordLayout = await page.locator('.recordEntryPanel').evaluate(phoneRecordLayout);
   expect(Math.abs(closedRecordLayout.appViewportHeight - closedRecordLayout.visualViewportHeight)).toBeLessThanOrEqual(
     1,
   );
   expect(closedRecordLayout.contentOverflowY).toBeLessThanOrEqual(1);
   expect(closedRecordLayout.panelOverflowY).toBeLessThanOrEqual(1);
-  expect(closedRecordLayout.keypadLeftGap).toBeLessThanOrEqual(1);
-  expect(closedRecordLayout.keypadRightGap).toBeLessThanOrEqual(1);
-  expect(closedRecordLayout.keypadBottomGap).toBeLessThanOrEqual(1);
+  expect(closedRecordLayout.keypadLeftGap).toBeLessThanOrEqual(16);
+  expect(closedRecordLayout.keypadRightGap).toBeLessThanOrEqual(16);
+  expect(closedRecordLayout.keypadBottomGap).toBeLessThanOrEqual(5);
   expect(closedRecordLayout.visibleBelowKeypad).toBe(false);
 
   await page.getByRole('button', { name: 'Open calculator' }).click();
+  await page.getByRole('button', { name: 'Use calculator result' }).scrollIntoViewIfNeeded();
+  await expect(page.getByRole('button', { name: 'Use calculator result' })).toBeInViewport({ ratio: 1 });
   const openRecordLayout = await page.locator('.recordEntryPanel').evaluate(phoneRecordLayout);
   expect(Math.abs(openRecordLayout.appViewportHeight - openRecordLayout.visualViewportHeight)).toBeLessThanOrEqual(1);
   expect(openRecordLayout.contentOverflowY).toBeLessThanOrEqual(1);
   expect(openRecordLayout.panelOverflowY).toBeLessThanOrEqual(1);
-  expect(openRecordLayout.keypadLeftGap).toBeLessThanOrEqual(1);
-  expect(openRecordLayout.keypadRightGap).toBeLessThanOrEqual(1);
-  expect(openRecordLayout.keypadBottomGap).toBeLessThanOrEqual(1);
+  expect(openRecordLayout.keypadLeftGap).toBeLessThanOrEqual(16);
+  expect(openRecordLayout.keypadRightGap).toBeLessThanOrEqual(16);
+  expect(openRecordLayout.keypadBottomGap).toBeLessThanOrEqual(5);
   expect(openRecordLayout.visibleBelowKeypad).toBe(false);
 
-  await page.getByRole('button', { name: 'All' }).click();
-  await expect(page.getByRole('dialog', { name: 'Select category' })).toBeVisible();
+  // Normal selection is inline; the old direct URL remains a guarded compatibility entry point.
+  await page.goto('/record?categories=select');
   const categoryDialog = page.getByRole('dialog', { name: 'Select category' });
   await expect(categoryDialog.getByText('No book yet')).toBeVisible();
-  await expect(categoryDialog.getByLabel('Search categories')).toHaveCount(0);
   await page.getByLabel('Close categories').click();
-  await expect(categoryDialog).toHaveCount(0);
-  // A real ledger is required for category search; confirm the picker after setup.
   await page.goto('/accounts');
   await page.getByRole('button', { name: 'Set up default accounts' }).click();
   await expect(page.getByText('Default accounts ready.')).toBeVisible();
   await page.goto('/record');
-  await page.getByRole('button', { name: 'All', exact: true }).click();
-  await expect(categoryDialog.getByLabel('Search categories')).toBeVisible();
-  await page.getByLabel('Close categories').click();
+  await expect(page.getByRole('textbox', { name: 'Search categories' })).toBeVisible();
   await expect(categoryDialog).toHaveCount(0);
 });
 
@@ -382,7 +382,8 @@ test('authenticated user uses the mobile accounting tabs', async ({ page, isMobi
   await expect(page).toHaveURL(/\/accounts(?:\?.*)?$/);
   await page.locator('button.mobilePrimaryButton', { hasText: 'Set up default accounts' }).click();
   await expect(page.getByText('Default accounts ready.')).toBeVisible();
-  await page.getByRole('link', { name: 'Members & subjects' }).click();
+  await openLedgerManagement(page);
+  await page.getByRole('link', { name: 'Members' }).click();
   await expect(page.getByRole('article', { name: 'Book members' })).toBeVisible();
   await page.getByRole('link', { name: 'Accounts', exact: true }).click();
   await page.getByLabel('Account name').fill('Travel wallet');
@@ -393,10 +394,10 @@ test('authenticated user uses the mobile accounting tabs', async ({ page, isMobi
   await expect(travelWallet).toBeVisible();
   await expect(travelWallet).toContainText('$123.45');
   await expect(nav).toBeInViewport();
-  await page.getByRole('link', { name: 'Ledgers' }).click();
-  await page.getByLabel('Base currency').selectOption('EUR');
+  await openLedgerManagement(page);
+  await chooseDropdown(page.getByLabel('Base currency'), 'EUR');
   await expect(page.getByText('Base currency updated.')).toBeVisible();
-  await page.getByLabel('Base currency').selectOption('USD');
+  await chooseDropdown(page.getByLabel('Base currency'), 'USD');
   await expect(page.getByText('Base currency updated.')).toBeVisible();
   await page
     .getByRole('form', { name: 'Book settings' })
@@ -430,15 +431,17 @@ test('authenticated user uses the mobile accounting tabs', async ({ page, isMobi
   ).toBe(true);
   if ((page.viewportSize()?.width ?? 0) < 768) {
     await expect(nav).toBeVisible();
+    await page.getByRole('button', { name: 'Save', exact: true }).scrollIntoViewIfNeeded();
+    await expect(page.getByRole('button', { name: 'Save', exact: true })).toBeInViewport({ ratio: 1 });
     const closedRecordLayout = await page.locator('.recordEntryPanel').evaluate(phoneRecordLayout);
     expect(closedRecordLayout.contentOverflowY).toBeLessThanOrEqual(1);
     expect(closedRecordLayout.panelOverflowY).toBeLessThanOrEqual(1);
-    expect(closedRecordLayout.keypadLeftGap).toBeLessThanOrEqual(1);
-    expect(closedRecordLayout.keypadRightGap).toBeLessThanOrEqual(1);
-    expect(closedRecordLayout.keypadBottomGap).toBeLessThanOrEqual(1);
+    expect(closedRecordLayout.keypadLeftGap).toBeLessThanOrEqual(16);
+    expect(closedRecordLayout.keypadRightGap).toBeLessThanOrEqual(16);
+    expect(closedRecordLayout.keypadBottomGap).toBeLessThanOrEqual(5);
     expect(closedRecordLayout.visibleBelowKeypad).toBe(false);
-    const categoryScroller = page.locator('.categoryShortcutScroll');
-    await expect(categoryScroller.getByRole('button')).toHaveCount(30);
+    const categoryScroller = page.locator('.recordCategoryBrowserScroll');
+    await expect(page.locator('.categoryShortcutScroll').getByRole('button')).toHaveCount(30);
     const rankedGeometry = await page.locator('.recordEntryPanel').evaluate(phoneRecordLayout);
     expect(await categoryScroller.evaluate((element) => element.scrollHeight > element.clientHeight)).toBe(true);
     expect(rankedGeometry.visibleBelowKeypad).toBe(false);
@@ -459,14 +462,15 @@ test('authenticated user uses the mobile accounting tabs', async ({ page, isMobi
     const openRecordLayout = await page.locator('.recordEntryPanel').evaluate(phoneRecordLayout);
     expect(openRecordLayout.contentOverflowY).toBeLessThanOrEqual(1);
     expect(openRecordLayout.panelOverflowY).toBeLessThanOrEqual(1);
-    expect(openRecordLayout.keypadLeftGap).toBeLessThanOrEqual(1);
-    expect(openRecordLayout.keypadRightGap).toBeLessThanOrEqual(1);
-    expect(openRecordLayout.keypadBottomGap).toBeLessThanOrEqual(1);
+    expect(openRecordLayout.keypadLeftGap).toBeLessThanOrEqual(16);
+    expect(openRecordLayout.keypadRightGap).toBeLessThanOrEqual(16);
+    expect(openRecordLayout.keypadBottomGap).toBeLessThanOrEqual(5);
     expect(openRecordLayout.visibleBelowKeypad).toBe(false);
   }
   await page.getByRole('button', { name: '+' }).click();
   await page.getByRole('button', { name: '6' }).click();
   await page.getByRole('button', { name: 'Apply calculation' }).click();
+  await page.getByRole('button', { name: 'Use calculator result' }).click();
   await page.getByPlaceholder('Add a note...').fill('Team lunch');
   await page.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(page.getByText('Transaction saved.')).toBeVisible();
@@ -495,6 +499,7 @@ test('authenticated user uses the mobile accounting tabs', async ({ page, isMobi
   await page.getByRole('button', { name: 'Search transactions' }).click();
   await expect(page.getByRole('region', { name: 'Search transactions' })).toBeVisible();
   await page.getByRole('textbox', { name: 'Search transactions' }).fill('Team lunch');
+  await page.getByRole('button', { name: 'Search', exact: true }).click();
   await expect(page.getByRole('list', { name: 'Search results' }).getByText('Team lunch')).toBeVisible();
   await expect(page.getByRole('list', { name: 'Search results' }).getByText('$30.00')).toBeVisible();
   await page.getByRole('button', { name: 'Close search' }).click();

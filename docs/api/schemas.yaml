@@ -48,6 +48,7 @@ AuthUser:
       emailVerified,
       totpEnabled,
       baseCurrency,
+      preferredDisplayCurrencies,
       createdAt,
       updatedAt,
     ]
@@ -57,7 +58,13 @@ AuthUser:
     status: { type: string }
     emailVerified: { type: boolean }
     totpEnabled: { type: boolean }
-    baseCurrency: { type: string }
+    baseCurrency: { type: string, description: Selected personal display currency }
+    preferredDisplayCurrencies:
+      type: array
+      minItems: 1
+      maxItems: 5
+      uniqueItems: true
+      items: { type: string }
     createdAt: { type: string, format: date-time }
     updatedAt: { type: string, format: date-time }
 AuthActor:
@@ -247,6 +254,17 @@ LedgerSummary:
   type: object
   required: [balanceCents, currency, entryCount, netExpenseCents, informationalCount, unknownValuationCount]
   properties:
+    nativeAmounts:
+      type: array
+      description: Original native totals by transaction type and currency, excluding informational records and transfers. Fixed hundredths of a major currency unit.
+      items:
+        type: object
+        required: [type, amountCents, currency, count]
+        properties:
+          type: { type: string }
+          amountCents: { type: integer }
+          currency: { type: string }
+          count: { type: integer, minimum: 0 }
     bookId: { type: string }
     bookName: { type: string }
     balanceCents: { type: integer }
@@ -440,6 +458,7 @@ Account:
     sharedBookIds:
       type: array
       items: { type: string }
+      description: Convenience ledger associations; account ownership alone controls account authorization. Successful own-account recording remembers the ledger.
     openingBalanceCents: { type: integer }
     createdAt: { type: string, format: date-time }
     updatedAt: { type: string, format: date-time }
@@ -451,7 +470,7 @@ AccountBalance:
     currency: { type: string }
     knownBalanceCents:
       type: integer
-      description: Opening balance plus known real postings in current actor-visible ledgers; not a complete balance when unresolvedLegs is nonzero.
+      description: Opening balance plus known real postings against the actor-owned account, including movements recorded before membership ended; not a complete balance when unresolvedLegs is nonzero.
     unresolvedLegs: { type: integer, minimum: 0 }
 AccountList:
   allOf:
@@ -561,14 +580,14 @@ TransferLegs:
   required: [sourceAmountCents, sourceCurrency, destinationAmountCents, destinationCurrency, reportingAmountCents, reportingCurrency, valuationStatus, feeTreatment]
   properties:
     sourceAmountCents: { type: integer, minimum: 1 }
-    sourceCurrency: { type: string, enum: [USD, EUR, CAD, CNY] }
+    sourceCurrency: { type: string, enum: [USD, EUR, CAD, CNY, HKD, JPY] }
     destinationAmountCents: { type: integer, minimum: 1 }
-    destinationCurrency: { type: string, enum: [USD, EUR, CAD, CNY] }
+    destinationCurrency: { type: string, enum: [USD, EUR, CAD, CNY, HKD, JPY] }
     reportingAmountCents:
       type: [integer, "null"]
       minimum: 1
       description: Exact established common valuation; null when valuationStatus is unknown, never a numeric zero.
-    reportingCurrency: { type: string, enum: [USD, EUR, CAD, CNY] }
+    reportingCurrency: { type: string, enum: [USD, EUR, CAD, CNY, HKD, JPY] }
     valuationStatus:
       type: string
       enum: [known, unknown]
@@ -809,6 +828,8 @@ ImportAccountPlanRequest:
   required: [sourceHash]
   properties:
     sourceHash: { type: string }
+    reviewGroup: { type: string }
+    reviewPage: { type: integer, minimum: 1 }
     accountMappings:
       type: object
       additionalProperties: { type: string }
@@ -820,6 +841,30 @@ ImportAccountPlan:
   type: object
   required: [requirements, accounts, unresolvedCount, candidateCount, alreadyImportedCount, automaticRefundCount, informationalZeroCount, automaticTransferCount]
   properties:
+    review:
+      type: object
+      required: [page, total, pageSize, rows]
+      properties:
+        page: { type: integer }
+        total: { type: integer }
+        pageSize: { type: integer }
+        rows:
+          type: array
+          items:
+            type: object
+            required: [rowNumber, occurredAt, amount, currency, type, category, note, merchant, account, destinationAccount, needsAction]
+            properties:
+              rowNumber: { type: integer }
+              needsAction: { type: boolean }
+              occurredAt: { type: string }
+              amount: { type: string }
+              currency: { type: string }
+              type: { type: string }
+              category: { type: string }
+              note: { type: string }
+              merchant: { type: string }
+              account: { type: string }
+              destinationAccount: { type: string }
     requirements:
       type: array
       items:
@@ -865,6 +910,7 @@ ImportAccountPlan:
     automaticRefundCount: { type: integer, minimum: 0 }
     informationalZeroCount: { type: integer, minimum: 0 }
     automaticTransferCount: { type: integer, minimum: 0 }
+    automaticUnassignedCount: { type: integer, minimum: 0, description: Account sides deterministically preserved as nonphysical unassigned balances. }
     monetaryIssues:
       type: array
       description: Genuine unresolved source evidence, with concise authorized context and a supported next action.
@@ -897,14 +943,25 @@ ImportAccountPlan:
           rowNumber: { type: integer, minimum: 1 }
           sourceAmountCents: { type: integer, format: int64, minimum: 1 }
           destinationAmountCents: { type: integer, format: int64, minimum: 1 }
-          sourceCurrency: { type: string, enum: [USD, EUR, CAD, CNY] }
-          reportingCurrency: { type: string, enum: [USD, EUR, CAD, CNY] }
+          sourceCurrency: { type: string, enum: [USD, EUR, CAD, CNY, HKD, JPY] }
+          reportingCurrency: { type: string, enum: [USD, EUR, CAD, CNY, HKD, JPY] }
           sourceName: { type: string }
           destinationName: { type: string }
+          suggestedCurrency: { type: string, description: "Non-authoritative single native currency of exact matching ledger account." }
 ImportApplyRequest:
   type: object
   required: [sourceHash]
   properties:
+    readyOnly:
+      type: object
+      description: Explicitly import ready rows while deferring only confirmable transfer currency reviews; must match the fresh plan.
+      required: [readyCount, pendingRows]
+      properties:
+        readyCount: { type: integer, minimum: 1 }
+        pendingRows:
+          type: array
+          minItems: 1
+          items: { type: integer, minimum: 1 }
     sourceHash: { type: string }
     subjectMappings:
       type: object
@@ -924,6 +981,7 @@ ImportApplyResponse:
     batchId: { type: string }
     bookId: { type: string }
     status: { type: string }
+    pendingCount: { type: integer, minimum: 1, description: "Rows still pending after a partial import; omitted for complete imports." }
     importedCount: { type: integer, minimum: 0 }
     skippedCount: { type: integer, minimum: 0 }
     replayed:
@@ -936,6 +994,7 @@ ImportApplyResponse:
     automaticRefundCount: { type: integer, minimum: 0 }
     informationalZeroCount: { type: integer, minimum: 0 }
     automaticTransferCount: { type: integer, minimum: 0 }
+    automaticUnassignedCount: { type: integer, minimum: 0, description: Account sides deterministically preserved as nonphysical unassigned balances. }
     entries:
       type: array
       items: { $ref: "#/Entry" }

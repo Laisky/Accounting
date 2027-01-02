@@ -1,5 +1,8 @@
 {
   "common": {
+    "selectOption": "Select option",
+    "filterOptions": "Filter options",
+    "noMatchingOptions": "No matching options.",
     "accessEyebrow": "Secure sign-in",
     "brand": "Accounting",
     "amount": "Amount",
@@ -34,6 +37,33 @@
     "total": "Total",
     "dismissNotification": "Dismiss notification",
     "undo": "Undo",
-    "cancel": "Cancel"
+    "cancel": "Cancel",
+    "actionHints": {
+      "expand": "Expand {{name}}",
+      "collapse": "Collapse {{name}}",
+      "select": "Select {{name}}",
+      "show": "Show {{name}}",
+      "hide": "Hide {{name}}",
+      "currencyBalance": "Show {{currency}} balance",
+      "add": "Add",
+      "subtract": "Subtract",
+      "multiply": "Multiply",
+      "divide": "Divide",
+      "decimal": "Decimal point"
+    },
+    "notifications": {
+      "title": "Notifications",
+      "inbox": "Inbox",
+      "history": "History",
+      "clear": "Clear all",
+      "empty": "No new notifications.",
+      "emptyHistory": "No dismissed notifications.",
+      "success": "Success",
+      "error": "Error",
+      "warning": "Warning",
+      "close": "Close",
+      "unread": "{{count}} unread notifications"
+    },
+    "optionUnavailable": "Option unavailable"
   }
 }

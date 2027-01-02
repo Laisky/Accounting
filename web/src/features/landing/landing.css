@@ -422,9 +422,7 @@
   .landingNav a,
   .landingSignIn,
   .landingPrimaryAction,
-  .landingSecondaryAction,
-  .landingWorkflowItem,
-  .landingTrustGrid article {
+  .landingSecondaryAction {
     transition:
       border-color 160ms ease,
       color 160ms ease,
@@ -434,9 +432,7 @@
   .landingNav a:hover,
   .landingSignIn:hover,
   .landingPrimaryAction:hover,
-  .landingSecondaryAction:hover,
-  .landingWorkflowItem:hover,
-  .landingTrustGrid article:hover {
+  .landingSecondaryAction:hover {
     transform: translateY(-1px);
   }
 }

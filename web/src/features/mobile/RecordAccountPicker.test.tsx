@@ -25,7 +25,7 @@ describe('Record account picker', () => {
   const unknown = account('other', 'Other wallet', 'custom', 'EUR', ['EUR']);
   const wallet = account('wallet', 'Daily wallet', 'cash', 'USD', ['USD']);
 
-  it('lists each eligible account once in frequent or sorted groups, preserves selection, and supports currency/type/name search', () => {
+  it('lists frequent accounts above complete collapsed type groups, preserves selection, and supports currency/type/name search', () => {
     const onSelect = vi.fn();
     render(
       <RecordAccountPicker
@@ -39,15 +39,17 @@ describe('Record account picker', () => {
         onSelect={onSelect}
       />,
     );
-    const frequent = screen.getByRole('region', { name: 'Frequently used' });
+    const frequent = screen.getByLabelText('Frequently used');
     const selected = within(frequent).getByRole('button', { name: /Travel wallet/ });
     expect(selected).toHaveAttribute('aria-pressed', 'true');
     expect(selected).toHaveTextContent('USD · CAD');
-    expect(screen.getAllByRole('button', { name: /Travel wallet/ })).toHaveLength(1);
-    expect(within(screen.getByRole('region', { name: 'Cash' })).getByRole('button')).toHaveTextContent('Daily wallet');
-    expect(within(screen.getByRole('region', { name: 'Other accounts' })).getByRole('button')).toHaveTextContent(
-      'Other wallet',
-    );
+    expect(screen.getAllByRole('button', { name: /Travel wallet/ })).toHaveLength(2);
+    const cash = screen.getByLabelText('Cash');
+    const other = screen.getByLabelText('Other accounts');
+    expect(cash).not.toHaveAttribute('open');
+    expect(other).not.toHaveAttribute('open');
+    expect(within(cash).getByText('Daily wallet')).toBeInTheDocument();
+    expect(within(other).getByText('Other wallet')).toBeInTheDocument();
 
     const search = screen.getByRole('textbox', { name: 'Search accounts' });
     fireEvent.change(search, { target: { value: ' cAd ' } });

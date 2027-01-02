@@ -105,6 +105,7 @@ func TestServiceUserProfileUpdatesBaseCurrency(t *testing.T) {
 	now := time.Date(2026, 7, 1, 9, 0, 0, 0, time.UTC)
 	service := NewService(Config{ // #nosec G101 -- passkey test config contains no credentials.
 		EmailRegisterEnabled:      true,
+		EmailLoginEnabled:         true,
 		EmailVerificationRequired: false,
 	}, NewMemoryStore(), NoopTurnstileVerifier{}).WithClock(func() time.Time {
 		return now
@@ -116,20 +117,28 @@ func TestServiceUserProfileUpdatesBaseCurrency(t *testing.T) {
 	})
 	require.NoError(t, err)
 
-	next := "eur"
+	next := "cad"
 	updated, err := service.UpdateUserProfile(context.Background(), UpdateUserProfileRequest{
 		Actor:        Actor{UserID: user.ID, Email: user.Email, Status: user.Status},
 		BaseCurrency: &next,
 	})
 	require.NoError(t, err)
-	require.Equal(t, "EUR", updated.BaseCurrency)
+	require.Equal(t, "CAD", updated.BaseCurrency)
 	require.Equal(t, now, updated.UpdatedAt)
 
 	profile, err := service.UserProfile(context.Background(), Actor{UserID: user.ID})
 	require.NoError(t, err)
-	require.Equal(t, "EUR", profile.BaseCurrency)
+	require.Equal(t, "CAD", profile.BaseCurrency)
+	preferences := []string{"JPY", "HKD"}
+	updated, err = service.UpdateUserProfile(context.Background(), UpdateUserProfileRequest{Actor: Actor{UserID: user.ID}, PreferredDisplayCurrencies: &preferences})
+	require.NoError(t, err)
+	require.Equal(t, "JPY", updated.BaseCurrency)
+	login, err := service.Login(context.Background(), LoginRequest{Email: user.Email, Password: "correct horse battery staple"})
+	require.NoError(t, err)
+	require.Equal(t, preferences, login.User.PreferredDisplayCurrencies)
+	require.Equal(t, "JPY", login.User.BaseCurrency)
 
-	unsupported := "JPY"
+	unsupported := "EUR"
 	_, err = service.UpdateUserProfile(context.Background(), UpdateUserProfileRequest{
 		Actor:        Actor{UserID: user.ID, Email: user.Email, Status: user.Status},
 		BaseCurrency: &unsupported,

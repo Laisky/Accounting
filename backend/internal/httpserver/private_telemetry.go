@@ -30,6 +30,9 @@ func privateRequestTelemetry(logger glog.Logger, traceEnabled bool) gin.HandlerF
 			ctx, span = telemetry.StartRequest(ctx, c.Request.Header, method, route)
 		}
 		ctxLogger := logger.Named("gin").With(zap.String("http.route", route), zap.String("http.method", method))
+		if sc := trace.SpanContextFromContext(ctx); sc.IsValid() {
+			ctxLogger = ctxLogger.With(zap.String("trace_id", sc.TraceID().String()), zap.String("span_id", sc.SpanID().String()))
+		}
 		c.Request = c.Request.WithContext(ctx)
 		c.Request = c.Request.WithContext(gmw.SetLogger(c, ctxLogger))
 		defer func() {

@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { defaultSubjectId, registerAndSignIn } from './helpers';
+import { chooseDropdown, openDropdown, defaultSubjectId, registerAndSignIn } from './helpers';
 
 test.use({ timezoneId: 'America/Toronto' });
 
@@ -46,9 +46,11 @@ test('full UTC hover timestamps survive localized date displays and precise meta
   const actual = entry.occurredAt as string;
   expect(actual).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z$/);
   await page.goto('/home');
-  const switcher = page.locator('.bookSwitcher select');
-  await expect(switcher.locator('option[value="' + book.id + '"]')).toHaveCount(1);
-  await switcher.selectOption(book.id);
+  const switcher = page.locator('.bookSwitcher [role=combobox]');
+  const bookOptions = await openDropdown(switcher);
+  await expect(bookOptions.locator('[role=option][data-value=' + JSON.stringify(book.id) + ']')).toHaveCount(1);
+  await page.keyboard.press('Escape');
+  await chooseDropdown(switcher, book.id);
   const row = page.getByRole('button', { name: 'Open ' + note + ' detail' });
   await expect(row).toBeVisible();
   const homeTime = row.locator('time');
@@ -72,7 +74,9 @@ test('full UTC hover timestamps survive localized date displays and precise meta
   expect(await page.evaluate((v) => Math.floor(new Date(v).getTime() / 60000), localValue)).toBe(
     Math.floor(new Date(actual).getTime() / 60000),
   );
+  await page.getByRole('textbox', { name: 'Note', exact: true }).fill(note + ' ');
   await page.getByRole('button', { name: 'Save details' }).click();
+  await expect(page.getByRole('button', { name: 'Edit details' })).toBeVisible();
   const refreshed = await page.request.get('/api/v1/books/' + book.id + '/entries');
   const saved = (await refreshed.json()).entries.find((item: { id: string }) => item.id === entry.id);
   expect(saved.occurredAt).toBe(actual);

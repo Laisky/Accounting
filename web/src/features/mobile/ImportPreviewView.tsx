@@ -1,3 +1,4 @@
+import { SearchSelect } from '@/components/ui/SearchSelect';
 import { useQuery } from '@tanstack/react-query';
 import { AlertCircle, CheckCircle2, FileSpreadsheet, UploadCloud } from 'lucide-react';
 import { type ChangeEvent, useMemo, useRef, useState } from 'react';
@@ -54,10 +55,12 @@ export function ImportPreviewView({
   const [stageState, setStage] = useState<ImportStage>('empty');
   const [previewBatch, setPreviewBatch] = useState<ImportPreviewBatch | null>(null);
   const [storedApplyResult, setApplyResult] = useState<ImportApplyResponse | null>(null);
-  const applyResult =
+  const scopedResult =
     storedApplyResult?.bookId === selectedBookId && storedApplyResult.batchId === previewBatch?.id
       ? storedApplyResult
       : null;
+  const applyResult = scopedResult?.status === 'partial' ? null : scopedResult;
+  const partialResult = scopedResult?.status === 'partial' ? scopedResult : null;
   const stage = stageState === 'applied' && !applyResult ? 'staged' : stageState;
   const [previousDestination, setPreviousDestination] = useState(selectedBookId);
   if (previousDestination !== selectedBookId) {
@@ -156,6 +159,7 @@ export function ImportPreviewView({
     ? [
         { label: t('imports.review.automaticRefunds'), value: interpretation.automaticRefundCount },
         { label: t('imports.review.automaticTransfers'), value: interpretation.automaticTransferCount },
+        { label: t('imports.review.automaticUnassigned'), value: interpretation.automaticUnassignedCount ?? 0 },
         { label: t('imports.review.informationalZeros'), value: interpretation.informationalZeroCount },
       ].filter((item) => item.value > 0)
     : [];
@@ -195,6 +199,19 @@ export function ImportPreviewView({
       currentPlan.candidateCount > 0 &&
       stage === 'staged',
     );
+
+  const readyCount = currentPlan ? currentPlan.candidateCount - monetaryRows.length : 0;
+  const canImportReady = Boolean(
+    planEnabled &&
+    !subjectLinkPending &&
+    currentPlan &&
+    readyCount > 0 &&
+    monetaryRows.length > 0 &&
+    monetaryRows.length === currentPlan.unresolvedCount &&
+    monetaryRows.length === currentPlan.monetaryReviewRows?.length &&
+    monetaryRows.length === unresolvedTransferCount &&
+    !accountsToReview,
+  );
 
   function handleAccountMappingChange(key: string, value: string) {
     const mappings = { ...accountMappings };
@@ -258,8 +275,8 @@ export function ImportPreviewView({
   }
 
   // handleApplyImport receives no parameters, applies the staged batch, and refreshes surrounding ledger data.
-  async function handleApplyImport() {
-    if (!readyToImport || !previewBatch || !selectedBookId) {
+  async function handleApplyImport(readyOnly = false) {
+    if (!(readyOnly ? canImportReady : readyToImport) || !previewBatch || !selectedBookId) {
       return;
     }
 
@@ -273,9 +290,10 @@ export function ImportPreviewView({
         subjectMappings,
         accountMappings,
         transferLegMappings,
+        readyOnly: readyOnly ? { readyCount, pendingRows: monetaryRows } : undefined,
       });
       setApplyResult(result);
-      setStage('applied');
+      setStage(result.status === 'partial' ? 'staged' : 'applied');
       onApplied(result);
     } catch (err) {
       setError(apiErrorMessage(t, err, 'imports.error.applyFailed'), selectedBookId);
@@ -323,9 +341,17 @@ export function ImportPreviewView({
         <ImportReviewChecklist
           batchId={previewBatch.id}
           items={reviewItems}
+          blockingCount={
+            (!selectedBookId ? 1 : 0) +
+            previewBatch.errorCount +
+            (accountsToReview ?? 0) +
+            unresolvedTransferCount +
+            sourceCorrectionIssues.length
+          }
           checking={planEnabled && (!activePlan.isSuccess || activePlan.isFetching) && !activePlan.isError}
           checkFailed={planEnabled && activePlan.isError}
           ready={readyToImport}
+          partialReady={canImportReady}
           completed={stage === 'applied'}
           working={stage === 'applying'}
           onRetry={() => void activePlan.refetch()}
@@ -357,19 +383,29 @@ export function ImportPreviewView({
                   </li>
                 ))}
               </ul>
-              {interpretation?.automaticTransferCount || interpretation?.informationalZeroCount ? (
+              {interpretation?.automaticTransferCount ||
+              interpretation?.informationalZeroCount ||
+              interpretation?.automaticUnassignedCount ? (
                 <details>
                   <summary>{t('imports.review.interpretationDetails')}</summary>
                   {interpretation.automaticTransferCount ? (
                     <p>{t('imports.review.automaticTransferExplanation')}</p>
                   ) : null}
                   {interpretation.informationalZeroCount ? <p>{t('imports.review.informationalExplanation')}</p> : null}
+                  {interpretation.automaticUnassignedCount ? (
+                    <p>{t('imports.review.automaticUnassignedExplanation')}</p>
+                  ) : null}
                 </details>
               ) : null}
             </div>
           ) : null}
           {stage !== 'applied' && !terminal ? (
-            <button className="mobilePrimaryButton" type="button" disabled={!readyToImport} onClick={handleApplyImport}>
+            <button
+              className="mobilePrimaryButton"
+              type="button"
+              disabled={!readyToImport}
+              onClick={() => void handleApplyImport()}
+            >
               {stage === 'applying' ? (
                 <>
                   <Spinner size={16} />
@@ -379,6 +415,22 @@ export function ImportPreviewView({
                 t('imports.stage.apply')
               )}
             </button>
+          ) : null}
+          {canImportReady ? (
+            <>
+              <p>{t('imports.stage.partialExplanation', { count: monetaryRows.length })}</p>
+              <button className="mobileSecondaryButton" type="button" onClick={() => void handleApplyImport(true)}>
+                {t('imports.stage.applyReady', { count: readyCount })}
+              </button>
+            </>
+          ) : null}
+          {partialResult ? (
+            <p role="status" className="mobileImportMessage">
+              {t('imports.stage.partialApplied', {
+                imported: partialResult.newlyImportedCount,
+                pending: partialResult.pendingCount,
+              })}
+            </p>
           ) : null}
           {applyResult && !terminal ? (
             <p className="mobileImportMessage">
@@ -478,7 +530,11 @@ export function ImportPreviewView({
         <div className="mobileImportPreview" aria-label={t('imports.a11y.previewSummary')}>
           {planEnabled && !terminal && baselinePlan.data ? (
             <ImportAccountMappings
+              mode="required"
               plan={activePlan.data ?? baselinePlan.data}
+              batch={previewBatch}
+              bookId={selectedBookId}
+              transferLegMappings={transferLegMappings}
               mappings={accountMappings}
               onChange={handleAccountMappingChange}
             />
@@ -502,6 +558,17 @@ export function ImportPreviewView({
               key={accountScope}
               issues={sourceCorrectionIssues}
               onReplace={() => inputRef.current?.click()}
+            />
+          ) : null}
+          {planEnabled && !terminal && baselinePlan.data ? (
+            <ImportAccountMappings
+              mode="optional"
+              plan={activePlan.data ?? baselinePlan.data}
+              batch={previewBatch}
+              bookId={selectedBookId}
+              transferLegMappings={transferLegMappings}
+              mappings={accountMappings}
+              onChange={handleAccountMappingChange}
             />
           ) : null}
           {sourceSubjects.length && !terminal ? (
@@ -543,6 +610,7 @@ export function ImportPreviewView({
                 </div>
               ))}
             </div>
+            {previewBatch.warningCount > 0 ? <p>{t('imports.preview.warningExplanation')}</p> : null}
             <DetectedValues batch={previewBatch} />
             <PreviewRows key={previewBatch.id} batch={previewBatch} />
           </details>
@@ -604,7 +672,9 @@ function BookDestination({
       </div>
       <label>
         <span>{t('imports.destination.select')}</span>
-        <select
+        <SearchSelect
+          aria-label={t('imports.destination.select')}
+          placeholder={t('imports.destination.choose')}
           value={selectedBookId}
           disabled={disabled || isCreatingBook || !books.length}
           onChange={(event) => onSelectBook(event.target.value)}
@@ -614,7 +684,7 @@ function BookDestination({
               {book.name}
             </option>
           ))}
-        </select>
+        </SearchSelect>
       </label>
       <details className="importNewBookDisclosure" open={!books.length || undefined}>
         <summary>{t('imports.review.createLedger')}</summary>
@@ -697,7 +767,7 @@ function SubjectMappings({
           return (
             <div key={sourceName} className="mobileImportMappingRow">
               <span>{label}</span>
-              <select
+              <SearchSelect
                 value={selected}
                 disabled={disabled || linking}
                 aria-label={t('imports.subjectMapping.forSource', { name: label })}
@@ -714,7 +784,7 @@ function SubjectMappings({
                     {subject.name}
                   </option>
                 ))}
-              </select>
+              </SearchSelect>
               {target?.linkedMemberUserId ? (
                 <p className="importSubjectLinked">{t('imports.subjectMapping.linked')}</p>
               ) : null}

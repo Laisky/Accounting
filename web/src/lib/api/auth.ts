@@ -22,7 +22,10 @@ export async function fetchUserProfile(signal?: AbortSignal): Promise<AuthUser> 
 }
 
 // updateUserProfile receives mutable profile preferences and returns the updated public user profile.
-export async function updateUserProfile(input: { baseCurrency?: string }): Promise<AuthUser> {
+export async function updateUserProfile(input: {
+  baseCurrency?: string;
+  preferredDisplayCurrencies?: string[];
+}): Promise<AuthUser> {
   const payload = await apiRequest<Schemas['UserEnvelope']>('/api/v1/users/me', { method: 'PATCH', body: input });
   return payload.user;
 }

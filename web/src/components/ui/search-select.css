@@ -1,0 +1,100 @@
+button.searchSelect.searchSelect {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  width: 100%;
+  min-width: 0;
+  min-height: var(--tap-target);
+  margin-top: auto;
+  padding-inline: var(--space-3);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--surface-raised);
+  color: var(--ink);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-regular);
+  text-align: start;
+  grid-column: auto;
+}
+
+button.searchSelect > span {
+  color: inherit;
+  font: inherit;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.searchSelect svg {
+  flex-shrink: 0;
+}
+
+.searchSelectPopup {
+  position: fixed;
+  z-index: 10000;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-2);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--surface-raised);
+  color: var(--ink);
+  box-shadow: var(--shadow-md);
+  overflow: hidden;
+}
+
+.searchSelectPopup > input {
+  min-width: 0;
+  width: 100%;
+  min-height: var(--tap-target);
+  flex-shrink: 0;
+  padding-inline: var(--space-2);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--ink);
+}
+
+.searchSelectOptions {
+  overflow-y: auto;
+  min-height: 0;
+}
+
+.searchSelectOptions > button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  min-height: var(--tap-target);
+  padding: var(--space-2);
+  gap: var(--space-1);
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: inherit;
+  font-size: var(--font-size-sm);
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+
+.searchSelectOptions > button[data-active='true'],
+.searchSelectOptions > button[aria-selected='true'] {
+  background: var(--selection);
+  color: var(--selection-ink);
+}
+
+.searchSelectOptions > button:disabled {
+  opacity: 0.5;
+}
+
+.searchSelectOptions > p {
+  margin: 0;
+  padding: var(--space-2);
+  color: var(--ink-muted);
+}
+
+button.searchSelect.searchSelect[aria-invalid='true'] {
+  border-color: var(--flow-negative);
+}

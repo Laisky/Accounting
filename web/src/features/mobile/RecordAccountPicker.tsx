@@ -1,8 +1,10 @@
-import { Check, Search } from 'lucide-react';
+import { Check, Search, Star } from 'lucide-react';
+import { useImeInput } from '@/hooks/useImeInput';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { type Account } from '@/lib/api/ledger';
 
+import { PickerGroup } from './PickerGroup';
 import { enabledAccountCurrencies } from '@/lib/accountCurrencies';
 
 type Usage = { accountId: string; count: number };
@@ -31,6 +33,7 @@ export function RecordAccountPicker({
 }) {
   const { t } = useTranslation();
   const [query, setQuery] = useState('');
+  const searchInput = useImeInput(query, setQuery);
   const match = query.trim().toLocaleLowerCase();
   const visible = accounts.filter((account) =>
     [
@@ -47,17 +50,21 @@ export function RecordAccountPicker({
       const account = byId.get(accountId);
       return account ? [account] : [];
     });
-  const frequentIds = new Set(frequent.map((account) => account.id));
   const groups = new Map<string, Account[]>();
   for (const account of visible) {
-    if (frequentIds.has(account.id)) continue;
     const type = classKeys[account.type] ?? 'other';
     groups.set(type, [...(groups.get(type) ?? []), account]);
   }
-  function renderGroup(label: string, items: Account[]) {
+  function renderGroup(label: string, items: Account[], isFrequent = false) {
     return (
-      <section className="recordAccountPickerGroup" key={label} aria-label={label}>
-        <h3>{label}</h3>
+      <PickerGroup
+        className="recordAccountPickerGroup"
+        key={label}
+        label={label}
+        count={items.length}
+        open={isFrequent || Boolean(match)}
+        icon={isFrequent ? <Star size={18} aria-hidden="true" /> : undefined}
+      >
         {items.map((account) => (
           <button
             key={account.id}
@@ -65,6 +72,7 @@ export function RecordAccountPicker({
             className="recordAccountPickerRow"
             onClick={() => onSelect(account)}
             aria-pressed={account.id === selectedId}
+            data-action-hint={t('common.actionHints.select', { name: displayName(account) })}
           >
             <span>
               <strong>{displayName(account)}</strong>
@@ -73,7 +81,7 @@ export function RecordAccountPicker({
             {account.id === selectedId ? <Check size={18} aria-hidden="true" /> : null}
           </button>
         ))}
-      </section>
+      </PickerGroup>
     );
   }
   return (
@@ -83,12 +91,11 @@ export function RecordAccountPicker({
         <input
           aria-label={t('mobile.record.searchAccounts')}
           placeholder={t('mobile.record.searchAccounts')}
-          value={query}
-          onChange={(event) => setQuery(event.target.value)}
+          {...searchInput}
         />
       </label>
-      <div className="recordAccountPickerBody">
-        {frequent.length ? renderGroup(t('mobile.record.frequentAccounts'), frequent) : null}
+      <div className="recordAccountPickerBody" key={match}>
+        {!match && frequent.length ? renderGroup(t('mobile.record.frequentAccounts'), frequent, true) : null}
         {Object.values(classKeys)
           .concat('other')
           .flatMap((type) => {

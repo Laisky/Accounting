@@ -31,7 +31,7 @@ func TestAccountCurrencyRoutes(t *testing.T) {
 	send(http.MethodPatch, currencies, `{"currencies":["USD","CAD"]}`, nil, http.StatusUnauthorized)
 	send(http.MethodPatch, currencies, `{"currencies":["USD","CAD"]}`, member, http.StatusForbidden)
 	send(http.MethodPatch, currencies, `{"currencies":["CAD"]}`, owner, http.StatusBadRequest)
-	send(http.MethodPatch, currencies, `{"currencies":["USD","JPY"]}`, owner, http.StatusBadRequest)
+	send(http.MethodPatch, currencies, `{"currencies":["USD","CHF"]}`, owner, http.StatusBadRequest)
 	rec := send(http.MethodPatch, currencies, `{"currencies":["USD","CAD","CNY"]}`, owner, http.StatusOK)
 	var account ledger.Account
 	require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &account))

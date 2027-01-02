@@ -22,6 +22,8 @@ const (
 )
 
 type wacaiAccountPlanRequest struct {
+	ReviewGroup         string                      `json:"reviewGroup,omitempty"`
+	ReviewPage          int                         `json:"reviewPage,omitempty"`
 	SourceHash          string                      `json:"sourceHash"`
 	AccountMappings     map[string]string           `json:"accountMappings"`
 	TransferLegMappings map[int]ledger.TransferLegs `json:"transferLegMappings"`
@@ -47,24 +49,49 @@ type wacaiAccountRequirement struct {
 	RowNumbers          []int  `json:"rowNumbers"`
 	UnresolvedCount     int    `json:"unresolvedCount"`
 	RememberedAccountID string `json:"rememberedAccountId,omitempty"`
+	unresolvedRows      map[int]bool
 }
 
+type wacaiAccountReviewRow struct {
+	NeedsAction        bool   `json:"needsAction"`
+	RowNumber          int    `json:"rowNumber"`
+	OccurredAt         string `json:"occurredAt"`
+	Amount             string `json:"amount"`
+	Currency           string `json:"currency"`
+	Type               string `json:"type"`
+	Category           string `json:"category"`
+	Note               string `json:"note"`
+	Merchant           string `json:"merchant"`
+	Account            string `json:"account"`
+	DestinationAccount string `json:"destinationAccount"`
+}
+
+const importReviewPageSize = 20
+
+type wacaiAccountReviewPage struct {
+	Page     int                     `json:"page"`
+	Total    int                     `json:"total"`
+	PageSize int                     `json:"pageSize"`
+	Rows     []wacaiAccountReviewRow `json:"rows"`
+}
 type wacaiAccountPlan struct {
-	Requirements           []*wacaiAccountRequirement `json:"requirements"`
-	Accounts               []wacaiAccountChoice       `json:"accounts"`
-	UnresolvedCount        int                        `json:"unresolvedCount"`
-	CandidateCount         int                        `json:"candidateCount"`
-	AlreadyImportedCount   int                        `json:"alreadyImportedCount"`
-	MonetaryReviewRows     []int                      `json:"monetaryReviewRows,omitempty"`
-	MonetaryReviewReasons  map[int]string             `json:"monetaryReviewReasons,omitempty"`
-	TransferReviews        []wacaiTransferReview      `json:"transferReviews,omitempty"`
-	MonetaryIssues         []wacaiMonetaryIssue       `json:"monetaryIssues,omitempty"`
-	AutomaticRefundCount   int                        `json:"automaticRefundCount"`
-	InformationalZeroCount int                        `json:"informationalZeroCount"`
-	AutomaticTransferCount int                        `json:"automaticTransferCount"`
-	rows                   map[int]wacaiResolvedRow
-	allAccounts            []ledger.Account
-	saveChoices            map[string]wacaiAccountTarget
+	Review                   *wacaiAccountReviewPage    `json:"review,omitempty"`
+	Requirements             []*wacaiAccountRequirement `json:"requirements"`
+	Accounts                 []wacaiAccountChoice       `json:"accounts"`
+	UnresolvedCount          int                        `json:"unresolvedCount"`
+	CandidateCount           int                        `json:"candidateCount"`
+	AlreadyImportedCount     int                        `json:"alreadyImportedCount"`
+	MonetaryReviewRows       []int                      `json:"monetaryReviewRows,omitempty"`
+	MonetaryReviewReasons    map[int]string             `json:"monetaryReviewReasons,omitempty"`
+	TransferReviews          []wacaiTransferReview      `json:"transferReviews,omitempty"`
+	MonetaryIssues           []wacaiMonetaryIssue       `json:"monetaryIssues,omitempty"`
+	AutomaticUnassignedCount int                        `json:"automaticUnassignedCount"`
+	AutomaticRefundCount     int                        `json:"automaticRefundCount"`
+	InformationalZeroCount   int                        `json:"informationalZeroCount"`
+	AutomaticTransferCount   int                        `json:"automaticTransferCount"`
+	rows                     map[int]wacaiResolvedRow
+	allAccounts              []ledger.Account
+	saveChoices              map[string]wacaiAccountTarget
 }
 
 func (p *wacaiAccountPlan) addMonetaryReview(row int, reason string) {
@@ -85,9 +112,10 @@ type wacaiTransferReview struct {
 	ReportingCurrency      string `json:"reportingCurrency"`
 	SourceName             string `json:"sourceName"`
 	DestinationName        string `json:"destinationName"`
+	SuggestedCurrency      string `json:"suggestedCurrency,omitempty"`
 }
 
-func (p *wacaiAccountPlan) addTransferReview(row importsvc.PreviewRow, schema importsvc.DetectedSchema, reporting string) {
+func (p *wacaiAccountPlan) addTransferReview(row importsvc.PreviewRow, schema importsvc.DetectedSchema, reporting, bookID string) {
 	source, dest, ok := wacaiExactNativeLegAmounts(row, schema)
 	amount, err := importAmountCents(row.Amount)
 	if !ok || err != nil || source != amount {
@@ -103,7 +131,24 @@ func (p *wacaiAccountPlan) addTransferReview(row importsvc.PreviewRow, schema im
 		return
 	}
 	p.addSourceMonetaryIssue(row, schema, "distinct_transfer_legs", "confirm_transfer")
-	p.TransferReviews = append(p.TransferReviews, wacaiTransferReview{row.RowNumber, source, dest, row.Currency, reporting, src.name, dst.name})
+	review := wacaiTransferReview{RowNumber: row.RowNumber, SourceAmountCents: source, DestinationAmountCents: dest, SourceCurrency: row.Currency, ReportingCurrency: reporting, SourceName: src.name, DestinationName: dst.name}
+	// Account inventory is evidence for a suggestion, not evidence of this
+	// transaction's actual receiving currency. Never pre-select or persist it.
+	matches := 0
+	for _, account := range p.allAccounts {
+		if strings.TrimSpace(account.Name) != dst.name || !wacaiAccountExclusiveToBook(account, bookID) {
+			continue
+		}
+		matches++
+		currencies := wacaiEnabledCurrencies(account)
+		if len(currencies) == 1 {
+			review.SuggestedCurrency = currencies[0]
+		}
+	}
+	if matches != 1 {
+		review.SuggestedCurrency = ""
+	}
+	p.TransferReviews = append(p.TransferReviews, review)
 }
 
 type wacaiResolvedRow struct {
@@ -174,9 +219,6 @@ func planWacaiAccounts(ctx context.Context, service *ledger.Service, actor ledge
 	}
 	choices := make(map[string]ledger.Account)
 	for _, account := range allAccounts {
-		if !wacaiAccountInScope(account, bookID) {
-			continue
-		}
 		choices[account.ID] = account
 		plan.Accounts = append(plan.Accounts, wacaiAccountChoice{ID: account.ID, Name: account.Name, Currency: account.Currency, Currencies: wacaiEnabledCurrencies(account), GroupName: groupNames[account.GroupID]})
 	}
@@ -247,7 +289,7 @@ func planWacaiAccounts(ctx context.Context, service *ledger.Service, actor ledge
 			continue
 		}
 		switch row.Currency {
-		case "USD", "EUR", "CAD", "CNY":
+		case "USD", "EUR", "CAD", "CNY", "HKD", "JPY":
 		default:
 			plan.addSourceMonetaryIssue(row, batch.DetectedSchema, "unsupported_currency", "correct_source")
 			continue
@@ -296,7 +338,7 @@ func planWacaiAccounts(ctx context.Context, service *ledger.Service, actor ledge
 			dstMarker, dstConflict := wacaiCurrencyMarker(dst.name)
 			if wacaiTransferMonetaryReview(row, batch.DetectedSchema) || srcConflict || dstConflict ||
 				(srcMarker != "" && srcMarker != row.Currency) || (dstMarker != "" && dstMarker != row.Currency) {
-				plan.addTransferReview(row, batch.DetectedSchema, book.ReportingCurrency)
+				plan.addTransferReview(row, batch.DetectedSchema, book.ReportingCurrency, bookID)
 				continue
 			}
 		}
@@ -321,9 +363,11 @@ func planWacaiAccounts(ctx context.Context, service *ledger.Service, actor ledge
 			keyedRow := row
 			keyedRow.Currency = currency
 			defaultTarget, reason := defaultWacaiAccountTarget(side, currency, bookID, allAccounts)
-			if entryType != ledger.EntryTypeTransfer && side.name == "" && !side.uncertain {
-				// A blank ordinary source is explicitly unassigned, not guessed
-				// from notes or a user's bank account. Reuse one scoped placeholder.
+			automaticUnassigned := side.name == "" && !side.uncertain && (entryType != ledger.EntryTypeTransfer || wacaiSingleSidedTransfer(row, batch.DetectedSchema, src, dst))
+			if automaticUnassigned {
+				// A blank ordinary source or a single observed signed transfer leg
+				// with an exact headline amount leaves a nonphysical unassigned side.
+				// Never infer the missing bank account from notes or account inventory.
 				defaultTarget, err = explicitWacaiAccountTarget(wacaiPlaceholder, side, currency, bookID, choices, groups, allAccounts)
 				if err != nil {
 					defaultTarget = wacaiAccountTarget{}
@@ -374,6 +418,9 @@ func planWacaiAccounts(ctx context.Context, service *ledger.Service, actor ledge
 				reason = "ambiguous_account"
 			}
 
+			if automaticUnassigned && !hasChoice && rememberedID == "" && target.key() != "" {
+				plan.AutomaticUnassignedCount++
+			}
 			if reason != "" {
 				requirement := requirements[key]
 				if requirement == nil {
@@ -384,6 +431,10 @@ func planWacaiAccounts(ctx context.Context, service *ledger.Service, actor ledge
 				requirement.RowNumbers = append(requirement.RowNumbers, row.RowNumber)
 				if target.key() == "" {
 					requirement.UnresolvedCount++
+					if requirement.unresolvedRows == nil {
+						requirement.unresolvedRows = map[int]bool{}
+					}
+					requirement.unresolvedRows[row.RowNumber] = true
 					plan.UnresolvedCount++
 				}
 			}
@@ -395,7 +446,7 @@ func planWacaiAccounts(ctx context.Context, service *ledger.Service, actor ledge
 		}
 		if entryType == ledger.EntryTypeTransfer && !hasLegs && resolved.source.key() != "" && resolved.destination.key() != "" {
 			if resolved.source.currency != row.Currency || resolved.destination.currency != row.Currency {
-				plan.addTransferReview(row, batch.DetectedSchema, book.ReportingCurrency)
+				plan.addTransferReview(row, batch.DetectedSchema, book.ReportingCurrency, bookID)
 				continue
 			}
 		}
@@ -418,12 +469,8 @@ func wacaiAccountMappingKey(row importsvc.PreviewRow, side wacaiAccountSide) str
 	return fmt.Sprintf("account:%x", sum)
 }
 
-func wacaiAccountInScope(account ledger.Account, bookID string) bool {
-	return len(account.SharedBookIDs) == 0 || slices.Contains(account.SharedBookIDs, bookID)
-}
-
-// Automatic import identity is destination-ledger exclusive. Visible unshared
-// or multi-ledger accounts remain explicit choices (including saved explicit
+// Automatic import identity is destination-ledger exclusive. All personal accounts
+// remain explicit choices (including saved explicit
 // mappings), but cannot silently pool source postings across independent books.
 func wacaiAccountExclusiveToBook(account ledger.Account, bookID string) bool {
 	return len(account.SharedBookIDs) == 1 && account.SharedBookIDs[0] == bookID
@@ -593,7 +640,7 @@ func validateWacaiTransferReview(row importsvc.PreviewRow, schema importsvc.Dete
 		return errors.Wrap(ledger.ErrInvalidInput, "transfer fee treatment requires review")
 	}
 	switch legs.DestinationCurrency {
-	case "USD", "CAD", "CNY", "EUR":
+	case "USD", "CAD", "CNY", "EUR", "HKD", "JPY":
 	default:
 		return errors.Wrap(ledger.ErrInvalidInput, "unsupported destination currency")
 	}
@@ -788,8 +835,8 @@ func materializeWacaiAccounts(ctx context.Context, service *ledger.Service, acto
 	}
 	enableNative := func(target wacaiAccountTarget) (wacaiAccountTarget, error) {
 		account, ok := accountByID[target.id]
-		if !ok || !wacaiAccountInScope(account, bookID) {
-			return target, errors.Wrap(ledger.ErrInvalidInput, "mapped account is no longer available in this ledger")
+		if !ok {
+			return target, errors.Wrap(ledger.ErrInvalidInput, "mapped account is no longer owned by actor")
 		}
 		currencies := wacaiEnabledCurrencies(account)
 		if !slices.Contains(currencies, target.currency) {
@@ -889,4 +936,39 @@ func materializeWacaiAccounts(ctx context.Context, service *ledger.Service, acto
 	}
 
 	return plan.rows, nil
+}
+
+// accountReviewPage returns only the requested bounded page of authorized staged source facts.
+func accountReviewPage(plan wacaiAccountPlan, rows []importsvc.PreviewRow, group string, page int) (*wacaiAccountReviewPage, error) {
+	if group == "" {
+		if page != 0 {
+			return nil, errors.Wrap(ledger.ErrInvalidInput, "review group required")
+		}
+		return nil, nil //nolint:nilnil // No requested review group means an optional page is intentionally omitted.
+	}
+	if page < 1 || page > 100000 {
+		return nil, errors.Wrap(ledger.ErrInvalidInput, "invalid review page")
+	}
+	for _, req := range plan.Requirements {
+		if req.Key != group {
+			continue
+		}
+		start := (page - 1) * importReviewPageSize
+		end := min(start+importReviewPageSize, len(req.RowNumbers))
+		result := &wacaiAccountReviewPage{Page: page, Total: len(req.RowNumbers), PageSize: importReviewPageSize, Rows: []wacaiAccountReviewRow{}}
+		if start >= end {
+			return result, nil
+		}
+		selected := map[int]bool{}
+		for _, n := range req.RowNumbers[start:end] {
+			selected[n] = true
+		}
+		for _, row := range rows {
+			if selected[row.RowNumber] {
+				result.Rows = append(result.Rows, wacaiAccountReviewRow{NeedsAction: req.unresolvedRows[row.RowNumber], RowNumber: row.RowNumber, OccurredAt: row.OccurredAt, Amount: row.Amount, Currency: row.Currency, Type: row.Type, Category: row.Category, Note: row.Note, Merchant: row.Merchant, Account: row.Account, DestinationAccount: row.DestinationAccount})
+			}
+		}
+		return result, nil
+	}
+	return nil, errors.Wrap(ledger.ErrInvalidInput, "review group does not belong to this import")
 }

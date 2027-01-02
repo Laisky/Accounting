@@ -1,4 +1,6 @@
-import { lazy, useState } from 'react';
+import { lazy, useEffect, useState } from 'react';
+import { QueryClientProvider } from '@tanstack/react-query';
+import { createQueryClient } from './lib/queryClient';
 import { useTranslation } from 'react-i18next';
 import { Navigate, Route, Routes, useLocation } from 'react-router';
 import { ThemeProvider } from './contexts/ThemeContext';
@@ -8,6 +10,7 @@ import { reportTabPath } from './features/reports/reportWorkspaceModel';
 import { MobileShell } from './features/shell/MobileShell';
 import { RequireAuth } from './features/shell/RequireAuth';
 import { useRuntimeConfigQuery } from './hooks/useRuntimeConfig';
+import { useImeKeyboardGuard } from './hooks/useImeKeyboardGuard';
 import { useSessionQuery } from './hooks/useSession';
 import { logout, type AuthActor } from './lib/api/auth';
 import { emptyRuntimeConfig, type RuntimeConfig } from './lib/api/runtimeConfig';
@@ -27,10 +30,12 @@ const EntryDetailRoute = lazy(() => import('./features/shell/routes/EntryDetailR
 const SearchRoute = lazy(() => import('./features/shell/routes/SearchRoute'));
 const MeRoute = lazy(() => import('./features/shell/routes/MeRoute'));
 const ImportsRoute = lazy(() => import('./features/shell/routes/ImportsRoute'));
+const SubjectRoute = lazy(() => import('./features/shell/routes/SubjectRoute'));
 const ReportsRoute = lazy(() => import('./features/shell/routes/ReportsRoute'));
 
 // App resolves the session then gates between the auth and authenticated route trees.
 export function App() {
+  useImeKeyboardGuard();
   return (
     <ThemeProvider>
       <AppRoutes />
@@ -63,7 +68,7 @@ function AppRoutes() {
 
   // Hold on the splash until the session resolves so an authenticated deep link
   // lands directly on its page instead of flashing the login form first.
-  if (!sessionQuery.isFetched) {
+  if (!sessionQuery.isFetched || !runtimeConfigQuery.isFetched) {
     return (
       <main className="shell authShell">
         <section className="authLayout" aria-label={t('common.loadingSessionLabel')}>
@@ -89,6 +94,8 @@ function AppRoutes() {
           element={
             activeActor ? (
               <Navigate to={authReturnPath(location.state) ?? '/home'} replace />
+            ) : isCentralSSOOnly(runtimeConfig) ? (
+              <CentralSSORedirect />
             ) : (
               <AuthWorkspace runtimeConfig={runtimeConfig} onAuthenticated={handleAuthenticated} />
             )
@@ -116,7 +123,10 @@ function AppRoutes() {
         <Route path="/me/profile" element={<MeRoute />} />
         <Route path="/me/security" element={<MeRoute />} />
         <Route path="/search" element={<SearchRoute />} />
+        <Route path="/subjects/:subjectId" element={<SubjectRoute />} />
+        <Route path="/subjects/:subjectId/edit" element={<SubjectRoute editing />} />
         <Route path="/entries/:entryId" element={<EntryDetailRoute />} />
+        <Route path="/entries/:entryId/edit" element={<EntryDetailRoute editing />} />
       </Route>
       <Route
         path="*"
@@ -134,6 +144,33 @@ function AppRoutes() {
   );
 }
 
+function isCentralSSOOnly(config: RuntimeConfig): boolean {
+  return (
+    !config.auth.emailLoginEnabled &&
+    !config.auth.emailRegisterEnabled &&
+    !config.features.passkeyEnabled &&
+    config.features.externalSsoEnabled &&
+    config.sso.startPath === '/api/v1/auth/sso/start'
+  );
+}
+
+function CentralSSORedirect() {
+  const { t } = useTranslation();
+  useEffect(() => {
+    window.location.replace('/api/v1/auth/sso/start');
+  }, []);
+  return (
+    <main className="shell authShell">
+      <section className="authLayout" aria-label={t('auth.a11y.authentication')}>
+        <div className="authBrief">
+          <h1>{t('auth.methods.externalSso')}</h1>
+          <a href="/api/v1/auth/sso/start">{t('auth.tabs.signIn')}</a>
+        </div>
+      </section>
+    </main>
+  );
+}
+
 type ProtectedShellProps = {
   actor: AuthActor | null;
   onLogout: () => Promise<void>;
@@ -145,8 +182,25 @@ type ProtectedShellProps = {
 function ProtectedShell({ actor, onLogout, runtimeConfig, skipAuthReturn }: ProtectedShellProps) {
   return (
     <RequireAuth actor={actor} skipAuthReturn={skipAuthReturn}>
-      {actor ? <MobileShell actor={actor} onLogout={onLogout} runtimeConfig={runtimeConfig} /> : null}
+      {actor ? (
+        <ActorWorkspace key={actor.userId} actor={actor} onLogout={onLogout} runtimeConfig={runtimeConfig} />
+      ) : null}
     </RequireAuth>
+  );
+}
+
+// A fresh private cache per authenticated actor isolates all book/reference/transaction
+// queries, including late mutation responses from a previous workspace.
+function ActorWorkspace({
+  actor,
+  onLogout,
+  runtimeConfig,
+}: Omit<ProtectedShellProps, 'skipAuthReturn' | 'actor'> & { actor: AuthActor }) {
+  const [client] = useState(createQueryClient);
+  return (
+    <QueryClientProvider client={client}>
+      <MobileShell actor={actor} onLogout={onLogout} runtimeConfig={runtimeConfig} />
+    </QueryClientProvider>
   );
 }
 

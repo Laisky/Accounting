@@ -87,7 +87,7 @@
 }
 
 .quickRecord input,
-.mobileField select {
+.mobileField .searchSelect {
   width: 100%;
   min-height: var(--tap-target);
   padding: 0 10px;
@@ -169,6 +169,7 @@
 
 .dayGroup li {
   min-height: 64px;
+  padding-bottom: 4px;
   border-bottom: 1px solid var(--border);
 }
 
@@ -178,7 +179,7 @@
   gap: var(--space-3);
   align-items: center;
   width: 100%;
-  min-height: 64px;
+  min-height: 48px;
   padding: 0;
   border: 0;
   background: transparent;
@@ -193,7 +194,7 @@
   outline-offset: -3px;
 }
 
-.transactionRowButton:hover {
+.transactionRowButton:not(:disabled, [aria-disabled='true']):hover {
   background: var(--surface-sunken);
 }
 
@@ -208,9 +209,9 @@
   color: var(--selection-ink);
 }
 
-.dayGroup li div {
+.transactionRowButton > div {
   display: grid;
-  gap: 3px;
+  gap: 2px;
   min-width: 0;
 }
 

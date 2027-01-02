@@ -16,6 +16,8 @@ type IconChoiceMenuProps<Value extends string> = {
   value: Value;
   choices: readonly Choice<Value>[];
   onChange: (value: Value) => void;
+  triggerText?: string;
+  disabled?: boolean;
 };
 
 // IconChoiceMenu renders a compact icon-only trigger with accessible radio menu choices.
@@ -26,6 +28,8 @@ export function IconChoiceMenu<Value extends string>({
   value,
   choices,
   onChange,
+  triggerText,
+  disabled,
 }: IconChoiceMenuProps<Value>) {
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
@@ -93,9 +97,9 @@ export function IconChoiceMenu<Value extends string>({
       <button
         ref={trigger}
         type="button"
-        className="iconChoiceTrigger"
+        className={triggerText ? 'iconChoiceTrigger iconChoiceTriggerText' : 'iconChoiceTrigger'}
+        disabled={disabled}
         aria-label={label}
-        title={label}
         aria-haspopup="menu"
         aria-expanded={open}
         aria-controls={open ? menuId : undefined}
@@ -107,7 +111,7 @@ export function IconChoiceMenu<Value extends string>({
           }
         }}
       >
-        <ActiveIcon size={20} aria-hidden="true" />
+        {triggerText ?? <ActiveIcon size={20} aria-hidden="true" />}
       </button>
       {open ? (
         <div id={menuId} role="menu" aria-label={label} className="iconChoicePanel">

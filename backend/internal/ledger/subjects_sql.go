@@ -25,7 +25,7 @@ func scanSubject(row interface{ Scan(...any) error }) (BookSubject, error) {
 
 // BookSubjects lists all accounting subjects in one book.
 func (s *SQLRepository) BookSubjects(ctx context.Context, bookID string) ([]BookSubject, error) {
-	rows, err := s.db.SQLDB().QueryContext(ctx, storage.Rebind(s.dialect, subjectSelect+` WHERE s.book_id=? ORDER BY s.name,s.id`), bookID)
+	rows, err := s.db.SQLDB().QueryContext(ctx, storage.Rebind(s.dialect, subjectSelect+` WHERE s.book_id=? ORDER BY s.name,s.id`), bookID) //nolint:gosec // Constant query template; bookID is a bound value.
 	if err != nil {
 		return nil, errors.Wrap(err, "list subjects")
 	}

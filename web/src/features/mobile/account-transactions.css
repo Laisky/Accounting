@@ -227,9 +227,10 @@
 .accountTransactionList li {
   display: grid;
   grid-template-columns: 42px minmax(0, 1fr) auto;
-  gap: 12px;
+  gap: 0 12px;
   align-items: center;
-  min-height: 72px;
+  min-height: 64px;
+  padding-bottom: 6px;
   border-top: 1px solid var(--tone-93-0p006-185);
 }
 
@@ -239,7 +240,7 @@
   grid-template-columns: 42px minmax(0, 1fr) auto;
   gap: 12px;
   align-items: center;
-  min-height: inherit;
+  min-height: 48px;
   background: transparent;
   color: inherit;
   cursor: pointer;
@@ -267,7 +268,7 @@
   color: var(--tone-41-0p13-158);
 }
 
-.accountTransactionList div {
+.accountTransactionButton > div {
   display: grid;
   gap: 3px;
   min-width: 0;
@@ -345,4 +346,47 @@
 
 .accountCurrencyChoices button span {
   color: var(--ink-muted);
+}
+
+.accountHistoryPager {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  padding: var(--space-2);
+}
+
+/* The movement annotation must not reserve an unbreakable width that forces
+   the title into a vertical column on compact phones. */
+@media (max-width: 560px) {
+  .accountMonthHeader {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 18px;
+    gap: 4px 8px;
+  }
+
+  .accountMonthHeader > em {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+
+  .accountMonthHeader > b {
+    grid-column: 2;
+    grid-row: 1;
+  }
+
+  .accountMonthHeader > svg {
+    grid-column: 3;
+    grid-row: 1;
+  }
+
+  .accountMonthHeader b small,
+  .accountTransactionList b small {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .accountTransactionButton {
+    grid-template-columns: 34px minmax(0, 1fr) minmax(90px, 0.82fr);
+    gap: 8px;
+  }
 }

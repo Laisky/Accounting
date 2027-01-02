@@ -1,5 +1,8 @@
 {
   "common": {
+    "selectOption": "Choisir une option",
+    "filterOptions": "Filtrer les options",
+    "noMatchingOptions": "Aucune option correspondante.",
     "accessEyebrow": "Accès à la comptabilité",
     "brand": "Accounting",
     "amount": "Montant",
@@ -34,6 +37,33 @@
     "total": "Total",
     "dismissNotification": "Fermer la notification",
     "undo": "Annuler",
-    "cancel": "Annuler"
+    "cancel": "Annuler",
+    "actionHints": {
+      "expand": "Développer {{name}}",
+      "collapse": "Réduire {{name}}",
+      "select": "Sélectionner {{name}}",
+      "show": "Afficher {{name}}",
+      "hide": "Masquer {{name}}",
+      "currencyBalance": "Afficher le solde en {{currency}}",
+      "add": "Additionner",
+      "subtract": "Soustraire",
+      "multiply": "Multiplier",
+      "divide": "Diviser",
+      "decimal": "Séparateur décimal"
+    },
+    "notifications": {
+      "title": "Notifications",
+      "inbox": "Réception",
+      "history": "Historique",
+      "clear": "Tout effacer",
+      "empty": "Aucune nouvelle notification.",
+      "emptyHistory": "Aucune notification fermée.",
+      "success": "Succès",
+      "error": "Erreur",
+      "warning": "Avertissement",
+      "close": "Fermer",
+      "unread": "{{count}} notifications non lues"
+    },
+    "optionUnavailable": "Option indisponible"
   }
 }

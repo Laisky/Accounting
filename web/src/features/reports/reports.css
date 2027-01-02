@@ -33,8 +33,8 @@
   justify-content: flex-start;
 }
 
-.reportActions select,
-.reportControls select {
+.reportActions .searchSelect,
+.reportControls .searchSelect {
   min-height: 44px;
   padding: 0 12px;
   border: 1px solid var(--border-strong);
@@ -44,7 +44,7 @@
   font-weight: var(--font-weight-medium);
 }
 
-.reportControls select {
+.reportControls .searchSelect {
   width: 100%;
   min-width: 0;
   text-overflow: ellipsis;
@@ -294,7 +294,7 @@
   transition: opacity 140ms ease;
 }
 
-.donutFigure figcaption .donutLegend:hover {
+.donutFigure figcaption .donutLegend:not(:disabled, [aria-disabled='true']):hover {
   background: var(--selection);
 }
 
@@ -664,7 +664,7 @@
   cursor: pointer;
 }
 
-.trendLegend:hover {
+.trendLegend:not(:disabled, [aria-disabled='true']):hover {
   background: var(--surface-sunken);
 }
 
@@ -726,7 +726,7 @@
     grid-template-columns: minmax(0, 1fr) minmax(0, 0.65fr) minmax(0, 0.8fr);
   }
 
-  .reportControls select {
+  .reportControls .searchSelect {
     grid-column: 1 / -1;
   }
 
@@ -770,7 +770,7 @@
     grid-template-columns: minmax(0, 0.8fr) minmax(0, 1fr) minmax(0, 0.65fr) minmax(0, 0.8fr);
   }
 
-  .reportControls select {
+  .reportControls .searchSelect {
     grid-column: auto;
   }
 }

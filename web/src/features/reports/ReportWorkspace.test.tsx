@@ -1,10 +1,13 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { chooseTestDropdown } from '@/test/dropdownTestHelper';
+import { QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Navigate, Route, Routes, useParams } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ReportWorkspace } from './ReportWorkspace';
 import { isReportTab, reportTabPath } from './reportWorkspaceModel';
-import { fetchEntries, fetchPeriodEntries } from '@/lib/api/ledger';
+import { fetchEntries } from '@/lib/api/ledger';
+import { fetchReport, type ReportAggregate, type ReportFilters } from '@/lib/api/report';
+import { fixtureReport } from '@/test/reportFixture';
 import type { Account, BookListItem, BookSubject, Category, Entry } from '@/lib/api/ledger';
 
 const fixtures = vi.hoisted(() => {
@@ -148,7 +151,6 @@ vi.mock('@/lib/api/ledger', async (importOriginal) => {
   return {
     ...actual,
     fetchAccounts: vi.fn(async () => [fixtures.account]),
-    fetchPeriodEntries: vi.fn(async () => fixtures.entries),
     fetchEntries: vi.fn(async () => ({ entries: [] })),
     fetchBooks: vi.fn(async () => [fixtures.book]),
     fetchBookSubjects: vi.fn(async () => fixtures.subjects),
@@ -156,6 +158,35 @@ vi.mock('@/lib/api/ledger', async (importOriginal) => {
     fetchExchangeRates: vi.fn(async () => []),
   };
 });
+
+vi.mock('@/lib/api/report', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/lib/api/report')>();
+  return {
+    ...actual,
+    fetchReport: vi.fn(async (_book: string, filters: ReportFilters) =>
+      fixtureReport(fixtures.entries, filters, fixtures.categories, [fixtures.account], fixtures.subjects),
+    ),
+    useReportQuery: (bookId: string, filters: ReportFilters, enabled: boolean) =>
+      useMockReport(bookId, filters, enabled),
+  };
+});
+
+function useMockReport(bookId: string, filters: ReportFilters, enabled: boolean) {
+  return useQuery({
+    enabled: Boolean(bookId) && enabled,
+    queryKey: ['reports', bookId, filters],
+    queryFn: ({ signal }) => fetchReport(bookId, filters, signal),
+  });
+}
+const emptyReport: ReportAggregate = {
+  sections: [],
+  buckets: [],
+  historyCount: 0,
+  informationalCount: 0,
+  unknownValuationCount: 0,
+  page: 1,
+  pageSize: 100,
+};
 
 function renderReport(path = '/reports/category') {
   const queryClient = new QueryClient({
@@ -198,8 +229,8 @@ describe('ReportWorkspace', () => {
   });
 
   it('masks incomplete initial report data until the period request actually settles', async () => {
-    let resolveEntries!: (entries: Entry[]) => void;
-    vi.mocked(fetchPeriodEntries).mockImplementationOnce(
+    let resolveEntries!: (report: ReportAggregate) => void;
+    vi.mocked(fetchReport).mockImplementationOnce(
       () =>
         new Promise((resolve) => {
           resolveEntries = resolve;
@@ -211,21 +242,20 @@ describe('ReportWorkspace', () => {
     expect(screen.queryByRole('tabpanel')).not.toBeInTheDocument();
     expect(screen.queryByText('Category expense')).not.toBeInTheDocument();
     await waitFor(() => expect(resolveEntries).toBeTypeOf('function'));
-    resolveEntries([]);
+    resolveEntries(emptyReport);
     const panel = await screen.findByRole('tabpanel', { name: 'Category' });
     expect(panel).toHaveTextContent('No entries match this period and filter.');
     expect(screen.queryByText('Loading reports.')).not.toBeInTheDocument();
-    expect(fetchPeriodEntries).toHaveBeenCalledWith(
+    expect(fetchReport).toHaveBeenCalledWith(
       'book-1',
-      '2026-07-01T00:00:00.000Z',
-      '2026-08-01T00:00:00.000Z',
+      expect.objectContaining({ from: '2026-07-01T00:00:00.000Z', before: '2026-08-01T00:00:00.000Z' }),
       expect.any(AbortSignal),
     );
   });
 
   it('offers explicit bounded navigation from an empty period without changing it automatically', async () => {
     vi.setSystemTime(new Date('2026-12-29T12:00:00Z'));
-    vi.mocked(fetchPeriodEntries).mockResolvedValueOnce([]);
+    vi.mocked(fetchReport).mockResolvedValueOnce(emptyReport);
     vi.mocked(fetchEntries).mockResolvedValueOnce({ entries: [fixtures.entries[0]!] });
     renderReport();
     expect(
@@ -237,16 +267,15 @@ describe('ReportWorkspace', () => {
     fireEvent.click(jump);
     expect(await screen.findByRole('tabpanel', { name: 'Category' })).toHaveTextContent('Dining');
     expect(screen.getByLabelText('Report period')).toHaveTextContent('2026/07');
-    expect(fetchPeriodEntries).toHaveBeenLastCalledWith(
+    expect(fetchReport).toHaveBeenLastCalledWith(
       'book-1',
-      '2026-07-01T00:00:00.000Z',
-      '2026-08-01T00:00:00.000Z',
+      expect.objectContaining({ from: '2026-07-01T00:00:00.000Z', before: '2026-08-01T00:00:00.000Z' }),
       expect.any(AbortSignal),
     );
   });
 
   it('reports initial retrieval failure instead of a zero-valued chart and supports retry', async () => {
-    vi.mocked(fetchPeriodEntries).mockRejectedValueOnce(new Error('synthetic timeout'));
+    vi.mocked(fetchReport).mockRejectedValueOnce(new Error('synthetic timeout'));
     renderReport();
     expect(await screen.findByRole('alert')).toBeInTheDocument();
     expect(screen.queryByRole('tabpanel')).not.toBeInTheDocument();
@@ -307,16 +336,19 @@ describe('ReportWorkspace', () => {
     const panel = await screen.findByRole('tabpanel', { name: 'Subject' });
     await within(panel).findAllByText('Archived subject');
     const selector = await screen.findByRole('combobox', { name: /subject/i });
-    fireEvent.change(selector, { target: { value: 'subject-2' } });
-    expect(panel).not.toHaveTextContent('Family shared');
-    expect(panel).toHaveTextContent('$41.00');
-    expect(panel).toHaveTextContent('$500.00');
-    expect(panel).toHaveTextContent('$459.00');
+    chooseTestDropdown(selector, 'subject-2');
+    await waitFor(() =>
+      expect(screen.getByRole('tabpanel', { name: 'Subject' })).not.toHaveTextContent('Family shared'),
+    );
+    const updated = screen.getByRole('tabpanel', { name: 'Subject' });
+    expect(updated).toHaveTextContent('$41.00');
+    expect(updated).toHaveTextContent('$500.00');
+    expect(updated).toHaveTextContent('$459.00');
     fireEvent.click(screen.getByRole('tab', { name: 'Trend' }));
-    const trend = screen.getByRole('tabpanel', { name: 'Trend' });
+    const trend = await screen.findByRole('tabpanel', { name: 'Trend' });
     expect(trend).toHaveTextContent('$459.00');
-    fireEvent.change(selector, { target: { value: '' } });
-    expect(trend).toHaveTextContent('$1,509.00');
+    chooseTestDropdown(screen.getByRole('combobox', { name: /subject/i }), '');
+    await waitFor(() => expect(screen.getByRole('tabpanel', { name: 'Trend' })).toHaveTextContent('$1,509.00'));
   });
 
   it('shows income, expense, and balance summaries with a trend chart', async () => {

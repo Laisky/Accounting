@@ -37,7 +37,12 @@ function ImportsRoute() {
   // handleApplied refreshes every cache an applied import can touch.
   function handleApplied(result: ImportApplyResponse) {
     const { bookId } = result;
-    if (result.newlyImportedCount > 0 && activeBook.current === bookId) notifyStatus(t('imports.stage.applyComplete'));
+    if (result.newlyImportedCount > 0 && activeBook.current === bookId)
+      notifyStatus(
+        result.status === 'partial'
+          ? t('imports.stage.partialApplied', { imported: result.newlyImportedCount, pending: result.pendingCount })
+          : t('imports.stage.applyComplete'),
+      );
     void queryClient.invalidateQueries({ queryKey: ['books', bookId, 'entries'] });
     void queryClient.invalidateQueries({ queryKey: ['books', bookId, 'categories'] });
     void queryClient.invalidateQueries({ queryKey: ['accounts'] });

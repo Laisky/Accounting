@@ -62,12 +62,11 @@ func (s *Service) CreateBook(ctx context.Context, request CreateBookRequest) (Bo
 		UpdatedAt:         now,
 	}
 	member := BookMember{
-		BookID:      book.ID,
-		UserID:      request.Actor.UserID,
-		Role:        RoleOwner,
-		DisplayName: request.Actor.UserID,
-		CreatedAt:   now,
-		UpdatedAt:   now,
+		BookID:    book.ID,
+		UserID:    request.Actor.UserID,
+		Role:      RoleOwner,
+		CreatedAt: now,
+		UpdatedAt: now,
 	}
 	categories := defaultBookCategories(book.ID, now, func(_ string) string { return uuid.NewString() })
 
@@ -168,9 +167,6 @@ func (s *Service) AddBookMember(ctx context.Context, request AddBookMemberReques
 		DisplayName: strings.TrimSpace(request.DisplayName),
 		CreatedAt:   now,
 		UpdatedAt:   now,
-	}
-	if member.DisplayName == "" {
-		member.DisplayName = member.UserID
 	}
 
 	created, err := s.store.CreateBookMember(ctx, member)

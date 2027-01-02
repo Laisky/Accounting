@@ -1,0 +1,88 @@
+/*
+ * Site-wide feedback for actual interactive semantics, not arbitrary cards.
+ * Existing layout, colors, selected states and specialized hover styling stay
+ * intact. A subtle inset fill and contour also work on transparent controls.
+ * No sizing changes; hover is limited to fine pointers so touch does not stick.
+ */
+:where(
+  button:not(:disabled, [aria-disabled='true']),
+  a[href]:not([aria-disabled='true']),
+  summary:not([aria-disabled='true']),
+  [role='button']:not(:disabled, [aria-disabled='true']),
+  [role='tab']:not(:disabled, [aria-disabled='true']),
+  [role='menuitemradio']:not(:disabled, [aria-disabled='true']),
+  [role='option']:not(:disabled, [aria-disabled='true']),
+  [role='combobox']:not(:disabled, [aria-disabled='true']),
+  input:is([type='checkbox'], [type='radio'], [type='button'], [type='submit'], [type='reset']):not(:disabled),
+  select:not(:disabled)
+) {
+  cursor: pointer;
+}
+
+:where(
+  button,
+  a[href],
+  input,
+  textarea,
+  select,
+  summary,
+  [role='button'],
+  [role='tab'],
+  [role='option'],
+  [role='combobox'],
+  [role='menuitemradio']
+):is(:disabled, [aria-disabled='true']) {
+  cursor: not-allowed;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  :where(
+      button:not(:disabled, [aria-disabled='true']),
+      a[href]:not(.entityLink, [aria-disabled='true']),
+      summary:not([aria-disabled='true']),
+      [role='button']:not(:disabled, [aria-disabled='true']),
+      [role='tab']:not(:disabled, [aria-disabled='true']),
+      [role='menuitemradio']:not(:disabled, [aria-disabled='true']),
+      [role='option']:not(:disabled, [aria-disabled='true']),
+      [role='combobox']:not(:disabled, [aria-disabled='true'])
+    ):hover:not(:focus-visible) {
+    outline: 1px solid var(--interaction-outline);
+    outline-offset: -1px;
+    box-shadow: inset 0 0 0 999px var(--interaction-hover-fill);
+  }
+
+  :where(input:not([type='hidden']), textarea, select):not(:disabled):hover:not(:focus-visible) {
+    outline: 1px solid var(--interaction-outline);
+    outline-offset: -1px;
+  }
+}
+
+:where(
+  button:not(:disabled, [aria-disabled='true']),
+  a[href]:not(.entityLink, [aria-disabled='true']),
+  summary,
+  [role='button']:not(:disabled, [aria-disabled='true']),
+  [role='tab']:not(:disabled, [aria-disabled='true']),
+  [role='menuitemradio']:not(:disabled, [aria-disabled='true']),
+  [role='option']:not(:disabled, [aria-disabled='true']),
+  [role='combobox']:not(:disabled, [aria-disabled='true'])
+):active {
+  box-shadow: inset 0 0 0 999px var(--interaction-active-fill);
+}
+
+:where(
+  button,
+  a[href],
+  summary,
+  input:not([type='hidden']),
+  textarea,
+  select,
+  [role='button'],
+  [role='tab'],
+  [role='menuitemradio'],
+  [role='option'],
+  [role='combobox']
+):focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}

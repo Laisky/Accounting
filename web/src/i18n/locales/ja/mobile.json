@@ -11,6 +11,10 @@
       "workspaceTools": "ワークスペースツール"
     },
     "accountDetail": {
+      "historyRestricted": "帳簿の取引明細にはアクセスできません。個人口座の残高は維持されます。",
+      "previousPage": "前のページ",
+      "nextPage": "次のページ",
+      "sampledChart": "長期間の推移はサンプリング表示です。合計は正確です。",
       "back": "口座一覧に戻る",
       "balance": "残高",
       "balanceAfter": "残高 {{amount}}",
@@ -36,6 +40,12 @@
       "currencyBalances": "通貨別残高"
     },
     "accounts": {
+      "accountScope": "口座の範囲",
+      "myAccounts": "自分の口座",
+      "currentLedgerAccounts": "現在の帳簿",
+      "ledgerNavigation": "帳簿セクション",
+      "backToLedgers": "帳簿一覧に戻る",
+      "membersExplanation": "メンバーは帳簿へのアクセス権を持つアカウントです。記帳主体にはアクセス権は付与されません。",
       "sectionNavigation": "口座メニュー",
       "additionalCurrencies": "追加通貨",
       "selectCurrency": "通貨を選択",
@@ -46,7 +56,8 @@
       "tabs": {
         "accounts": "口座",
         "ledgers": "帳簿",
-        "members": "メンバーと記帳主体"
+        "members": "メンバー",
+        "subjects": "記帳対象"
       },
       "accountName": "口座名",
       "accountNamePlaceholder": "旅行ウォレット",
@@ -126,7 +137,7 @@
       "unassignedHint": "元の記録に口座の記載なし",
       "unassignedGroup": "未割り当て口座",
       "balanceUnavailable": "不明",
-      "balanceScope": "現在アクセスできる帳簿全体",
+      "balanceScope": "個人口座の残高には帳簿へのアクセス終了後も記録済みのすべての変動が含まれます。",
       "editAccount": "口座を編集",
       "editAccountNamed": "{{name}} を編集",
       "accountGroup": "口座グループ",
@@ -312,7 +323,7 @@
       "applyCalculation": "Apply calculation",
       "backspace": "Backspace",
       "book": "Book",
-      "calculator": "Calculator",
+      "calculator": "電卓",
       "categoryFallback": "General",
       "categorySheetTitle": "Select category",
       "categoryShortcuts": "Category shortcuts",
@@ -323,7 +334,7 @@
       "fields": "Entry fields",
       "manageCategories": "Manage categories",
       "notePlaceholder": "Add a note...",
-      "openCalculator": "Open calculator",
+      "openCalculator": "電卓を開く",
       "save": "Save",
       "searchCategories": "Search categories",
       "searchCategoriesPlaceholder": "Search categories...",
@@ -339,14 +350,27 @@
       },
       "uncategorized": "Uncategorized",
       "useCalculatorResult": "Use calculator result",
-      "useResult": "Use",
+      "useResult": "結果を使用",
       "transferSourceAmount": "出金元本",
       "transferDestinationAmount": "入金元本",
       "transferReportingAmount": "履歴上の基準通貨額",
       "transferNoFee": "元本額に別途手数料がないことを確認します。",
-      "subject": "記帳対象"
+      "subject": "記帳対象",
+      "from": "振替元",
+      "to": "振替先",
+      "swap": "入れ替え",
+      "editingAmount": "編集中",
+      "frequentCategories": "よく使う",
+      "calculatorShort": "電卓",
+      "closeCalculator": "電卓を閉じる",
+      "impliedRate": "1 {{source}} ≈ {{rate}} {{destination}}",
+      "enterBothAmounts": "両方の金額を入力",
+      "sameCurrency": "同じ通貨"
     },
     "search": {
+      "clearFilters": "フィルターを解除",
+      "previous": "前のページ",
+      "submit": "検索",
       "close": "Close search",
       "empty": "Search any saved transaction.",
       "error": "Transactions could not be searched.",
@@ -378,6 +402,11 @@
       "entryRestored": "記録を復元しました。"
     },
     "transactions": {
+      "otherMemberAccount": "他メンバーの口座",
+      "otherMemberAccountEdit": "他メンバーの個人口座を使用する取引です。帳簿の詳細は編集できますが、金額や口座は変更できません。",
+      "historicalLocked": "過去の金額は保持されます。帰属、日付、メモは編集できます。",
+      "discardEdit": "変更を破棄しますか？",
+      "discardEditBody": "保存していない変更は失われます。",
       "monthTotalPending": "月間支出合計を取得中です。",
       "feedLoading": "取引を読み込み中…",
       "feedError": "取引を読み込めませんでした。",
@@ -439,6 +468,10 @@
       "close": "ダイアログを閉じる"
     },
     "subjects": {
+      "memberPrerequisite": "この帳簿のメンバーのみ関連付けられます。先に相手を帳簿に追加してください。",
+      "openMembers": "メンバーを開く（新しいタブ）",
+      "searchMembers": "帳簿メンバーを検索",
+      "noMatchingMembers": "該当するメンバーがいません。",
       "title": "記帳対象",
       "name": "対象名",
       "linkedMember": "関連メンバー（任意）",
@@ -461,7 +494,21 @@
       "archivedName": "無効な対象：{{name}}",
       "archiveConfirm": "{{name}} を無効にしますか？過去の取引の帰属先は保持されます。",
       "yourAccount": "あなたのアカウント",
-      "memberAccount": "メンバー · {{id}}"
+      "memberAccount": "メンバー · {{id}}",
+      "detail": "記帳対象の詳細",
+      "edit": "記帳対象を編集",
+      "back": "戻る",
+      "notFound": "選択した帳簿ではこの記帳対象を利用できません。",
+      "transactions": "取引を表示",
+      "reports": "レポートを表示"
+    },
+    "fx": {
+      "displayCurrency": "表示通貨",
+      "preferredCurrencies": "クイック通貨",
+      "preferredHint": "切り替え用の通貨を1つ以上選択してください。",
+      "estimate": "現在の為替レートによる概算 · {{source}}",
+      "stale": "為替レートが古い可能性があります · {{source}}",
+      "unavailable": "為替レートを取得できません"
     }
   }
 }

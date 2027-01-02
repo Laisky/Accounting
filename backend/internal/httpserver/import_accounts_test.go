@@ -15,7 +15,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func TestWacaiAccountPlanPreventsPartialFinalizationAndResolvesBlanks(t *testing.T) {
+func TestWacaiAccountPlanAutomaticallyResolvesExactUnassignedSides(t *testing.T) {
 	service := ledger.NewService()
 	router, cfg := testEntryRouter(t, service, "user-owner")
 	cookie := loginSeededUser(t, router, cfg, "user-owner")
@@ -49,8 +49,8 @@ func TestWacaiAccountPlanPreventsPartialFinalizationAndResolvesBlanks(t *testing
 	require.NoError(t, err)
 	beforeAccounts, err := service.ListAccounts(context.Background(), ledger.ListAccountsRequest{Actor: actor, Page: 1, PageSize: 100})
 	require.NoError(t, err)
-	code, _ := call("apply", nil)
-	require.Equal(t, http.StatusBadRequest, code)
+	code, _ := call("account-plan", nil)
+	require.Equal(t, http.StatusOK, code)
 	after, err := service.ListEntries(context.Background(), ledger.ListEntriesRequest{Actor: actor, BookID: "book-household", Page: 1, PageSize: 100})
 	require.NoError(t, err)
 	require.Equal(t, before.Total, after.Total)
@@ -61,7 +61,8 @@ func TestWacaiAccountPlanPreventsPartialFinalizationAndResolvesBlanks(t *testing
 	require.Equal(t, http.StatusOK, code, string(raw))
 	var plan wacaiAccountPlan
 	require.NoError(t, json.Unmarshal(raw, &plan))
-	require.Equal(t, 2, plan.UnresolvedCount)
+	require.Zero(t, plan.UnresolvedCount)
+	require.Equal(t, 3, plan.AutomaticUnassignedCount)
 	require.Equal(t, 4, plan.CandidateCount)
 	mappings := map[string]string{}
 	for _, requirement := range plan.Requirements {
@@ -79,7 +80,7 @@ func TestWacaiAccountPlanPreventsPartialFinalizationAndResolvesBlanks(t *testing
 	require.Equal(t, http.StatusOK, code, string(raw))
 	require.NoError(t, json.Unmarshal(raw, &plan))
 	require.Zero(t, plan.UnresolvedCount)
-	code, raw = call("apply", mappings)
+	code, raw = call("apply", nil)
 	require.Equal(t, http.StatusCreated, code, string(raw))
 	var result importCommitResponse
 	require.NoError(t, json.Unmarshal(raw, &result))
@@ -95,6 +96,10 @@ func TestWacaiAccountPlanPreventsPartialFinalizationAndResolvesBlanks(t *testing
 	require.Equal(t, source, result.Entries[1].AccountID)
 	require.Equal(t, destination, result.Entries[2].DestinationAccountID)
 	require.Equal(t, source, result.Entries[3].AccountID)
+	require.EqualValues(t, 800, result.Entries[2].AmountCents)
+	require.EqualValues(t, 300, result.Entries[3].AmountCents)
+	require.Equal(t, "USD", result.Entries[2].TransactionCurrency)
+	require.Equal(t, "USD", result.Entries[3].TransactionCurrency)
 	require.NotEqual(t, result.Entries[2].AccountID, result.Entries[2].DestinationAccountID)
 	code, raw = call("apply", mappings)
 	require.Equal(t, http.StatusOK, code, string(raw))
@@ -103,7 +108,7 @@ func TestWacaiAccountPlanPreventsPartialFinalizationAndResolvesBlanks(t *testing
 	require.Zero(t, result.SkippedCount)
 }
 
-func TestWacaiAccountPlanRequiresExplicitScopeAndCurrency(t *testing.T) {
+func TestWacaiAccountPlanRequiresExplicitCrossLedgerAndCurrency(t *testing.T) {
 	service := ledger.NewService()
 	actor := ledger.Actor{UserID: "user-owner"}
 	foreign, err := service.CreateBook(context.Background(), ledger.CreateBookRequest{Actor: actor, Name: "Synthetic other ledger", ReportingCurrency: "USD"})
@@ -128,8 +133,21 @@ func TestWacaiAccountPlanRequiresExplicitScopeAndCurrency(t *testing.T) {
 	require.Equal(t, 1, plan.UnresolvedCount)
 	require.Equal(t, "ambiguous_account", plan.Requirements[0].Reason)
 	key := plan.Requirements[0].Key
-	_, err = planWacaiAccounts(context.Background(), service, actor, "book-household", batch, batch.Rows, map[string]string{key: first.ID})
-	require.ErrorIs(t, err, ledger.ErrInvalidInput)
+	explicit, err := planWacaiAccounts(context.Background(), service, actor, "book-household", batch, batch.Rows, map[string]string{key: first.ID})
+	require.NoError(t, err)
+	require.Zero(t, explicit.UnresolvedCount)
+	require.Equal(t, first.ID, explicit.rows[2].source.id)
+	require.NoError(t, service.SaveImportAccountMappings(context.Background(), actor, "book-household", map[string]string{key: first.ID}))
+	// The explicit prior decision is allowed; an unrelated automatic source name still cannot pool a foreign-book wallet.
+	otherRow := row
+	otherRow.Account = "Only in other ledger"
+	onlyOther, err := service.CreateAccount(context.Background(), ledger.CreateAccountRequest{Actor: actor, GroupID: group.ID, Name: otherRow.Account, Type: ledger.AccountTypeCash, Currency: "USD", SharedBookIDs: []string{foreign.ID}})
+	require.NoError(t, err)
+	otherBatch := importsvc.Batch{Rows: []importsvc.PreviewRow{otherRow}}
+	automatic, err := planWacaiAccounts(context.Background(), service, actor, "book-household", otherBatch, otherBatch.Rows, nil)
+	require.NoError(t, err)
+	require.NotEqual(t, onlyOther.ID, automatic.rows[2].source.id)
+
 	plan, err = planWacaiAccounts(context.Background(), service, actor, "book-household", batch, batch.Rows, map[string]string{key: second.ID})
 	require.NoError(t, err)
 	require.Zero(t, plan.UnresolvedCount)

@@ -1,3 +1,7 @@
+import { SearchSelect } from '@/components/ui/SearchSelect';
+import { useNavigate } from 'react-router';
+import { withBook } from '@/lib/routeQuery';
+import { subjectMemberLabel } from './subject-member-label';
 import { CircleUserRound } from 'lucide-react';
 import { type FormEvent, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -23,6 +27,7 @@ export function CreateBookForm({
 }) {
   const { t } = useTranslation();
   const { setSelectedBookId } = useBook();
+  const navigate = useNavigate();
   const { notifyError, notifyStatus } = useNotice();
   const [name, setName] = useState('');
   const [currency, setCurrency] = useState(defaultCurrency);
@@ -34,6 +39,7 @@ export function CreateBookForm({
     try {
       const book = await createBook.mutateAsync({ name: name.trim(), reportingCurrency: currency });
       setSelectedBookId(book.id);
+      navigate(withBook('/accounts?section=ledger', book.id));
       setName('');
       notifyStatus(t('mobile.accounts.bookCreated'));
     } catch {
@@ -50,13 +56,18 @@ export function CreateBookForm({
       </label>
       <label>
         <span>{t('mobile.accounts.reportingCurrency')}</span>
-        <select value={currency} onChange={(event) => setCurrency(event.target.value)} disabled={isBusy}>
+        <SearchSelect
+          aria-label={t('mobile.accounts.reportingCurrency')}
+          value={currency}
+          onChange={(event) => setCurrency(event.target.value)}
+          disabled={isBusy}
+        >
           {supportedCurrencies.map((code) => (
             <option key={code} value={code}>
               {code}
             </option>
           ))}
-        </select>
+        </SearchSelect>
       </label>
       <button type="submit" disabled={!canCreate}>
         {t('mobile.accounts.createBook')}
@@ -116,12 +127,13 @@ export function BookMembersView({ book }: { book?: BookListItem }) {
   }
 
   return (
-    <article className="accountSection accountSectionOpen" aria-label={t('mobile.accounts.bookMembers')}>
+    <article className="accountSection accountSectionOpen bookMembers" aria-label={t('mobile.accounts.bookMembers')}>
       <header className="accountSectionHeader bookMemberHeader">
         <span>
           {t('mobile.accounts.bookMembers')} <small>({members.length})</small>
         </span>
       </header>
+      <p className="bookMemberHint">{t('mobile.accounts.membersExplanation')}</p>
       {query.isError ? (
         <p className="bookMemberHint" role="alert">
           {t('mobile.accounts.membersLoadFailed')}
@@ -135,8 +147,7 @@ export function BookMembersView({ book }: { book?: BookListItem }) {
                 <CircleUserRound size={20} />
               </span>
               <div>
-                <strong>{member.displayName || member.userId}</strong>
-                {member.displayName && member.displayName !== member.userId ? <small>{member.userId}</small> : null}
+                <strong>{subjectMemberLabel(member, actor, t)}</strong>
               </div>
               <b>{t('mobile.accounts.roles.' + member.role, { defaultValue: member.role })}</b>
               {canManage && member.role !== 'owner' && member.userId !== actor.userId ? (
@@ -155,20 +166,34 @@ export function BookMembersView({ book }: { book?: BookListItem }) {
         )}
       </ul>
       {canManage ? (
-        <form className="accountCreateForm" aria-label={t('mobile.accounts.addMember')} onSubmit={addMember}>
+        <form
+          className="accountCreateForm bookMemberInvite"
+          aria-label={t('mobile.accounts.addMember')}
+          onSubmit={addMember}
+        >
           <h2 className="accountFormTitle">{t('mobile.accounts.addMember')}</h2>
           <label>
             <span>{t('mobile.accounts.memberUid')}</span>
-            <input value={uid} onChange={(event) => setUid(event.target.value)} disabled={busy} maxLength={128} />
+            <input
+              aria-label={t('mobile.accounts.memberUid')}
+              aria-describedby="book-member-uid-hint"
+              value={uid}
+              onChange={(event) => setUid(event.target.value)}
+              disabled={busy}
+              maxLength={128}
+            />
+            <small id="book-member-uid-hint" className="bookMemberHint">
+              {t('mobile.accounts.memberUidHint')}
+            </small>
           </label>
-          <p className="bookMemberHint">{t('mobile.accounts.memberUidHint')}</p>
           <label>
             <span>{t('mobile.accounts.memberDisplayName')}</span>
             <input value={name} onChange={(event) => setName(event.target.value)} disabled={busy} maxLength={120} />
           </label>
           <label>
             <span>{t('mobile.accounts.memberRole')}</span>
-            <select
+            <SearchSelect
+              aria-label={t('mobile.accounts.memberRole')}
               value={role}
               onChange={(event) => setRole(event.target.value as BookMemberCreateInput['role'])}
               disabled={busy}
@@ -178,7 +203,7 @@ export function BookMembersView({ book }: { book?: BookListItem }) {
                   {t('mobile.accounts.roles.' + value)}
                 </option>
               ))}
-            </select>
+            </SearchSelect>
           </label>
           <button type="submit" disabled={!uid.trim() || duplicate || busy}>
             {t('mobile.accounts.addMember')}
@@ -189,7 +214,9 @@ export function BookMembersView({ book }: { book?: BookListItem }) {
         open={Boolean(removing)}
         destructive
         title={t('mobile.accounts.removeMember')}
-        description={t('mobile.accounts.removeMemberDescription', { name: removing?.displayName || removing?.userId })}
+        description={t('mobile.accounts.removeMemberDescription', {
+          name: removing ? subjectMemberLabel(removing, actor, t) : '',
+        })}
         confirmLabel={t('mobile.accounts.removeMember')}
         onConfirm={() => void confirmRemoval()}
         onCancel={() => {
@@ -224,13 +251,18 @@ function MemberRoleForm({
     >
       <label>
         <span>{t('mobile.accounts.memberRole')}</span>
-        <select value={role} onChange={(event) => setRole(event.target.value as BookMemberRole)} disabled={busy}>
+        <SearchSelect
+          aria-label={t('mobile.accounts.memberRole')}
+          value={role}
+          onChange={(event) => setRole(event.target.value as BookMemberRole)}
+          disabled={busy}
+        >
           {assignableRoles.map((value) => (
             <option key={value} value={value}>
               {t('mobile.accounts.roles.' + value)}
             </option>
           ))}
-        </select>
+        </SearchSelect>
       </label>
       <button type="submit" disabled={busy || role === member.role}>
         {t('mobile.accounts.saveMemberRole')}

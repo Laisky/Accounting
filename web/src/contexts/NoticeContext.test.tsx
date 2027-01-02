@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { NoticeProvider, useNotice } from './NoticeContext';
+import { NoticeProvider, useNotice, useScopedWarning } from './NoticeContext';
 
 function Harness({ onUndo }: { onUndo: () => void }) {
   const { status, error, notifyStatus, notifyError, notifyUndo, runUndo, clearNotice } = useNotice();
@@ -82,4 +82,88 @@ describe('NoticeProvider', () => {
     unmount();
     expect(vi.getTimerCount()).toBe(0);
   });
+});
+
+function WarningHarness({ count, book = 'book-a' }: { count: number | undefined; book?: string }) {
+  useScopedWarning(book + ':2026:unvalued', count, count + ' transfers', book + ' · 2026');
+  const { items, dismissAll, warning } = useNotice();
+  return (
+    <>
+      <button onClick={dismissAll}>Clear all</button>
+      <output data-testid="toast">{warning}</output>
+      <output data-testid="active">{items.filter((item) => !item.dismissed).length}</output>
+      <output data-testid="history">
+        {items
+          .filter((item) => item.dismissed)
+          .map((item) => item.message)
+          .join(',')}
+      </output>
+    </>
+  );
+}
+
+it('deduplicates scoped warnings and restores only when count changes, even after reload', () => {
+  localStorage.clear();
+  const view = render(
+    <NoticeProvider userId="fixture">
+      <WarningHarness count={2} />
+    </NoticeProvider>,
+  );
+  expect(screen.getByTestId('active')).toHaveTextContent('1');
+  fireEvent.click(screen.getByRole('button', { name: 'Clear all' }));
+  expect(screen.getByTestId('toast')).toBeEmptyDOMElement();
+  expect(screen.getByTestId('active')).toHaveTextContent('0');
+  expect(screen.getByTestId('history')).toHaveTextContent('2 transfers');
+  view.rerender(
+    <NoticeProvider userId="fixture">
+      <WarningHarness count={undefined} />
+    </NoticeProvider>,
+  );
+  view.rerender(
+    <NoticeProvider userId="fixture">
+      <WarningHarness count={2} />
+    </NoticeProvider>,
+  );
+  expect(screen.getByTestId('active')).toHaveTextContent('0');
+  view.unmount();
+  const reloaded = render(
+    <NoticeProvider userId="fixture">
+      <WarningHarness count={2} />
+    </NoticeProvider>,
+  );
+  expect(screen.getByTestId('active')).toHaveTextContent('0');
+  expect(screen.getByTestId('history')).toHaveTextContent('2 transfers');
+  reloaded.rerender(
+    <NoticeProvider userId="fixture">
+      <WarningHarness count={3} />
+    </NoticeProvider>,
+  );
+  expect(screen.getByTestId('active')).toHaveTextContent('1');
+  expect(screen.getByTestId('toast')).toHaveTextContent('3 transfers');
+  fireEvent.click(screen.getByRole('button', { name: 'Clear all' }));
+  reloaded.rerender(
+    <NoticeProvider userId="fixture">
+      <WarningHarness count={0} />
+    </NoticeProvider>,
+  );
+  reloaded.rerender(
+    <NoticeProvider userId="fixture">
+      <WarningHarness count={3} />
+    </NoticeProvider>,
+  );
+  expect(screen.getByTestId('active')).toHaveTextContent('1');
+  reloaded.rerender(
+    <NoticeProvider userId="fixture">
+      <WarningHarness count={3} book="book-b" />
+    </NoticeProvider>,
+  );
+  expect(screen.getByTestId('active')).toHaveTextContent('2');
+  reloaded.unmount();
+  render(
+    <NoticeProvider userId="another-fixture">
+      <WarningHarness count={2} />
+    </NoticeProvider>,
+  );
+  expect(screen.getByTestId('active')).toHaveTextContent('1');
+  localStorage.clear();
 });

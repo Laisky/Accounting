@@ -4,7 +4,7 @@ import { Notice } from './Notice';
 
 type NotificationProps = {
   message: string;
-  tone?: 'success' | 'error';
+  tone?: 'success' | 'error' | 'warning';
   className?: string;
   onDismiss: () => void;
   onUndo?: () => void;
@@ -25,13 +25,7 @@ export function Notification({ message, tone = 'success', className, onDismiss, 
               {t('common.undo')}
             </button>
           ) : null}
-          <button
-            type="button"
-            className="ui-notice-dismiss"
-            onClick={onDismiss}
-            aria-label={dismissLabel}
-            title={dismissLabel}
-          >
+          <button type="button" className="ui-notice-dismiss" onClick={onDismiss} aria-label={dismissLabel}>
             <X size={18} aria-hidden="true" />
           </button>
         </>

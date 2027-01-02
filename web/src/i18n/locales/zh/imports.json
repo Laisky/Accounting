@@ -29,7 +29,8 @@
       "none": "暂无账本",
       "placeholder": "账本名称",
       "select": "导入到",
-      "title": "导入账本"
+      "title": "导入账本",
+      "choose": "选择账本"
     },
     "detected": {
       "accounts": "账户",
@@ -62,10 +63,11 @@
       "accounts": "{{value}} 个账户",
       "categories": "{{value}} 个分类",
       "errors": "错误",
-      "warnings": "警告",
+      "warnings": "原始数据说明",
       "sampled": "当前显示 {{shown}} 笔，共 {{total}} 笔账单。确认导入后会处理全部账单。",
       "previousRows": "上一页",
-      "nextRows": "下一页"
+      "nextRows": "下一页",
+      "warningExplanation": "原始数据说明描述导出文件的情况，不会单独阻止导入。上方必须处理的决定才决定能否导入。"
     },
     "readyForMapping": "已可映射",
     "recentActivity": "最近动态",
@@ -87,7 +89,10 @@
       "applying": "正在导入账单…",
       "stage": "上传",
       "staged": "文件已上传。",
-      "staging": "正在上传文件…"
+      "staging": "正在上传文件…",
+      "applyReady": "导入 {{count}} 笔已就绪账单",
+      "partialExplanation": "保留 {{count}} 笔待核对转账。之后再次上传同一文件即可继续，不会重复导入。",
+      "partialApplied": "已导入 {{imported}} 笔账单；{{pending}} 笔仍待核对。"
     },
     "totalEvents": "共 {{value}} 个事件",
     "unmappedRow": "未映射行",
@@ -98,17 +103,17 @@
       "saved_account_unavailable": "之前选择的账户不可用，请重新选择。",
       "monetaryReview": "{{count}} 笔交易需要先核对金额（行 {{rows}}）：非正数、无效金额或转账借贷金额不一致，需明确冲销、币种或手续费处理。原始数据已保留；账户映射无法解决金额问题。",
       "title": "账户核对",
-      "explanation": "请核对缺失或不明确的账户；待分配账户不代表真实账户。",
+      "explanation": "仅必须处理的分组阻止导入。可以为整个分组选账户，或查看并逐笔分配。",
       "source": "转出",
       "destination": "转入",
       "blank": "原始数据为空",
       "choose": "选择账户",
-      "placeholder": "使用待分配账户",
+      "placeholder": "保留账户未分配（非真实账户）",
       "create": "创建原名账户",
       "missing_account": "原始账户未记录",
       "ambiguous_account": "多个账户或不属于此账本",
       "transfer_requires_review": "转账需要核对",
-      "rowOverrides": "逐笔选择账户",
+      "rowOverrides": "查看并逐笔选择账户（{{count}}）",
       "rows": "原始账单行号",
       "rowNumber": "行号",
       "rowAccount": "对应账户",
@@ -120,18 +125,39 @@
       "reviewDetails": "查看待核对账单",
       "invalid_amount": "金额无效或非正数",
       "distinct_transfer_legs": "转出和转入金额不同",
-      "legacy_identity_conflict": "与历史账单冲突，请先核对"
+      "legacy_identity_conflict": "与历史账单冲突，请先核对",
+      "outgoing": "转出／来源账户",
+      "incoming": "转入／目标账户",
+      "transactionCount": "交易数：{{count}}",
+      "missingSource": "原始导出未记录转出账户。",
+      "missingDestination": "原始导出未记录转入账户。",
+      "bulkChoice": "为这 {{count}} 笔交易选择账户",
+      "applyBulk": "应用到全部 {{count}} 笔交易",
+      "bulkApplied": "已保存分组选择；逐笔选择优先。",
+      "individualExplanation": "在下方查看原始交易，只分配您能确认的交易。逐笔选择覆盖分组选择。",
+      "resolved": "此组没有阻止导入的账户决定，仍可复核。",
+      "unassignedExplanation": "仅在无法识别真实账户时保留未分配。原始交易仍保留在账本历史中；收入和支出仍计入报表，转账不计入收支。原始货币的记账金额通过单独的非实体未分配账户计入余额合计，不代表已验证的银行余额。",
+      "previous": "上一页",
+      "next": "下一页",
+      "page": "第 {{page}} / {{total}} 页",
+      "rowNeedsAction": "必须选择账户",
+      "rowResolved": "账户已解决；可选修改",
+      "bulkChoiceOne": "为这笔交易选择账户",
+      "applyBulkOne": "应用到这笔交易"
     },
     "transferReview": {
       "title": "核对转账金额",
-      "explanation": "确认实际转入币种。仅在确切知道时填写历史折算金额或手续费信息。",
+      "explanation": "请选择转入金额的币种。",
       "row": "行 {{row}}",
-      "destinationCurrency": "收款币种",
+      "destinationCurrency": "转入币种",
       "reportingAmount": "历史折算金额（{{currency}}）",
       "noFee": "我确认无单独手续费或调整金额",
       "feeRequired": "同币种金额不同需要明确手续费或调整，暂不能导入。",
       "confirm": "确认转账",
-      "confirmed": "已确认"
+      "confirmed": "已确认",
+      "chooseCurrency": "选择币种",
+      "unknownCurrency": "转入币种未知",
+      "suggestedCurrency": "建议：{{currency}}。这是该账户唯一已知币种。"
     },
     "checklist": {
       "title": "导入概览",
@@ -145,7 +171,10 @@
       "fileErrors": "文件有 {{count}} 项错误，请修正",
       "checkFailed": "无法核对账户，请重试。",
       "retry": "重试",
-      "back": "返回导入"
+      "back": "返回导入",
+      "actionRequired": "导入前必须处理 ({{count}})",
+      "fullImportRequired": "完整导入前须处理（{{count}}）",
+      "partialBlocked": "完成核对，或先导入已就绪账单。"
     },
     "subjectMapping": {
       "title": "记账对象",
@@ -167,7 +196,7 @@
       "fileDetails": "文件预览和详情",
       "sourceIssues": "需要核对原始账单",
       "sourceExplanation": "这些账单暂时无法安全导入。请核对原始账单，修正后重新上传。目前尚未修改金额或账单。",
-      "reviewedAccounts": "已核对账户组（{{count}}）",
+      "reviewedAccounts": "可选账户复核（{{count}} 组）",
       "reviewedTransfers": "已核对转账（{{count}}）",
       "outgoing": "转出",
       "incoming": "转入",
@@ -215,7 +244,12 @@
       "completedTitle": "导入完成",
       "newTransactions": "新增",
       "alreadyImported": "已导入，无新增记录。",
-      "empty": "此文件没有账单。"
+      "empty": "此文件没有账单。",
+      "automaticUnassigned": "保留未分配的账户侧",
+      "automaticUnassignedExplanation": "在原始金额证据充足时，缺失账户名称的记录保留在单独的非实体未分配余额中，不猜测真实账户。可在下方选择性复核。",
+      "notRecorded": "未记录",
+      "unknownAmount": "金额未知",
+      "unknownCurrency": "币种未知"
     }
   }
 }

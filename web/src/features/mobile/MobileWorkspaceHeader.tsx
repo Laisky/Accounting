@@ -1,15 +1,6 @@
-import {
-  ChevronDown,
-  ChevronLeft,
-  Laptop,
-  Moon,
-  MoreHorizontal,
-  Pencil,
-  Plus,
-  Search,
-  WalletCards,
-  Sun,
-} from 'lucide-react';
+import { NotificationCenter } from '@/components/NotificationCenter';
+import { SearchSelect } from '@/components/ui/SearchSelect';
+import { ChevronLeft, Coins, Laptop, Moon, MoreHorizontal, Pencil, Plus, Search, Sun } from 'lucide-react';
 import { useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { LanguageSelector } from '@/components/LanguageSelector';
@@ -18,6 +9,8 @@ import { CalendarPeriod } from '@/components/Timestamp';
 import { useBook } from '@/contexts/BookContext';
 import { useThemeContext } from '@/contexts/ThemeContext';
 import { useShellChrome } from '@/features/shell/useShellChrome';
+import { useNotice } from '@/contexts/NoticeContext';
+import { useUpdateUserProfileMutation } from '@/hooks/useUserProfile';
 import { useDismiss } from '@/hooks/useDismiss';
 import { type BookListItem } from '@/lib/api/ledger';
 import { formatShortDate, type ThemeMode } from './mobile-workspace-utils';
@@ -49,13 +42,12 @@ export function MobileWorkspaceHeader({
   onBackEntry,
   onCloseWorkspaceMenu,
   onEditContext,
-  onOpenAccounts,
   onOpenSearch,
   onPrepareAccount,
   onToggleWorkspaceMenu,
 }: MobileWorkspaceHeaderProps) {
   const { t } = useTranslation();
-  const { accountDetailId, activeTab, entryDetailId, isSearchOpen } = useShellChrome();
+  const { accountDetailId, activeTab, entryDetailId, entryEditMode, isSearchOpen } = useShellChrome();
   const { books, selectedBook, setSelectedBookId } = useBook();
   const { setThemeMode, themeMode } = useThemeContext();
   const workspaceMenu = (
@@ -74,21 +66,30 @@ export function MobileWorkspaceHeader({
   if (entryDetailId) {
     return (
       <header className="mobileHeader accountHeader">
-        <button type="button" aria-label={t('mobile.entryDetail.back')} onClick={onBackEntry}>
+        <button
+          type="button"
+          aria-label={t(entryEditMode ? 'common.cancel' : 'mobile.entryDetail.back')}
+          onClick={onBackEntry}
+        >
           <ChevronLeft size={25} />
         </button>
-        <h1>{entryTitle}</h1>
-        <div className="headerActions" aria-label={t('mobile.a11y.workspaceTools')}>
-          <button
-            type="button"
-            aria-label={t('mobile.a11y.searchTransactions')}
-            aria-expanded={isSearchOpen}
-            onClick={onOpenSearch}
-          >
-            <Search size={22} />
-          </button>
-          {workspaceMenu}
-        </div>
+        <h1>{entryEditMode ? t('mobile.transactions.editDetails') : entryTitle}</h1>
+        {!entryEditMode ? (
+          <div className="headerActions" aria-label={t('mobile.a11y.workspaceTools')}>
+            <button
+              type="button"
+              aria-label={t('mobile.a11y.searchTransactions')}
+              aria-expanded={isSearchOpen}
+              onClick={onOpenSearch}
+            >
+              <Search size={22} />
+            </button>
+            <NotificationCenter />
+            {workspaceMenu}
+          </div>
+        ) : (
+          <NotificationCenter />
+        )}
       </header>
     );
   }
@@ -131,6 +132,7 @@ export function MobileWorkspaceHeader({
               <Plus size={25} />
             </button>
           )}
+          <NotificationCenter />
           {workspaceMenu}
         </div>
       </header>
@@ -141,15 +143,18 @@ export function MobileWorkspaceHeader({
   return (
     <header className="mobileHeader">
       <div>
-        <BookSwitcher books={books} onSelectBook={setSelectedBookId} selectedBook={selectedBook} />
-        <p>
-          <CalendarPeriod value={today.toISOString().slice(0, 10)}>{formatShortDate(today)}</CalendarPeriod>
-        </p>
+        {activeTab === 'record' ? (
+          <h2 className="recordChromeTitle">{t('mobile.nav.record')}</h2>
+        ) : (
+          <>
+            <BookSwitcher books={books} onSelectBook={setSelectedBookId} selectedBook={selectedBook} />
+            <p>
+              <CalendarPeriod value={today.toISOString().slice(0, 10)}>{formatShortDate(today)}</CalendarPeriod>
+            </p>
+          </>
+        )}
       </div>
       <div className="headerActions" aria-label={t('mobile.a11y.workspaceTools')}>
-        <button type="button" aria-label={t('mobile.nav.accounts')} onClick={onOpenAccounts}>
-          <WalletCards size={22} />
-        </button>
         <button
           type="button"
           aria-label={t('mobile.a11y.searchTransactions')}
@@ -158,6 +163,7 @@ export function MobileWorkspaceHeader({
         >
           <Search size={24} />
         </button>
+        <NotificationCenter />
         {workspaceMenu}
       </div>
     </header>
@@ -177,11 +183,8 @@ function BookSwitcher({
   const { t } = useTranslation();
   return (
     <label className="bookSwitcher">
-      <span className="bookButton" aria-hidden="true">
-        <span>{selectedBook?.name ?? t('mobile.defaultBookName')}</span>
-        <ChevronDown size={16} />
-      </span>
-      <select
+      <SearchSelect
+        className="bookButton"
         aria-label={t('mobile.a11y.switchBook')}
         value={selectedBook?.id ?? ''}
         disabled={!books.length}
@@ -196,7 +199,7 @@ function BookSwitcher({
         ) : (
           <option value="">{t('common.noBookYet')}</option>
         )}
-      </select>
+      </SearchSelect>
     </label>
   );
 }
@@ -223,12 +226,32 @@ function WorkspaceMenu({
 }) {
   const { t } = useTranslation();
   const rootRef = useRef<HTMLDivElement>(null);
+  const menuTriggerRef = useRef<HTMLButtonElement>(null);
+  const { displayCurrency, preferredDisplayCurrencies } = useBook();
+  const { notifyStatus, notifyError } = useNotice();
+  const updateProfile = useUpdateUserProfileMutation();
+  async function changeCurrency(currency: string) {
+    if (currency === displayCurrency) {
+      onClose();
+      menuTriggerRef.current?.focus();
+      return;
+    }
+    try {
+      await updateProfile.mutateAsync({ baseCurrency: currency });
+      onClose();
+      menuTriggerRef.current?.focus();
+      notifyStatus(t('mobile.status.profileCurrencyUpdated'));
+    } catch {
+      notifyError(t('mobile.error.profileCurrencyFailed'));
+    }
+  }
   // Close when the user points outside the menu or presses Escape, matching common popover UX.
   useDismiss(isOpen, rootRef, onClose);
   return (
     <div className="workspaceMenuRoot" ref={rootRef}>
       <button
         type="button"
+        ref={menuTriggerRef}
         aria-controls="workspace-menu"
         aria-expanded={isOpen}
         aria-haspopup="true"
@@ -255,6 +278,16 @@ function WorkspaceMenu({
               { value: 'dark', label: t('mobile.menu.themeDark'), icon: Moon },
             ]}
             onChange={onThemeModeChange}
+          />
+          <IconChoiceMenu
+            className="workspaceMenuCurrency"
+            label={t('mobile.fx.displayCurrency') + ': ' + displayCurrency}
+            icon={Coins}
+            triggerText={displayCurrency}
+            value={displayCurrency}
+            disabled={updateProfile.isPending}
+            choices={preferredDisplayCurrencies.map((currency) => ({ value: currency, label: currency, icon: Coins }))}
+            onChange={(currency) => void changeCurrency(currency)}
           />
         </div>
       ) : null}

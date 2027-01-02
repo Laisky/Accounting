@@ -1,3 +1,4 @@
+import { chooseTestDropdown } from './test/dropdownTestHelper';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
@@ -6,6 +7,7 @@ import {
   openRecordTab,
   renderApp,
   setCurrentCategories,
+  setEditFixture,
 } from './test/appTestHarness';
 
 describe('App', () => {
@@ -41,14 +43,15 @@ describe('App', () => {
     fireEvent.click(within(nav).getByRole('button', { name: 'Home' }));
     expect(await screen.findByRole('region', { name: 'Home' })).toBeInTheDocument();
     expect(within(nav).getByRole('button', { name: 'Home' })).toHaveAttribute('aria-current', 'page');
-    expect(fetch).toHaveBeenCalledWith('/api/v1/ledger/summary', { signal: expect.any(AbortSignal) });
+    expect(fetch).toHaveBeenCalledWith('/api/v1/books/book-1/ledger/summary', { signal: expect.any(AbortSignal) });
+    expect(fetch).not.toHaveBeenCalledWith('/api/v1/ledger/summary', expect.anything());
   });
 
   it('uses the header book switcher and workspace menu actions', async () => {
     renderApp('/home');
 
     expect(await screen.findByRole('region', { name: 'Home' })).toBeInTheDocument();
-    await waitFor(() => expect(screen.getByLabelText('Switch book')).toHaveValue('book-1'));
+    await waitFor(() => expect(screen.getByLabelText('Switch book')).toHaveAttribute('data-value', 'book-1'));
 
     fireEvent.click(screen.getByRole('button', { name: 'More options' }));
     expect(screen.getByLabelText('Select language')).toBeInTheDocument();
@@ -122,8 +125,8 @@ describe('App', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'More options' }));
     fireEvent.click(screen.getByRole('button', { name: 'Edit transaction' }));
-    const editor = await screen.findByRole('form', { name: 'Edit Lunch' });
-    fireEvent.change(within(editor).getByLabelText('Note for Lunch'), { target: { value: 'Dinner' } });
+    const editor = await screen.findByRole('region', { name: 'Edit details' });
+    fireEvent.change(within(editor).getByLabelText('Note'), { target: { value: 'Dinner' } });
     fireEvent.click(within(editor).getByRole('button', { name: 'Save details' }));
 
     expect(await screen.findByText('Transaction updated.')).toBeInTheDocument();
@@ -133,8 +136,49 @@ describe('App', () => {
       body: expect.stringContaining('"note":"Dinner"'),
     });
 
-    fireEvent.click(screen.getByRole('button', { name: 'Back to home' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Back to home' }));
     expect(await screen.findByRole('region', { name: 'Home' })).toBeInTheDocument();
+  });
+
+  it('preserves archived subject while saving metadata and permits reassignment to active subjects', async () => {
+    setEditFixture({}, [
+      { archived: true, name: 'Original archived' },
+      { id: 'subject-2', name: 'Active alternative' },
+      { id: 'subject-3', name: 'Other archived', archived: true },
+    ]);
+    renderApp('/entries/entry-1/edit');
+    const editor = await screen.findByRole('region', { name: 'Edit details' });
+    const subject = within(editor).getByRole('button', { name: 'Subject' });
+    expect(subject).toHaveTextContent('Original archived');
+    fireEvent.click(subject);
+    expect(screen.getByRole('dialog', { name: 'Subject' })).not.toHaveTextContent('Other archived');
+    fireEvent.click(screen.getByRole('button', { name: 'Original archived' }));
+    fireEvent.change(within(editor).getByLabelText('Note'), { target: { value: 'Metadata only' } });
+    fireEvent.click(within(editor).getByRole('button', { name: 'Save details' }));
+    await screen.findByRole('region', { name: 'Transaction details for Metadata only' });
+    const patch = vi.mocked(fetch).mock.calls.find(([, init]) => init?.method === 'PATCH')?.[1];
+    expect(JSON.parse(String(patch?.body))).toEqual({ note: 'Metadata only' });
+    fireEvent.click(screen.getByRole('button', { name: 'Edit details' }));
+    const next = await screen.findByRole('region', { name: 'Edit details' });
+    fireEvent.click(within(next).getByRole('button', { name: 'Subject' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Active alternative' }));
+    fireEvent.click(within(next).getByRole('button', { name: 'Save details' }));
+    await screen.findByRole('region', { name: 'Transaction details for Metadata only' });
+    const patches = vi.mocked(fetch).mock.calls.filter(([, init]) => init?.method === 'PATCH');
+    expect(JSON.parse(String(patches.at(-1)?.[1]?.body))).toEqual({ subjectId: 'subject-2' });
+  });
+
+  it('locks monetary fields on informational historical entry but allows metadata-only edit', async () => {
+    setEditFixture({ informational: true, amountCents: 0, accountId: '' });
+    renderApp('/entries/entry-1/edit');
+    const editor = await screen.findByRole('region', { name: 'Edit details' });
+    expect(within(editor).getByRole('textbox', { name: /^Amount$/ })).toBeDisabled();
+    expect(within(editor).queryByRole('button', { name: 'Open calculator' })).not.toBeInTheDocument();
+    fireEvent.change(within(editor).getByLabelText('Note'), { target: { value: 'Historical correction' } });
+    fireEvent.click(within(editor).getByRole('button', { name: 'Save details' }));
+    await screen.findByRole('region', { name: 'Transaction details for Historical correction' });
+    const patch = vi.mocked(fetch).mock.calls.find(([, init]) => init?.method === 'PATCH')?.[1];
+    expect(JSON.parse(String(patch?.body))).toEqual({ note: 'Historical correction' });
   });
 
   it('opens a bill detail URL directly even when the entry is outside the Home page', async () => {
@@ -145,9 +189,10 @@ describe('App', () => {
       within(screen.getByRole('region', { name: 'Transaction summary' })).getByText('-CN¥100.00'),
     ).toBeInTheDocument();
     expect(screen.getByRole('region', { name: 'Source' })).toHaveTextContent('Manual entry');
-    expect(fetch).toHaveBeenCalledWith('/api/v1/books/book-1/entries?page=1&page_size=100', {
+    expect(fetch).toHaveBeenCalledWith('/api/v1/books/book-1/entries/entry-cny', {
       signal: expect.any(AbortSignal),
     });
+    expect(vi.mocked(fetch).mock.calls.some(([url]) => String(url).includes('/entries?'))).toBe(false);
   });
 
   it.each([
@@ -197,13 +242,17 @@ describe('App', () => {
     fireEvent.click(creditCardsButton);
     expect(await screen.findByText('Visa Blue')).toBeInTheDocument();
     expect(screen.getByText('Backup Card')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('link', { name: 'Members & subjects' }));
+    fireEvent.click(screen.getByRole('link', { name: 'Ledgers' }));
+    fireEvent.click(await screen.findByRole('link', { name: /Household ·/ }));
+    fireEvent.click(screen.getByRole('link', { name: 'Members' }));
     const membersPanel = await screen.findByRole('article', { name: 'Book members' });
     await waitFor(() => expect(membersPanel).toHaveTextContent('Person'));
     expect(membersPanel).toHaveTextContent('owner');
-    expect(fetch).toHaveBeenCalledWith('/api/v1/books/book-1/members?page=1&page_size=50');
+    expect(fetch).toHaveBeenCalledWith('/api/v1/books/book-1/members?page=1&page_size=50', {
+      signal: expect.any(AbortSignal),
+    });
 
-    fireEvent.click(screen.getByRole('link', { name: 'Ledgers' }));
+    fireEvent.click(screen.getByRole('link', { name: 'Book settings' }));
     fireEvent.change(screen.getByLabelText('Book name'), { target: { value: 'Household 2026' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save book' }));
 
@@ -232,7 +281,7 @@ describe('App', () => {
     expect(await screen.findByText('Default accounts ready.')).toBeInTheDocument();
 
     fireEvent.change(screen.getByLabelText('Account name'), { target: { value: 'Travel wallet' } });
-    fireEvent.change(screen.getByLabelText('Type'), { target: { value: 'credit_card' } });
+    chooseTestDropdown(screen.getByRole('combobox', { name: 'Type' }), 'credit_card');
     fireEvent.change(screen.getByLabelText('Opening balance'), { target: { value: '123.45' } });
     fireEvent.click(screen.getByRole('button', { name: 'Create account' }));
 
@@ -266,6 +315,7 @@ describe('App', () => {
     fireEvent.click(screen.getByRole('button', { name: '+' }));
     fireEvent.click(screen.getByRole('button', { name: '6' }));
     fireEvent.click(screen.getByRole('button', { name: 'Apply calculation' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Use calculator result' }));
     fireEvent.change(screen.getByPlaceholderText('Add a note...'), { target: { value: 'Team lunch' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
 
@@ -296,7 +346,7 @@ describe('App', () => {
     await waitFor(() => expect(screen.getByRole('region', { name: 'Transactions' })).toHaveTextContent('Team lunch'));
   });
 
-  it('opens grouped categories from the All record shortcut and edits a category there', async () => {
+  it('browses grouped categories inline and edits a category via management', async () => {
     setCurrentCategories([
       {
         ...fixtureCategory,
@@ -326,19 +376,12 @@ describe('App', () => {
 
     expect(await openRecordTab()).toBeInTheDocument();
     const shortcuts = await screen.findByRole('group', { name: 'Category shortcuts' });
-    expect(within(shortcuts).getByRole('button', { name: 'All' })).toBeInTheDocument();
-    fireEvent.click(within(shortcuts).getByRole('button', { name: 'All' }));
-
-    const sheet = await screen.findByRole('dialog', { name: 'Select category' });
-    expect(within(sheet).getByText('Food')).toBeInTheDocument();
-    expect(within(sheet).getByRole('button', { name: /Dining/ })).toBeInTheDocument();
-    fireEvent.click(within(sheet).getByRole('button', { name: /Fuel/ }));
-
+    expect(within(shortcuts).queryByRole('button', { name: 'All' })).not.toBeInTheDocument();
+    const search = within(shortcuts).getByRole('textbox', { name: 'Search categories' });
+    fireEvent.change(search, { target: { value: 'Fuel' } });
+    fireEvent.click(within(shortcuts).getByRole('button', { name: /Fuel/ }));
     await waitFor(() => expect(screen.getByRole('region', { name: 'Selected category' })).toHaveTextContent('Fuel'));
-
-    fireEvent.click(within(shortcuts).getByRole('button', { name: 'All' }));
-    const reopenedSheet = await screen.findByRole('dialog', { name: 'Select category' });
-    fireEvent.click(within(reopenedSheet).getByText('Manage categories'));
+    fireEvent.click(within(shortcuts).getByRole('button', { name: 'Manage categories' }));
     const manager = await screen.findByRole('dialog', { name: 'Manage categories' });
     expect(within(manager).queryByLabelText('Name for Dining')).not.toBeInTheDocument();
     expect(within(manager).queryByRole('button', { name: 'Edit Dining' })).not.toBeInTheDocument();
@@ -356,26 +399,12 @@ describe('App', () => {
     });
   });
 
-  it('dismisses the category sheet on backdrop click or Escape, but not on in-sheet clicks', async () => {
-    renderApp();
-
-    expect(await openRecordTab()).toBeInTheDocument();
-    const shortcuts = await screen.findByRole('group', { name: 'Category shortcuts' });
-
-    // A pointer press inside the sheet must not dismiss it.
-    fireEvent.click(within(shortcuts).getByRole('button', { name: 'All' }));
+  it('dismisses the legacy deep-linked category sheet on backdrop click', async () => {
+    renderApp('/record?categories=select&book=book-1&categoryBook=book-1');
     const sheet = await screen.findByRole('dialog', { name: 'Select category' });
-    fireEvent.mouseDown(within(sheet).getByRole('button', { name: /Dining/ }));
+    fireEvent.mouseDown(sheet);
     expect(screen.getByRole('dialog', { name: 'Select category' })).toBeInTheDocument();
-
-    // Pressing on the dimmed backdrop dismisses it.
     fireEvent.mouseDown(sheet.parentElement as HTMLElement);
-    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Select category' })).not.toBeInTheDocument());
-
-    // Escape dismisses it.
-    fireEvent.click(within(shortcuts).getByRole('button', { name: 'All' }));
-    expect(await screen.findByRole('dialog', { name: 'Select category' })).toBeInTheDocument();
-    fireEvent.keyDown(document, { key: 'Escape' });
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Select category' })).not.toBeInTheDocument());
   });
 
@@ -383,7 +412,7 @@ describe('App', () => {
     renderApp();
 
     expect(await openRecordTab()).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Manage categories' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Manage categories' }));
     await waitFor(() => expect(screen.getByRole('region', { name: 'Categories' })).toBeInTheDocument());
     fireEvent.click(screen.getByRole('button', { name: 'Create category' }));
     const create = await screen.findByRole('dialog', { name: 'Create category' });
@@ -448,13 +477,9 @@ describe('App', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Search transactions' }));
 
     expect(await screen.findByRole('region', { name: 'Search transactions' })).toBeInTheDocument();
-    await waitFor(() =>
-      expect(fetch).toHaveBeenCalledWith('/api/v1/books/book-1/entries?page=1&page_size=100', {
-        signal: expect.any(AbortSignal),
-      }),
-    );
     fireEvent.change(screen.getByRole('textbox', { name: 'Search transactions' }), { target: { value: 'Converted' } });
 
+    fireEvent.click(screen.getByRole('button', { name: /^Search$/ }));
     expect(await screen.findByRole('list', { name: 'Search results' })).toHaveTextContent('Converted lunch');
     expect(screen.getByRole('list', { name: 'Search results' })).toHaveTextContent('CN¥100.00');
     fireEvent.click(screen.getByRole('button', { name: 'Close search' }));

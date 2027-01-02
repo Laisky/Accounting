@@ -176,7 +176,7 @@
   text-transform: uppercase;
 }
 
-.mobileImportDestination select,
+.mobileImportDestination .searchSelect,
 .mobileImportCreateBook input {
   width: 100%;
   min-width: 0;
@@ -191,7 +191,7 @@
   font-weight: var(--font-weight-medium);
 }
 
-.mobileImportDestination select:focus,
+.mobileImportDestination .searchSelect:focus,
 .mobileImportCreateBook input:focus {
   border-color: var(--tone-61-0p11-170);
   outline: 3px solid var(--tone-88-0p05-170);
@@ -224,7 +224,7 @@
   overflow-wrap: anywhere;
 }
 
-.mobileImportMappingRow select {
+.mobileImportMappingRow .searchSelect {
   width: 100%;
   min-width: 0;
   min-height: var(--tap-target);
@@ -238,7 +238,7 @@
   font-weight: var(--font-weight-regular);
 }
 
-.mobileImportMappingRow select:focus {
+.mobileImportMappingRow .searchSelect:focus {
   border-color: var(--tone-61-0p11-170);
   outline: 3px solid var(--tone-88-0p05-170);
 }
@@ -331,9 +331,9 @@
     max-width: 520px;
   }
 
-  .mobileImportDestination select,
+  .mobileImportDestination .searchSelect,
   .mobileImportCreateBook input,
-  .mobileImportMappingRow select {
+  .mobileImportMappingRow .searchSelect {
     max-width: 420px;
   }
 
@@ -403,7 +403,7 @@
   cursor: pointer;
 }
 
-.importReviewChecklist li button:hover {
+.importReviewChecklist li button:not(:disabled, [aria-disabled='true']):hover {
   border-color: var(--accent);
   background: var(--selection);
 }
@@ -532,7 +532,7 @@
   color: var(--ink-muted);
 }
 
-.mobileImportMappingGroup select,
+.mobileImportMappingGroup .searchSelect,
 .mobileImportMappingGroup input:not([type='checkbox']) {
   width: 100%;
   min-width: 0;
@@ -747,4 +747,54 @@
   margin: 0;
   color: var(--ink);
   font-size: 0.86rem;
+}
+
+.importAccountReviewGroup {
+  border: 1px solid var(--border);
+  padding: var(--space-3);
+  border-radius: var(--radius-sm);
+}
+
+.importAccountReviewGroup[data-blocking='true'],
+.importReviewChecklist[data-blocking='true'] {
+  border-inline-start: 4px solid var(--warning);
+}
+
+.importAccountReviewGroup header,
+.importAccountReviewRow > div:first-child {
+  display: grid;
+  gap: var(--space-1);
+  overflow-wrap: anywhere;
+}
+
+.importRequiredMarker {
+  font-weight: var(--font-weight-semibold);
+}
+
+.importUnassignedExplanation {
+  color: var(--ink-muted);
+}
+
+.importAccountReviewRow {
+  display: grid;
+  gap: var(--space-2);
+  padding-block: var(--space-3);
+  border-block-end: 1px solid var(--border);
+}
+
+.importAccountReviewPagination {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.importUnknownValue {
+  color: var(--flow-negative);
+  font-weight: var(--font-weight-bold);
+}
+
+.importIssueGroup summary[data-import-required='true'] {
+  border-inline-start: 3px solid var(--warning);
 }

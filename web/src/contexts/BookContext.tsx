@@ -4,7 +4,15 @@ import { useExchangeRatesQuery } from '@/hooks/useAccounts';
 import { useBooksQuery } from '@/hooks/useBooks';
 import { useUserProfileQuery } from '@/hooks/useUserProfile';
 import type { BookListItem } from '@/lib/api/ledger';
-import { buildRateIndex, normalizeCurrencyCode } from '@/lib/money';
+import {
+  buildExactRateIndex,
+  displayFxSnapshot,
+  normalizeCurrencyCode,
+  defaultDisplayCurrencies,
+  displayCurrencies,
+  type RateIndex,
+  type FxSnapshot,
+} from '@/lib/money';
 
 type BookContextValue = {
   books: BookListItem[];
@@ -13,7 +21,10 @@ type BookContextValue = {
   setSelectedBookId: (id: string) => void;
   bookCurrency: string;
   displayCurrency: string;
-  rateIndex: Map<string, number>;
+  rateIndex: RateIndex;
+  displayRateIndex: RateIndex;
+  fxSnapshot?: FxSnapshot;
+  preferredDisplayCurrencies: string[];
   canManageCategories: boolean;
   isFoundationLoading: boolean;
 };
@@ -43,9 +54,22 @@ export function BookProvider({ children }: BookProviderProps) {
   const selectedBook = requestedBookId !== null ? books.find((book) => book.id === requestedBookId) : books[0];
   const bookCurrency = selectedBook?.reportingCurrency ?? 'USD';
   const baseCurrency = normalizeCurrencyCode(profileQuery.data?.baseCurrency || 'USD');
-  const displayCurrency = baseCurrency || bookCurrency || 'USD';
+  const preferredDisplayCurrencies = useMemo(() => {
+    const profile = profileQuery.data;
+    const valid =
+      profile?.preferredDisplayCurrencies?.filter((currency) => displayCurrencies.some((code) => code === currency)) ??
+      [];
+    return valid.length ? [...new Set(valid)] : [...defaultDisplayCurrencies];
+  }, [profileQuery.data]);
+  const displayCurrency = preferredDisplayCurrencies.includes(baseCurrency)
+    ? baseCurrency
+    : preferredDisplayCurrencies.includes('USD')
+      ? 'USD'
+      : (preferredDisplayCurrencies[0] ?? 'USD');
   const canManageCategories = selectedBook?.role === 'owner' || selectedBook?.role === 'administrator';
-  const rateIndex = useMemo(() => buildRateIndex(ratesQuery.data ?? []), [ratesQuery.data]);
+  const rateIndex = useMemo(() => buildExactRateIndex(ratesQuery.data ?? [], true), [ratesQuery.data]);
+  const displayRateIndex = useMemo(() => buildExactRateIndex(ratesQuery.data ?? []), [ratesQuery.data]);
+  const fxSnapshot = useMemo(() => displayFxSnapshot(ratesQuery.data ?? []), [ratesQuery.data]);
 
   const value = useMemo<BookContextValue>(
     () => ({
@@ -56,6 +80,9 @@ export function BookProvider({ children }: BookProviderProps) {
       bookCurrency,
       displayCurrency,
       rateIndex,
+      displayRateIndex,
+      fxSnapshot,
+      preferredDisplayCurrencies,
       canManageCategories,
       isFoundationLoading: booksQuery.isLoading,
     }),
@@ -66,6 +93,9 @@ export function BookProvider({ children }: BookProviderProps) {
       bookCurrency,
       displayCurrency,
       rateIndex,
+      displayRateIndex,
+      fxSnapshot,
+      preferredDisplayCurrencies,
       canManageCategories,
       booksQuery.isLoading,
     ],

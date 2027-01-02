@@ -184,7 +184,7 @@
     text-align: left;
   }
 
-  .bottomNav button:hover {
+  .bottomNav button:not(:disabled, [aria-disabled='true']):hover {
     background: var(--surface-sunken);
   }
 
@@ -227,5 +227,20 @@
   .bottomNav button,
   .bottomNav button > span {
     transition: none;
+  }
+}
+
+/* Dedicated edit has no navigation rail, so do not reserve an empty track. */
+.mobileShell .phoneFrameEdit {
+  grid-template:
+    'header' auto
+    'notice' auto
+    'content' minmax(0, 1fr)
+    / minmax(0, 1fr);
+}
+
+@media (min-width: 768px) {
+  .mobileShell .phoneFrameEdit .mobileContent {
+    max-width: 1100px;
   }
 }

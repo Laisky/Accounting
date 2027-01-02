@@ -14,6 +14,7 @@ export type ImportApplyOptions = {
   subjectMappings?: Record<string, string>;
   accountMappings?: Record<string, string>;
   transferLegMappings?: ImportTransferLegMappings;
+  readyOnly?: Schemas['ImportApplyRequest']['readyOnly'];
   signal?: AbortSignal;
 };
 
@@ -32,11 +33,14 @@ export async function planWacaiImportAccounts(
   accountMappings: Record<string, string>,
   signal?: AbortSignal,
   transferLegMappings?: ImportTransferLegMappings,
+  review?: { group: string; page: number },
 ): Promise<ImportAccountPlan> {
   const body: Schemas['ImportAccountPlanRequest'] = {
     sourceHash: batch.sourceHash,
     accountMappings,
     transferLegMappings,
+    reviewGroup: review?.group,
+    reviewPage: review?.page,
   };
   return apiRequest<ImportAccountPlan>(
     `/api/v1/books/${encodeURIComponent(bookId)}/imports/${encodeURIComponent(batch.id)}/account-plan`,
@@ -46,7 +50,7 @@ export async function planWacaiImportAccounts(
 
 // applyWacaiImport receives a book and preview batch fingerprint, then commits mapped rows into ledger entries.
 export async function applyWacaiImport(options: ImportApplyOptions): Promise<ImportApplyResponse> {
-  const body: Schemas['ImportApplyRequest'] = { sourceHash: options.batch.sourceHash };
+  const body: Schemas['ImportApplyRequest'] = { sourceHash: options.batch.sourceHash, readyOnly: options.readyOnly };
   if (options.subjectMappings && Object.keys(options.subjectMappings).length > 0) {
     body.subjectMappings = options.subjectMappings;
   }

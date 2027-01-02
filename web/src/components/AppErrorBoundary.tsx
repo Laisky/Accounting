@@ -1,4 +1,4 @@
-import { Component, type ErrorInfo, type ReactNode } from 'react';
+import { Component, type ReactNode } from 'react';
 import { reportClientError } from '@/lib/telemetry';
 import './app-error-boundary.css';
 
@@ -22,8 +22,8 @@ export class AppErrorBoundary extends Component<AppErrorBoundaryProps, AppErrorB
     return { eventId: 'pending' };
   }
 
-  componentDidCatch(error: Error, info: ErrorInfo): void {
-    const eventId = reportClientError({ error, componentStack: info.componentStack ?? '' });
+  componentDidCatch(error: Error): void {
+    const eventId = reportClientError({ error });
     this.setState({ eventId });
   }
 

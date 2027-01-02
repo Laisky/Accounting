@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { registerAndSignIn } from './helpers';
+import { chooseRecordBook, registerAndSignIn } from './helpers';
 
 test('Record fields avoid native select menus, show single-value currency and prefer assigned accounts', async ({
   page,
@@ -31,19 +31,23 @@ test('Record fields avoid native select menus, show single-value currency and pr
     expect(posted.status()).toBe(201);
   }
   await page.goto('/record');
-  await page.getByRole('combobox', { name: 'Switch book' }).selectOption(book.id);
+  await chooseRecordBook(page, book.id);
   const fields = page.getByRole('group', { name: 'Transaction details' });
   await expect(fields.locator('select')).toHaveCount(0);
   const account = fields.getByRole('button', { name: 'Account', exact: true });
   await expect(account).not.toContainText('Unassigned');
   await account.click();
   const picker = page.getByRole('dialog', { name: 'Account', exact: true });
+  const searchAccounts = picker.getByRole('textbox', { name: 'Search accounts' });
+  await searchAccounts.fill('Unassigned');
   await expect(picker.getByRole('button', { name: /Unassigned/ })).toBeVisible();
   await expect(picker).not.toContainText('Wacai Unspecified');
+  await searchAccounts.fill('A legitimate wallet');
   await picker.getByRole('button', { name: /A legitimate wallet/ }).click();
   await expect(fields.getByRole('button', { name: 'Currency', exact: true })).toHaveCount(0);
   await expect(fields.getByText('CAD', { exact: true })).toBeVisible();
   await account.click();
+  await searchAccounts.fill('Multi wallet');
   await picker.getByRole('button', { name: /Multi wallet/ }).click();
   const currency = fields.getByRole('button', { name: 'Currency', exact: true });
   await currency.click();
@@ -55,6 +59,7 @@ test('Record fields avoid native select menus, show single-value currency and pr
   await currency.click();
   await choices.getByRole('button', { name: 'USD', exact: true }).click();
   await expect(currency).toContainText('USD');
+  await expect(fields.locator('.recordFieldLabel')).toHaveCount(0);
   const geometry = await fields.evaluate((node) => ({ client: node.clientWidth, scroll: node.scrollWidth }));
   expect(geometry.scroll).toBeLessThanOrEqual(geometry.client + 1);
   // The category grid may scroll, but the whole transaction-details group
@@ -77,7 +82,7 @@ test('Record fields avoid native select menus, show single-value currency and pr
     const bounds = (node: Element) => node.getBoundingClientRect();
     const details = composer.querySelector('.recordFields')!;
     const keypad = composer.querySelector('.calculatorPad')!;
-    const scroll = composer.querySelector('.categoryShortcutScroll')!;
+    const scroll = composer.querySelector('.recordCategoryBrowserScroll')!;
     const measure = () => ({
       fields: bounds(details).top,
       keypad: bounds(keypad).top,
@@ -87,16 +92,16 @@ test('Record fields avoid native select menus, show single-value currency and pr
     scroll.scrollTop = scroll.scrollHeight;
     const after = measure();
     const fields = Array.from(details.querySelectorAll('.recordField')).map((item) => {
-      const label = item.querySelector('.recordFieldLabel')!;
+      const label = item.getAttribute('aria-label');
       const value = item.querySelector('.recordFieldValue, input, output')!;
       const box = bounds(item);
-      const text = bounds(label);
+      const text = item.querySelector('.recordFieldText') ?? value;
       const val = bounds(value);
       return {
-        label: label.textContent,
-        labelHeight: text.height,
-        labelLine: parseFloat(getComputedStyle(label).lineHeight),
-        inside: text.top >= box.top - 1 && val.bottom <= box.bottom + 1,
+        label,
+        labelHeight: bounds(text).height,
+        labelLine: parseFloat(getComputedStyle(text).lineHeight) || 0,
+        inside: bounds(text).top >= box.top - 1 && val.bottom <= box.bottom + 1,
         visible: box.top >= 0 && box.bottom <= window.innerHeight,
       };
     });
@@ -113,7 +118,9 @@ test('Record fields avoid native select menus, show single-value currency and pr
   });
   expect(layout.detailsScrollHeight).toBeLessThanOrEqual(layout.detailsHeight + 1);
   expect(layout.after).toEqual(layout.before);
-  expect(layout.keypadBottom).toBeLessThanOrEqual(layout.viewport + 1);
+  const save = page.getByRole('button', { name: 'Save', exact: true });
+  await save.scrollIntoViewIfNeeded();
+  await expect(save).toBeInViewport({ ratio: 1 });
   for (const field of layout.fields) {
     expect.soft(field.labelHeight + 1, field.label ?? 'label').toBeGreaterThanOrEqual(field.labelLine);
     expect.soft(field.inside, field.label ?? 'label').toBeTruthy();

@@ -165,14 +165,10 @@ func (s *Service) CreateAccount(ctx context.Context, request CreateAccountReques
 	return created, nil
 }
 
-// UnshareAccount receives actor intent, enforces book manager roles, and removes a book share from an account.
+// UnshareAccount receives actor intent, requires ownership, and removes an account’s ledger association.
 func (s *Service) UnshareAccount(ctx context.Context, request UnshareAccountRequest) (Account, error) {
-	manager, _, err := s.authorizeBookMember(ctx, request.Actor, request.BookID)
-	if err != nil {
-		return Account{}, err
-	}
-	if manager.Role != RoleOwner && manager.Role != RoleAdministrator {
-		return Account{}, errors.Wrapf(ErrAccessDenied, "role %q cannot unshare accounts", manager.Role)
+	if request.Actor.UserID == "" {
+		return Account{}, errors.Wrap(ErrAccessDenied, "authenticated account owner is required")
 	}
 	if strings.TrimSpace(request.AccountID) == "" {
 		return Account{}, errors.Wrap(ErrInvalidInput, "account id is required")
@@ -181,6 +177,9 @@ func (s *Service) UnshareAccount(ctx context.Context, request UnshareAccountRequ
 	account, err := s.accountByID(ctx, strings.TrimSpace(request.AccountID))
 	if err != nil {
 		return Account{}, err
+	}
+	if account.UserID != request.Actor.UserID {
+		return Account{}, errors.Wrap(ErrAccessDenied, "account share removal requires account ownership")
 	}
 	if !slices.Contains(account.SharedBookIDs, request.BookID) {
 		return Account{}, errors.Wrapf(ErrNotFound, "account %q is not shared with book %q", request.AccountID, request.BookID)
@@ -256,7 +255,7 @@ func (s *Service) CreateCategory(ctx context.Context, request CreateCategoryRequ
 	if err != nil {
 		return Category{}, errors.Wrap(err, "create category")
 	}
-
+	s.reportRevision.Add(1)
 	return created, nil
 }
 
@@ -297,7 +296,7 @@ func (s *Service) UpdateCategory(ctx context.Context, request UpdateCategoryRequ
 	if err != nil {
 		return Category{}, errors.Wrap(err, "update category")
 	}
-
+	s.reportRevision.Add(1)
 	return updated, nil
 }
 

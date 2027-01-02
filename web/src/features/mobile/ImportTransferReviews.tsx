@@ -1,5 +1,7 @@
+import { SearchSelect } from '@/components/ui/SearchSelect';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { normalizeImeNumber, useImeInput } from '@/hooks/useImeInput';
 import type { ImportAccountPlan, ImportTransferLegMappings } from '@/lib/api/imports';
 type Review = NonNullable<ImportAccountPlan['transferReviews']>[number];
 type Legs = ImportTransferLegMappings[string];
@@ -103,6 +105,10 @@ function ReviewRow({
     value?.reportingAmountCents == null ? '' : (value.reportingAmountCents / 100).toFixed(2),
   );
   const [confirmedNoFee, setConfirmedNoFee] = useState(value?.feeTreatment === 'none');
+  const valuationInput = useImeInput(valuation, (raw) => {
+    setValuation(normalizeImeNumber(raw));
+    invalidate();
+  });
   const sameCurrencyUnequal =
     review.sourceCurrency === destinationCurrency && review.sourceAmountCents !== review.destinationAmountCents;
   const needsOptionalValuation =
@@ -139,40 +145,46 @@ function ReviewRow({
           <small>{t('imports.review.incoming')}</small>
           <strong>{review.destinationName}</strong>
           <b>
-            {number(review.destinationAmountCents)} {destinationCurrency || '—'}
+            {number(review.destinationAmountCents)}{' '}
+            {destinationCurrency || (
+              <span className="importUnknownValue" role="img" aria-label={t('imports.transferReview.unknownCurrency')}>
+                ?
+              </span>
+            )}
           </b>
         </div>
       </div>
       <label>
         {t('imports.transferReview.destinationCurrency')}
-        <select
+        <SearchSelect
+          aria-label={t('imports.transferReview.destinationCurrency')}
           value={destinationCurrency}
           data-import-required={!destinationCurrency}
+          aria-required={true}
+          aria-invalid={!destinationCurrency}
           onChange={(e) => {
             setDestinationCurrency(e.target.value as Legs['destinationCurrency'] | '');
             setConfirmedNoFee(false);
             invalidate();
           }}
         >
-          <option value="">{t('imports.accountMapping.choose')}</option>
-          {['USD', 'CAD', 'CNY', 'EUR'].map((currency) => (
+          <option value="" disabled>
+            {t('imports.transferReview.chooseCurrency')}
+          </option>
+          {['USD', 'CAD', 'CNY', 'EUR', 'HKD', 'JPY'].map((currency) => (
             <option key={currency} value={currency}>
               {currency}
             </option>
           ))}
-        </select>
+        </SearchSelect>
       </label>
+      {!destinationCurrency && review.suggestedCurrency ? (
+        <p>{t('imports.transferReview.suggestedCurrency', { currency: review.suggestedCurrency })}</p>
+      ) : null}
       {needsOptionalValuation ? (
         <label>
           {t('imports.review.optionalValuation', { currency: review.reportingCurrency })}
-          <input
-            value={valuation}
-            inputMode="decimal"
-            onChange={(e) => {
-              setValuation(e.target.value);
-              invalidate();
-            }}
-          />
+          <input {...valuationInput} inputMode="decimal" />
         </label>
       ) : null}
       {destinationCurrency && reportingCents === null ? <p>{t('imports.review.unvaluedTransfer')}</p> : null}

@@ -2,6 +2,7 @@ package auth
 
 import (
 	"context"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -10,11 +11,15 @@ import (
 	"github.com/go-webauthn/webauthn/protocol"
 )
 
+// ErrUserNotFound distinguishes a missing user from a persistence failure.
+var ErrUserNotFound = errors.New("user not found")
+
 // Store defines authentication persistence operations required by the service layer.
 type Store interface {
 	CreateUser(ctx context.Context, user UserRecord) (UserRecord, error)
 	UserByEmail(ctx context.Context, email string) (UserRecord, error)
 	UserByID(ctx context.Context, userID string) (UserRecord, error)
+	UserByExternalSSOSubject(ctx context.Context, subject string) (UserRecord, error)
 	UpdateUser(ctx context.Context, user UserRecord) (UserRecord, error)
 	StoreSession(ctx context.Context, tokenHash string, session Session) error
 	SessionByTokenHash(ctx context.Context, tokenHash string) (Session, error)
@@ -100,6 +105,9 @@ func (s *MemoryStore) CreateUser(_ context.Context, user UserRecord) (UserRecord
 	if _, ok := s.userIDsByEmail[user.Email]; ok {
 		return UserRecord{}, errors.WithStack(errors.New("user email already exists"))
 	}
+	if s.externalSubjectConflict(user.ID, user.ExternalSSOSubject) {
+		return UserRecord{}, errors.WithStack(errors.New("external sso subject already exists"))
+	}
 
 	s.usersByID[user.ID] = cloneUserRecord(user)
 	s.userIDsByEmail[user.Email] = user.ID
@@ -114,7 +122,7 @@ func (s *MemoryStore) UserByEmail(_ context.Context, email string) (UserRecord, 
 
 	userID, ok := s.userIDsByEmail[email]
 	if !ok {
-		return UserRecord{}, errors.WithStack(errors.New("user not found"))
+		return UserRecord{}, errors.WithStack(ErrUserNotFound)
 	}
 
 	return cloneUserRecord(s.usersByID[userID]), nil
@@ -127,10 +135,16 @@ func (s *MemoryStore) UpdateUser(_ context.Context, user UserRecord) (UserRecord
 
 	existing, ok := s.usersByID[user.ID]
 	if !ok {
-		return UserRecord{}, errors.WithStack(errors.New("user not found"))
+		return UserRecord{}, errors.WithStack(ErrUserNotFound)
 	}
 	if existing.Email != user.Email {
 		return UserRecord{}, errors.WithStack(errors.New("user email cannot change"))
+	}
+	if existing.ExternalSSOSubject != "" && existing.ExternalSSOSubject != user.ExternalSSOSubject {
+		return UserRecord{}, errors.WithStack(errors.New("external sso subject cannot change"))
+	}
+	if s.externalSubjectConflict(user.ID, user.ExternalSSOSubject) {
+		return UserRecord{}, errors.WithStack(errors.New("external sso subject already exists"))
 	}
 
 	s.usersByID[user.ID] = cloneUserRecord(user)
@@ -144,10 +158,47 @@ func (s *MemoryStore) UserByID(_ context.Context, userID string) (UserRecord, er
 
 	user, ok := s.usersByID[userID]
 	if !ok {
-		return UserRecord{}, errors.WithStack(errors.New("user not found"))
+		return UserRecord{}, errors.WithStack(ErrUserNotFound)
 	}
 
 	return cloneUserRecord(user), nil
+}
+
+// externalSubjectConflict checks uniqueness while the caller holds the write lock.
+func (s *MemoryStore) externalSubjectConflict(userID, subject string) bool {
+	if subject == "" {
+		return false
+	}
+	for id, user := range s.usersByID {
+		if id != userID && user.ExternalSSOSubject == subject {
+			return true
+		}
+	}
+	return false
+}
+
+// UserByExternalSSOSubject looks up an existing, nonempty bound external identity.
+func (s *MemoryStore) UserByExternalSSOSubject(_ context.Context, subject string) (UserRecord, error) {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	if subject == "" {
+		return UserRecord{}, errors.WithStack(ErrUserNotFound)
+	}
+	var result UserRecord
+	found := false
+	for _, user := range s.usersByID {
+		if user.ExternalSSOSubject == subject {
+			if found {
+				return UserRecord{}, errors.WithStack(errors.New("external sso subject is ambiguous"))
+			}
+			result = user
+			found = true
+		}
+	}
+	if !found {
+		return UserRecord{}, errors.WithStack(ErrUserNotFound)
+	}
+	return cloneUserRecord(result), nil
 }
 
 // StoreSession receives a hashed session token and stores the associated session metadata.
@@ -498,8 +549,17 @@ func (s *MemoryStore) DeletePasskeyCeremony(_ context.Context, ceremonyID string
 
 // cloneUserRecord receives a user record and returns a detached copy.
 func cloneUserRecord(user UserRecord) UserRecord {
-	if strings.TrimSpace(user.BaseCurrency) == "" {
-		user.BaseCurrency = DefaultBaseCurrency
+	preferences, err := NormalizePreferredDisplayCurrencies(user.PreferredDisplayCurrencies)
+	if err != nil {
+		preferences = DefaultPreferredDisplayCurrencies()
+	}
+	user.PreferredDisplayCurrencies = preferences
+	if !slices.Contains(preferences, user.BaseCurrency) {
+		if slices.Contains(preferences, DefaultBaseCurrency) {
+			user.BaseCurrency = DefaultBaseCurrency
+		} else {
+			user.BaseCurrency = preferences[0]
+		}
 	}
 	return user
 }

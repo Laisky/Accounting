@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { registerAndSignIn } from './helpers';
+import { chooseDropdown, registerAndSignIn } from './helpers';
 
 test('edit account from its details without changing historical balances', async ({ page }) => {
   test.setTimeout(120000);
@@ -35,9 +35,9 @@ test('edit account from its details without changing historical balances', async
   await expect(page.getByRole('dialog')).toBeVisible();
   const dialog = page.getByRole('dialog');
   await dialog.getByLabel('Account name').fill('Updated wallet');
-  await dialog.getByRole('combobox', { name: 'Type', exact: true }).selectOption('savings');
-  await dialog.getByRole('combobox', { name: 'Account group' }).selectOption(secondGroup.id);
-  await dialog.getByRole('combobox', { name: 'Additional currencies' }).selectOption('USD');
+  await chooseDropdown(dialog.getByRole('combobox', { name: 'Type', exact: true }), 'savings');
+  await chooseDropdown(dialog.getByRole('combobox', { name: 'Account group' }), secondGroup.id);
+  await chooseDropdown(dialog.getByRole('combobox', { name: 'Additional currencies' }), 'USD');
   await dialog.getByRole('button', { name: 'Add currency' }).click();
   await dialog.getByRole('button', { name: 'Save account' }).click();
   await expect(dialog).toBeHidden();

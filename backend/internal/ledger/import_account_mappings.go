@@ -2,6 +2,7 @@ package ledger
 
 import (
 	"context"
+	"crypto/sha256"
 	"encoding/hex"
 	"maps"
 	"slices"
@@ -17,7 +18,33 @@ func (s *Service) ImportAccountMappings(ctx context.Context, actor Actor, bookID
 	if err != nil || member.Role == RoleViewer {
 		return nil, errors.Wrap(ErrAccessDenied, "authorize import account mappings")
 	}
-	return s.store.ImportAccountMappings(ctx, bookID)
+	stored, err := s.store.ImportAccountMappings(ctx, bookID)
+	if err != nil {
+		return nil, err
+	}
+	accounts, err := s.store.Accounts(ctx)
+	if err != nil {
+		return nil, err
+	}
+	owned := map[string]bool{}
+	for _, account := range accounts {
+		if account.UserID == actor.UserID {
+			owned[account.ID] = true
+		}
+	}
+	out := map[string]string{}
+	prefix := importAccountOwnerPrefix(actor.UserID)
+	for key, id := range stored {
+		if strings.HasPrefix(key, "account:") && owned[id] {
+			out[key] = id
+		}
+	}
+	for key, id := range stored {
+		if raw, ok := strings.CutPrefix(key, prefix); ok && owned[id] {
+			out[raw] = id
+		}
+	}
+	return out, nil
 }
 
 // SaveImportAccountMappings stores explicit source-group decisions, never raw rows or guessed defaults.
@@ -38,15 +65,22 @@ func (s *Service) SaveImportAccountMappings(ctx context.Context, actor Actor, bo
 		if _, err := hex.DecodeString(raw); err != nil {
 			return errors.Wrap(ErrInvalidInput, "invalid import account mapping key")
 		}
-		account, err := visibleAccountFromList(accounts, actor, bookID, id)
+		_, err := visibleAccountFromList(accounts, actor, id)
 		if err != nil {
 			return err
 		}
-		if len(account.SharedBookIDs) > 0 && !slices.Contains(account.SharedBookIDs, bookID) {
-			return errors.Wrap(ErrAccessDenied, "import account is not scoped to this book")
-		}
 	}
-	return s.store.SaveImportAccountMappings(ctx, bookID, mappings)
+	scoped := make(map[string]string, len(mappings))
+	prefix := importAccountOwnerPrefix(actor.UserID)
+	for key, id := range mappings {
+		scoped[prefix+key] = id
+	}
+	return s.store.SaveImportAccountMappings(ctx, bookID, scoped)
+}
+
+func importAccountOwnerPrefix(userID string) string {
+	sum := sha256.Sum256([]byte(userID))
+	return "owner:" + hex.EncodeToString(sum[:]) + ":"
 }
 
 func (s *MemoryStore) ImportAccountMappings(_ context.Context, bookID string) (map[string]string, error) {

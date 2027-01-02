@@ -1,0 +1,48 @@
+ReportGroup:
+  type: object
+  required: [id, amountCents, count]
+  properties:
+    id: { type: string }
+    amountCents: { type: integer, format: int64 }
+    count: { type: integer }
+ReportSection:
+  type: object
+  required: [flow, items, top, totalCents, denominator, count, groupCount, conversionIssueCount]
+  properties:
+    flow: { type: string, enum: [all, income, expense, balance] }
+    items:
+      type: array
+      maxItems: 100
+      items: { $ref: "#/ReportGroup" }
+    top:
+      type: array
+      maxItems: 8
+      items: { $ref: "#/ReportGroup" }
+    totalCents: { type: integer, format: int64 }
+    denominator: { type: integer, format: int64 }
+    count: { type: integer }
+    groupCount: { type: integer }
+    conversionIssueCount: { type: integer }
+ReportBucket:
+  type: object
+  required: [id, incomeCents, expenseCents, count]
+  properties:
+    id: { type: string }
+    incomeCents: { type: integer, format: int64 }
+    expenseCents: { type: integer, format: int64 }
+    count: { type: integer }
+ReportAggregate:
+  type: object
+  required: [sections, buckets, historyCount, informationalCount, unknownValuationCount, page, pageSize]
+  properties:
+    sections:
+      type: array
+      items: { $ref: "#/ReportSection" }
+    buckets:
+      type: array
+      items: { $ref: "#/ReportBucket" }
+    historyCount: { type: integer }
+    informationalCount: { type: integer }
+    unknownValuationCount: { type: integer }
+    page: { type: integer }
+    pageSize: { type: integer, const: 100 }

@@ -17,6 +17,7 @@ export function useCategoriesQuery(bookId: string | undefined) {
   const { t } = useTranslation();
   return useQuery({
     enabled: Boolean(bookId),
+    staleTime: 5 * 60_000,
     queryFn: () => fetchCategories(bookId ?? ''),
     queryKey: queryKeys.categories.list(bookId ?? 'none'),
     select: (categories) =>
@@ -45,6 +46,7 @@ export function useCreateCategoryMutation() {
       createCategory(bookId, input),
     onSuccess: (_category, { bookId }) => {
       void queryClient.invalidateQueries({ queryKey: ['books', bookId, 'categories'] });
+      void queryClient.invalidateQueries({ queryKey: ['reports', bookId] });
     },
   });
 }
@@ -65,6 +67,7 @@ export function useUpdateCategoryMutation() {
     }): Promise<Category> => updateCategory(bookId, categoryId, input),
     onSuccess: (_category, { bookId }) => {
       void queryClient.invalidateQueries({ queryKey: ['books', bookId, 'categories'] });
+      void queryClient.invalidateQueries({ queryKey: ['reports', bookId] });
     },
   });
 }

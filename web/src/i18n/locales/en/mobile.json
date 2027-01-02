@@ -11,6 +11,10 @@
       "workspaceTools": "Workspace tools"
     },
     "accountDetail": {
+      "historyRestricted": "Ledger transaction details are unavailable. Your own recorded balance is retained.",
+      "previousPage": "Previous page",
+      "nextPage": "Next page",
+      "sampledChart": "Trend sampled for long history; totals remain exact.",
       "back": "Back to accounts",
       "balance": "Balance",
       "balanceAfter": "Balance {{amount}}",
@@ -36,6 +40,12 @@
       "currencyBalances": "Native currency balances"
     },
     "accounts": {
+      "accountScope": "Account scope",
+      "myAccounts": "My accounts",
+      "currentLedgerAccounts": "Current ledger",
+      "ledgerNavigation": "Ledger sections",
+      "backToLedgers": "Back to ledgers",
+      "membersExplanation": "Members are signed-in accounts with ledger access; subjects are bookkeeping labels and do not grant access.",
       "sectionNavigation": "Account sections",
       "additionalCurrencies": "Additional currencies",
       "selectCurrency": "Select currency",
@@ -46,7 +56,8 @@
       "tabs": {
         "accounts": "Accounts",
         "ledgers": "Ledgers",
-        "members": "Members & subjects"
+        "members": "Members",
+        "subjects": "Subjects"
       },
       "accountName": "Account name",
       "accountNamePlaceholder": "Travel wallet",
@@ -126,7 +137,7 @@
       "unassignedHint": "No source account recorded",
       "unassignedGroup": "Unassigned accounts",
       "balanceUnavailable": "Unavailable",
-      "balanceScope": "Across all ledgers you can access",
+      "balanceScope": "Your account balance includes all recorded movements, even after ledger access ends.",
       "editAccount": "Edit account",
       "editAccountNamed": "Edit {{name}}",
       "accountGroup": "Account group",
@@ -339,14 +350,27 @@
       },
       "uncategorized": "Uncategorized",
       "useCalculatorResult": "Use calculator result",
-      "useResult": "Use",
+      "useResult": "Use result",
       "transferSourceAmount": "Outgoing amount",
       "transferDestinationAmount": "Incoming amount",
       "transferReportingAmount": "Historical converted amount",
       "transferNoFee": "I confirm these amounts do not include a separate fee.",
-      "subject": "Subject"
+      "subject": "Subject",
+      "from": "From",
+      "to": "To",
+      "swap": "Swap",
+      "editingAmount": "Editing",
+      "frequentCategories": "Frequent",
+      "calculatorShort": "Calc",
+      "closeCalculator": "Close calculator",
+      "impliedRate": "1 {{source}} ≈ {{rate}} {{destination}}",
+      "enterBothAmounts": "Enter both amounts",
+      "sameCurrency": "Same currency"
     },
     "search": {
+      "clearFilters": "Clear filters",
+      "previous": "Previous page",
+      "submit": "Search",
       "close": "Close search",
       "empty": "Search any saved transaction.",
       "error": "Transactions could not be searched.",
@@ -378,6 +402,11 @@
       "entryRestored": "Entry restored."
     },
     "transactions": {
+      "otherMemberAccount": "Other member’s account",
+      "otherMemberAccountEdit": "This transaction uses another member’s personal account. You may edit its ledger details, not monetary fields.",
+      "historicalLocked": "Historical monetary facts are preserved; you can edit attribution, date, and notes.",
+      "discardEdit": "Discard changes?",
+      "discardEditBody": "Your unsaved edits will be lost. No transaction changes have been saved.",
       "monthTotalPending": "Monthly spending total pending.",
       "feedLoading": "Loading transactions…",
       "feedError": "Transactions could not be loaded.",
@@ -439,6 +468,10 @@
       "close": "Close dialogs"
     },
     "subjects": {
+      "memberPrerequisite": "Only members of this ledger can be linked. Add the person to this ledger first.",
+      "openMembers": "Open Members (new tab)",
+      "searchMembers": "Search ledger members",
+      "noMatchingMembers": "No matching members.",
       "title": "Bookkeeping subjects",
       "name": "Subject name",
       "linkedMember": "Linked member (optional)",
@@ -461,7 +494,21 @@
       "archivedName": "Archived subject: {{name}}",
       "archiveConfirm": "Archive {{name}}? Existing transactions keep their attribution.",
       "yourAccount": "Your account",
-      "memberAccount": "Member · {{id}}"
+      "memberAccount": "Member · {{id}}",
+      "detail": "Subject details",
+      "edit": "Edit subject",
+      "back": "Back",
+      "notFound": "This subject is not available in the selected ledger.",
+      "transactions": "View transactions",
+      "reports": "View reports"
+    },
+    "fx": {
+      "displayCurrency": "Display currency",
+      "preferredCurrencies": "Quick currencies",
+      "preferredHint": "Choose at least one currency for quick switching.",
+      "estimate": "Estimated at current rates · {{source}}",
+      "stale": "Rates may be stale · {{source}}",
+      "unavailable": "Exchange rate unavailable"
     }
   }
 }

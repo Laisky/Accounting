@@ -1,7 +1,9 @@
+import { SearchSelect } from '@/components/ui/SearchSelect';
 import { Archive, ArrowLeft, ChevronDown, ChevronRight, Plus, RotateCcw, Save } from 'lucide-react';
 import { type FormEvent, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { type Category, type CategoryCreateInput, type CategoryUpdateInput } from '@/lib/api/ledger';
+import { useImeInput } from '@/hooks/useImeInput';
 import './category-manager.css';
 
 type CategoryDirection = CategoryCreateInput['direction'];
@@ -9,6 +11,7 @@ type CategoryManagerProps = {
   canManageCategories: boolean;
   categories: Category[];
   defaultDirection?: CategoryDirection;
+  onDirectionChange: (direction: CategoryDirection) => void;
   isBusy: boolean;
   isLoading: boolean;
   mode: 'manage' | 'edit' | 'create';
@@ -75,6 +78,7 @@ export function CategoryManager({
   canManageCategories,
   categories,
   defaultDirection = 'expense',
+  onDirectionChange,
   isBusy,
   isLoading,
   mode,
@@ -86,11 +90,22 @@ export function CategoryManager({
   onUpdateCategory,
 }: CategoryManagerProps) {
   const { t } = useTranslation();
-  const [query, setQuery] = useState('');
+  const [queryByDirection, setQueryByDirection] = useState<Record<CategoryDirection, string>>({
+    expense: '',
+    income: '',
+  });
+  const query = queryByDirection[defaultDirection];
+  function setQuery(value: string) {
+    setQueryByDirection((current) => ({ ...current, [defaultDirection]: value }));
+  }
+  const searchInput = useImeInput(query, setQuery);
   const [expanded, setExpanded] = useState<Set<string>>(() => new Set());
   const forest = useMemo(() => buildForest(categories), [categories]);
   const normalizedQuery = query.trim().toLocaleLowerCase();
-  const visible = filterForest(forest, normalizedQuery);
+  const visible = filterForest(
+    forest.filter((node) => node.category.direction === defaultDirection),
+    normalizedQuery,
+  );
   const category = categories.find((item) => item.id === categoryId);
   function toggle(id: string) {
     setExpanded((current) => {
@@ -137,50 +152,73 @@ export function CategoryManager({
         </>
       ) : (
         <>
-          <div className="categoryManagerToolbar">
-            <label className="categoryManagerSearch">
-              <span>{t('mobile.record.searchCategories')}</span>
-              <input
-                value={query}
-                onChange={(event) => setQuery(event.target.value)}
-                placeholder={t('mobile.record.searchCategoriesPlaceholder')}
-              />
-            </label>
-            <button type="button" className="mobilePrimaryButton" onClick={onCreate}>
-              <Plus size={18} aria-hidden="true" />
-              {t('mobile.categories.create')}
-            </button>
+          <div className="categoryManagerTabs" role="tablist" aria-label={t('mobile.record.typeLabel')}>
+            {(['expense', 'income'] as const).map((direction) => (
+              <button
+                key={direction}
+                id={'category-tab-' + direction}
+                type="button"
+                role="tab"
+                aria-selected={defaultDirection === direction}
+                aria-controls="category-manager-panel"
+                tabIndex={defaultDirection === direction ? 0 : -1}
+                onClick={() => {
+                  onDirectionChange(direction);
+                }}
+                onKeyDown={(event) => {
+                  if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
+                  event.preventDefault();
+                  const next =
+                    event.key === 'Home'
+                      ? 'expense'
+                      : event.key === 'End'
+                        ? 'income'
+                        : direction === 'expense'
+                          ? 'income'
+                          : 'expense';
+                  onDirectionChange(next);
+                  document.getElementById('category-tab-' + next)?.focus();
+                }}
+              >
+                {t('mobile.record.types.' + direction)}
+              </button>
+            ))}
           </div>
-          {visible.length ? (
-            <div className="categoryManagerGroups">
-              {(['expense', 'income'] as const).map((direction) => {
-                const groups = visible.filter((node) => node.category.direction === direction);
-                return groups.length ? (
-                  <section
-                    key={direction}
-                    className="categoryManagerDirection"
-                    aria-label={t(`mobile.record.types.${direction}`)}
-                  >
-                    <h3>{t(`mobile.record.types.${direction}`)}</h3>
-                    <ul className="categoryManagerTree">
-                      {groups.map((node) => (
-                        <CategoryTreeNode
-                          key={node.category.id}
-                          node={node}
-                          expanded={expanded}
-                          onToggle={toggle}
-                          onEdit={onEdit}
-                          searching={Boolean(normalizedQuery)}
-                        />
-                      ))}
-                    </ul>
-                  </section>
-                ) : null;
-              })}
+          <div
+            id="category-manager-panel"
+            className="categoryManagerPanel"
+            role="tabpanel"
+            aria-labelledby={'category-tab-' + defaultDirection}
+          >
+            <div className="categoryManagerToolbar">
+              <label className="categoryManagerSearch">
+                <span>{t('mobile.record.searchCategories')}</span>
+                <input {...searchInput} placeholder={t('mobile.record.searchCategoriesPlaceholder')} />
+              </label>
+              <button type="button" className="mobilePrimaryButton" onClick={onCreate}>
+                <Plus size={18} aria-hidden="true" />
+                {t('mobile.categories.create')}
+              </button>
             </div>
-          ) : (
-            <p className="emptyState">{t('mobile.categories.empty')}</p>
-          )}
+            {visible.length ? (
+              <div className="categoryManagerDirection">
+                <ul className="categoryManagerTree">
+                  {visible.map((node) => (
+                    <CategoryTreeNode
+                      key={node.category.id}
+                      node={node}
+                      expanded={expanded}
+                      onToggle={toggle}
+                      onEdit={onEdit}
+                      searching={Boolean(normalizedQuery)}
+                    />
+                  ))}
+                </ul>
+              </div>
+            ) : (
+              <p className="emptyState">{t('mobile.categories.empty')}</p>
+            )}
+          </div>
         </>
       )}
     </section>
@@ -290,6 +328,7 @@ function CategoryEditor({
     name: category?.name ?? '',
     parentId: category?.parentId ?? '',
   }));
+  const nameInput = useImeInput(draft.name, (name) => setDraft((current) => ({ ...current, name })));
   const parents = parentOptions(categories, draft.direction, category?.id);
   const hasChildren = category ? categories.some((item) => item.parentId === category.id) : false;
   const hasChanges =
@@ -335,15 +374,14 @@ function CategoryEditor({
         <input
           aria-label={nameLabel}
           maxLength={120}
-          value={draft.name}
+          {...nameInput}
           placeholder={t('mobile.categories.namePlaceholder')}
           disabled={isBusy}
-          onChange={(event) => setDraft((current) => ({ ...current, name: event.target.value }))}
         />
       </label>
       <label>
         <span>{directionLabel}</span>
-        <select
+        <SearchSelect
           aria-label={directionLabel}
           value={draft.direction}
           disabled={isBusy || hasChildren}
@@ -353,12 +391,12 @@ function CategoryEditor({
         >
           <option value="expense">{t('mobile.record.types.expense')}</option>
           <option value="income">{t('mobile.record.types.income')}</option>
-        </select>
+        </SearchSelect>
       </label>
       {hasChildren ? <small>{t('mobile.categories.directionLocked')}</small> : null}
       <label>
         <span>{t('mobile.categories.parent')}</span>
-        <select
+        <SearchSelect
           aria-label={t('mobile.categories.parent')}
           value={draft.parentId}
           disabled={isBusy}
@@ -370,7 +408,7 @@ function CategoryEditor({
               {parent.label}
             </option>
           ))}
-        </select>
+        </SearchSelect>
       </label>
       <div className="categoryEditorActions">
         {category ? (

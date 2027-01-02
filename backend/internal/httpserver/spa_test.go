@@ -21,7 +21,7 @@ func TestRegisterStaticSPAFallsBackForBrowserRoutes(t *testing.T) {
 	router := gin.New()
 	require.NoError(t, registerStaticSPA(router, distDir))
 
-	for _, path := range []string{"/", "/home", "/reports/category", "/search?query=converted"} {
+	for _, path := range []string{"/", "/home", "/reports/category", "/search?query=converted", "/subjects/creator%3Afixture?book=fixture", "/subjects/creator%3Afixture/edit?book=fixture"} {
 		t.Run(path, func(t *testing.T) {
 			req := httptest.NewRequest(http.MethodGet, path, nil)
 			req.Header.Set("Accept", "text/html")

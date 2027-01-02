@@ -169,6 +169,7 @@ func registerRoutes(router *gin.Engine, cfg config.Config, ledgerService *ledger
 	})
 
 	registerBookRoutes(api, ledgerService, auditService)
+	registerReportRoutes(api, ledgerService)
 	registerBookSubjectRoutes(api, ledgerService, authService, auditService)
 	registerAccountCategoryRoutes(api, ledgerService, auditService)
 	registerImportRoutes(api, importService, ledgerService, auditService)
@@ -238,6 +239,7 @@ func registerRoutes(router *gin.Engine, cfg config.Config, ledgerService *ledger
 			respondLedgerError(c, gmw.GetLogger(c), err)
 			return
 		}
+		redactForeignEntrySources(result.Entries, actor.UserID)
 		c.JSON(http.StatusOK, result)
 	})
 
@@ -251,7 +253,7 @@ func registerRoutes(router *gin.Engine, cfg config.Config, ledgerService *ledger
 			return
 		}
 
-		pagination, ok := parseEntryPagination(c, "occurred_from", "occurred_before")
+		pagination, ok := parseEntryPagination(c, "occurred_from", "occurred_before", "query", "account_id", "category_id", "subject_id", "merchant", "tag")
 		if !ok {
 			return
 		}
@@ -274,6 +276,12 @@ func registerRoutes(router *gin.Engine, cfg config.Config, ledgerService *ledger
 			PageSize:       pagination.PageSize,
 			OccurredFrom:   occurredFrom,
 			OccurredBefore: occurredBefore,
+			Query:          c.Query("query"),
+			AccountID:      c.Query("account_id"),
+			CategoryID:     c.Query("category_id"),
+			SubjectID:      c.Query("subject_id"),
+			Merchant:       c.Query("merchant"),
+			Tag:            c.Query("tag"),
 		})
 		if err != nil {
 			respondLedgerError(c, log, err)
@@ -281,6 +289,7 @@ func registerRoutes(router *gin.Engine, cfg config.Config, ledgerService *ledger
 		}
 
 		log.Debug("book entries requested", zap.String("book_id", c.Param("bookID")))
+		redactForeignEntrySources(list.Entries, actor.UserID)
 		c.JSON(http.StatusOK, list)
 	})
 
@@ -343,6 +352,47 @@ func registerRoutes(router *gin.Engine, cfg config.Config, ledgerService *ledger
 		c.JSON(http.StatusCreated, entry)
 	})
 
+	api.GET("/books/:bookID/account-history", RequireSession(), func(c *gin.Context) {
+		actor, ok := auth.ActorFromContext(c.Request.Context())
+		if !ok {
+			respondAPIMessage(c, http.StatusUnauthorized, "authentication required")
+			return
+		}
+		monthPage, err := strconv.Atoi(c.DefaultQuery("month_page", "1"))
+		if err != nil {
+			respondAPIMessage(c, http.StatusBadRequest, "invalid month page")
+			return
+		}
+		rowPage, err := strconv.Atoi(c.DefaultQuery("row_page", "1"))
+		if err != nil {
+			respondAPIMessage(c, http.StatusBadRequest, "invalid row page")
+			return
+		}
+		result, err := ledgerService.AccountHistory(c.Request.Context(), ledger.AccountHistoryRequest{Actor: ledger.Actor{UserID: actor.UserID}, BookID: c.Param("bookID"), AccountID: c.Query("account_id"), Currency: c.Query("currency"), Month: c.Query("month"), MonthPage: monthPage, RowPage: rowPage})
+		if err != nil {
+			respondLedgerError(c, gmw.GetLogger(c), err)
+			return
+		}
+		for i := range result.Rows {
+			result.Rows[i].Entry = redactForeignEntrySource(result.Rows[i].Entry, actor.UserID)
+		}
+		c.JSON(http.StatusOK, result)
+	})
+
+	api.GET("/books/:bookID/entries/:entryID", RequireSession(), func(c *gin.Context) {
+		actor, ok := auth.ActorFromContext(c.Request.Context())
+		if !ok {
+			respondAPIMessage(c, http.StatusUnauthorized, "authentication required")
+			return
+		}
+		entry, err := ledgerService.GetEntry(c.Request.Context(), ledger.Actor{UserID: actor.UserID}, c.Param("bookID"), c.Param("entryID"))
+		if err != nil {
+			respondLedgerError(c, gmw.GetLogger(c), err)
+			return
+		}
+		c.JSON(http.StatusOK, redactForeignEntrySource(entry, actor.UserID))
+	})
+
 	api.PATCH("/books/:bookID/entries/:entryID", RequireSession(), func(c *gin.Context) {
 		log := gmw.GetLogger(c)
 
@@ -399,7 +449,7 @@ func registerRoutes(router *gin.Engine, cfg config.Config, ledgerService *ledger
 				"type":    string(entry.Type),
 			},
 		})
-		c.JSON(http.StatusOK, entry)
+		c.JSON(http.StatusOK, redactForeignEntrySource(entry, actor.UserID))
 	})
 
 	api.DELETE("/books/:bookID/entries/:entryID", RequireSession(), func(c *gin.Context) {

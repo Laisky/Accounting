@@ -29,7 +29,8 @@
       "none": "No book",
       "placeholder": "Book name",
       "select": "Import into",
-      "title": "Destination book"
+      "title": "Destination book",
+      "choose": "帳簿を選択"
     },
     "detected": {
       "accounts": "口座",
@@ -62,10 +63,11 @@
       "accounts": "{{value}} 件の口座",
       "categories": "{{value}} 件のカテゴリ",
       "errors": "エラー",
-      "warnings": "警告",
+      "warnings": "元データの注記",
       "sampled": "プレビュー: 保存済み {{total}} 行のうち {{shown}} 行。適用時にはすべての保存済み行を処理します。",
       "previousRows": "前のプレビュー行",
-      "nextRows": "次のプレビュー行"
+      "nextRows": "次のプレビュー行",
+      "warningExplanation": "注記は元のエクスポートを説明するもので、それ自体はインポートを妨げません。上記の必須決定によって続行可否が決まります。"
     },
     "readyForMapping": "マッピングの準備完了",
     "recentActivity": "最近のアクティビティ",
@@ -87,7 +89,10 @@
       "applying": "取引をインポート中…",
       "stage": "アップロード",
       "staged": "ファイルをアップロードしました。",
-      "staging": "ファイルをアップロード中…"
+      "staging": "ファイルをアップロード中…",
+      "applyReady": "準備済みの {{count}} 件をインポート",
+      "partialExplanation": "未確認の振替 {{count}} 件は保留します。後で同じファイルをアップロードしても重複せずに再開できます。",
+      "partialApplied": "{{imported}} 件をインポートしました。{{pending}} 件は保留中です。"
     },
     "totalEvents": "合計 {{value}} 件のイベント",
     "unmappedRow": "未マッピングの行",
@@ -98,17 +103,17 @@
       "saved_account_unavailable": "以前の口座を利用できません。再選択してください。",
       "monetaryReview": "{{count}} 件の取引はインポート前に金額確認が必要です（行 {{rows}}）。非正数、無効な金額、差額のある振替は明示的な処理が必要です。元データは保持されます。",
       "title": "口座の確認",
-      "explanation": "取引の適用前に不明・未記録の口座を確認してください。仮口座は実際の口座ではありません。",
+      "explanation": "必須グループのみインポートを妨げます。グループの口座を選択するか、取引を個別に確認して割り当ててください。",
       "source": "出金元",
       "destination": "入金先",
       "blank": "元データが空欄",
       "choose": "口座を選択",
-      "placeholder": "明示的な未割当口座を使う",
+      "placeholder": "口座を未割当にする（実在口座ではない）",
       "create": "指定名の口座を作成",
       "missing_account": "元口座の記録なし",
       "ambiguous_account": "複数または帳簿外の口座",
       "transfer_requires_review": "振替の確認が必要",
-      "rowOverrides": "行ごとの上書き",
+      "rowOverrides": "取引を確認して個別に選択（{{count}}）",
       "rows": "元データの行",
       "rowNumber": "行番号",
       "rowAccount": "行の口座",
@@ -120,18 +125,39 @@
       "reviewDetails": "確認理由を表示",
       "invalid_amount": "無効または非正数の金額",
       "distinct_transfer_legs": "異なるネイティブ振替金額",
-      "legacy_identity_conflict": "旧履歴の識別子競合：適用前に履歴を確認してください"
+      "legacy_identity_conflict": "旧履歴の識別子競合：適用前に履歴を確認してください",
+      "outgoing": "出金元口座",
+      "incoming": "入金先口座",
+      "transactionCount": "取引数：{{count}}",
+      "missingSource": "元のエクスポートに出金元口座の記録がありません。",
+      "missingDestination": "元のエクスポートに入金先口座の記録がありません。",
+      "bulkChoice": "{{count}} 件の取引の口座を選択",
+      "applyBulk": "全 {{count}} 件に適用",
+      "bulkApplied": "グループの選択を保存しました。個別の選択が優先されます。",
+      "individualExplanation": "元の取引を確認し、特定できる取引のみ割り当ててください。個別の選択が優先されます。",
+      "resolved": "このグループにはインポートを妨げる決定はありません。確認できます。",
+      "unassignedExplanation": "実際の口座が不明な場合のみ未割当のままにします。元の取引は帳簿履歴に残ります。収入・支出はレポートに含まれ、振替は収支に含まれません。元の通貨の記帳額は別の非実在未割当口座を通じて残高合計に含まれますが、確認済み銀行残高ではありません。",
+      "previous": "前へ",
+      "next": "次へ",
+      "page": "{{page}} / {{total}} ページ",
+      "rowNeedsAction": "口座の選択が必要",
+      "rowResolved": "口座解決済み・変更は任意",
+      "bulkChoiceOne": "この取引の口座を選択",
+      "applyBulkOne": "この取引に適用"
     },
     "transferReview": {
       "title": "振替金額を確認",
-      "explanation": "実際の入金通貨を確認してください。過去の換算額と手数料は判明している場合のみ任意で入力します。",
+      "explanation": "受取金額の通貨を選択してください。",
       "row": "行 {{row}}",
-      "destinationCurrency": "入金通貨",
+      "destinationCurrency": "受取通貨",
       "reportingAmount": "履歴換算額（{{currency}}）",
       "noFee": "別途手数料や調整がないことを確認します",
       "feeRequired": "同じ通貨で金額が異なる場合は明示的な調整が必要です。",
       "confirm": "振替を確認",
-      "confirmed": "確認済み"
+      "confirmed": "確認済み",
+      "chooseCurrency": "通貨を選択",
+      "unknownCurrency": "受取通貨が不明",
+      "suggestedCurrency": "候補：{{currency}}。この口座で唯一確認済みの通貨です。"
     },
     "checklist": {
       "title": "取込概要",
@@ -145,7 +171,10 @@
       "fileErrors": "ファイルの {{count}} 件のエラーを修正",
       "checkFailed": "口座を確認できませんでした。再試行してください。",
       "retry": "再試行",
-      "back": "インポートに戻る"
+      "back": "インポートに戻る",
+      "actionRequired": "インポート前に対応が必要 ({{count}})",
+      "fullImportRequired": "全件インポートには確認が必要です（{{count}}）",
+      "partialBlocked": "残りの問題を解決するか、準備済みの取引をインポートしてください。"
     },
     "subjectMapping": {
       "title": "記帳対象",
@@ -167,7 +196,7 @@
       "fileDetails": "ファイルのプレビューと詳細",
       "sourceIssues": "元の取引の修正が必要",
       "sourceExplanation": "これらの取引はそのまま安全に取り込めません。元の明細を確認し、修正したファイルをアップロードしてください。金額や取引はまだ変更されていません。",
-      "reviewedAccounts": "確認済みの口座グループ（{{count}}）",
+      "reviewedAccounts": "任意の口座確認（{{count}} グループ）",
       "reviewedTransfers": "確認済みの振替（{{count}}）",
       "outgoing": "出金",
       "incoming": "入金",
@@ -215,7 +244,12 @@
       "completedTitle": "取込完了",
       "newTransactions": "新規",
       "alreadyImported": "取込済みです。新しい明細はありません。",
-      "empty": "このファイルに取引明細はありません。"
+      "empty": "このファイルに取引明細はありません。",
+      "automaticUnassigned": "未割当として保持した口座側",
+      "automaticUnassignedExplanation": "元の金額証拠が十分な未記録口座は別の非実在未割当残高として保持されます。実際の口座を推測しません。以下で任意に確認できます。",
+      "notRecorded": "未記録",
+      "unknownAmount": "金額が不明",
+      "unknownCurrency": "通貨が不明"
     }
   }
 }

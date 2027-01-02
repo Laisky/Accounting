@@ -18,8 +18,6 @@ func TestExplicitCrossCurrencyTransferPreservesNativeLegs(t *testing.T) {
 	require.Equal(t, "CNY", actual[0].Currency)
 	require.Equal(t, int64(1000), actual[1].AmountCents)
 	require.Equal(t, "USD", actual[1].Currency)
-	require.Equal(t, int64(1000), actual[0].ReportingCents)
-	require.Equal(t, int64(1000), actual[1].ReportingCents)
 }
 
 func TestExplicitTransferRoundTripFrozenAfterRateRefreshAndMetadataEdit(t *testing.T) {
@@ -60,16 +58,14 @@ func TestExplicitTransferRoundTripFrozenAfterRateRefreshAndMetadataEdit(t *testi
 	require.Len(t, list, 1)
 	require.Equal(t, legs, list[0].TransferLegs)
 	check := func() {
-		var amount, reporting int64
+		var amount int64
 		var currency string
-		require.NoError(t, db.SQLDB().QueryRowContext(ctx, `SELECT amount_cents,currency,reporting_cents FROM postings WHERE entry_id=? AND direction='debit'`, created.ID).Scan(&amount, &currency, &reporting))
+		require.NoError(t, db.SQLDB().QueryRowContext(ctx, `SELECT amount_cents,currency FROM postings WHERE entry_id=? AND direction='debit'`, created.ID).Scan(&amount, &currency))
 		require.Equal(t, int64(1000), amount)
 		require.Equal(t, "USD", currency)
-		require.Equal(t, int64(1000), reporting)
-		require.NoError(t, db.SQLDB().QueryRowContext(ctx, `SELECT amount_cents,currency,reporting_cents FROM postings WHERE entry_id=? AND direction='credit'`, created.ID).Scan(&amount, &currency, &reporting))
+		require.NoError(t, db.SQLDB().QueryRowContext(ctx, `SELECT amount_cents,currency FROM postings WHERE entry_id=? AND direction='credit'`, created.ID).Scan(&amount, &currency))
 		require.Equal(t, int64(7200), amount)
 		require.Equal(t, "CNY", currency)
-		require.Equal(t, int64(1000), reporting)
 	}
 	check()
 	require.NoError(t, repo.ReplaceExchangeRates(ctx, []ExchangeRate{{Currency: "USD", UnitsPerUSD: "1", Source: "test", UpdatedAt: now}, {Currency: "CNY", UnitsPerUSD: "4", Source: "test", UpdatedAt: now}}))
@@ -104,6 +100,13 @@ func TestExplicitTransferRoundTripFrozenAfterRateRefreshAndMetadataEdit(t *testi
 	var count int
 	require.NoError(t, db.SQLDB().QueryRowContext(ctx, `SELECT COUNT(*) FROM entry_transfer_legs WHERE entry_id=?`, created.ID).Scan(&count))
 	require.Zero(t, count)
+	request.TransferLegs.ReportingAmountCents = nil
+	request.TransferLegs.ValuationStatus = ValuationUnknown
+	native, err := service.CreateEntry(ctx, request)
+	require.NoError(t, err)
+	require.Nil(t, native.TransferLegs.ReportingAmountCents)
+	require.Equal(t, int64(7200), native.TransferLegs.SourceAmountCents)
+	require.Equal(t, int64(1000), native.TransferLegs.DestinationAmountCents)
 }
 
 // Regression: SQLite has exactly one connection; reading shares while account rows

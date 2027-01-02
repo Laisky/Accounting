@@ -213,7 +213,13 @@
 .accountCurrenciesEdit {
   grid-column: 2 / -1;
   justify-self: end;
+  width: fit-content;
+  max-width: 100%;
   min-height: var(--tap-target);
+  padding-inline: var(--space-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
   color: var(--accent);
   background: transparent;
   text-align: end;
@@ -257,7 +263,7 @@
   width: 100%;
 }
 
-.accountCurrencyAdd select {
+.accountCurrencyAdd button.searchSelect {
   flex: 1 1 120px;
   width: auto;
 }
@@ -276,5 +282,106 @@
 @container appMain (min-width: 760px) {
   .accountSettingsPane {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.ledgerManagementList {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  overflow-wrap: anywhere;
+}
+
+.bookMemberHeader + .bookMemberHint {
+  overflow-wrap: anywhere;
+}
+
+/* A ledger has one header and one active content panel at every viewport. */
+.accountSettingsPane.ledgerWorkspace {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.ledgerWorkspaceHeader {
+  display: grid;
+  gap: var(--space-3);
+  min-width: 0;
+  padding: var(--space-4) var(--space-4) 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface-raised);
+  overflow-wrap: anywhere;
+}
+
+.ledgerWorkspaceHeader .accountFormTitle {
+  font-size: var(--font-size-lg);
+}
+
+.ledgerWorkspaceTabs {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0;
+  border-bottom: 0;
+  min-width: 0;
+}
+
+.ledgerWorkspaceTabs a {
+  justify-content: center;
+  text-align: center;
+  padding-inline: var(--space-1);
+  overflow-wrap: anywhere;
+}
+
+.ledgerWorkspaceTabs a:focus-visible {
+  outline-offset: -2px;
+}
+
+.bookMembers > .bookMemberHint {
+  padding: var(--space-2) var(--space-4) var(--space-3);
+}
+
+.bookMembers .bookMemberActions {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-2);
+  align-items: end;
+  padding-bottom: var(--space-3);
+}
+
+.bookMembers .bookMemberActions > label {
+  grid-column: 1 / -1;
+}
+
+.bookMembers .bookMemberActions > button {
+  grid-column: auto;
+  align-self: stretch;
+  padding-inline: var(--space-2);
+}
+
+.bookMembers .bookMemberActions > button:last-child {
+  border: 1px solid var(--border-strong);
+  color: var(--ink);
+  background: var(--surface-raised);
+}
+
+.bookMemberInvite > label:first-of-type {
+  grid-column: 1 / -1;
+}
+
+.bookMembers .bookMemberInvite > label:last-of-type {
+  grid-column: auto;
+}
+
+@container appMain (min-width: 760px) {
+  .bookMembers .bookMemberActions {
+    grid-template-columns: minmax(0, 1fr) auto auto;
+  }
+
+  .bookMembers .bookMemberActions > label {
+    grid-column: auto;
+  }
+}
+
+@media (max-width: 420px) {
+  .bookMembers .bookMemberInvite {
+    grid-template-columns: minmax(0, 1fr);
   }
 }

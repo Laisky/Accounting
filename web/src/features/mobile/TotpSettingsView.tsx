@@ -2,8 +2,8 @@ import { Check, Copy, ShieldCheck } from 'lucide-react';
 import { useQueryClient } from '@tanstack/react-query';
 import { type FormEvent, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Notification } from '@/components/ui/Notification';
-import { useTransientNotice } from '@/hooks/useTransientNotice';
+import { normalizeImeNumber, useImeInput } from '@/hooks/useImeInput';
+import { useNotice } from '@/contexts/NoticeContext';
 import { totpStatusQueryKey, useTotpStatusQuery } from '@/hooks/useTotp';
 import { confirmTotp, disableTotp, setupTotp, type TotpStatus } from '@/lib/api/auth';
 import { copyToClipboard } from '@/lib/clipboard';
@@ -21,8 +21,10 @@ export function TotpSettingsView({ featureEnabled }: TotpSettingsViewProps) {
   const enabled = statusQuery.data?.enabled ?? false;
   const [setupURI, setSetupURI] = useState('');
   const [setupCode, setSetupCode] = useState('');
+  const setupCodeInput = useImeInput(setupCode, (raw) => setSetupCode(normalizeImeNumber(raw)));
   const [disableCode, setDisableCode] = useState('');
-  const { value: status, show: setStatus, dismiss: clearStatus } = useTransientNotice('');
+  const disableCodeInput = useImeInput(disableCode, (raw) => setDisableCode(normalizeImeNumber(raw)));
+  const { notifyStatus: setStatus } = useNotice();
   const [error, setError] = useState('');
   const [isBusy, setIsBusy] = useState(false);
   const [keyCopied, setKeyCopied] = useState(false);
@@ -42,7 +44,6 @@ export function TotpSettingsView({ featureEnabled }: TotpSettingsViewProps) {
   async function handleStartSetup() {
     setIsBusy(true);
     setError('');
-    clearStatus();
     try {
       const setup = await setupTotp();
       setSetupURI(setup.otpauth);
@@ -60,7 +61,6 @@ export function TotpSettingsView({ featureEnabled }: TotpSettingsViewProps) {
     event.preventDefault();
     setIsBusy(true);
     setError('');
-    clearStatus();
     try {
       const nextStatus = await confirmTotp(setupCode);
       queryClient.setQueryData<TotpStatus>(totpStatusQueryKey, nextStatus);
@@ -79,7 +79,6 @@ export function TotpSettingsView({ featureEnabled }: TotpSettingsViewProps) {
     event.preventDefault();
     setIsBusy(true);
     setError('');
-    clearStatus();
     try {
       const nextStatus = await disableTotp(disableCode);
       queryClient.setQueryData<TotpStatus>(totpStatusQueryKey, nextStatus);
@@ -134,14 +133,7 @@ export function TotpSettingsView({ featureEnabled }: TotpSettingsViewProps) {
               </div>
               <label className="mobileField">
                 <span>{t('mobile.me.totpCode')}</span>
-                <input
-                  type="text"
-                  value={setupCode}
-                  inputMode="numeric"
-                  autoComplete="one-time-code"
-                  required
-                  onChange={(event) => setSetupCode(event.target.value)}
-                />
+                <input type="text" {...setupCodeInput} inputMode="numeric" autoComplete="one-time-code" required />
               </label>
               <button className="mobilePrimaryButton" type="submit" disabled={isBusy || !setupCode.trim()}>
                 {t('mobile.me.confirmTotp')}
@@ -153,14 +145,7 @@ export function TotpSettingsView({ featureEnabled }: TotpSettingsViewProps) {
         <form className="totpForm" onSubmit={handleDisable}>
           <label className="mobileField">
             <span>{t('mobile.me.totpCode')}</span>
-            <input
-              type="text"
-              value={disableCode}
-              inputMode="numeric"
-              autoComplete="one-time-code"
-              required
-              onChange={(event) => setDisableCode(event.target.value)}
-            />
+            <input type="text" {...disableCodeInput} inputMode="numeric" autoComplete="one-time-code" required />
           </label>
           <button className="mobileDangerButton" type="submit" disabled={isBusy || !disableCode.trim()}>
             {t('mobile.me.disableTotp')}
@@ -170,7 +155,6 @@ export function TotpSettingsView({ featureEnabled }: TotpSettingsViewProps) {
 
       {statusQuery.isError ? <p className="mobileInlineError">{t('mobile.error.totpStatusFailed')}</p> : null}
       {error ? <p className="mobileInlineError">{error}</p> : null}
-      {status ? <Notification message={status} className="mobileInlineStatus" onDismiss={clearStatus} /> : null}
     </article>
   );
 }

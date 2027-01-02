@@ -1,7 +1,10 @@
+import { FxDisplayNotice } from '@/components/FxDisplayNotice';
+import { SearchSelect } from '@/components/ui/SearchSelect';
 import { ChevronDown, CreditCard, Globe2, Landmark, Pencil, PiggyBank, TrendingUp } from 'lucide-react';
 import { type FormEvent, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link, useNavigate, useSearchParams } from 'react-router';
+import { normalizeImeNumber, useImeInput } from '@/hooks/useImeInput';
+import { Link, Navigate, useLocation, useNavigate, useSearchParams } from 'react-router';
 import { enabledAccountCurrencies } from '@/lib/accountCurrencies';
 import { useBook } from '@/contexts/BookContext';
 import { useNotice } from '@/contexts/NoticeContext';
@@ -9,7 +12,6 @@ import {
   useAccountGroupsQuery,
   useAccountsQuery,
   useAccountBalancesQuery,
-  useExchangeRatesQuery,
   useCreateAccountGroupMutation,
   useCreateAccountMutation,
   useUpdateAccountGroupMutation,
@@ -19,7 +21,7 @@ import { usePrepareStarterAccount } from '@/hooks/usePrepareStarterAccount';
 import { useAccountEditorRoute } from '@/hooks/useAccountEditorRoute';
 import { withBook } from '@/lib/routeQuery';
 import { type Account, type AccountGroup, type BookListItem } from '@/lib/api/ledger';
-import { buildRateIndex, formatMoney, supportedCurrencies } from '@/lib/money';
+import { formatMoney, supportedCurrencies, type RateIndex } from '@/lib/money';
 import { CreateBookForm, BookMembersView } from './BookManagement';
 import { BookSubjectsView } from './BookSubjectsView';
 import { summarizeAccountBalances, type BalanceSummary, type NativeBalance } from './account-balance-summary';
@@ -55,25 +57,39 @@ export function AccountsView() {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const [params] = useSearchParams();
+  const location = useLocation();
   const section =
-    params.get('section') === 'ledgers' ? 'ledgers' : params.get('section') === 'members' ? 'members' : 'accounts';
-  const { books, selectedBook, selectedBookId, setSelectedBookId, bookCurrency, displayCurrency } = useBook();
+    params.get('section') === 'ledgers'
+      ? 'ledgers'
+      : params.get('section') === 'ledger'
+        ? 'ledger'
+        : params.get('section') === 'members'
+          ? 'members'
+          : params.get('section') === 'subjects'
+            ? 'subjects'
+            : 'accounts';
+  const {
+    books,
+    selectedBook,
+    selectedBookId,
+    setSelectedBookId,
+    bookCurrency,
+    displayCurrency,
+    displayRateIndex: rateIndex,
+    fxSnapshot,
+  } = useBook();
+  const ledgerOnly = params.get('accountScope') === 'ledger' && Boolean(selectedBook);
   const { notifyError, notifyStatus } = useNotice();
   const accountsQuery = useAccountsQuery();
   const balanceQuery = useAccountBalancesQuery();
-  const ratesQuery = useExchangeRatesQuery();
   const groupsQuery = useAccountGroupsQuery();
   const rawGroups = groupsQuery.data;
-  const rateIndex = useMemo(
-    () => buildRateIndex((ratesQuery.data ?? []).filter((rate) => rate.source !== 'bootstrap')),
-    [ratesQuery.data],
-  );
   const accounts = useMemo(() => {
     const balances = new Map(
       balanceQuery.data?.map((balance) => [accountBalanceKey(balance.accountId, balance.currency), balance]),
     );
     return (accountsQuery.data ?? [])
-      .filter((account) => !selectedBook || account.sharedBookIds?.includes(selectedBook.id))
+      .filter((account) => !ledgerOnly || !selectedBook || account.sharedBookIds?.includes(selectedBook.id))
       .map((account) => {
         const placeholder = rawGroups?.some(
           (group) => group.id === account.groupId && group.name === 'Wacai unresolved accounts',
@@ -101,7 +117,7 @@ export function AccountsView() {
           }),
         };
       });
-  }, [accountsQuery.data, selectedBook, balanceQuery.data, rawGroups, t]);
+  }, [accountsQuery.data, selectedBook, ledgerOnly, balanceQuery.data, rawGroups, t]);
   const groups = rawGroups ?? [];
   const createBook = useCreateBookMutation();
   const createGroup = useCreateAccountGroupMutation();
@@ -131,7 +147,12 @@ export function AccountsView() {
 
   // onOpenAccount navigates to an account's transaction detail route.
   function onOpenAccount(accountId: string) {
-    navigate(withBook(`/accounts/${encodeURIComponent(accountId)}/transactions`, selectedBookId));
+    const account = accounts.find((item) => item.id === accountId);
+    const book =
+      selectedBook && account?.sharedBookIds?.includes(selectedBook.id)
+        ? selectedBook
+        : books.find((item) => account?.sharedBookIds?.includes(item.id));
+    navigate(withBook(`/accounts/${encodeURIComponent(accountId)}/transactions`, book?.id));
   }
 
   // onPrepareAccount bootstraps a starter book, group, and cash account for an empty ledger.
@@ -142,9 +163,7 @@ export function AccountsView() {
   // onCreateAccount creates the account, seeding a book and group when the ledger is empty.
   async function onCreateAccount(input: AccountCreateInput) {
     try {
-      const book =
-        selectedBook ??
-        (await createBook.mutateAsync({ name: 'Household', reportingCurrency: displayCurrency || input.currency }));
+      const book = selectedBook;
       const group = groups[0] ?? (await createGroup.mutateAsync('Everyday'));
       await createAccountMutation.mutateAsync({
         groupId: group.id,
@@ -152,10 +171,10 @@ export function AccountsView() {
         type: input.type,
         currency: input.currency,
         currencies: input.currencies,
-        sharedBookIds: [book.id],
+        sharedBookIds: book && book.role !== 'viewer' ? [book.id] : [],
         openingBalanceCents: input.openingBalanceCents,
       });
-      setSelectedBookId(book.id);
+      if (book) setSelectedBookId(book.id);
       notifyStatus(t('mobile.status.accountCreated'));
     } catch (error) {
       notifyError(t('mobile.error.accountCreateFailed'));
@@ -222,9 +241,10 @@ export function AccountsView() {
   const balanceLoading = accountsQuery.isLoading || balanceQuery.isLoading;
   const balanceError = accountsQuery.isError || balanceQuery.isError;
   const balancesReady = !balanceLoading && !balanceError;
+  const openingBalanceInput = useImeInput(openingBalance, (raw) => setOpeningBalance(normalizeImeNumber(raw)));
   const normalizedName = accountName.trim();
-  const canWrite = selectedBook?.role !== 'viewer';
-  const canCreateAccount = Boolean(normalizedName) && !isBusy && canWrite;
+  const canPrepare = selectedBook?.role !== 'viewer';
+  const canCreateAccount = Boolean(normalizedName) && !isBusy;
 
   // handleCreateSubmit receives a form event, creates an account, and resets local fields after success.
   async function handleCreateSubmit(event: FormEvent<HTMLFormElement>) {
@@ -264,14 +284,16 @@ export function AccountsView() {
     });
   }
 
+  if (section === 'members' && location.hash === '#book-subjects')
+    return <Navigate replace to={withBook('/accounts?section=subjects', params.get('book') ?? selectedBookId)} />;
   return (
     <section className="tabPanel accountPanel" aria-label={t('mobile.nav.accounts')}>
       <nav className="accountSubnav" aria-label={t('mobile.accounts.sectionNavigation')}>
-        {(['accounts', 'ledgers', 'members'] as const).map((item) => (
+        {(['accounts', 'ledgers'] as const).map((item) => (
           <Link
             key={item}
             to={withBook(item === 'accounts' ? '/accounts' : '/accounts?section=' + item, selectedBookId)}
-            aria-current={section === item ? 'page' : undefined}
+            aria-current={section === item || (item === 'ledgers' && section !== 'accounts') ? 'page' : undefined}
           >
             {t('mobile.accounts.tabs.' + item)}
           </Link>
@@ -312,7 +334,18 @@ export function AccountsView() {
               <small className="accountBalanceNote">{t('mobile.accounts.balanceNativeOnly')}</small>
             ) : balancesReady &&
               net.native.some((amount) => amount.currency !== displayCurrencyCode && amount.cents !== 0) ? (
-              <small className="accountBalanceNote">{t('mobile.accounts.balanceEstimated')}</small>
+              <>
+                <small className="accountBalanceNote">{t('mobile.accounts.balanceEstimated')}</small>
+                <FxDisplayNotice
+                  sourceCurrency={
+                    net.native.find((amount) => amount.currency !== displayCurrencyCode && amount.cents !== 0)
+                      ?.currency ?? displayCurrencyCode
+                  }
+                  targetCurrency={displayCurrencyCode}
+                  snapshot={fxSnapshot}
+                  available={net.converted !== undefined}
+                />
+              </>
             ) : null}
             <footer>
               <span>
@@ -328,13 +361,26 @@ export function AccountsView() {
             </footer>
           </section>
           <div className="accountSectionList">
+            <nav className="accountSubnav" aria-label={t('mobile.accounts.accountScope')}>
+              <Link to={withBook('/accounts', selectedBookId)} aria-current={!ledgerOnly ? 'page' : undefined}>
+                {t('mobile.accounts.myAccounts')}
+              </Link>
+              {selectedBook ? (
+                <Link
+                  to={withBook('/accounts?accountScope=ledger', selectedBook.id)}
+                  aria-current={ledgerOnly ? 'page' : undefined}
+                >
+                  {t('mobile.accounts.currentLedgerAccounts')}
+                </Link>
+              ) : null}
+            </nav>
             <div className="accountListHeader">
-              <h2>{t('mobile.accounts.heading')}</h2>
+              <h2>{t(ledgerOnly ? 'mobile.accounts.heading' : 'mobile.accounts.myAccounts')}</h2>
               <button
                 className="mobilePrimaryButton accountPrepareButton"
                 data-empty={accounts.length === 0}
                 type="button"
-                disabled={isBusy || !canWrite}
+                disabled={isBusy || !canPrepare}
                 onClick={onPrepareAccount}
               >
                 {t('mobile.accounts.prepareAccount')}
@@ -348,7 +394,7 @@ export function AccountsView() {
                   balanceLoading={balanceLoading}
                   balanceError={balanceError}
                   onOpenAccount={onOpenAccount}
-                  onEditAccount={canWrite ? (account) => openEditor(account.id) : undefined}
+                  onEditAccount={(account) => openEditor(account.id)}
                   onToggle={handleToggleSection}
                   section={section}
                 />
@@ -373,24 +419,32 @@ export function AccountsView() {
               </label>
               <label>
                 <span>{t('mobile.accounts.type')}</span>
-                <select value={accountType} onChange={(event) => setAccountType(event.target.value)}>
+                <SearchSelect
+                  aria-label={t('mobile.accounts.type')}
+                  value={accountType}
+                  onChange={(event) => setAccountType(event.target.value)}
+                >
                   <option value="cash">{t('mobile.accounts.types.cash')}</option>
                   <option value="credit_card">{t('mobile.accounts.types.creditCard')}</option>
                   <option value="savings">{t('mobile.accounts.types.savings')}</option>
                   <option value="loan">{t('mobile.accounts.types.loan')}</option>
                   <option value="payment_platform">{t('mobile.accounts.types.paymentPlatform')}</option>
                   <option value="investment">{t('mobile.accounts.types.investment')}</option>
-                </select>
+                </SearchSelect>
               </label>
               <label>
                 <span>{t('mobile.accounts.currency')}</span>
-                <select value={accountCurrency} onChange={(event) => setAccountCurrency(event.target.value)}>
+                <SearchSelect
+                  aria-label={t('mobile.accounts.currency')}
+                  value={accountCurrency}
+                  onChange={(event) => setAccountCurrency(event.target.value)}
+                >
                   {supportedCurrencies.map((currency) => (
                     <option key={currency} value={currency}>
                       {currency}
                     </option>
                   ))}
-                </select>
+                </SearchSelect>
               </label>
               <CurrencyChoices
                 defaultCurrency={accountCurrency}
@@ -404,8 +458,7 @@ export function AccountsView() {
                 <input
                   aria-label={t('mobile.accounts.openingBalance')}
                   inputMode="decimal"
-                  value={openingBalance}
-                  onChange={(event) => setOpeningBalance(event.target.value)}
+                  {...openingBalanceInput}
                   placeholder="0.00"
                 />
               </label>
@@ -420,30 +473,59 @@ export function AccountsView() {
               onUpdateAccountGroupName={onUpdateAccountGroupName}
             />
           </div>
-          {canWrite && editing ? (
-            <AccountSettingsSheet key={editing.id} account={editing} onClose={closeEditor} />
-          ) : null}
+          {editing ? <AccountSettingsSheet key={editing.id} account={editing} onClose={closeEditor} /> : null}
         </>
       ) : section === 'ledgers' ? (
         <div className="accountSettingsPane">
-          <BookSettingsView
-            key={selectedBook?.id ?? 'empty-book-settings'}
-            books={books}
-            currencyCode={bookCurrencyCode}
-            isBusy={isBusy}
-            onUpdateBookCurrency={onUpdateBookCurrency}
-            onUpdateBookName={onUpdateBookName}
-            selectedBook={selectedBook}
-            selectedBookId={selectedBookId}
-            setSelectedBookId={setSelectedBookId}
-          />
-
+          <article className="accountControls ledgerManagementList">
+            <h2 className="accountFormTitle">{t('mobile.accounts.tabs.ledgers')}</h2>
+            {books.map((book) => (
+              <Link className="entityLink" key={book.id} to={withBook('/accounts?section=ledger', book.id)}>
+                {book.name} · {book.reportingCurrency}
+              </Link>
+            ))}
+            {!books.length ? <p>{t('mobile.accounts.noBook')}</p> : null}
+          </article>
           <CreateBookForm defaultCurrency={displayCurrencyCode} isBusy={isBusy} createBook={createBook} />
         </div>
+      ) : !selectedBook ? (
+        <p>{t('mobile.accounts.noBook')}</p>
       ) : (
-        <div className="accountSettingsPane">
-          <BookMembersView key={selectedBook?.id ?? 'no-book'} book={selectedBook} />
-          <BookSubjectsView key={'subjects:' + (selectedBook?.id ?? 'none')} book={selectedBook} />
+        <div className="accountSettingsPane ledgerWorkspace">
+          <header className="ledgerWorkspaceHeader">
+            <Link className="entityLink" to={withBook('/accounts?section=ledgers', selectedBook.id)}>
+              {t('mobile.accounts.backToLedgers')}
+            </Link>
+            <h2 className="accountFormTitle">{selectedBook.name}</h2>
+            <nav className="accountSubnav ledgerWorkspaceTabs" aria-label={t('mobile.accounts.ledgerNavigation')}>
+              {(['ledger', 'members', 'subjects'] as const).map((item) => (
+                <Link
+                  key={item}
+                  to={withBook('/accounts?section=' + item, selectedBook.id)}
+                  aria-current={section === item ? 'page' : undefined}
+                >
+                  {t(item === 'ledger' ? 'mobile.accounts.bookSettings' : 'mobile.accounts.tabs.' + item)}
+                </Link>
+              ))}
+            </nav>
+          </header>
+          {section === 'ledger' ? (
+            <BookSettingsView
+              key={selectedBook?.id ?? 'empty-book-settings'}
+              books={[selectedBook]}
+              currencyCode={bookCurrencyCode}
+              isBusy={isBusy}
+              onUpdateBookCurrency={onUpdateBookCurrency}
+              onUpdateBookName={onUpdateBookName}
+              selectedBook={selectedBook}
+              selectedBookId={selectedBookId}
+              setSelectedBookId={setSelectedBookId}
+            />
+          ) : section === 'members' ? (
+            <BookMembersView key={selectedBook?.id ?? 'no-book'} book={selectedBook} />
+          ) : (
+            <BookSubjectsView key={'subjects:' + (selectedBook?.id ?? 'none')} book={selectedBook} />
+          )}
         </div>
       )}
     </section>
@@ -543,7 +625,8 @@ function BookSettingsView({
       <h2 className="accountFormTitle">{t('mobile.accounts.bookSettings')}</h2>
       <label>
         <span>{t('mobile.accounts.book')}</span>
-        <select
+        <SearchSelect
+          aria-label={t('mobile.accounts.book')}
           value={selectedBookId}
           onChange={(event) => setSelectedBookId(event.target.value)}
           disabled={!books.length}
@@ -557,11 +640,12 @@ function BookSettingsView({
           ) : (
             <option>{t('mobile.accounts.noBook')}</option>
           )}
-        </select>
+        </SearchSelect>
       </label>
       <label>
         <span>{t('mobile.accounts.baseCurrency')}</span>
-        <select
+        <SearchSelect
+          aria-label={t('mobile.accounts.baseCurrency')}
           value={currencyCode}
           onChange={(event) => onUpdateBookCurrency(event.target.value)}
           disabled={!canManage || isBusy}
@@ -571,7 +655,7 @@ function BookSettingsView({
               {currency}
             </option>
           ))}
-        </select>
+        </SearchSelect>
       </label>
       <label className="bookNameField">
         <span>{t('mobile.accounts.bookName')}</span>
@@ -626,6 +710,9 @@ function AccountSectionView({
           type="button"
           aria-controls={rowListId}
           aria-expanded={section.expanded}
+          data-action-hint={t(section.expanded ? 'common.actionHints.collapse' : 'common.actionHints.expand', {
+            name: section.label,
+          })}
           onClick={() => onToggle(section.id)}
         >
           <span>
@@ -719,7 +806,7 @@ function buildAccountSections(
   expandedSectionIds: ReadonlySet<string>,
   t: (key: string) => string,
   displayCurrencyCode: string,
-  rates: Map<string, number>,
+  rates: RateIndex,
 ): AccountSection[] {
   // Exactly one group per account. Explicit placeholders are not actual cash
   // accounts, and fallback classification keeps every physical account visible.
@@ -815,7 +902,7 @@ function buildSection(
   accounts: BalancedAccount[],
   expanded: boolean,
   displayCurrencyCode: string,
-  rates: Map<string, number>,
+  rates: RateIndex,
 ): AccountSection {
   return {
     id,

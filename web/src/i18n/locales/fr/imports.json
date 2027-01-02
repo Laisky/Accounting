@@ -29,7 +29,8 @@
       "none": "No book",
       "placeholder": "Book name",
       "select": "Import into",
-      "title": "Destination book"
+      "title": "Destination book",
+      "choose": "Choisir un registre"
     },
     "detected": {
       "accounts": "Comptes",
@@ -62,10 +63,11 @@
       "accounts": "{{value}} comptes",
       "categories": "{{value}} catégories",
       "errors": "Erreurs",
-      "warnings": "Avertissements",
+      "warnings": "Notes sur les données sources",
       "sampled": "Aperçu : {{shown}} lignes sur {{total}} enregistrées. L’importation traite toutes les lignes enregistrées.",
       "previousRows": "Lignes précédentes",
-      "nextRows": "Lignes suivantes"
+      "nextRows": "Lignes suivantes",
+      "warningExplanation": "Les notes décrivent l’export original et ne bloquent pas à elles seules l’import. Les décisions requises ci-dessus déterminent si l’import peut continuer."
     },
     "readyForMapping": "Prêt pour le mappage",
     "recentActivity": "Activité récente",
@@ -87,7 +89,10 @@
       "applying": "Importation des opérations…",
       "stage": "Téléverser",
       "staged": "Fichier téléversé.",
-      "staging": "Téléversement du fichier…"
+      "staging": "Téléversement du fichier…",
+      "applyReady": "Importer {{count}} transactions prêtes",
+      "partialExplanation": "Laisser {{count}} virements en attente. Rechargez le même fichier plus tard pour reprendre sans doublons.",
+      "partialApplied": "{{imported}} transactions importées ; {{pending}} en attente."
     },
     "totalEvents": "{{value}} événements au total",
     "unmappedRow": "Ligne non mappée",
@@ -98,17 +103,17 @@
       "saved_account_unavailable": "Le compte précédent est indisponible ; sélectionnez de nouveau.",
       "monetaryReview": "{{count}} transactions nécessitent une vérification des montants avant import (lignes {{rows}}) : montants non positifs, invalides ou virements à montants différents. La source originale est conservée.",
       "title": "Vérification des comptes",
-      "explanation": "Confirmez les comptes manquants ou ambigus avant l’importation. Un compte provisoire ne représente pas un vrai compte.",
+      "explanation": "Seuls les groupes requis bloquent l’import. Choisissez un compte pour le groupe, ou examinez et attribuez les transactions individuellement.",
       "source": "Source",
       "destination": "Destination",
       "blank": "Vide dans la source",
       "choose": "Choisir un compte",
-      "placeholder": "Utiliser un compte provisoire explicite",
+      "placeholder": "Laisser le compte non attribué (compte non réel)",
       "create": "Créer le compte nommé",
       "missing_account": "Compte source non indiqué",
       "ambiguous_account": "Comptes multiples ou hors du registre",
       "transfer_requires_review": "Virement à vérifier",
-      "rowOverrides": "Exceptions par ligne",
+      "rowOverrides": "Examiner et choisir chaque transaction ({{count}})",
       "rows": "Lignes source",
       "rowNumber": "Numéro de ligne",
       "rowAccount": "Compte de ligne",
@@ -120,18 +125,39 @@
       "reviewDetails": "Voir les motifs",
       "invalid_amount": "Montant invalide ou non positif",
       "distinct_transfer_legs": "Montants natifs distincts",
-      "legacy_identity_conflict": "Conflit avec une identité ancienne : réconciliez l’historique"
+      "legacy_identity_conflict": "Conflit avec une identité ancienne : réconciliez l’historique",
+      "outgoing": "Compte sortant/source",
+      "incoming": "Compte entrant/destination",
+      "transactionCount": "Transactions : {{count}}",
+      "missingSource": "L’export original ne contient pas le compte sortant.",
+      "missingDestination": "L’export original ne contient pas le compte entrant.",
+      "bulkChoice": "Choisir le compte de ces {{count}} transactions",
+      "applyBulk": "Appliquer aux {{count}} transactions",
+      "bulkApplied": "Choix de groupe enregistré ; les choix individuels priment.",
+      "individualExplanation": "Consultez les transactions et attribuez seulement celles que vous reconnaissez. Le choix individuel prime.",
+      "resolved": "Aucune décision bloquante dans ce groupe. Vous pouvez le vérifier.",
+      "unassignedExplanation": "Laissez non attribué uniquement si le compte réel est inconnu. La transaction reste dans l’historique. Revenus et dépenses figurent toujours dans les rapports ; les transferts ne sont ni revenus ni dépenses. Le montant d’origine contribue aux soldes via un compte non physique distinct, et non un solde bancaire vérifié.",
+      "previous": "Précédent",
+      "next": "Suivant",
+      "page": "Page {{page}} sur {{total}}",
+      "rowNeedsAction": "Choix de compte requis",
+      "rowResolved": "Compte résolu ; modification facultative",
+      "bulkChoiceOne": "Choisir le compte de cette transaction",
+      "applyBulkOne": "Appliquer à cette transaction"
     },
     "transferReview": {
       "title": "Vérifier les virements",
-      "explanation": "Confirmez la devise d’arrivée réelle. La valeur historique convertie et les frais sont facultatifs s’ils sont connus.",
+      "explanation": "Sélectionnez la devise reçue.",
       "row": "Ligne {{row}}",
-      "destinationCurrency": "Devise de destination",
+      "destinationCurrency": "Devise reçue",
       "reportingAmount": "Montant historique ({{currency}})",
       "noFee": "Je confirme l'absence de frais ou d'ajustement séparé",
       "feeRequired": "Les montants inégaux dans la même devise nécessitent un ajustement explicite.",
       "confirm": "Confirmer",
-      "confirmed": "Confirmé"
+      "confirmed": "Confirmé",
+      "chooseCurrency": "Choisir une devise",
+      "unknownCurrency": "Devise reçue inconnue",
+      "suggestedCurrency": "Suggestion : {{currency}}. Seule devise connue de ce compte."
     },
     "checklist": {
       "title": "Résumé de l’importation",
@@ -145,7 +171,10 @@
       "fileErrors": "{{count}} erreurs à corriger dans le fichier",
       "checkFailed": "Impossible de vérifier les comptes. Réessayez.",
       "retry": "Réessayer",
-      "back": "Revenir à l’importation"
+      "back": "Revenir à l’importation",
+      "actionRequired": "Action requise avant l’import ({{count}})",
+      "fullImportRequired": "Action nécessaire pour tout importer ({{count}})",
+      "partialBlocked": "Résolvez les problèmes restants ou importez les transactions prêtes."
     },
     "subjectMapping": {
       "title": "Sujets comptables",
@@ -167,7 +196,7 @@
       "fileDetails": "Aperçu et détails du fichier",
       "sourceIssues": "Transactions à corriger à la source",
       "sourceExplanation": "Ces transactions ne peuvent pas être importées en l’état. Vérifiez les données d’origine et téléversez un fichier corrigé. Aucun montant ni aucune transaction n’a été modifié.",
-      "reviewedAccounts": "Groupes de comptes vérifiés ({{count}})",
+      "reviewedAccounts": "Vérification facultative ({{count}} groupes)",
       "reviewedTransfers": "Virements vérifiés ({{count}})",
       "outgoing": "Sortie",
       "incoming": "Entrée",
@@ -215,7 +244,12 @@
       "completedTitle": "Importation terminée",
       "newTransactions": "Nouvelles",
       "alreadyImported": "Déjà importées. Aucun nouvel enregistrement.",
-      "empty": "Ce fichier ne contient aucune transaction."
+      "empty": "Ce fichier ne contient aucune transaction.",
+      "automaticUnassigned": "Côtés de compte non attribués",
+      "automaticUnassignedExplanation": "Les comptes non indiqués avec des montants sources suffisants sont conservés dans des soldes non physiques distincts. Aucun compte réel n’est deviné. Vous pouvez vérifier ces attributions ci-dessous.",
+      "notRecorded": "Non renseigné",
+      "unknownAmount": "Montant inconnu",
+      "unknownCurrency": "Devise inconnue"
     }
   }
 }

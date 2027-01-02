@@ -49,7 +49,7 @@ describe('App', () => {
     const mappings = screen.getByLabelText('Bookkeeping subjects');
     expect(mappings).toHaveTextContent('Self');
     expect(mappings).not.toHaveTextContent('Roommate');
-    expect(within(mappings).getByLabelText('Subject for Self')).toHaveValue('');
+    expect(within(mappings).getByLabelText('Subject for Self')).toHaveAttribute('data-value', '');
     await waitFor(() => expect(screen.getByRole('button', { name: /^Import$/ })).toBeEnabled());
     fireEvent.click(screen.getByRole('button', { name: /^Import$/ }));
 
@@ -152,12 +152,14 @@ describe('App', () => {
     expect(await screen.findByRole('heading', { name: 'Category expense' })).toBeInTheDocument();
     expect((await screen.findAllByText('Dining')).length).toBeGreaterThan(0);
     const params = new URLSearchParams({
-      occurred_from: '2026-07-01T00:00:00.000Z',
-      occurred_before: '2026-08-01T00:00:00.000Z',
+      from: '2026-07-01T00:00:00.000Z',
+      before: '2026-08-01T00:00:00.000Z',
+      currency: 'USD',
+      dimension: 'category',
+      subject: '',
       page: '1',
-      page_size: '100',
     });
-    expect(fetch).toHaveBeenCalledWith('/api/v1/books/book-1/entries?' + params.toString(), {
+    expect(fetch).toHaveBeenCalledWith('/api/v1/books/book-1/report?' + params.toString(), {
       signal: expect.any(AbortSignal),
     });
   });
@@ -371,6 +373,7 @@ describe('App', () => {
                 emailVerified: true,
                 totpEnabled: false,
                 baseCurrency: 'USD',
+                preferredDisplayCurrencies: ['CNY', 'USD', 'CAD'],
                 createdAt: '2026-07-01T00:00:00Z',
                 updatedAt: '2026-07-01T00:00:00Z',
               },

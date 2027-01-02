@@ -3,8 +3,10 @@ package ledger
 import (
 	"context"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/Laisky/errors/v2"
 )
@@ -28,6 +30,8 @@ type Store interface {
 	ResolveImportSubject(ctx context.Context, source, sourceKey, subjectID string, candidate BookSubject) (BookSubject, error)
 	Entry(ctx context.Context, bookID string, entryID string) (Entry, error)
 	Entries(ctx context.Context, bookID string) ([]Entry, error)
+	EntriesByIDs(ctx context.Context, bookID string, ids []string) ([]Entry, error)
+	VisitSummaryAmounts(ctx context.Context, bookID string, start, end time.Time, visit func(summaryAmount) error) error
 	EntriesPage(ctx context.Context, request ListEntriesRequest) (EntryList, error)
 	EntriesBefore(ctx context.Context, bookID string, before *EntryFeedPosition, limit int) ([]Entry, error)
 	CreateEntry(ctx context.Context, entry Entry) (Entry, error)
@@ -48,6 +52,7 @@ type Store interface {
 	UpdateAccountGroup(ctx context.Context, group AccountGroup) (AccountGroup, error)
 	Accounts(ctx context.Context) ([]Account, error)
 	AccountBalances(ctx context.Context, userID string) ([]AccountBalance, error)
+	AccountHistory(ctx context.Context, request AccountHistoryRequest, account Account) (AccountHistory, error)
 	PatchAccountSettings(ctx context.Context, request AccountSettingsRequest) error
 	EnableAccountCurrencies(ctx context.Context, userID, accountID string, currencies []string) error
 	CategoryAccountUsage(ctx context.Context, userID, bookID, categoryID string) ([]AccountUsage, error)
@@ -417,38 +422,117 @@ func (s *MemoryStore) Entries(_ context.Context, bookID string) ([]Entry, error)
 	return entries, nil
 }
 
+// entrySnapshot copies entry values under the lock, avoiding deep-cloning tags and
+// transfer legs for the entire ledger. Writes replace entries rather than mutate
+// their referenced values; callers clone the bounded returned page.
+func (s *MemoryStore) entrySnapshot(bookID string) []Entry {
+	s.mu.RLock()
+	entries := make([]Entry, 0)
+	for _, e := range s.entries {
+		if e.BookID == bookID {
+			entries = append(entries, e)
+		}
+	}
+	s.mu.RUnlock()
+	slices.SortFunc(entries, func(a, b Entry) int {
+		if cmp := a.OccurredAt.Compare(b.OccurredAt); cmp != 0 {
+			return cmp
+		}
+		return strings.Compare(a.ID, b.ID)
+	})
+	return entries
+}
+
 // EntriesPage returns one chronologically ordered page restricted to the requested half-open period.
 func (s *MemoryStore) EntriesPage(ctx context.Context, request ListEntriesRequest) (EntryList, error) {
-	entries, err := s.Entries(ctx, request.BookID)
-	if err != nil {
-		return EntryList{}, err
-	}
+	entries := s.entrySnapshot(request.BookID)
 	entries = slices.DeleteFunc(entries, func(entry Entry) bool {
 		return (!request.OccurredFrom.IsZero() && entry.OccurredAt.Before(request.OccurredFrom)) ||
 			(!request.OccurredBefore.IsZero() && !entry.OccurredAt.Before(request.OccurredBefore))
 	})
+	if request.AccountID != "" {
+		entries = slices.DeleteFunc(entries, func(e Entry) bool {
+			return e.AccountID != request.AccountID && e.DestinationAccountID != request.AccountID
+		})
+	}
+	categoryIDs := map[string]bool{request.CategoryID: true}
+	if request.CategoryID != "" {
+		categories, err := s.Categories(ctx, request.BookID)
+		if err != nil {
+			return EntryList{}, err
+		}
+		for _, c := range categories {
+			if c.ParentID == request.CategoryID {
+				categoryIDs[c.ID] = true
+			}
+		}
+	}
+	entries = slices.DeleteFunc(entries, func(e Entry) bool {
+		return (request.CategoryID != "" && !categoryIDs[e.CategoryID]) ||
+			(request.SubjectID != "" && e.SubjectID != request.SubjectID) ||
+			(request.Merchant != "" && e.Merchant != request.Merchant) ||
+			(request.Tag != "" && !slices.Contains(e.Tags, request.Tag))
+	})
+	if request.Query != "" {
+		accounts, err := s.Accounts(ctx)
+		if err != nil {
+			return EntryList{}, err
+		}
+		categories, err := s.Categories(ctx, request.BookID)
+		if err != nil {
+			return EntryList{}, err
+		}
+		subjects, err := s.BookSubjects(ctx, request.BookID)
+		if err != nil {
+			return EntryList{}, err
+		}
+		names := map[string]string{}
+		cats := map[string]Category{}
+		sub := map[string]string{}
+		for _, a := range accounts {
+			if a.UserID == request.Actor.UserID {
+				names[a.ID] = a.Name
+			}
+		}
+		for _, c := range categories {
+			cats[c.ID] = c
+		}
+		for _, b := range subjects {
+			sub[b.ID] = b.Name
+		}
+		query := strings.ToLower(request.Query)
+		entries = slices.DeleteFunc(entries, func(e Entry) bool {
+			c := cats[e.CategoryID]
+			fields := []string{e.Note, e.Merchant, string(e.Type), e.TransactionCurrency, strconv.FormatFloat(float64(e.AmountCents)/100, 'f', -1, 64), names[e.AccountID], names[e.DestinationAccountID], c.Name, c.RawSourceName, cats[c.ParentID].Name, sub[e.SubjectID]}
+			fields = append(fields, e.Tags...)
+			if l := e.TransferLegs; l != nil {
+				fields = append(fields, l.SourceCurrency, l.DestinationCurrency, strconv.FormatFloat(float64(l.SourceAmountCents)/100, 'f', -1, 64), strconv.FormatFloat(float64(l.DestinationAmountCents)/100, 'f', -1, 64))
+			}
+			return !strings.Contains(strings.ToLower(strings.Join(fields, " ")), query)
+		})
+	}
+	if request.Query != "" || request.AccountID != "" || request.CategoryID != "" || request.SubjectID != "" || request.Merchant != "" || request.Tag != "" {
+		slices.Reverse(entries)
+	}
 	total := len(entries)
 	page, size := normalizeEntryPage(request.Page, request.PageSize)
 	if page-1 > total/size || (page-1)*size >= total {
 		return EntryList{Entries: []Entry{}, Page: page, PageSize: size, Total: total}, nil
 	}
 	start := (page - 1) * size
-	return EntryList{Entries: entries[start:min(start+size, total)], Page: page, PageSize: size, Total: total}, nil
+	return EntryList{Entries: cloneEntries(entries[start:min(start+size, total)]), Page: page, PageSize: size, Total: total}, nil
 }
 
 // EntriesBefore returns a bounded newest-first page, using the same timestamp and ID ordering as SQL.
 func (s *MemoryStore) EntriesBefore(ctx context.Context, bookID string, before *EntryFeedPosition, limit int) ([]Entry, error) {
-	entries, err := s.Entries(ctx, bookID)
-	if err != nil {
-		return nil, errors.Wrap(err, "load entry feed")
-	}
+	entries := s.entrySnapshot(bookID)
 	result := make([]Entry, 0, min(limit, len(entries)))
 	for i := len(entries) - 1; i >= 0 && len(result) < limit; i-- {
 		entry := entries[i]
 		if before != nil && (entry.OccurredAt.After(before.OccurredAt) || (entry.OccurredAt.Equal(before.OccurredAt) && entry.ID >= before.ID)) {
 			continue
 		}
-		result = append(result, entry)
+		result = append(result, cloneEntry(entry))
 	}
 	return result, nil
 }
@@ -538,6 +622,7 @@ func (s *MemoryStore) CreateImportedEntries(_ context.Context, entries []ImportE
 		}
 		s.importKeys[entry.BookID][input.Identity] = true
 		s.entries = append(s.entries, entry)
+		s.associateEntryAccounts(entry)
 	}
 	return results, nil
 }
@@ -583,6 +668,7 @@ func (s *MemoryStore) createEntry(entry Entry) (Entry, error) {
 		return Entry{}, errors.Wrap(ErrNotFound, "entry subject not found")
 	}
 	s.entries = append(s.entries, entry)
+	s.associateEntryAccounts(entry)
 
 	return cloneEntry(entry), nil
 }
@@ -606,8 +692,16 @@ func (s *MemoryStore) UpdateEntry(_ context.Context, entry Entry) (Entry, error)
 	if _, ok := s.subjects[entry.BookID][entry.SubjectID]; !ok {
 		return Entry{}, errors.Wrap(ErrNotFound, "entry subject not found")
 	}
+	previous := s.entries[entryIndex]
 	s.entries[entryIndex] = entry
-
+	changed := entry
+	if changed.AccountID == previous.AccountID {
+		changed.AccountID = ""
+	}
+	if changed.DestinationAccountID == previous.DestinationAccountID {
+		changed.DestinationAccountID = ""
+	}
+	s.associateEntryAccounts(changed)
 	return cloneEntry(entry), nil
 }
 
@@ -895,4 +989,21 @@ func cloneExchangeRates(rates []ExchangeRate) []ExchangeRate {
 	})
 
 	return cloned
+}
+
+// Caller holds the memory store lock; association is not a grant of access.
+func (s *MemoryStore) associateEntryAccounts(entry Entry) {
+	member, ok := s.members[entry.BookID][entry.CreatorUserID]
+	if !ok || member.Role == RoleViewer {
+		return
+	}
+	for i, account := range s.accounts {
+		if account.UserID != entry.CreatorUserID || (account.ID != entry.AccountID && account.ID != entry.DestinationAccountID) {
+			continue
+		}
+		if !slices.Contains(account.SharedBookIDs, entry.BookID) {
+			account.SharedBookIDs = normalizeIDs(append(account.SharedBookIDs, entry.BookID))
+			s.accounts[i] = account
+		}
+	}
 }

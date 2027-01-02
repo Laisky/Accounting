@@ -213,7 +213,7 @@ func exerciseMonetary(t *testing.T, repo ledger.Store, db *storage.DB, ownerID s
 	require.Equal(t, 4, count)
 	query("SELECT COUNT(*) FROM postings WHERE book_id=?", book.ID)
 	require.Equal(t, 8, count)
-	query("SELECT COUNT(*) FROM postings WHERE book_id=? AND valuation_status='unknown' AND reporting_cents=0", book.ID)
+	query("SELECT COUNT(*) FROM postings WHERE book_id=? AND valuation_status='unknown'", book.ID)
 	require.Equal(t, 4, count)
 	query("SELECT COUNT(*) FROM entry_transfer_legs WHERE entry_id=? AND reporting_amount_cents IS NULL AND valuation_status='unknown'", first.ID)
 	require.Equal(t, 1, count)

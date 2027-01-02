@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { chooseRecordField, defaultSubjectId, registerAndSignIn } from './helpers';
+import { chooseRecordBook, chooseRecordField, defaultSubjectId, registerAndSignIn } from './helpers';
 
 test('Record chooses one multi-currency account identity, searches by currency and posts independent native legs', async ({
   page,
@@ -75,13 +75,13 @@ test('Record chooses one multi-currency account identity, searches by currency a
   expect(usage[0]).toEqual({ accountId: main.id, count: 20 });
   const openRecord = async () => {
     await page.goto('/record');
-    await page.getByRole('combobox', { name: 'Switch book' }).selectOption(book);
+    await chooseRecordBook(page, book);
   };
   await openRecord();
   await page.getByRole('button', { name: 'Account', exact: true }).click();
   const picker = page.getByRole('dialog', { name: 'Account', exact: true });
   await expect(picker).toBeVisible();
-  const frequently = picker.getByRole('region', { name: 'Frequently used' });
+  const frequently = picker.getByRole('group', { name: 'Frequently used' });
   await expect(frequently.getByRole('button')).toHaveCount(10);
   await expect(frequently.getByRole('button').first()).toContainText('Multi wallet');
   await expect(picker.getByRole('button', { name: /Multi wallet/ })).toHaveCount(1);
@@ -124,13 +124,12 @@ test('Record chooses one multi-currency account identity, searches by currency a
       );
       await page.unroute(rankPattern);
       await expect(selector).toContainText(currency);
-      await page.getByRole('combobox', { name: 'Switch book' }).selectOption(secondBook);
+      await chooseRecordBook(page, secondBook);
       await expect(selector).toContainText('CNY');
-      await page.getByRole('combobox', { name: 'Switch book' }).selectOption(book);
+      await chooseRecordBook(page, book);
       await expect(selector).toContainText('USD');
     }
-    await page.getByRole('button', { name: 'All', exact: true }).click();
-    const categories = page.getByRole('dialog', { name: 'Select category' });
+    const categories = page.getByRole('group', { name: 'Category shortcuts' });
     await categories.getByRole('textbox', { name: 'Search categories' }).fill('Wallet usage fixture');
     await categories.getByRole('button', { name: /Wallet usage fixture/ }).click();
     await expect(selector).toContainText(currency);
@@ -196,6 +195,6 @@ test('Record chooses one multi-currency account identity, searches by currency a
     destinationCurrency: 'USD',
     destinationAmountCents: 5000,
     reportingCurrency: 'CAD',
-    reportingAmountCents: 7200,
+    reportingAmountCents: null,
   });
 });

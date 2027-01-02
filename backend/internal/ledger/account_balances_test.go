@@ -9,7 +9,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func TestAccountBalancesUsesRealFrozenLegsAndScopedMemberships(t *testing.T) {
+func TestAccountBalancesUsesRealFrozenLegsAcrossMembershipChanges(t *testing.T) {
 	ctx := context.Background()
 	db, err := storage.Open(ctx, "sqlite", "", t.TempDir())
 	require.NoError(t, err)
@@ -62,7 +62,7 @@ func TestAccountBalancesUsesRealFrozenLegsAndScopedMemberships(t *testing.T) {
 		return out
 	}
 	before := get()
-	require.Equal(t, AccountBalance{AccountID: "wallet", Currency: "USD", KnownBalanceCents: 7300}, before["wallet"])
+	require.Equal(t, AccountBalance{AccountID: "wallet", Currency: "USD", KnownBalanceCents: 7301, UnresolvedLegs: 1}, before["wallet"])
 	require.Equal(t, AccountBalance{AccountID: "savings", Currency: "USD", KnownBalanceCents: 500}, before["savings"])
 	require.Equal(t, AccountBalance{AccountID: "euros", Currency: "EUR", UnresolvedLegs: 1}, before["euros"])
 	require.NoError(t, repo.ReplaceExchangeRates(ctx, []ExchangeRate{{Currency: "USD", UnitsPerUSD: "1", Source: "test", UpdatedAt: now}, {Currency: "EUR", UnitsPerUSD: "0.5", Source: "test", UpdatedAt: now}}))
@@ -71,17 +71,17 @@ func TestAccountBalancesUsesRealFrozenLegsAndScopedMemberships(t *testing.T) {
 	require.NoError(t, e)
 	require.Empty(t, other)
 	require.NoError(t, repo.DeleteEntry(ctx, "first", first.ID))
-	require.Equal(t, int64(8300), get()["wallet"].KnownBalanceCents)
+	require.Equal(t, int64(8301), get()["wallet"].KnownBalanceCents)
 	id, err := NewEntryID()
 	require.NoError(t, err)
 	_, err = repo.CreateEntry(ctx, Entry{ID: id, BookID: "first", CreatorUserID: "owner", Type: EntryTypeTransfer, AccountID: "wallet", DestinationAccountID: "euros", AmountCents: 1000, TransactionCurrency: "USD", AccountCurrency: "USD", BookReportingCurrency: "USD", OccurredAt: now, CreatedAt: now, UpdatedAt: now, TransferLegs: &TransferLegs{SourceAmountCents: 1000, SourceCurrency: "USD", DestinationAmountCents: 800, DestinationCurrency: "EUR", ReportingAmountCents: ReportingAmount(1000), ValuationStatus: ValuationKnown, ReportingCurrency: "USD", FeeTreatment: "none"}})
 	require.NoError(t, err)
-	require.Equal(t, int64(7300), get()["wallet"].KnownBalanceCents)
+	require.Equal(t, int64(7301), get()["wallet"].KnownBalanceCents)
 	require.Equal(t, AccountBalance{AccountID: "euros", Currency: "EUR", KnownBalanceCents: 800, UnresolvedLegs: 1}, get()["euros"])
 	// An additional corrupted posting in a different currency must not be hidden
 	// by filtering the journal join on the expected currency.
-	_, err = db.SQLDB().ExecContext(ctx, `INSERT INTO postings(id,journal_id,entry_id,book_id,account_id,direction,amount_cents,currency,reporting_cents,occurred_at,valuation_status)
-  SELECT 'duplicate-corrupt-posting',journal_id,entry_id,book_id,account_id,direction,amount_cents,'CAD',reporting_cents,occurred_at,valuation_status
+	_, err = db.SQLDB().ExecContext(ctx, `INSERT INTO postings(id,journal_id,entry_id,book_id,account_id,direction,amount_cents,currency,occurred_at,valuation_status)
+  SELECT 'duplicate-corrupt-posting',journal_id,entry_id,book_id,account_id,direction,amount_cents,'CAD',occurred_at,valuation_status
   FROM postings WHERE entry_id=? AND account_id='euros' AND direction='debit'`, id)
 	require.NoError(t, err)
 	require.Equal(t, AccountBalance{AccountID: "euros", Currency: "EUR", UnresolvedLegs: 2}, get()["euros"])

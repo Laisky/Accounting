@@ -13,7 +13,8 @@ import { queryKeys } from './queryKeys';
 export function useBookMembersQuery(bookId: string | undefined) {
   return useQuery({
     enabled: Boolean(bookId),
-    queryFn: () => fetchBookMembers(bookId ?? ''),
+    queryFn: ({ signal }) => fetchBookMembers(bookId ?? '', signal),
+    staleTime: 5 * 60_000,
     queryKey: queryKeys.books.members(bookId ?? 'none'),
   });
 }
@@ -24,6 +25,7 @@ export function useBookMemberMutations(bookId: string) {
   const refresh = async () => {
     await Promise.all([
       queryClient.invalidateQueries({ queryKey: ['books', bookId, 'members'] }),
+      queryClient.invalidateQueries({ queryKey: queryKeys.books.subjects(bookId) }),
       queryClient.invalidateQueries({ queryKey: ['books', 'list'] }),
       queryClient.invalidateQueries({ queryKey: queryKeys.ledger.summary() }),
     ]);

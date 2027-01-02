@@ -722,8 +722,8 @@ func TestWacaiSameArtifactIndependentBooks(t *testing.T) {
 				}
 				code, body := call(order[0], "apply", payloads[order[0]])
 				results[order[0]] = parseApply(order[0], code, body, http.StatusCreated)
-				// Failure in the second ledger must not alter the first receipt.
-				foreignPayload, err := json.Marshal(importCommitRequest{SourceHash: batch.SourceHash, AccountMappings: map[string]string{"row:2:source": results[order[0]].Entries[0].AccountID}})
+				// A foreign user’s wallet is denied, and a failed second-ledger choice must not alter the first receipt.
+				foreignPayload, err := json.Marshal(importCommitRequest{SourceHash: batch.SourceHash, AccountMappings: map[string]string{"row:2:source": "acct-shared-card"}})
 				require.NoError(t, err)
 				code, body = call(order[1], "apply", foreignPayload)
 				require.Equal(t, http.StatusBadRequest, code, string(body))

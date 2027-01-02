@@ -1,5 +1,6 @@
 import { ChevronDown, CircleDollarSign } from 'lucide-react';
 import {
+  type ReactNode,
   type KeyboardEvent as ReactKeyboardEvent,
   type PointerEvent as ReactPointerEvent,
   useId,
@@ -52,6 +53,7 @@ export function ReportBreakdownPanel({
   currencyCode,
   entryCount,
   heading,
+  groupCount,
   items,
   labelledBy,
   onToggleExpanded,
@@ -62,11 +64,13 @@ export function ReportBreakdownPanel({
   totalCents,
   visibleItems,
   isExpanded,
+  renderEntityLabel,
 }: {
   className?: string;
   currencyCode: string;
   entryCount: number;
   heading: string;
+  groupCount?: number;
   items: RankedItem[];
   labelledBy?: string;
   onToggleExpanded?: () => void;
@@ -77,6 +81,7 @@ export function ReportBreakdownPanel({
   totalCents: number;
   visibleItems: RankedItem[];
   isExpanded: boolean;
+  renderEntityLabel?: (item: RankedItem) => ReactNode;
 }) {
   const { t } = useTranslation();
   // activeId is the segment/row highlighted across the donut and ranked list (hover or keyboard focus).
@@ -104,12 +109,13 @@ export function ReportBreakdownPanel({
           activeId={activeId}
           currencyCode={currencyCode}
           items={visibleItems}
+          renderEntityLabel={renderEntityLabel}
           onActivate={setActiveId}
           totalCents={totalCents}
         />
       </div>
 
-      {items.length > 5 && onToggleExpanded ? (
+      {(groupCount ?? items.length) > 5 && onToggleExpanded ? (
         <button className="expandReport" type="button" onClick={onToggleExpanded}>
           <span>{isExpanded ? t('reports.showLess') : t('reports.showAll')}</span>
           <ChevronDown size={16} className={isExpanded ? 'expandIconRotated' : ''} />
@@ -234,6 +240,7 @@ function DonutChart({
               type="button"
               className={`donutLegend${activeSegment && activeSegment.id !== segment.id ? ' donutLegendDim' : ''}`}
               key={segment.id}
+              data-action-hint={t('common.actionHints.show', { name: segment.label })}
               onPointerEnter={() => onActivate(segment.id)}
               onPointerLeave={() => onActivate(null)}
               onFocus={() => onActivate(segment.id)}
@@ -263,8 +270,10 @@ function RankedList({
   currencyCode,
   activeId,
   onActivate,
+  renderEntityLabel,
 }: {
   items: RankedItem[];
+  renderEntityLabel?: (item: RankedItem) => ReactNode;
   totalCents: number;
   currencyCode: string;
   activeId: string | null;
@@ -298,7 +307,7 @@ function RankedList({
             </span>
             <div className="rankMain">
               <div>
-                <strong>{item.label}</strong>
+                <strong>{renderEntityLabel ? renderEntityLabel(item) : item.label}</strong>
                 <b>{formatMoney(item.amountCents, currencyCode)}</b>
               </div>
               <div className="rankBar" aria-hidden="true">
@@ -542,6 +551,7 @@ function TrendChart({ rows, currencyCode }: { rows: TrendBucket[]; currencyCode:
             className={`trendLegend trendLegend-${item.id}${item.off ? ' trendLegendOff' : ''}`}
             key={item.id}
             aria-pressed={!item.off}
+            data-action-hint={t(item.off ? 'common.actionHints.show' : 'common.actionHints.hide', { name: item.label })}
             onClick={() => toggleSeries(item.id)}
           >
             {item.label}

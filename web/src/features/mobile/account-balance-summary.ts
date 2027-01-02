@@ -1,4 +1,4 @@
-import { convertCurrencyAmountCents } from '@/lib/money';
+import { convertCurrencyAmountCents, type RateIndex } from '@/lib/money';
 
 export type NativeBalance = {
   currency: string;
@@ -22,7 +22,7 @@ export type BalanceSummary = {
 export function summarizeAccountBalances(
   accounts: NativeBalance[],
   displayCurrency: string,
-  rates: Map<string, number>,
+  rates: RateIndex,
   kind: 'net' | 'assets' | 'liabilities' = 'net',
 ): BalanceSummary {
   const totals = new Map<string, bigint>();

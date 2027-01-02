@@ -9,6 +9,7 @@ import (
 	"io"
 	"math/big"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -165,6 +166,11 @@ func registerImportRoutes(api *gin.RouterGroup, importService *importsvc.Service
 			respondLedgerError(c, log, err)
 			return
 		}
+		plan.Review, err = accountReviewPage(plan, batch.Rows, request.ReviewGroup, request.ReviewPage)
+		if err != nil {
+			respondLedgerError(c, log, err)
+			return
+		}
 		c.JSON(http.StatusOK, plan)
 	})
 
@@ -239,6 +245,7 @@ func registerImportRoutes(api *gin.RouterGroup, importService *importsvc.Service
 				zap.String("batch_id", batch.ID),
 				zap.String("book_id", response.BookID),
 				zap.Int("imported_count", response.ImportedCount))
+			redactForeignEntrySources(response.Entries, ledgerActor.UserID)
 			c.JSON(http.StatusOK, response)
 			return
 		}
@@ -256,6 +263,7 @@ func registerImportRoutes(api *gin.RouterGroup, importService *importsvc.Service
 						respondLedgerError(c, log, replayErr)
 						return
 					}
+					redactForeignEntrySources(response.Entries, ledgerActor.UserID)
 					c.JSON(http.StatusOK, response)
 					return
 				}
@@ -269,7 +277,7 @@ func registerImportRoutes(api *gin.RouterGroup, importService *importsvc.Service
 		// The scoped claim returns the authoritative immutable source rows and
 		// a private generation token, not the possibly older pre-claim snapshot.
 		batch = claimed
-		response, err := commitWacaiBatch(c.Request.Context(), ledgerService, ledgerActor, bookID, batch, request.SubjectMappings, request.AccountMappings, request.TransferLegMappings)
+		response, err := commitWacaiBatch(c.Request.Context(), ledgerService, ledgerActor, bookID, batch, request.SubjectMappings, request.AccountMappings, request.TransferLegMappings, request.ReadyOnly)
 		if err != nil {
 			// Compensate only this generation of this ledger application.
 			revertCtx, cancelRevert := context.WithTimeout(context.WithoutCancel(c.Request.Context()), 10*time.Second)
@@ -287,7 +295,16 @@ func registerImportRoutes(api *gin.RouterGroup, importService *importsvc.Service
 		}
 		finishCtx, cancelFinish := context.WithTimeout(context.WithoutCancel(c.Request.Context()), 10*time.Second)
 		defer cancelFinish()
-		if _, err := importService.FinalizeApplied(finishCtx, importsvc.MarkAppliedRequest{
+		if response.PendingCount > 0 {
+			// Durable per-book source identities record every committed entry.
+			// Keep the immutable source preview open for remaining monetary review.
+			if err := importService.RevertToPreview(finishCtx, importsvc.BatchRequest{
+				Actor: importsvc.Actor{UserID: actor.UserID}, BatchID: batch.ID, BookID: bookID, ClaimID: claimed.ClaimID,
+			}); err != nil {
+				respondImportError(c, log, err)
+				return
+			}
+		} else if _, err := importService.FinalizeApplied(finishCtx, importsvc.MarkAppliedRequest{
 			Actor:       importsvc.Actor{UserID: actor.UserID},
 			BatchID:     batch.ID,
 			BookID:      bookID,
@@ -315,6 +332,7 @@ func registerImportRoutes(api *gin.RouterGroup, importService *importsvc.Service
 				"book_id":        response.BookID,
 				"imported_count": strconv.Itoa(response.ImportedCount),
 				"skipped_count":  strconv.Itoa(len(response.SkippedRows)),
+				"pending_count":  strconv.Itoa(response.PendingCount),
 			},
 		}}
 		for _, entry := range response.Entries {
@@ -336,6 +354,7 @@ func registerImportRoutes(api *gin.RouterGroup, importService *importsvc.Service
 				log.Error("import audit batch record failed", zap.Error(err))
 			}
 		}
+		redactForeignEntrySources(response.Entries, ledgerActor.UserID)
 		c.JSON(http.StatusCreated, response)
 	})
 }
@@ -369,7 +388,13 @@ func sampleImportPreviewRows(rows []importsvc.PreviewRow, limit int) []importsvc
 	return out
 }
 
+type importReadyOnly struct {
+	ReadyCount  int   `json:"readyCount"`
+	PendingRows []int `json:"pendingRows"`
+}
+
 type importCommitRequest struct {
+	ReadyOnly           *importReadyOnly            `json:"readyOnly,omitempty"`
 	SourceHash          string                      `json:"sourceHash"`
 	SubjectMappings     map[string]string           `json:"subjectMappings"`
 	AccountMappings     map[string]string           `json:"accountMappings"`
@@ -380,6 +405,7 @@ type importCommitResponse struct {
 	BatchID                string             `json:"batchId"`
 	BookID                 string             `json:"bookId"`
 	Status                 string             `json:"status"`
+	PendingCount           int                `json:"pendingCount,omitempty"`
 	ImportedCount          int                `json:"importedCount"`
 	NewlyImportedCount     int                `json:"newlyImportedCount"`
 	Replayed               bool               `json:"replayed"`
@@ -505,7 +531,7 @@ func candidateWacaiRows(ctx context.Context, service *ledger.Service, actor ledg
 }
 
 // commitWacaiBatch plans all account mappings before making any subject or reference writes.
-func commitWacaiBatch(ctx context.Context, ledgerService *ledger.Service, actor ledger.Actor, bookID string, batch importsvc.Batch, subjectMappings map[string]string, accountMappings map[string]string, transferMappings map[int]ledger.TransferLegs) (importCommitResponse, error) {
+func commitWacaiBatch(ctx context.Context, ledgerService *ledger.Service, actor ledger.Actor, bookID string, batch importsvc.Batch, subjectMappings map[string]string, accountMappings map[string]string, transferMappings map[int]ledger.TransferLegs, readyOnly *importReadyOnly) (importCommitResponse, error) {
 	unlock := lockWacaiBook(bookID)
 	defer unlock()
 	identities, candidates, err := candidateWacaiRows(ctx, ledgerService, actor, bookID, batch)
@@ -516,10 +542,39 @@ func commitWacaiBatch(ctx context.Context, ledgerService *ledger.Service, actor 
 	if err != nil {
 		return importCommitResponse{}, err
 	}
+	pending := map[int]bool{}
+	if readyOnly != nil {
+		// Narrow opt-in: only exact, confirmable receiving-currency ambiguities
+		// may be deferred. No account blockers, malformed source or history conflict.
+		rows := slices.Clone(plan.MonetaryReviewRows)
+		expected := slices.Clone(readyOnly.PendingRows)
+		slices.Sort(rows)
+		slices.Sort(expected)
+		if len(rows) == 0 || len(rows) != plan.UnresolvedCount ||
+			len(rows) != len(plan.TransferReviews) || !slices.Equal(rows, expected) ||
+			len(candidates)-len(rows) != readyOnly.ReadyCount || readyOnly.ReadyCount <= 0 {
+			return importCommitResponse{}, errors.Wrap(ledger.ErrInvalidInput, "ready import plan changed or cannot defer these issues")
+		}
+		for _, row := range rows {
+			pending[row] = true
+		}
+		ready := make([]importsvc.PreviewRow, 0, readyOnly.ReadyCount)
+		for _, row := range candidates {
+			if !pending[row.RowNumber] {
+				ready = append(ready, row)
+			}
+		}
+		candidates = ready
+		// Re-plan only ready candidates, retaining the full source for validating
+		// mapping keys and preserving occurrence identities. No pending reference writes.
+		plan, err = planWacaiAccounts(ctx, ledgerService, actor, bookID, batch, candidates, accountMappings, transferMappings)
+		if err != nil {
+			return importCommitResponse{}, err
+		}
+	}
 	if len(plan.MonetaryReviewRows) > 0 {
 		return importCommitResponse{}, errors.Wrap(ledger.ErrInvalidInput, "monetary source rows require explicit amount/currency/reversal/fee review before apply")
 	}
-
 	if plan.UnresolvedCount > 0 {
 		return importCommitResponse{}, errors.Wrap(ledger.ErrInvalidInput, "resolve all Wacai account mappings before apply")
 	}
@@ -536,9 +591,16 @@ func commitWacaiBatch(ctx context.Context, ledgerService *ledger.Service, actor 
 		return importCommitResponse{}, err
 	}
 	response := importCommitResponse{BatchID: batch.ID, BookID: bookID, Status: "applied", Entries: []ledger.Entry{}}
+	if len(pending) > 0 {
+		response.Status = "partial"
+		response.PendingCount = len(pending)
+	}
 	var requests []ledger.CreateEntryRequest
 	var rowNumbers []int
 	for _, row := range batch.Rows {
+		if pending[row.RowNumber] {
+			continue
+		}
 		identity, missing := identities[row.RowNumber]
 		if !missing {
 			response.SkippedRows = append(response.SkippedRows, importSkippedRow{RowNumber: row.RowNumber, Reason: importsvc.DuplicateSourceRowReason})

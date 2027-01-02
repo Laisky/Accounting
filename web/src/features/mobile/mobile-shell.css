@@ -116,17 +116,15 @@
   white-space: nowrap;
 }
 
-.bookSwitcher select {
-  position: absolute;
-  inset: 0;
-  width: 100%;
+.bookSwitcher button.searchSelect {
+  width: auto;
+  max-width: 100%;
   min-width: 0;
-  opacity: 0;
-  cursor: pointer;
-}
-
-.bookSwitcher select:disabled {
-  cursor: not-allowed;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font-size: 1.04rem;
+  font-weight: var(--font-weight-semibold);
 }
 
 .headerActions {
@@ -191,7 +189,7 @@
   flex: 0 0 auto;
 }
 
-.workspaceMenuAction:hover {
+.workspaceMenuAction:not(:disabled, [aria-disabled='true']):hover {
   border-color: var(--border-strong);
   background: var(--surface);
 }
@@ -227,8 +225,8 @@
   cursor: pointer;
 }
 
-.headerActions button:hover,
-.accountHeader > button:hover {
+.headerActions button:not(:disabled, [aria-disabled='true']):hover,
+.accountHeader > button:not(:disabled, [aria-disabled='true']):hover {
   background: var(--surface-sunken);
 }
 

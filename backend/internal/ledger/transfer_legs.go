@@ -40,7 +40,7 @@ func normalizeTransferLegs(legs *TransferLegs) *TransferLegs {
 
 // sourceOnlyTransfer identifies native facts allowed only from a trusted source.
 func sourceOnlyTransfer(legs *TransferLegs) bool {
-	return legs != nil && (legs.ValuationStatus == ValuationUnknown || legs.FeeTreatment == FeeUnclassified)
+	return legs != nil && legs.FeeTreatment == FeeUnclassified
 }
 
 // validateTransferLegValues enforces native principal and explicit valuation, without inventing a fee.

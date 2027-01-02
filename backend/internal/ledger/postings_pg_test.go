@@ -76,7 +76,7 @@ func TestSQLRepositoryPostgresPostingsAndReconcile(t *testing.T) {
 	var count int
 	var debit, credit int64
 	rows, err := db.SQLDB().QueryContext(ctx,
-		storage.Rebind(db.Dialect(), `SELECT direction, reporting_cents FROM postings WHERE entry_id = ?`), entryID)
+		storage.Rebind(db.Dialect(), `SELECT direction, amount_cents FROM postings WHERE entry_id = ?`), entryID)
 	require.NoError(t, err)
 	defer func() { require.NoError(t, rows.Close()) }()
 	for rows.Next() {
@@ -112,12 +112,11 @@ func TestSQLRepositoryPostgresPostingsAndReconcile(t *testing.T) {
 	roundtrip, err := repo.Entry(ctx, bookID, explicit.ID)
 	require.NoError(t, err)
 	require.Equal(t, legs, roundtrip.TransferLegs)
-	var native, reported int64
+	var native int64
 	var currency string
-	require.NoError(t, db.SQLDB().QueryRowContext(ctx, storage.Rebind(db.Dialect(), `SELECT amount_cents,currency,reporting_cents FROM postings WHERE entry_id=? AND direction='debit'`), explicit.ID).Scan(&native, &currency, &reported))
+	require.NoError(t, db.SQLDB().QueryRowContext(ctx, storage.Rebind(db.Dialect(), `SELECT amount_cents,currency FROM postings WHERE entry_id=? AND direction='debit'`), explicit.ID).Scan(&native, &currency))
 	require.Equal(t, int64(900), native)
 	require.Equal(t, "EUR", currency)
-	require.Equal(t, int64(1000), reported)
 	note := "metadata-only"
 	updated, err := service.UpdateEntry(ctx, ledger.UpdateEntryRequest{Actor: ledger.Actor{UserID: userID}, BookID: bookID, EntryID: explicit.ID, Note: &note})
 	require.NoError(t, err)

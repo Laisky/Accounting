@@ -1,5 +1,5 @@
+import { chooseDropdown, registerAndSignIn, openLedgerManagement } from './helpers';
 import { expect, test } from '@playwright/test';
-import { registerAndSignIn } from './helpers';
 
 test('account header controls and adjacent form fields share the visual grid', async ({ page }) => {
   await registerAndSignIn(page, 'layout-grid');
@@ -14,7 +14,7 @@ test('account header controls and adjacent form fields share the visual grid', a
       const panel = document.querySelector('.accountPanel')!;
       const fields = Array.from(
         panel.querySelectorAll(
-          '.accountControls input, .accountControls select, .accountCreateForm input, .accountCreateForm select',
+          '.accountControls input, .accountControls [role=combobox], .accountCreateForm input, .accountCreateForm [role=combobox]',
         ),
       );
       const box = (el: Element) => el.getBoundingClientRect();
@@ -78,14 +78,12 @@ test('record calculator remains accessible and category administration is bounde
   await expect(manage).toBeVisible();
   await expect(page.locator('.categoryManager')).toHaveCount(0);
   await expect(page.locator('.calculatorPad')).toBeInViewport();
-  const all = page.getByRole('button', { name: 'All', exact: true });
-  await all.click();
-  const picker = page.getByRole('dialog', { name: 'Select category' });
+  const picker = page.getByRole('group', { name: 'Category shortcuts' });
   await expect(picker).toBeVisible();
   await picker.getByLabel('Search categories').fill('Synthetic leaf 4-7');
   await picker.getByRole('button', { name: /Synthetic leaf 4-7/ }).click();
   await expect(page.getByRole('region', { name: 'Selected category' })).toContainText('Synthetic leaf 4-7');
-  await expect(all).toBeFocused();
+  await expect(page.getByRole('dialog', { name: 'Select category' })).toHaveCount(0);
   const before = await page.locator('.recordEntryPanel').boundingBox();
   await manage.click();
   const dialog = page.getByRole('dialog', { name: 'Manage categories' });
@@ -135,7 +133,7 @@ test('record calculator remains accessible and category administration is bounde
   await editor.getByRole('button', { name: 'Save category' }).click();
   await expect(editor.getByLabel('Name for Temporary renamed')).toBeVisible();
   const parents = editor.getByLabel('Parent category');
-  await parents.selectOption({ label: 'Synthetic group 0' });
+  await chooseDropdown(parents, { label: 'Synthetic group 0' });
   await editor.getByRole('button', { name: 'Save category' }).click();
   await expect(editor.getByRole('button', { name: 'Save category' })).toBeDisabled();
   await editor.getByRole('button', { name: 'Archive', exact: true }).click();
@@ -231,7 +229,7 @@ test('empty account and member rows use the full card width and stay compact acr
   }
   await checkRows();
   await page.goto('/me/profile');
-  await page.getByRole('combobox', { name: 'Select language' }).selectOption('zh');
+  await chooseDropdown(page.getByRole('combobox', { name: 'Select language' }), 'zh');
   await expect(page.locator('html')).toHaveAttribute('lang', 'zh');
   await page.goto('/accounts');
   await checkRows();
@@ -256,7 +254,8 @@ test('record attribution and currency are visible without horizontal scrolling o
   await registerAndSignIn(page, 'layout-record-subject');
   await page.goto('/accounts');
   await page.getByRole('button', { name: 'Set up default accounts' }).click();
-  await page.getByRole('link', { name: 'Members & subjects' }).click();
+  await openLedgerManagement(page);
+  await page.getByRole('link', { name: 'Subjects' }).click();
   const management = page.getByRole('article', { name: 'Bookkeeping subjects' });
   await expect(management).toBeVisible();
   const form = management.getByRole('form', { name: 'Add subject' });
@@ -264,7 +263,7 @@ test('record attribution and currency are visible without horizontal scrolling o
   await form.getByRole('button', { name: 'Add subject' }).click();
   await expect(management.getByRole('region', { name: 'Household expenses' })).toBeVisible();
   await page.goto('/record');
-  const fields = page.locator('.recordFieldChips');
+  const fields = page.locator('.recordFields');
   const subject = fields.getByRole('button', { name: 'Subject', exact: true });
   await expect(subject).toContainText('Choose a subject');
   for (const width of [320, 390, 840, 1440]) {

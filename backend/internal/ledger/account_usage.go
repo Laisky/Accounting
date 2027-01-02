@@ -2,7 +2,6 @@ package ledger
 
 import (
 	"context"
-	"slices"
 	"sort"
 
 	"github.com/Laisky/Accounting/backend/internal/storage"
@@ -36,8 +35,7 @@ func (s *Service) CategoryAccountUsage(ctx context.Context, actor Actor, bookID,
 func (s *SQLRepository) CategoryAccountUsage(ctx context.Context, userID, bookID, categoryID string) ([]AccountUsage, error) {
 	rows, err := s.db.SQLDB().QueryContext(ctx, storage.Rebind(s.dialect, `
  SELECT e.account_id,COUNT(*) AS usage_count FROM entries e JOIN accounts a ON a.id=e.account_id
- WHERE e.book_id=? AND e.category_id=? AND NOT e.informational AND (a.user_id=? OR EXISTS (
- SELECT 1 FROM account_shared_books sh WHERE sh.account_id=a.id AND sh.book_id=e.book_id))
+ WHERE e.book_id=? AND e.category_id=? AND NOT e.informational AND a.user_id=?
  GROUP BY e.account_id ORDER BY usage_count DESC,e.account_id LIMIT ?`), bookID, categoryID, userID, maxCategoryAccountUsage)
 	if err != nil {
 		return nil, errors.Wrap(err, "read category account use")
@@ -63,7 +61,7 @@ func (s *MemoryStore) CategoryAccountUsage(_ context.Context, userID, bookID, ca
 	defer s.mu.RUnlock()
 	visible := map[string]bool{}
 	for _, a := range s.accounts {
-		visible[a.ID] = a.UserID == userID || slices.Contains(a.SharedBookIDs, bookID)
+		visible[a.ID] = a.UserID == userID
 	}
 	counts := map[string]int{}
 	for _, e := range s.entries {

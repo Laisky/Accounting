@@ -36,7 +36,7 @@ func normalizeWacaiType(raw string) string {
 func WacaiKnownCurrency(raw string) string {
 	code := normalizeWacaiCurrency(raw)
 	switch code {
-	case "CNY", "CAD", "USD", "EUR":
+	case "CNY", "CAD", "USD", "EUR", "HKD", "JPY":
 		return code
 	default:
 		return ""
@@ -54,6 +54,10 @@ func normalizeWacaiCurrency(raw string) string {
 		return "USD"
 	case "cad", "加拿大元", "加元", "加币", "ca$", "c$":
 		return "CAD"
+	case "hkd", "港币", "港元", "hk$":
+		return "HKD"
+	case "jpy", "日元", "日币", "jp¥":
+		return "JPY"
 	case "eur", "欧元", "€":
 		return "EUR"
 	default:

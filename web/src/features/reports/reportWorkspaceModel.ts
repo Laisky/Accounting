@@ -70,8 +70,8 @@ export function buildRankedItems(
     .sort((first, second) => Math.abs(second.amountCents) - Math.abs(first.amountCents));
 }
 
-export function buildDonutSegments(items: RankedItem[]): DonutSegment[] {
-  const total = items.reduce((sum, item) => sum + Math.abs(item.amountCents), 0);
+export function buildDonutSegments(items: RankedItem[], denominator?: number): DonutSegment[] {
+  const total = denominator ?? items.reduce((sum, item) => sum + Math.abs(item.amountCents), 0);
   const circumference = 2 * Math.PI * 70;
   let offset = 0;
   return items.slice(0, 8).map((item, index) => {

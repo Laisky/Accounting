@@ -1,628 +1,774 @@
+/* Ledger compact: the amount, context, and keypad stay in view while the
+   frequently used categories have their own bounded scroll window. */
 .recordEntryPanel {
   --record-bg: var(--surface);
   --record-surface: var(--surface-raised);
   --record-ink: var(--ink);
   --record-muted: var(--ink-muted);
   --record-border: var(--border);
-  --record-accent: var(--tone-42-0p13-250);
-  --record-keypad: var(--tone-34-0p03-258);
-  --record-keypad-line: var(--tone-42-0p027-260);
+  --record-accent: var(--accent);
+  --record-keypad-line: var(--border-subtle);
 
-  height: 100%;
+  display: flex;
+  min-width: 0;
   min-height: 0;
-  gap: 0;
+  height: 100%;
+  width: 100%;
   margin: 0;
   overflow: hidden;
   background: var(--record-bg);
 }
 
-.recordComposer {
+.recordChromeTitle {
+  color: inherit;
+  font-size: 1.15rem;
+  font-weight: 700;
+  margin: 0;
+}
+
+.recordComposer,
+.recordFields {
   display: flex;
   flex-direction: column;
+  gap: 7px;
   width: 100%;
-  height: 100%;
+  min-width: 0;
   min-height: 0;
-  overflow: hidden;
+  height: 100%;
 }
 
-.recordComposer > :not(.categoryShortcutGrid) {
-  flex-shrink: 0;
+.recordComposer {
+  padding: 8px 12px 0;
+  overflow: hidden auto;
 }
 
-.recordHero {
-  min-height: 44px;
-  background: var(--tone-42-0p13-250);
+.recordFields > :not(.recordGrid) {
+  flex: none;
+}
+
+.recordTopBar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
 }
 
 .recordTypeTabs {
-  display: flex;
-  min-height: 44px;
-  overflow-x: auto;
-  overscroll-behavior-x: contain;
-  scrollbar-width: none;
-  margin-top: -44px;
-  color: var(--tone-100-0-0);
-}
-
-.recordTypeTabs::-webkit-scrollbar {
-  display: none;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr)) minmax(0, 1.45fr);
+  gap: 3px;
+  padding: 3px;
+  border-radius: 8px;
+  background: var(--surface-sunken);
 }
 
 .recordTypeTabs button {
-  position: relative;
-  flex: 1 0 88px;
   min-width: 0;
-  min-height: 44px;
-  padding: 0 12px;
+  min-height: 32px;
+  padding: 5px 3px;
+  border-radius: 5px;
   background: transparent;
-  color: var(--tone-100-0-0-a76);
+  color: var(--record-muted);
   cursor: pointer;
-  font-size: 0.92rem;
-  font-weight: 820;
-  white-space: nowrap;
-}
-
-.recordTypeTabs button:focus-visible,
-.categoryShortcutGrid button:focus-visible,
-.noteLine input:focus-visible,
-.calculatorDisplay button:focus-visible,
-.calculatorGrid button:focus-visible {
-  outline: 2px solid var(--tone-86-0p11-178);
-  outline-offset: -2px;
+  font-size: 0.77rem;
+  font-weight: 650;
+  line-height: 1.15;
+  overflow-wrap: anywhere;
 }
 
 .recordTypeTabs .recordTypeActive {
-  color: var(--tone-100-0-0);
+  background: var(--record-surface);
+  color: var(--selection-ink);
+  box-shadow: 0 1px 4px var(--border-subtle);
 }
 
-.recordTypeActive::after {
-  position: absolute;
-  right: 34%;
-  bottom: 4px;
-  left: 34%;
-  height: 3px;
-  border-radius: 999px;
-  background: var(--tone-100-0-0);
-  content: '';
+.recordGrid {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  flex: 1 0 auto;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+}
+
+.recordGrid > :not(.categoryShortcutGrid) {
+  flex-shrink: 0;
 }
 
 .selectedCategoryCard {
-  display: grid;
-  grid-template-columns: 40px minmax(0, 1fr) auto;
-  gap: 10px;
+  display: flex;
   align-items: center;
+  gap: 7px;
+  justify-content: space-between;
   min-height: 54px;
-  margin: 6px 12px;
-  padding: 6px 12px;
-  border-radius: 10px;
+  min-width: 0;
+  padding: 6px 9px;
+  border-radius: 8px;
   background: var(--record-surface);
   border: 1px solid var(--record-border);
 }
 
-.selectedCategoryCard span,
-.categoryShortcutGrid button span {
-  display: inline-flex;
+.recordSelectedCategory {
+  display: flex;
   align-items: center;
-  justify-content: center;
-  border-radius: 999px;
+  gap: 5px;
+  min-width: 0;
+  color: var(--record-muted);
+  flex: 1 1 auto;
 }
 
-.selectedCategoryCard span {
-  width: 36px;
-  height: 36px;
-  background: var(--record-accent);
-  color: var(--tone-100-0-0);
+.recordSelectedCategory > span {
+  display: flex;
+  color: var(--selection-ink);
 }
 
-.selectedCategoryCard strong {
-  color: var(--record-ink);
-  font-size: 0.96rem;
-  overflow-wrap: anywhere;
+.recordSelectedCategory svg {
+  width: 20px;
+  height: 20px;
+  flex: none;
 }
 
-.selectedCategoryCard b {
-  color: var(--record-ink);
-  font-size: clamp(1.28rem, 7vw, 1.75rem);
-  font-weight: 900;
-  font-variant-numeric: tabular-nums;
+.recordSelectedCategory strong {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
   white-space: nowrap;
+  color: var(--record-ink);
+  font-size: 0.87rem;
+  font-weight: 650;
+}
+
+.recordMoneyLine {
+  display: flex;
+  align-items: baseline;
+  justify-content: flex-end;
+  gap: 5px;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.recordAmountInput {
+  appearance: none;
+  field-sizing: content;
+  width: auto;
+  max-width: 100%;
+  min-width: 3ch;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  background: transparent;
+  color: var(--record-ink);
+  padding: 2px 0 3px;
+  text-align: right;
+  font-size: clamp(1.43rem, 6vw, 2rem);
+  font-weight: 700;
+  letter-spacing: -0.05em;
+  font-variant-numeric: tabular-nums;
+}
+
+.recordAmountInput::placeholder {
+  color: var(--record-muted);
+}
+
+.recordAmountActive {
+  border-bottom-color: var(--focus);
 }
 
 .categoryShortcutGrid {
-  --shortcut-icon-size: 32px;
-  --shortcut-row-height: calc(var(--shortcut-icon-size) + 10px + 1.08rem);
+  --shortcut-icon-size: 19px;
+  --shortcut-row-height: max(46px, calc(var(--shortcut-icon-size) + 8px + 1.2rem));
 
   flex: 0 1 auto;
-  display: grid;
-  grid-template-rows: minmax(var(--shortcut-row-height), 1fr) auto;
-  gap: 2px;
-  min-height: calc(var(--shortcut-row-height) + max(48px, 2.6rem) + 9px);
-  padding: 2px 12px 5px;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  min-width: 0;
+  padding: 6px;
+  gap: 4px;
+  border-radius: 8px;
+  background: var(--surface-sunken);
   overflow: hidden;
 }
 
+.categoryShortcutHeader,
+.categoryShortcutActions {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.categoryShortcutHeader {
+  justify-content: space-between;
+  flex: none;
+  padding-inline: 2px;
+  color: var(--record-muted);
+  font-size: 0.76rem;
+}
+
+.categoryShortcutHeader strong {
+  min-width: 0;
+}
+
+.categoryShortcutHeader small {
+  display: inline-block;
+  padding: 1px 5px;
+  margin-inline-start: 3px;
+  border-radius: 10px;
+  background: var(--record-surface);
+  color: var(--record-muted);
+  font-size: 0.7rem;
+}
+
+.categoryShortcutActions button {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--record-muted);
+  cursor: pointer;
+}
+
+.categoryShortcutActions button:not(:disabled, [aria-disabled='true']):hover {
+  background: var(--selection);
+  color: var(--selection-ink);
+}
+
 .categoryShortcutScroll {
-  /* Row height includes the icon, internal gap, padding and a complete,
-     scalable label line. Keep the scroll window aligned to whole rows. */
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   grid-auto-rows: var(--shortcut-row-height);
-  gap: 6px;
-  max-height: calc(var(--shortcut-row-height) * 3 + 12px);
+  gap: 5px;
+  max-height: calc(var(--shortcut-row-height) * 4 + 15px);
   min-height: 0;
   overflow-y: auto;
   overscroll-behavior-y: contain;
   scrollbar-width: thin;
 }
 
-.categoryShortcutActions {
-  display: flex;
-  justify-content: flex-end;
-  gap: var(--space-2);
-}
-
-.categoryShortcutGrid .categoryShortcutActions button {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: var(--space-1);
-  min-height: 44px;
-  padding-inline: var(--space-2);
-}
-
-.categoryShortcutGrid button {
-  display: grid;
-  gap: 4px;
-  justify-items: center;
-  min-height: 50px;
-  min-width: 0;
-  padding: 2px;
-  background: transparent;
-  color: var(--tone-55-0p025-235);
-  cursor: pointer;
-  font-weight: 820;
-}
-
-.categoryShortcutGrid button span {
-  width: 32px;
-  height: 32px;
-  background: var(--tone-92-0p006-240);
-  color: var(--tone-65-0p02-235);
-}
-
 .categoryShortcutScroll > button {
+  display: grid;
   grid-template-rows: var(--shortcut-icon-size) max-content;
   align-content: center;
+  justify-items: center;
+  gap: 3px;
+  min-width: 0;
+  padding: 2px 4px;
+  border: 1px solid var(--record-border);
+  border-radius: 6px;
+  background: var(--record-surface);
+  color: var(--record-muted);
+  cursor: pointer;
 }
 
 .categoryShortcutScroll > button span {
+  display: flex;
+  align-items: center;
+  justify-content: center;
   width: var(--shortcut-icon-size);
   height: var(--shortcut-icon-size);
 }
 
-.categoryShortcutGrid .categoryManageShortcut b {
-  white-space: normal;
-  overflow-wrap: anywhere;
+.categoryShortcutScroll > button svg {
+  width: var(--shortcut-icon-size);
+  height: var(--shortcut-icon-size);
 }
 
-.categoryShortcutGrid button b {
+.categoryShortcutScroll > button b {
   color: var(--record-ink);
   max-width: 100%;
   overflow: hidden;
-  font-size: 0.72rem;
-  line-height: 1.5;
+  font-size: 0.69rem;
+  line-height: 1.4;
+  font-weight: 500;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.categoryShortcutGrid .categoryShortcutActive {
-  color: var(--tone-30-0p07-180);
+.categoryShortcutScroll > .categoryShortcutActive {
+  border-color: var(--focus);
+  background: var(--selection);
+  color: var(--selection-ink);
 }
 
-.categoryShortcutGrid .categoryShortcutActive span {
-  background: var(--record-accent);
-  color: var(--tone-100-0-0);
+.categoryShortcutScroll > .categoryShortcutActive b {
+  color: var(--selection-ink);
+  font-weight: 650;
 }
 
-.categoryShortcutGrid .categoryAllShortcut span {
-  background: var(--tone-88-0p01-235);
-  color: var(--tone-45-0p025-235);
+.recordContext {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+}
+
+.recordContextChips {
+  display: flex;
+  align-items: stretch;
+  gap: 6px;
+  min-width: 0;
+}
+
+.recordContextChips > .recordField,
+.recordTransferSubject > .recordField {
+  flex: 1 1 0;
+  min-width: 0;
 }
 
 .noteLine {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 34px;
-  gap: 8px;
+  display: flex;
   align-items: center;
-  padding: 0 14px 5px;
+  gap: 7px;
+  padding: 0 7px;
+  border-bottom: 1px solid var(--record-border);
+  color: var(--record-muted);
+  min-height: 32px;
+}
+
+.noteLine svg {
+  flex: none;
 }
 
 .noteLine input {
-  min-height: 30px;
+  flex: 1;
+  min-width: 0;
+  width: 100%;
+  min-height: 29px;
   border: 0;
   background: transparent;
   color: var(--record-ink);
-  font-size: 0.88rem;
-  font-weight: 780;
+  font-size: 0.8rem;
 }
 
 .noteLine input::placeholder {
-  color: var(--tone-64-0p024-235);
+  color: var(--record-muted);
+}
+
+.recordTransferEntry {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  padding: 7px;
+  border-radius: 8px;
+  background: var(--surface-sunken);
+}
+
+.recordTransferLeg {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+  min-height: 76px;
+  min-width: 0;
+  padding: 7px 9px;
+  border: 1px solid var(--record-border);
+  border-radius: 7px;
+  background: var(--record-surface);
+}
+
+.recordLegActive {
+  border-color: var(--focus);
+  background: var(--selection);
+}
+
+.recordLegContext {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.recordLegContext strong {
+  color: var(--record-ink);
+  font-size: 0.82rem;
+  font-weight: 650;
+}
+
+.recordLegContext .recordAccountControl {
+  width: max-content;
+  max-width: 100%;
+}
+
+.recordTransferFlow {
+  display: flex;
+  align-items: center;
+  min-height: 28px;
+  gap: 5px;
+  padding: 0 3px 0 6px;
+  color: var(--record-muted);
+  font-size: 0.73rem;
+}
+
+.recordTransferFlow > svg {
+  flex: none;
+}
+
+.recordSwap {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-height: 30px;
+  margin-inline-start: auto;
+  padding: 3px 8px;
+  border: 1px solid var(--record-border);
+  border-radius: 6px;
+  background: var(--selection);
+  color: var(--selection-ink);
+  font-size: 0.76rem;
+  font-weight: 650;
+}
+
+.recordTransferSubject {
+  display: flex;
+  min-width: 0;
+}
+
+.recordFeeCheck,
+.recordReportingAmount {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 32px;
+  padding: 4px 6px;
+  font-size: 0.74rem;
+  color: var(--record-muted);
+  font-weight: 500;
+}
+
+.recordFeeCheck input {
+  width: 17px;
+  height: 17px;
+  margin: 0;
+  accent-color: var(--accent);
+  flex: none;
+}
+
+.recordReportingAmount {
+  justify-content: space-between;
+}
+
+.recordReportingAmount .recordAmountInput {
+  font-size: 1rem;
+  min-width: 5ch;
+  max-width: 50%;
 }
 
 .calculatorPad {
-  align-self: stretch;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
   width: 100%;
   min-width: 0;
+  align-self: stretch;
   margin-top: auto;
   padding-bottom: env(safe-area-inset-bottom);
-  background: var(--record-keypad);
-  color: var(--tone-100-0-0);
 }
 
-.calculatorDisplay {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: 10px;
+.recordPadHeader {
+  display: flex;
   align-items: center;
-  min-height: 34px;
-  padding: 4px 10px 4px 18px;
+  gap: 5px;
+  color: var(--record-muted);
+  font-size: 0.75rem;
+  min-height: 20px;
 }
 
-.calculatorDisplay output {
-  min-width: 0;
-  color: var(--tone-86-0p018-260);
-  font-size: 0.9rem;
-  font-weight: 820;
-  text-align: right;
-  overflow-wrap: anywhere;
+.recordPadHeader > strong {
+  color: var(--record-ink);
+  font-weight: 650;
 }
 
-.calculatorDisplay button {
-  min-height: 28px;
-  padding: 0 12px;
-  border-radius: 999px;
-  background: var(--tone-100-0-0-a12);
-  color: var(--tone-100-0-0);
-  cursor: pointer;
-  font-size: 0.78rem;
-  font-weight: 860;
+.recordPadTarget {
+  margin-inline-start: auto;
+  padding: 3px 6px;
+  background: var(--selection);
+  border-radius: 5px;
+  color: var(--selection-ink);
+  font-size: 0.72rem;
+  font-weight: 650;
+}
+
+.recordPadClose {
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 5px;
+  color: var(--record-muted);
+  background: var(--surface-sunken);
+  width: 28px;
+  height: 28px;
 }
 
 .calculatorGrid {
   display: grid;
-  width: 100%;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  grid-auto-rows: minmax(46px, 1fr);
-}
-
-.calculatorGridOpen {
-  grid-auto-rows: minmax(42px, 1fr);
-}
-
-.calculatorGrid button {
-  min-width: 0;
-  min-height: 44px;
-  border-top: 1px solid var(--record-keypad-line);
-  border-left: 1px solid var(--record-keypad-line);
-  background: transparent;
-  color: var(--tone-100-0-0);
-  cursor: pointer;
-  font-size: 1.12rem;
-  font-weight: 820;
-}
-
-.calculatorGrid button:nth-child(4n + 1) {
-  border-left: 0;
-}
-
-.calculatorGrid .calculatorToggleKey {
-  color: var(--tone-82-0p14-178);
-}
-
-.calculatorGrid .saveKey {
-  grid-column: span 2;
-  background: var(--record-accent);
-  font-size: var(--font-size-md);
-}
-
-.calculatorGrid .saveKey:disabled {
-  cursor: not-allowed;
-  opacity: 0.52;
-}
-
-.recordRecentList {
-  display: grid;
-  gap: 10px;
-  padding: 18px 16px 20px;
-  background: var(--record-bg);
-}
-
-.sectionTitle h2 {
-  margin: 0;
-  color: var(--record-ink);
-  font-size: 1.04rem;
-  font-weight: 900;
-}
-
-.recordRecentList ul {
-  display: grid;
-  gap: 10px;
-  padding: 0;
-  margin: 0;
-  list-style: none;
-}
-
-.recordRecentList li {
-  display: grid;
-  gap: 12px;
-  padding: 12px;
+  grid-template-columns: repeat(3, minmax(0, 1fr)) minmax(0, 0.82fr);
+  grid-template-rows: repeat(4, 44px);
+  gap: 1px;
+  background: var(--record-border);
   border: 1px solid var(--record-border);
-  border-radius: var(--radius-md);
-  background: var(--record-surface);
-}
-
-.recordRecentSummary {
-  display: grid;
-  grid-template-columns: 44px minmax(0, 1fr) auto;
-  gap: 12px;
-  align-items: center;
-}
-
-.recordRecentSummary div {
-  display: grid;
-  gap: 3px;
-  min-width: 0;
-}
-
-.recordRecentSummary strong {
-  color: var(--record-ink);
-  font-size: 1rem;
-  overflow-wrap: anywhere;
-}
-
-.recordRecentSummary small {
-  color: var(--record-muted);
-  font-size: 0.78rem;
-  font-weight: 760;
-}
-
-.recordRecentSummary b {
-  color: var(--record-ink);
-  font-size: 0.98rem;
-  font-weight: 880;
-  white-space: nowrap;
-}
-
-.recordRecentActions {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 8px;
-}
-
-.recordRecentActions label {
-  display: grid;
-  gap: 5px;
-}
-
-.recordRecentActions span {
-  color: var(--record-muted);
-  font-size: 0.72rem;
-  font-weight: 860;
-  text-transform: uppercase;
-}
-
-.recordRecentActions input {
-  min-height: 38px;
-  padding: 0 10px;
-  border: 1px solid var(--tone-86-0p015-185);
-  border-radius: 8px;
-  background: var(--record-surface);
-  color: var(--record-ink);
-  font-weight: 760;
-}
-
-@media (max-width: 767px) {
-  /* The category region is the only flexible scroller. At extreme short
-     heights or text zoom the entire composer can scroll as an accessibility
-     fallback rather than clipping transaction details or the keypad. */
-  .recordComposer {
-    overflow: hidden auto;
-  }
-
-  .recordTypeTabs {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr)) minmax(0, 1.45fr);
-    overflow-x: hidden;
-  }
-
-  .recordTypeTabs button {
-    padding: 0 4px 4px;
-    font-size: 0.82rem;
-    line-height: 1.2;
-    overflow-wrap: anywhere;
-    white-space: normal;
-  }
-}
-
-@media (max-width: 380px) {
-  .categoryShortcutScroll {
-    gap: 6px 4px;
-  }
-
-  .selectedCategoryCard {
-    grid-template-columns: 44px minmax(0, 1fr);
-  }
-
-  .selectedCategoryCard b {
-    grid-column: 1 / -1;
-    justify-self: end;
-  }
-}
-
-@media (max-height: 700px) and (max-width: 767px) {
-  .selectedCategoryCard {
-    min-height: 58px;
-    margin-block: 5px 6px;
-  }
-
-  .categoryShortcutGrid {
-    --shortcut-icon-size: 30px;
-
-    padding-bottom: 3px;
-  }
-
-  .categoryShortcutGrid button {
-    min-height: 46px;
-  }
-
-  .categoryShortcutGrid button span {
-    width: 30px;
-    height: 30px;
-  }
-
-  .calculatorGrid {
-    grid-auto-rows: minmax(44px, 1fr);
-  }
-
-  .calculatorGridOpen {
-    grid-auto-rows: minmax(40px, 1fr);
-  }
-}
-
-:root[data-theme='dark'] .mobileShell .recordEntryPanel {
-  --record-bg: var(--tone-18-0p014-235);
-  --record-surface: var(--tone-22-0p015-235);
-  --record-ink: var(--tone-91-0p012-230);
-  --record-muted: var(--tone-72-0p018-230);
-  --record-border: var(--tone-33-0p018-235);
-  --record-keypad: var(--tone-24-0p022-258);
-  --record-keypad-line: var(--tone-32-0p024-258);
-}
-
-:root[data-theme='dark'] .mobileShell .selectedCategoryCard,
-:root[data-theme='dark'] .mobileShell .recordRecentList li,
-:root[data-theme='dark'] .mobileShell .recordRecentActions input {
-  border-color: var(--record-border);
-  box-shadow: none;
-}
-
-:root[data-theme='dark'] .mobileShell .categoryShortcutGrid button span {
-  background: var(--tone-30-0p018-235);
-  color: var(--tone-78-0p018-230);
-}
-
-:root[data-theme='dark'] .mobileShell .categoryShortcutGrid .categoryShortcutActive span {
-  background: var(--record-accent);
-  color: var(--tone-100-0-0);
-}
-
-:root[data-theme='dark'] .mobileShell .categoryShortcutGrid .categoryAllShortcut span {
-  background: var(--tone-31-0p018-235);
-  color: var(--tone-82-0p018-230);
-}
-
-/* Expanded Record is a focused composer; category administration is a bounded
-   dialog and must never determine the page height. */
-@container appMain (min-width: 680px) {
-  .recordEntryPanel {
-    grid-template-columns: minmax(0, 1fr);
-    max-width: 900px;
-    height: auto;
-    overflow: visible;
-    gap: var(--panel-gap);
-    align-items: start;
-    margin-inline: auto;
-  }
-
-  .recordComposer {
-    display: flex;
-    flex-direction: column;
-    height: auto;
-    min-width: 0;
-    align-self: start;
-    overflow: hidden;
-    border: 1px solid var(--record-border);
-    border-radius: var(--radius-md);
-    background: var(--record-surface);
-  }
-
-  /* Keep the segmented record header compact; the keypad belongs to the composer. */
-  .recordHero {
-    min-height: 44px;
-    border-top-left-radius: var(--radius-md);
-    border-top-right-radius: var(--radius-md);
-  }
-
-  /* Fluid tiles fill the wider composer column instead of a fixed 4-up grid. */
-  .categoryShortcutScroll {
-    grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
-    max-height: calc(var(--shortcut-row-height) * 4 + 18px);
-  }
-
-  /* Keep the touch keypad compact so it does not balloon across the wide column. */
-  .calculatorDisplay,
-  .calculatorGrid {
-    max-width: 480px;
-    margin-inline: auto;
-  }
-
-  /* Align money figures by digit width. */
-  .selectedCategoryCard b {
-    font-variant-numeric: tabular-nums;
-  }
-}
-
-.recordAccountPicker {
-  display: flex;
-  flex-direction: column;
-  min-height: 0;
+  border-radius: 7px;
   overflow: hidden;
 }
 
-.recordAccountPickerBody {
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  min-height: 0;
-}
-
-.recordAccountPickerGroup {
-  display: grid;
-  gap: 0;
-}
-
-.recordAccountPickerGroup h3 {
-  font-size: var(--font-size-sm);
-  margin: var(--space-3) 0 var(--space-1);
-  color: var(--ink-muted);
-}
-
-.recordAccountPickerRow {
+.calculatorGrid button {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: var(--space-3);
-  min-height: 52px;
-  width: 100%;
-  padding: var(--space-2);
-  text-align: start;
-  border-bottom: 1px solid var(--border);
-  background: var(--surface-raised);
-  color: var(--ink);
+  justify-content: center;
+  min-width: 0;
+  border: 0;
+  background: var(--record-surface);
+  color: var(--record-ink);
+  font-size: 1.3rem;
+  font-weight: 550;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
 }
 
-.recordAccountPickerRow span {
-  display: grid;
-  gap: var(--space-1);
-  min-width: 0;
+.calculatorGrid button:active {
+  background: var(--selection);
+}
+
+.recordNumberGrid .recordNumberKey0 {
+  grid-area: 4 / 2 / 5 / 4;
+}
+
+.recordNumberGrid .recordDotKey {
+  grid-area: 4 / 1;
+}
+
+.recordNumberGrid .recordDeleteKey {
+  grid-area: 1 / 4 / 3 / 5;
+  background: var(--surface-sunken);
+  color: var(--record-muted);
+}
+
+.recordNumberGrid .calculatorToggleKey {
+  grid-area: 3 / 4 / 5 / 5;
+  flex-direction: column;
+  gap: 4px;
+  background: var(--selection);
+  color: var(--selection-ink);
+}
+
+.calculatorToggleKey span {
+  max-width: 100%;
+  padding-inline: 2px;
+  text-align: center;
+  overflow-wrap: anywhere;
+  line-height: 1.15;
+  font-size: 0.73rem;
+  font-weight: 650;
+}
+
+.calculatorDisplay {
+  display: flex;
+  flex-direction: column;
+  text-align: right;
+  padding: 5px 10px;
+  min-height: 52px;
+  border: 1px solid var(--record-border);
+  border-radius: 7px;
+  background: var(--surface-sunken);
+}
+
+.calculatorDisplay small {
+  font-size: 0.78rem;
+  color: var(--record-muted);
+  text-overflow: ellipsis;
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.calculatorDisplay output {
+  color: var(--record-ink);
+  font-size: 1.85rem;
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: -0.05em;
+  font-variant-numeric: tabular-nums;
   overflow-wrap: anywhere;
 }
 
-.recordAccountPickerRow small {
+.calculatorGridOpen {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-rows: repeat(5, 35px);
+}
+
+.calculatorGridOpen .recordOperatorKey {
+  color: var(--selection-ink);
+  background: var(--selection);
+}
+
+.calculatorGridOpen .recordOperatorLite {
+  background: var(--surface-sunken);
+  color: var(--record-muted);
+  font-size: 0.88rem;
+}
+
+.calculatorGridOpen .recordEqualKey {
+  grid-area: 4 / 4 / 6 / 5;
+  background: var(--selection);
+  color: var(--selection-ink);
+  font-size: 1.7rem;
+}
+
+.calculatorGridOpen .recordZeroKey {
+  grid-column: 2 / 4;
+}
+
+.recordSaveKey {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 7px;
+  width: 100%;
+  min-height: 42px;
+  border: 0;
+  border-radius: 7px;
+  background: var(--record-accent);
+  color: var(--accent-ink);
+  font-size: 0.94rem;
+  font-weight: 700;
+  margin-bottom: 2px;
+}
+
+.recordSaveKey:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.recordEntryPanel button:focus-visible,
+.recordEntryPanel input:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
+}
+
+.recordEditHeader,
+.entryDetailActions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.recordEditMeta {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+
+.recordEditMeta .noteLine span {
+  font-size: var(--font-size-sm);
   color: var(--ink-muted);
+}
+
+.recordEditPanel .recordComposer {
+  overflow-y: auto;
+}
+
+.recordEditPanel .recordGrid {
+  height: auto;
+  min-height: 0;
+}
+
+/* A dedicated edit has extra metadata; scroll the composer instead of
+   compressing its independently scrollable category shortcuts to one row. */
+.recordEditPanel .recordFields {
+  height: auto;
+  flex: none;
+}
+
+.recordEditPanel .categoryShortcutGrid {
+  flex: none;
+}
+
+.recordEditPanel .calculatorToggleKey span {
+  font-size: 0.65rem;
+}
+
+/* One browser, one bounded scroll area: the frequent grid and every grouped
+   category are part of the same local reference-data list. */
+.recordCategoryBrowser {
+  min-height: 150px;
+  flex: 1 1 0;
+}
+
+.recordCategoryBrowser .categoryShortcutHeader {
+  flex: none;
+  padding: 0;
+}
+
+.recordCategoryBrowser .categorySheetSearch {
+  flex: 1;
+  margin: 0;
+  min-height: 36px;
+  padding-inline: 6px;
+}
+
+.recordCategoryBrowserScroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+
+.recordCategoryBrowser .categoryShortcutScroll {
+  overflow: visible;
+  max-height: none;
+  padding-bottom: 5px;
+}
+
+.recordCategoryBrowser .categorySheetGroup summary {
+  min-height: 40px;
+  padding: 4px 6px;
+  grid-template-columns: 24px minmax(0, 1fr) 20px;
+  gap: 6px;
+  border-radius: 6px;
+}
+
+.recordCategoryBrowser .categorySheetGroup summary span {
+  width: 24px;
+  height: 24px;
+}
+
+.recordCategoryBrowser .categorySheetGroup summary span svg {
+  width: 17px;
+  height: 17px;
+}
+
+.recordCategoryBrowser .categorySheetItem {
+  min-height: 44px;
+  padding: 3px 8px 3px 18px;
+  grid-template-columns: 28px minmax(0, 1fr);
+  gap: 8px;
+}
+
+.recordCategoryBrowser .categorySheetItem span {
+  width: 28px;
+  height: 28px;
+}
+
+.recordCategoryBrowser .categorySheetItem span svg {
+  width: 18px;
+  height: 18px;
+}
+
+.pickerGroupCount {
+  color: var(--record-muted);
+  margin-inline-start: 8px;
   font-size: var(--font-size-xs);
 }
 
-.recordAccountPickerRow[aria-pressed='true'] {
-  background: var(--surface-sunken);
+.recordEntryPanel .ui-sheet .recordCategoryBrowser {
+  flex: 1 1 auto;
+  max-height: 68dvh;
 }

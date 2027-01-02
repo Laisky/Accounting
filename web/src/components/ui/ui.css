@@ -177,8 +177,8 @@
     border-color: currentcolor;
   }
 
-  .ui-notice-dismiss:hover,
-  .ui-notice-undo:hover {
+  .ui-notice-dismiss:not(:disabled, [aria-disabled='true']):hover,
+  .ui-notice-undo:not(:disabled, [aria-disabled='true']):hover {
     border-color: currentcolor;
   }
 
